@@ -72,3 +72,13 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Android performance profiling, device compatibility testing, APK/AAB export, signing and release validation have not yet been completed.
 
 Do not treat this repository as a finished or release-tested game until the Android build has been run and verified on the target device.
+
+
+## Touch combat prototype
+
+- Tap a pedestrian on screen to select and aim at that character.
+- Hold the on-screen SHOOT button to fire repeatedly; the current firing interval is 0.22 seconds.
+- Pedestrians have 100 health and take 25 damage per hit, so four successful hits defeat a full-health pedestrian.
+- The player has 100 health. The player damage handler applies 5 damage per hit, so 20 successful hits deplete full health; defeat returns the player to the city spawn with 35 health.
+- Buy weapons at INFINITY ARMORY and equip an owned weapon from the phone. The selected weapon is saved.
+- This is an early fictional combat implementation. Enemy retaliation, weapon-specific firing behaviour, reload/ammunition, animation, sound, cover, law enforcement and Android device validation remain outstanding.
