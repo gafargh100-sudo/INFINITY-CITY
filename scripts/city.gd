@@ -65,6 +65,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
 	_sync_owned_vehicle()
+	_spawn_released_npcs()
 	_update_aim_marker()
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
 	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
@@ -764,6 +765,21 @@ func _create_player() -> void:
 	player.position = Vector3(0, 0.2, 9)
 	add_child(player)
 	GameState.set_player(player)
+
+func _spawn_released_npcs() -> void:
+	for record in GameState.take_released_npcs():
+		var restored_position: Vector3 = record.get("position", Vector3(0, 0, 0))
+		var npc_id := str(record.get("id", "released_resident"))
+		var npc_name := str(record.get("name", "Former inmate"))
+		var asset_id := str(record.get("asset", "casual-woman"))
+		_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
+		var residents := get_tree().get_nodes_in_group("talkable_npcs")
+		if not residents.is_empty():
+			var restored: Node = residents.back()
+			restored.set("character_asset_id", asset_id)
+			if restored.has_method("_load_character_model"):
+				restored.call("_load_character_model")
+		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
 
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
