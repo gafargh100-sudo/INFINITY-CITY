@@ -321,12 +321,16 @@ func interact_with_location(location_id: String) -> void:
 		"university":
 			_university_service()
 		"riverside_market":
-			if employer_id == "market":
+			if hospital_service_stage == 2:
+				collect_hospital_supplies()
+			elif employer_id == "market":
 				_career_service("market")
 			else:
 				_market_service()
 		"old_town_hospital":
-			if employer_id == "hospital":
+			if hospital_service_stage == 1 or hospital_service_stage == 3:
+				_hospital_service()
+			elif employer_id == "hospital":
 				_career_service("hospital")
 			else:
 				_hospital_service()
