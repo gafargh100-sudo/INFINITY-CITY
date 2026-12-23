@@ -692,10 +692,14 @@ func _create_hud() -> void:
 		apply_button.text = job.label
 		apply_button.pressed.connect(GameState.apply_for_job.bind(str(job.id)))
 		phone_column.add_child(apply_button)
-	var date_button := Button.new()
-	date_button.text = "ASK MAYA OUT"
-	date_button.pressed.connect(GameState.request_date.bind("maya"))
-	phone_column.add_child(date_button)
+	var social_title := Label.new()
+	social_title.text = "DATING & RELATIONSHIPS"
+	phone_column.add_child(social_title)
+	for person in [{"id":"maya","label":"Ask Maya out"},{"id":"stranger_1","label":"Ask Daniel out"},{"id":"stranger_2","label":"Ask Amina out"},{"id":"stranger_3","label":"Ask David out"}]:
+		var date_button := Button.new()
+		date_button.text = str(person.label)
+		date_button.pressed.connect(GameState.request_date.bind(str(person.id)))
+		phone_column.add_child(date_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_phone)
