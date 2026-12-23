@@ -1,0 +1,164 @@
+extends CharacterBody3D
+
+@export var max_speed: float = 22.0
+@export var acceleration: float = 10.0
+@export var braking: float = 18.0
+@export var steering_rate: float = 1.65
+
+var vehicle_id: String = ""
+var display_name: String = "Owned Car"
+var driver: CharacterBody3D
+var city_root: Node3D
+var parked: bool = true
+var locked: bool = true
+var current_speed: float = 0.0
+var paint_color := Color(0.12, 0.32, 0.62)
+
+func _ready() -> void:
+	_build_vehicle()
+	add_to_group("owned_player_vehicle")
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(driver):
+		current_speed = move_toward(current_speed, 0.0, braking * delta)
+		return
+	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
+	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
+		var analog: Vector2 = joystick.get_move_vector()
+		if analog.length() > 0.01:
+			input_vector = analog
+	var throttle := clampf(-input_vector.y, -1.0, 1.0)
+	var steer := clampf(input_vector.x, -1.0, 1.0)
+	if throttle > 0.0:
+		current_speed = move_toward(current_speed, throttle * max_speed, acceleration * delta)
+	elif throttle < 0.0:
+		current_speed = move_toward(current_speed, throttle * max_speed * 0.38, braking * delta)
+	else:
+		current_speed = move_toward(current_speed, 0.0, 2.4 * delta)
+	if absf(current_speed) > 0.25:
+		rotation.y -= steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
+	var forward := -global_transform.basis.z
+	velocity.x = forward.x * current_speed
+	velocity.z = forward.z * current_speed
+	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
+	move_and_slide()
+	if is_instance_valid(driver):
+		driver.global_position = global_position + Vector3(0, 0.95, 0)
+
+func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
+	if locked:
+		GameState.set_notice("Your car is locked. Unlock it on your phone first.")
+		return false
+	if is_instance_valid(driver):
+		return false
+	driver = player
+	city_root = world
+	parked = false
+	GameState.car_is_parked = false
+	GameState.car_is_locked = false
+	GameState.car_theft_timer = 0.0
+	player.set_physics_process(false)
+	player.set_process_unhandled_input(false)
+	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if player_collision:
+		player_collision.disabled = true
+	player.collision_layer = 0
+	player.collision_mask = 0
+	player.reparent(self, true)
+	player.position = Vector3(0, 0.9, -0.15)
+	player.rotation = Vector3.ZERO
+	if player.has_method("set_vehicle_mode"):
+		player.set_vehicle_mode(true)
+	GameState.set_notice("Driving %s. Push the joystick forward to accelerate and left or right to steer. Tap EXIT CAR to leave." % display_name)
+	return true
+
+func exit_vehicle() -> void:
+	if not is_instance_valid(driver):
+		return
+	var player := driver
+	driver = null
+	var exit_position := global_position + global_transform.basis.x * 2.1
+	player.reparent(city_root, true)
+	player.global_position = exit_position
+	player.rotation.y = rotation.y
+	player.set_physics_process(true)
+	player.set_process_unhandled_input(true)
+	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if player_collision:
+		player_collision.disabled = false
+	player.collision_layer = 1
+	player.collision_mask = 1
+	if player.has_method("set_vehicle_mode"):
+		player.set_vehicle_mode(false)
+	current_speed = 0.0
+	parked = true
+	GameState.car_is_parked = true
+	GameState.car_is_locked = locked
+	GameState.car_theft_timer = 0.0
+	GameState.save_game()
+	GameState.set_notice("You parked and exited %s. %s" % [display_name, "The car is locked." if locked else "Remember to lock it on your phone."])
+
+func set_locked(value: bool) -> void:
+	locked = value
+	if value:
+		current_speed = 0.0
+	GameState.car_is_locked = value
+	GameState.car_is_parked = parked
+	GameState.save_game()
+
+func _build_vehicle() -> void:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = paint_color
+	paint.metallic = 0.42
+	paint.roughness = 0.26
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.12, 0.17)
+	glass.metallic = 0.3
+	glass.roughness = 0.16
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color(0.018, 0.02, 0.025)
+	var body := MeshInstance3D.new()
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(2.05, 0.7, 4.25)
+	body.mesh = body_mesh
+	body.material_override = paint
+	body.position.y = 0.78
+	add_child(body)
+	var cabin := MeshInstance3D.new()
+	var cabin_mesh := BoxMesh.new()
+	cabin_mesh.size = Vector3(1.65, 0.78, 2.0)
+	cabin.mesh = cabin_mesh
+	cabin.material_override = glass
+	cabin.position = Vector3(0, 1.48, -0.18)
+	add_child(cabin)
+	for side in [-1.0, 1.0]:
+		for axle in [-1.35, 1.35]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.4
+			wheel_mesh.bottom_radius = 0.4
+			wheel_mesh.height = 0.24
+			wheel.mesh = wheel_mesh
+			wheel.material_override = rubber
+			wheel.rotation.z = PI * 0.5
+			wheel.position = Vector3(side * 1.04, 0.43, axle)
+			add_child(wheel)
+	var lights := StandardMaterial3D.new()
+	lights.albedo_color = Color(0.95, 0.92, 0.72)
+	lights.emission_enabled = true
+	lights.emission = Color(0.55, 0.48, 0.28)
+	for side in [-0.68, 0.68]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42, 0.18, 0.08)
+		lamp.mesh = lamp_mesh
+		lamp.material_override = lights
+		lamp.position = Vector3(side, 0.88, 2.16)
+		add_child(lamp)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 1.45, 4.1)
+	collision.shape = shape
+	collision.position.y = 0.82
+	add_child(collision)
