@@ -27,30 +27,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
-
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var camera_basis := camera_pivot.global_transform.basis
 	var direction := (camera_basis.x * input_vector.x + camera_basis.z * input_vector.y)
 	direction.y = 0.0
 	direction = direction.normalized()
-
 	var target_velocity := direction * move_speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
-
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		body_mesh.rotation.y = lerp_angle(body_mesh.rotation.y, target_angle, 10.0 * delta)
-
 	move_and_slide()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
-	camera_pivot.rotation.x = clamp(
-		camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity,
-		deg_to_rad(-45.0),
-		deg_to_rad(35.0)
-	)
+	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
