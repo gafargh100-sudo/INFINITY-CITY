@@ -53,8 +53,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1
-		if GameState.contract_stage == 1:
+		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active
+		if GameState.money_favour_active:
+			objective_marker.position = GameState.money_favour_target
+		elif GameState.contract_stage == 1:
 			objective_marker.position = GameState.contract_target
 		elif GameState.shift_active and GameState.job_delivery_stage == 1:
 			objective_marker.position = GameState.active_job_target
@@ -1026,7 +1028,9 @@ func _set_navigation_destination(location: Dictionary) -> void:
 
 func _sync_objective_navigation() -> void:
 	var next_destination: Dictionary = {}
-	if GameState.contract_stage == 1:
+	if GameState.money_favour_active:
+		next_destination = {"id":"money_favour","name":"Contact's Favour","district":"Central District","position":Vector2(GameState.money_favour_target.x, GameState.money_favour_target.z)}
+	elif GameState.contract_stage == 1:
 		next_destination = {"id":"special_contract","name":"Contract Objective","district":"Central District","position":Vector2(GameState.contract_target.x, GameState.contract_target.z)}
 	elif GameState.shift_active and GameState.job_delivery_stage == 1:
 		next_destination = {"id":"work_delivery","name":"Work Delivery","district":"Central District","position":Vector2(GameState.active_job_target.x,GameState.active_job_target.z)}
