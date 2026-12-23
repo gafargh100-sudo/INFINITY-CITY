@@ -16,6 +16,9 @@ func _ready() -> void:
 	_build_car()
 
 func _physics_process(delta: float) -> void:
+	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
+		if is_instance_valid(suspect) and global_position.distance_to(suspect.global_position) < 3.0:
+			GameState.record_npc_arrest(suspect)
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
 		return
