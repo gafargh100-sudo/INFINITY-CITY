@@ -586,7 +586,7 @@ func arrest_player() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "ARRESTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	notice = "BUSTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
 	save_game()
 	hud_updated.emit()
 
