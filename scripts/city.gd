@@ -16,6 +16,8 @@ var map_panel: PanelContainer
 var map_view: Control
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
+var performance_label: Label
+var performance_refresh_timer: float = 0.0
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -36,7 +38,7 @@ func _ready() -> void:
 	GameState.hud_updated.connect(_refresh_hud)
 	_refresh_hud()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
 		objective_marker.visible = GameState.mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1)
 		if GameState.shift_active and GameState.job_delivery_stage == 1:
@@ -48,6 +50,10 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
 	_update_navigation_guidance()
+	performance_refresh_timer -= delta
+	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
+		performance_label.text = "FPS %d  •  NODES %d" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
+		performance_refresh_timer = 1.0
 
 func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
@@ -599,6 +605,11 @@ func _create_hud() -> void:
 	navigation_label.custom_minimum_size = Vector2(340, 44)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(navigation_label)
+	performance_label = Label.new()
+	performance_label.position = Vector2(16, 265)
+	performance_label.text = "FPS --  •  NODES --"
+	performance_label.add_theme_font_size_override("font_size", 13)
+	layer.add_child(performance_label)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.position = Vector2(1080, 18)
