@@ -3,16 +3,42 @@ extends Node
 signal hud_updated
 
 const SAVE_PATH := "user://infinity_city_save.cfg"
+const EMPLOYERS := {
+	"metro": {"name":"Metro Logistics","role":"Courier Associate","salary":120,"bonus":35},
+	"bank": {"name":"Infinity City Bank","role":"Customer Assistant","salary":165,"bonus":45},
+	"market": {"name":"Riverside Market","role":"Store Assistant","salary":95,"bonus":25}
+}
+const SHOP_ITEMS := {
+	"water": {"name":"Bottled Water","price":8},
+	"meal": {"name":"Hot Meal","price":22},
+	"phone": {"name":"Phone Upgrade","price":180}
+}
+
 var player: Node3D
 var wallet: int = 250
+var bank_balance: int = 0
+var health: int = 100
 var mission_stage: int = 0
 var mission_contact: Node3D
 var objective_position: Vector3 = Vector3(37.0, 0.0, 25.0)
 var notice: String = "Explore Central District. Meet people and discover opportunities."
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
+var relationship_status: Dictionary = {}
+var family_members: Array[String] = []
 var completed_jobs: int = 0
 var player_level: int = 1
 var experience: int = 0
+var employer_id: String = ""
+var job_title: String = ""
+var daily_salary: int = 0
+var shift_active: bool = false
+var college_enrolled: bool = false
+var college_course: String = ""
+var college_credits: int = 0
+var inventory: Dictionary = {}
+var hospital_visits: int = 0
+var mission_deadlines_missed: int = 0
+var mission_flags: Dictionary = {}
 
 func _ready() -> void:
 	load_game()
@@ -34,6 +60,7 @@ func talk_to_npc(npc: Node3D) -> void:
 	var npc_id := str(npc.get("npc_id"))
 	var npc_name := str(npc.get("npc_name"))
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
+	var affinity := int(relationships[npc_id])
 	if npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
@@ -45,15 +72,124 @@ func talk_to_npc(npc: Node3D) -> void:
 			mission_stage = 3
 			wallet += 150
 			experience += 50
-			notice = "Maya: You found it! $150 received. We're friends now."
+			notice = "Maya: You found it! $150 received. Our friendship has grown."
 			_check_level_up()
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
 	else:
-		var friendship := int(relationships[npc_id])
-		notice = "%s: %s" % [npc_name, "It's good to see you again!" if friendship > 1 else "Nice to meet you. Maybe we can become friends."]
+		notice = "%s: %s" % [npc_name, "It's good to see you again!" if affinity > 1 else "Nice to meet you. Maybe we can become friends."]
+	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
+		relationship_status[npc_id] = "Friend"
+		notice += " %s is now a friend." % npc_name
 	save_game()
 	hud_updated.emit()
+
+func interact_with_location(location_id: String) -> void:
+	match location_id:
+		"city_bank":
+			_bank_service()
+		"metro_office":
+			_career_service("metro")
+		"university":
+			_university_service()
+		"riverside_market":
+			_market_service()
+		"old_town_hospital":
+			_hospital_service()
+		"old_town_cafe":
+			_cafe_service()
+		"maya_home":
+			notice = "Maya's home. Visit respectfully; she may be home later."
+		"central_plaza", "student_square", "riverside_park":
+			notice = "You are visiting %s. Take a break and meet people here." % _location_name(location_id)
+		_:
+			notice = "There is nothing to do at this location yet."
+	hud_updated.emit()
+
+func _bank_service() -> void:
+	if wallet >= 50:
+		wallet -= 50
+		bank_balance += 50
+		notice = "Infinity City Bank: $50 deposited. Bank balance: $%d." % bank_balance
+	elif bank_balance >= 50:
+		bank_balance -= 50
+		wallet += 50
+		notice = "Infinity City Bank: $50 withdrawn. Bank balance: $%d." % bank_balance
+	else:
+		notice = "Bank: You need $50 cash to deposit, or $50 in your account to withdraw."
+	save_game()
+
+func _career_service(id: String) -> void:
+	if employer_id == id:
+		if not shift_active:
+			shift_active = true
+			notice = "%s: Your %s shift has started. Return here after your shift to collect $%d." % [EMPLOYERS[id].name, job_title, daily_salary]
+		else:
+			shift_active = false
+			wallet += daily_salary
+			experience += 30
+			completed_jobs += 1
+			_check_level_up()
+			notice = "Shift completed at %s. Salary paid: $%d." % [EMPLOYERS[id].name, daily_salary]
+	elif employer_id != "":
+		notice = "You already work for %s. Resign there before applying elsewhere." % EMPLOYERS[employer_id].name
+	else:
+		employer_id = id
+		job_title = str(EMPLOYERS[id].role)
+		daily_salary = int(EMPLOYERS[id].salary)
+		notice = "Application accepted! %s hired you as %s. Daily salary: $%d. Visit again to start your shift." % [EMPLOYERS[id].name, job_title, daily_salary]
+	save_game()
+
+func _university_service() -> void:
+	if not college_enrolled:
+		if wallet < 100:
+			notice = "Admissions: Tuition is $100. Earn more money before enrolling."
+		else:
+			wallet -= 100
+			college_enrolled = true
+			college_course = "Business and Technology"
+			notice = "You enrolled in Business and Technology. Attend the university again to sit your first exam."
+	else:
+		college_credits += 1
+		experience += 20
+		_check_level_up()
+		notice = "You completed a %s class. Credits earned: %d." % [college_course, college_credits]
+		if college_credits >= 3:
+			notice += " Qualification achieved!"
+	save_game()
+
+func _market_service() -> void:
+	var item_id := "meal"
+	var item: Dictionary = SHOP_ITEMS[item_id]
+	var price := int(item.price)
+	if wallet < price:
+		notice = "Riverside Market: %s costs $%d. You cannot afford it yet." % [item.name, price]
+	else:
+		wallet -= price
+		inventory[item_id] = int(inventory.get(item_id, 0)) + 1
+		notice = "Purchased %s for $%d. You now have %d." % [item.name, price, inventory[item_id]]
+	save_game()
+
+func _hospital_service() -> void:
+	if health >= 100:
+		notice = "Hospital: Your health is already full."
+	elif wallet < 40:
+		notice = "Hospital: Treatment costs $40. You don't have enough cash."
+	else:
+		wallet -= 40
+		health = 100
+		hospital_visits += 1
+		notice = "Treatment complete. Health restored. You paid $40."
+	save_game()
+
+func _cafe_service() -> void:
+	if wallet < 15:
+		notice = "Café: A coffee costs $15. Come back when you can afford it."
+	else:
+		wallet -= 15
+		inventory["coffee"] = int(inventory.get("coffee", 0)) + 1
+		notice = "You bought coffee. Maybe invite a friend next time."
+	save_game()
 
 func accept_delivery_job() -> bool:
 	if completed_jobs > 0:
@@ -63,11 +199,15 @@ func accept_delivery_job() -> bool:
 	completed_jobs += 1
 	wallet += 75
 	experience += 25
-	notice = "Delivery completed. You earned $75."
+	notice = "Starter delivery completed. You earned $75."
 	_check_level_up()
 	save_game()
 	hud_updated.emit()
 	return true
+
+func _location_name(location_id: String) -> String:
+	var names := {"central_plaza":"Central Plaza","student_square":"Student Square","riverside_park":"Riverside Park"}
+	return str(names.get(location_id, location_id))
 
 func _check_level_up() -> void:
 	while experience >= player_level * 100:
@@ -77,11 +217,11 @@ func _check_level_up() -> void:
 
 func get_mission_text() -> String:
 	match mission_stage:
-		0: return "MISSION: Meet someone in the city"
+		0: return "MISSION: Meet Maya and hear her request"
 		1: return "MISSION: Find Maya's parcel — follow the marker"
 		2: return "MISSION: Return the parcel to Maya"
 		3: return "MISSION COMPLETE: Stranger in Need (+$150)"
-		_: return "MISSION: Explore the city"
+		_: return "MISSION: Explore the city and build your life"
 
 func set_notice(value: String) -> void:
 	notice = value
@@ -90,11 +230,25 @@ func set_notice(value: String) -> void:
 func save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("player", "wallet", wallet)
+	config.set_value("player", "bank_balance", bank_balance)
+	config.set_value("player", "health", health)
 	config.set_value("player", "mission_stage", mission_stage)
 	config.set_value("player", "player_level", player_level)
 	config.set_value("player", "experience", experience)
 	config.set_value("player", "completed_jobs", completed_jobs)
+	config.set_value("career", "employer_id", employer_id)
+	config.set_value("career", "job_title", job_title)
+	config.set_value("career", "daily_salary", daily_salary)
+	config.set_value("career", "shift_active", shift_active)
+	config.set_value("education", "college_enrolled", college_enrolled)
+	config.set_value("education", "college_course", college_course)
+	config.set_value("education", "college_credits", college_credits)
 	config.set_value("social", "relationships", relationships)
+	config.set_value("social", "relationship_status", relationship_status)
+	config.set_value("social", "family_members", family_members)
+	config.set_value("inventory", "items", inventory)
+	config.set_value("progress", "hospital_visits", hospital_visits)
+	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -104,8 +258,22 @@ func load_game() -> void:
 	if config.load(SAVE_PATH) != OK:
 		return
 	wallet = int(config.get_value("player", "wallet", wallet))
+	bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
+	health = int(config.get_value("player", "health", health))
 	mission_stage = int(config.get_value("player", "mission_stage", mission_stage))
 	player_level = int(config.get_value("player", "player_level", player_level))
 	experience = int(config.get_value("player", "experience", experience))
 	completed_jobs = int(config.get_value("player", "completed_jobs", completed_jobs))
+	employer_id = str(config.get_value("career", "employer_id", employer_id))
+	job_title = str(config.get_value("career", "job_title", job_title))
+	daily_salary = int(config.get_value("career", "daily_salary", daily_salary))
+	shift_active = bool(config.get_value("career", "shift_active", shift_active))
+	college_enrolled = bool(config.get_value("education", "college_enrolled", college_enrolled))
+	college_course = str(config.get_value("education", "college_course", college_course))
+	college_credits = int(config.get_value("education", "college_credits", college_credits))
 	relationships = config.get_value("social", "relationships", relationships)
+	relationship_status = config.get_value("social", "relationship_status", relationship_status)
+	family_members = config.get_value("social", "family_members", family_members)
+	inventory = config.get_value("inventory", "items", inventory)
+	hospital_visits = int(config.get_value("progress", "hospital_visits", hospital_visits))
+	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
