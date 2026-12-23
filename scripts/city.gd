@@ -430,13 +430,14 @@ func _create_destination_buildings() -> void:
 				window.position = Vector3(side * width * 0.25, float(floor_y) * 2.7 - height * 0.5, depth * 0.5 + 0.05)
 				building.add_child(window)
 
-		var sign := Label3D.new()
-		sign.text = str(location.name).to_upper()
-		sign.font_size = 24
-		sign.position = Vector3(0, height * 0.5 - 1.0, depth * 0.5 + 0.12)
-		sign.modulate = Color(1.0, 0.83, 0.45)
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		building.add_child(sign)
+		if kind != "weapons" and kind != "dealership":
+			var sign := Label3D.new()
+			sign.text = str(location.name).to_upper()
+			sign.font_size = 24
+			sign.position = Vector3(0, height * 0.5 - 1.0, depth * 0.5 + 0.12)
+			sign.modulate = Color(1.0, 0.83, 0.45)
+			sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			building.add_child(sign)
 
 		if kind == "weapons" or kind == "dealership":
 			_add_premium_storefront(building, kind, width, height, depth)
@@ -888,6 +889,7 @@ func _create_hud() -> void:
 		phone_column.add_child(apply_button)
 	var social_title := Label.new()
 	social_title.text = "DATING & RELATIONSHIPS"
+	phone_column.add_child(social_title)
 	phone_column.add_child(social_title)
 	var shopping_title := Label.new()
 	shopping_title.text = "CITY STORES  •  BUY IN PERSON"
