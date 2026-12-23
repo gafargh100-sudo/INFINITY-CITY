@@ -248,6 +248,34 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	collision.shape = shape
 	building.add_child(collision)
 	_add_windows(building, size)
+	var roof := MeshInstance3D.new()
+	var roof_box := BoxMesh.new()
+	roof_box.size = Vector3(size.x + 0.8, 0.55, size.z + 0.8)
+	roof.mesh = roof_box
+	var roof_material := StandardMaterial3D.new()
+	roof_material.albedo_color = Color(0.1,0.13,0.17)
+	roof.material_override = roof_material
+	roof.position.y = size.y * 0.5 + 0.25
+	building.add_child(roof)
+	var base := MeshInstance3D.new()
+	var base_box := BoxMesh.new()
+	base_box.size = Vector3(size.x + 0.35,0.45,size.z + 0.35)
+	base.mesh = base_box
+	var base_material := StandardMaterial3D.new()
+	base_material.albedo_color = Color(0.22,0.26,0.29)
+	base.material_override = base_material
+	base.position.y = -size.y * 0.5 + 0.22
+	building.add_child(base)
+	var trim_material := StandardMaterial3D.new()
+	trim_material.albedo_color = Color(0.55,0.58,0.6)
+	for trim_x in [-size.x * 0.42,size.x * 0.42]:
+		var trim := MeshInstance3D.new()
+		var trim_box := BoxMesh.new()
+		trim_box.size = Vector3(0.22,size.y,0.22)
+		trim.mesh = trim_box
+		trim.material_override = trim_material
+		trim.position = Vector3(trim_x,0,size.z * 0.5 + 0.08)
+		building.add_child(trim)
 
 func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var window_material := StandardMaterial3D.new()
