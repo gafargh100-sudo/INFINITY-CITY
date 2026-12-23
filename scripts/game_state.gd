@@ -46,11 +46,28 @@ var inventory: Dictionary = {}
 var hospital_visits: int = 0
 var mission_deadlines_missed: int = 0
 var mission_flags: Dictionary = {}
+var side_mission_stage: int = 0
+var side_mission_time_remaining: float = 0.0
+var side_mission_target: Vector3 = Vector3(-30.0,0.0,20.0)
+var side_mission_contact: Node3D
+var side_mission_penalty: bool = false
 
 func _ready() -> void:
 	load_game()
 
 func _process(delta: float) -> void:
+	if side_mission_stage == 1:
+		side_mission_time_remaining -= delta
+		if is_instance_valid(player) and player.global_position.distance_to(side_mission_target) < 3.0:
+			side_mission_stage = 2
+			notice = "You found Daniel's phone. Return it to him."
+			hud_updated.emit()
+		elif side_mission_time_remaining <= 0.0:
+			side_mission_stage = 3
+			side_mission_penalty = true
+			notice = "Daniel left before you found his phone. Speak to him to try again for a smaller reward."
+			save_game()
+			hud_updated.emit()
 	if mission_stage == 1 and mission_time_remaining > 0.0:
 		mission_time_remaining -= delta
 		if mission_time_remaining <= 0.0:
@@ -114,7 +131,25 @@ func talk_to_npc(npc: Node3D) -> void:
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
 	else:
-		notice = "%s: %s" % [npc_name, "It's good to see you again!" if affinity > 1 else "Nice to meet you. Maybe we can become friends."]
+		if npc_id == "stranger_1" and mission_stage >= 3:
+			if side_mission_stage == 0 or side_mission_stage == 3:
+				side_mission_contact = npc
+				side_mission_stage = 1
+				side_mission_time_remaining = 150.0
+				notice = "Daniel: I lost my phone near the south footbridge. Can you find it before I have to leave?"
+			elif side_mission_stage == 1:
+				notice = "Daniel: Please look near the south footbridge. I need my phone back."
+			elif side_mission_stage == 2:
+				side_mission_stage = 4
+				var side_reward := 40 if side_mission_penalty else 80
+				wallet += side_reward
+				experience += 30
+				notice = "Daniel: You found it! Here's $%d. I owe you one." % side_reward
+				_check_level_up()
+			else:
+				notice = "Daniel: Thanks again for finding my phone."
+		else:
+			notice = "%s: %s" % [npc_name, "It's good to see you again!" if affinity > 1 else "Nice to meet you. Maybe we can become friends."]
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
@@ -293,6 +328,10 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
+	if side_mission_stage == 1:
+		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
+	if side_mission_stage == 2:
+		return "SIDE MISSION: Return Daniel's phone"
 	if shift_active and job_delivery_stage == 1:
 		return "WORK: Complete delivery — %ds remaining" % maxi(0, roundi(job_deadline_remaining))
 	if shift_active and job_delivery_stage == 2:
@@ -337,6 +376,9 @@ func save_game() -> void:
 	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
 	config.set_value("progress", "mission_time_remaining", mission_time_remaining)
 	config.set_value("progress", "mission_penalty", mission_penalty)
+	config.set_value("progress", "side_mission_stage", side_mission_stage)
+	config.set_value("progress", "side_mission_time_remaining", side_mission_time_remaining)
+	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -371,3 +413,6 @@ func load_game() -> void:
 	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
 	mission_time_remaining = float(config.get_value("progress", "mission_time_remaining", mission_time_remaining))
 	mission_penalty = bool(config.get_value("progress", "mission_penalty", mission_penalty))
+	side_mission_stage = int(config.get_value("progress", "side_mission_stage", side_mission_stage))
+	side_mission_time_remaining = float(config.get_value("progress", "side_mission_time_remaining", side_mission_time_remaining))
+	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
