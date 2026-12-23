@@ -370,6 +370,11 @@ func _create_destination_buildings() -> void:
 				width = 11.0
 				depth = 10.0
 				height = 7.0
+			"player_home":
+				wall_material.albedo_color = Color(0.62, 0.48, 0.34)
+				width = 16.0
+				depth = 14.0
+				height = 8.0
 			"weapons":
 				wall_material.albedo_color = Color(0.12, 0.19, 0.25)
 				width = 17.0
@@ -479,6 +484,19 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				_add_destination_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
 		"home":
 			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
+		"player_home":
+			# Bedroom: raised bed, headboard and bedside table.
+			_add_destination_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
+			_add_destination_piece(building, Vector3(3.9,0.18,4.6), Vector3(-4.3,floor_y+0.58,-2.8), fabric, false)
+			_add_destination_piece(building, Vector3(4.0,1.1,0.25), Vector3(-4.3,floor_y+0.9,-5.2), wood, true)
+			_add_destination_piece(building, Vector3(1.0,0.7,1.0), Vector3(-6.8,floor_y+0.35,0.6), wood, true)
+			# Kitchen counter and cooker.
+			_add_destination_piece(building, Vector3(5.4,1.1,1.2), Vector3(4.2,floor_y+0.55,-4.5), wood, true)
+			_add_destination_piece(building, Vector3(1.5,0.12,1.1), Vector3(4.2,floor_y+1.14,-4.5), pale, false)
+			_add_destination_piece(building, Vector3(2.0,0.9,0.9), Vector3(5.2,floor_y+0.45,-2.2), pale, true)
+			# Living room sofa and coffee table.
+			_add_destination_piece(building, Vector3(4.8,1.1,1.5), Vector3(3.2,floor_y+0.55,2.5), fabric, true)
+			_add_destination_piece(building, Vector3(2.2,0.35,1.4), Vector3(-0.4,floor_y+0.35,2.5), wood, true)
 		"weapons":
 			var rack_material := StandardMaterial3D.new()
 			rack_material.albedo_color = Color(0.08,0.11,0.14)
@@ -899,19 +917,40 @@ func _create_hud() -> void:
 	var weapon_title := Label.new()
 	weapon_title.text = "INFINITY ARMORY — WEAPONS"
 	phone_column.add_child(weapon_title)
-	for item in [{"id":"service_sidearm","label":"Service Sidearm — $450"},{"id":"compact_carbine","label":"Compact Carbine — $900"},{"id":"riot_shotgun","label":"Riot Shotgun — $1,200"}]:
+	for item_id in GameState.WEAPON_CATALOG:
+		var item: Dictionary = GameState.WEAPON_CATALOG[item_id]
 		var buy_weapon := Button.new()
-		buy_weapon.text = item.label
-		buy_weapon.pressed.connect(GameState.purchase_weapon.bind(str(item.id)))
+		buy_weapon.text = "%s  •  $%s" % [item.name, str(item.price)]
+		buy_weapon.pressed.connect(GameState.purchase_weapon.bind(str(item_id)))
 		phone_column.add_child(buy_weapon)
 	var car_title := Label.new()
 	car_title.text = "INFINITY MOTORS — VEHICLES"
 	phone_column.add_child(car_title)
-	for vehicle in [{"id":"used_compact","label":"Used Compact — $2,500"},{"id":"family_sedan","label":"Family Sedan — $6,500"},{"id":"city_suv","label":"City SUV — $12,000"}]:
+	for vehicle_id in GameState.VEHICLE_CATALOG:
+		var vehicle: Dictionary = GameState.VEHICLE_CATALOG[vehicle_id]
 		var buy_car := Button.new()
-		buy_car.text = vehicle.label
-		buy_car.pressed.connect(GameState.purchase_vehicle.bind(str(vehicle.id)))
+		buy_car.text = "%s  •  $%s" % [vehicle.name, str(vehicle.price)]
+		buy_car.pressed.connect(GameState.purchase_vehicle.bind(str(vehicle_id)))
 		phone_column.add_child(buy_car)
+	var home_title := Label.new()
+	home_title.text = "YOUR HOME  •  RESIDENTIAL DISTRICT"
+	phone_column.add_child(home_title)
+	for action in [{"id":"sleep","label":"Sleep — restore energy"},{"id":"cook","label":"Cook a meal — $15 groceries"},{"id":"relax","label":"Relax at home"}]:
+		var home_button := Button.new()
+		home_button.text = action.label
+		home_button.pressed.connect(GameState.home_action.bind(str(action.id)))
+		phone_column.add_child(home_button)
+	var car_title_phone := Label.new()
+	car_title_phone.text = "MY CAR  •  SECURITY"
+	phone_column.add_child(car_title_phone)
+	var lock_button := Button.new()
+	lock_button.text = "LOCK MY PARKED CAR"
+	lock_button.pressed.connect(GameState.lock_owned_car)
+	phone_column.add_child(lock_button)
+	var unlock_button := Button.new()
+	unlock_button.text = "UNLOCK MY CAR"
+	unlock_button.pressed.connect(GameState.unlock_owned_car)
+	phone_column.add_child(unlock_button)
 	for person in [{"id":"maya","label":"Ask Maya out"},{"id":"stranger_1","label":"Ask Daniel out"},{"id":"stranger_2","label":"Ask Amina out"},{"id":"stranger_3","label":"Ask David out"}]:
 		var date_button := Button.new()
 		date_button.text = str(person.label)
@@ -930,7 +969,7 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_details):
-		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles)]
+		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%  |  Energy: %d%%  |  Mood: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.energy, GameState.mood, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles) + "\nCar: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "None") + "  |  " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED")]
 
 func _interact_with_nearest_npc() -> void:
 	if not is_instance_valid(GameState.player):
