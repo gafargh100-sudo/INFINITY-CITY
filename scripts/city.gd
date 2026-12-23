@@ -504,7 +504,9 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			var showroom_floor := StandardMaterial3D.new()
 			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
 			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
-			_add_showroom_vehicle(building, Vector3(0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
+			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
+			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72))
+			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
 
