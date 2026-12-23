@@ -1293,6 +1293,8 @@ func load_game() -> void:
 	hospital_bill_pending = int(config.get_value("player", "hospital_bill_pending", hospital_bill_pending))
 	hospital_debt_days_remaining = int(config.get_value("player", "hospital_debt_days_remaining", hospital_debt_days_remaining))
 	hospital_service_stage = int(config.get_value("player", "hospital_service_stage", hospital_service_stage))
+	if cash_debt > 0 and hospital_debt_days_remaining <= 0 and hospital_service_stage == 0:
+		hospital_debt_days_remaining = 3
 	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
 	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
 	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
