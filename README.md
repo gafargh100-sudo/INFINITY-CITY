@@ -61,7 +61,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Current limitations — not a release build yet
 
-- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles; the security system tracks whether the active car is parked and locked. Player-owned vehicle spawning, driving, and physical vehicle storage are not implemented yet.
+- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles and spawns the active owned car in the city. Walk up to it, unlock it on the phone, and tap DRIVE CAR. The analog joystick accelerates and steers; tap EXIT CAR to park and leave. The parked-car lock and theft timer are connected to the physical owned vehicle.
 
 - The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
