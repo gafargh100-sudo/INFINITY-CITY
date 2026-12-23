@@ -3,6 +3,7 @@ extends Node3D
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
+const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
@@ -311,7 +312,7 @@ func _create_hud() -> void:
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
-	for location in map_view.LOCATIONS:
+	for location in MAP_SCRIPT.LOCATIONS:
 		var place_button := Button.new()
 		place_button.text = "%s  ·  %s" % [location.name, location.district]
 		place_button.custom_minimum_size.y = 38
