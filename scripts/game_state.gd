@@ -360,7 +360,7 @@ func _career_service(id: String) -> void:
 		elif job_delivery_stage == 2:
 			shift_active = false
 			job_delivery_stage = 0
-			wallet += daily_salary
+			receive_bank_payment(str(EMPLOYERS[id].name), daily_salary, "Completed work shift salary")
 			experience += 30
 			completed_jobs += 1
 			_check_level_up()
@@ -764,7 +764,7 @@ func collect_contract_payment() -> void:
 	if contract_stage != 2 or not CONTRACT_CATALOG.has(active_contract_id):
 		return
 	var contract: Dictionary = CONTRACT_CATALOG[active_contract_id]
-	wallet += int(contract.reward)
+	receive_bank_payment(str(contract.name), int(contract.reward), "Completed contract payment")
 	experience += 100
 	completed_jobs += 1
 	_check_level_up()
@@ -873,8 +873,7 @@ func advance_world_day() -> void:
 		if PROPERTY_CATALOG.has(property_id):
 			daily_property_income += int(PROPERTY_CATALOG[property_id].get("income", 0))
 	if daily_property_income > 0:
-		bank_balance += daily_property_income
-		notice = "Property income received: $%d. Deposited into your bank." % daily_property_income
+		receive_bank_payment("Property tenants", daily_property_income, "Rental income from owned properties")
 	for i in range(npc_prisoners.size() - 1, -1, -1):
 		var record: Dictionary = npc_prisoners[i]
 		record["days"] = int(record.get("days", 7)) - 1
