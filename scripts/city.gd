@@ -573,6 +573,17 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
+	var character_id := "casual-woman"
+	match npc_id:
+		"stranger_1", "stranger_3", "stranger_5", "stranger_7":
+			character_id = "casual-man"
+		"stranger_2":
+			character_id = "doctor"
+		"stranger_4":
+			character_id = "business-woman"
+		"stranger_6":
+			character_id = "runner-woman"
+	npc.set("character_asset_id", character_id)
 	npc.position = npc_position
 	add_child(npc)
 	var collision := CollisionShape3D.new()
@@ -582,32 +593,6 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	collision.shape = capsule
 	collision.position.y = 0.88
 	npc.add_child(collision)
-
-	var model_path := "res://assets/characters/casual-woman.glb"
-	match npc_id:
-		"stranger_1", "stranger_3", "stranger_5", "stranger_7":
-			model_path = "res://assets/characters/casual-man.glb"
-		"stranger_2":
-			model_path = "res://assets/characters/doctor.glb"
-		"stranger_4":
-			model_path = "res://assets/characters/business-woman.glb"
-		"stranger_6":
-			model_path = "res://assets/characters/runner.glb"
-	if not ResourceLoader.exists(model_path):
-		match npc_id:
-			"stranger_1", "stranger_3", "stranger_5", "stranger_7":
-				model_path = "res://assets/characters/young_black_man.glb"
-			_:
-				model_path = "res://assets/characters/young_black_woman.glb"
-	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
-	if packed != null:
-		var character := packed.instantiate()
-		character.name = "HumanCharacter"
-		character.scale = Vector3.ONE * 0.94
-		npc.add_child(character)
-	else:
-		push_warning("Missing human model: " + model_path + ". Download the rigged character ZIP and extract it into assets/characters/.")
-
 	var name_tag := Label3D.new()
 	name_tag.text = npc_name
 	name_tag.position.y = 2.15
