@@ -100,15 +100,19 @@ var world_day: int = 1
 var wanted_level: int = 0
 var police_response_timer: float = 0.0
 var last_crime_reason: String = ""
+var hospital_recovery_timer: float = 0.0
+var pending_prison_after_hospital: bool = false
 
 func _ready() -> void:
 	load_game()
 
 func _process(delta: float) -> void:
 	if wanted_level > 0 and not is_in_prison:
-		police_response_timer -= delta
-		if police_response_timer <= 0.0:
-			arrest_player()
+		police_response_timer = maxf(0.0, police_response_timer - delta)
+	if hospital_recovery_timer > 0.0:
+		hospital_recovery_timer -= delta
+		if hospital_recovery_timer <= 0.0:
+			_finish_hospital_recovery()
 	if not active_vehicle_id.is_empty() and car_is_parked and not car_is_locked:
 		car_theft_timer += delta
 		if car_theft_timer >= 90.0:
@@ -584,6 +588,21 @@ func arrest_player() -> void:
 	save_game()
 	hud_updated.emit()
 
+func _finish_hospital_recovery() -> void:
+	hospital_recovery_timer = 0.0
+	health = 35
+	if pending_prison_after_hospital:
+		pending_prison_after_hospital = false
+		if is_instance_valid(player):
+			player.global_position = Vector3(-4.0, 0.2, 75.0)
+		arrest_player()
+	else:
+		if is_instance_valid(player):
+			player.global_position = Vector3(-70.0, 0.2, -45.0)
+		notice = "WASTED: You recovered at Old Town Hospital. You were not wanted, so you are free."
+		save_game()
+		hud_updated.emit()
+
 func serve_prison_day() -> void:
 	if not is_in_prison:
 		notice = "You are not serving a prison sentence."
@@ -618,14 +637,17 @@ func release_from_prison() -> void:
 	hud_updated.emit()
 
 func apply_player_bullet_damage(damage: int = 5) -> void:
-	if is_in_prison:
+	if is_in_prison or hospital_recovery_timer > 0.0:
 		return
 	health = maxi(0, health - damage)
 	if health <= 0:
-		notice = "You were defeated. You will recover at the hospital."
+		pending_prison_after_hospital = wanted_level > 0
+		hospital_recovery_timer = 8.0
 		if is_instance_valid(player):
-			player.global_position = Vector3(0.0, 0.2, 9.0)
-		health = 35
+			player.global_position = Vector3(-70.0, 0.2, -45.0)
+			if player is CharacterBody3D:
+				(player as CharacterBody3D).velocity = Vector3.ZERO
+		notice = "WASTED: You were taken to Old Town Hospital. Medical recovery in progress."
 	else:
 		notice = "You were hit. Health: %d%%" % health
 	save_game()
@@ -681,6 +703,8 @@ func save_game() -> void:
 	config.set_value("justice", "wanted_level", wanted_level)
 	config.set_value("justice", "police_response_timer", police_response_timer)
 	config.set_value("justice", "last_crime_reason", last_crime_reason)
+	config.set_value("justice", "hospital_recovery_timer", hospital_recovery_timer)
+	config.set_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -733,3 +757,5 @@ func load_game() -> void:
 	wanted_level = int(config.get_value("justice", "wanted_level", wanted_level))
 	police_response_timer = float(config.get_value("justice", "police_response_timer", police_response_timer))
 	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
+	hospital_recovery_timer = float(config.get_value("justice", "hospital_recovery_timer", hospital_recovery_timer))
+	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
