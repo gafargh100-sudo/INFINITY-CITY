@@ -15,14 +15,38 @@ const SHOP_ITEMS := {
 	"phone": {"name":"Phone Upgrade","price":180}
 }
 const WEAPON_CATALOG := {
-	"service_sidearm": {"name":"Service Sidearm","price":450},
-	"compact_carbine": {"name":"Compact Carbine","price":900},
-	"riot_shotgun": {"name":"Riot Shotgun","price":1200}
+	"basic_pistol": {"name":"Basic Pistol","price":350},
+	"compact_pistol": {"name":"Compact Pistol","price":650},
+	"service_pistol": {"name":"Service Pistol","price":950},
+	"sport_rifle": {"name":"Sport Rifle","price":1450},
+	"hunting_rifle": {"name":"Hunting Rifle","price":1900},
+	"premium_pistol": {"name":"Premium Pistol","price":2800},
+	"precision_rifle": {"name":"Precision Rifle","price":3900},
+	"luxury_sport_rifle": {"name":"Luxury Sport Rifle","price":5200},
+	"collector_handgun": {"name":"Collector Handgun","price":7500},
+	"elite_custom_weapon": {"name":"Elite Custom Weapon","price":11000}
 }
 const VEHICLE_CATALOG := {
-	"used_compact": {"name":"Used Compact","price":2500},
-	"family_sedan": {"name":"Family Sedan","price":6500},
-	"city_suv": {"name":"City SUV","price":12000}
+	"city_micro": {"name":"City Micro","price":2200},
+	"economy_hatch": {"name":"Economy Hatchback","price":3200},
+	"used_sedan": {"name":"Used Sedan","price":4500},
+	"compact_sedan": {"name":"Compact Sedan","price":5800},
+	"family_sedan": {"name":"Family Sedan","price":7200},
+	"city_wagon": {"name":"City Wagon","price":8500},
+	"urban_crossover": {"name":"Urban Crossover","price":10500},
+	"delivery_van": {"name":"Delivery Van","price":12500},
+	"executive_sedan": {"name":"Executive Sedan","price":16000},
+	"sport_coupe": {"name":"Sport Coupe","price":19500},
+	"premium_suv": {"name":"Premium SUV","price":23000},
+	"offroad_4x4": {"name":"Off-Road 4x4","price":27000},
+	"grand_tourer": {"name":"Grand Tourer","price":32000},
+	"luxury_sedan": {"name":"Luxury Sedan","price":39000},
+	"performance_coupe": {"name":"Performance Coupe","price":47000},
+	"supercar": {"name":"Supercar","price":62000},
+	"luxury_suv": {"name":"Luxury SUV","price":78000},
+	"hypercar": {"name":"Hypercar","price":105000},
+	"electric_luxury": {"name":"Electric Luxury","price":128000},
+	"ultra_luxury_gt": {"name":"Ultra-Luxury GT","price":165000}
 }
 
 var player: Node3D
@@ -55,6 +79,12 @@ var college_credits: int = 0
 var inventory: Dictionary = {}
 var weapon_inventory: Dictionary = {}
 var owned_vehicles: Array[String] = []
+var active_vehicle_id: String = ""
+var car_is_locked: bool = true
+var car_is_parked: bool = true
+var car_theft_timer: float = 0.0
+var energy: int = 100
+var mood: int = 70
 var hospital_visits: int = 0
 var mission_deadlines_missed: int = 0
 var mission_flags: Dictionary = {}
@@ -68,6 +98,18 @@ func _ready() -> void:
 	load_game()
 
 func _process(delta: float) -> void:
+	if not active_vehicle_id.is_empty() and car_is_parked and not car_is_locked:
+		car_theft_timer += delta
+		if car_theft_timer >= 90.0:
+			owned_vehicles.erase(active_vehicle_id)
+			active_vehicle_id = ""
+			car_is_parked = false
+			car_theft_timer = 0.0
+			notice = "Your car was stolen because it was left unlocked. Report it and replace it at the dealership."
+			save_game()
+			hud_updated.emit()
+	elif car_is_locked:
+		car_theft_timer = 0.0
 	if side_mission_stage == 1:
 		side_mission_time_remaining -= delta
 		if is_instance_valid(player) and player.global_position.distance_to(side_mission_target) < 3.0:
@@ -195,6 +237,8 @@ func interact_with_location(location_id: String) -> void:
 			notice = "INFINITY ARMORY: Browse the weapon catalogue on your phone while inside the store."
 		"car_dealership":
 			notice = "INFINITY MOTORS: Browse the vehicle showroom catalogue on your phone while inside the dealership."
+		"player_home":
+			notice = "Welcome home. Open your phone to sleep, cook or relax."
 		"maya_home":
 			notice = "Maya's home. Visit respectfully; she may be home later."
 		"central_plaza", "student_square", "riverside_park":
@@ -341,7 +385,11 @@ func purchase_vehicle(vehicle_id: String) -> void:
 		else:
 			wallet -= price
 			owned_vehicles.append(vehicle_id)
-			notice = "Purchased %s for $%d. It is now registered in your vehicle collection." % [vehicle.name, price]
+			active_vehicle_id = vehicle_id
+			car_is_locked = true
+			car_is_parked = true
+			car_theft_timer = 0.0
+			notice = "Purchased %s for $%d. Your new car is registered and locked at your parking space." % [vehicle.name, price]
 	save_game()
 	hud_updated.emit()
 
@@ -350,6 +398,59 @@ func _is_near_store(entrance: Vector2) -> bool:
 		return false
 	var player_position := Vector2(player.global_position.x, player.global_position.z)
 	return player_position.distance_to(entrance) <= 22.0
+
+
+func lock_owned_car() -> void:
+	if active_vehicle_id == "":
+		notice = "You do not own a car yet. Visit INFINITY MOTORS."
+	elif not car_is_parked:
+		notice = "Park your car before locking it."
+	else:
+		car_is_locked = true
+		car_theft_timer = 0.0
+		notice = "Car locked. It cannot be stolen while the lock is active."
+	save_game()
+	hud_updated.emit()
+
+func unlock_owned_car() -> void:
+	if active_vehicle_id == "":
+		notice = "You do not own a car yet."
+	elif not car_is_parked:
+		notice = "Your car is not parked."
+	else:
+		car_is_locked = false
+		car_theft_timer = 0.0
+		notice = "Car unlocked. Lock it when you leave it unattended."
+	save_game()
+	hud_updated.emit()
+
+func home_action(action: String) -> void:
+	if not _is_near_store(Vector2(63.5, 75.0)):
+		notice = "Go to your home in the Residential District to use these facilities."
+		hud_updated.emit()
+		return
+	match action:
+		"sleep":
+			energy = 100
+			health = mini(100, health + 25)
+			mood = mini(100, mood + 10)
+			notice = "You slept in your bed. Energy restored and health improved."
+		"cook":
+			if wallet < 15:
+				notice = "You need $15 for groceries before cooking."
+			else:
+				wallet -= 15
+				inventory["home_cooked_meal"] = int(inventory.get("home_cooked_meal", 0)) + 1
+				energy = mini(100, energy + 15)
+				notice = "You prepared a meal in your kitchen. One home-cooked meal added to inventory."
+		"relax":
+			energy = mini(100, energy + 10)
+			mood = mini(100, mood + 20)
+			notice = "You relaxed at home. Your mood and energy improved."
+		_:
+			notice = "Choose sleep, cook or relax."
+	save_game()
+	hud_updated.emit()
 
 func accept_delivery_job() -> bool:
 	if completed_jobs > 0:
@@ -443,6 +544,12 @@ func save_game() -> void:
 	config.set_value("inventory", "items", inventory)
 	config.set_value("inventory", "weapons", weapon_inventory)
 	config.set_value("vehicles", "owned", owned_vehicles)
+	config.set_value("vehicles", "active", active_vehicle_id)
+	config.set_value("vehicles", "locked", car_is_locked)
+	config.set_value("vehicles", "parked", car_is_parked)
+	config.set_value("vehicles", "theft_timer", car_theft_timer)
+	config.set_value("player", "energy", energy)
+	config.set_value("player", "mood", mood)
 	config.set_value("progress", "hospital_visits", hospital_visits)
 	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
 	config.set_value("progress", "mission_time_remaining", mission_time_remaining)
@@ -482,6 +589,12 @@ func load_game() -> void:
 	inventory = config.get_value("inventory", "items", inventory)
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
+	active_vehicle_id = str(config.get_value("vehicles", "active", active_vehicle_id))
+	car_is_locked = bool(config.get_value("vehicles", "locked", car_is_locked))
+	car_is_parked = bool(config.get_value("vehicles", "parked", car_is_parked))
+	car_theft_timer = float(config.get_value("vehicles", "theft_timer", car_theft_timer))
+	energy = int(config.get_value("player", "energy", energy))
+	mood = int(config.get_value("player", "mood", mood))
 	hospital_visits = int(config.get_value("progress", "hospital_visits", hospital_visits))
 	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
 	mission_time_remaining = float(config.get_value("progress", "mission_time_remaining", mission_time_remaining))
