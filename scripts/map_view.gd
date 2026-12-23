@@ -100,13 +100,20 @@ func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	var target_road := Vector2(_nearest_road(target.x), _nearest_road(target.y))
 	var points := PackedVector2Array()
 	points.append(start)
-	if start.distance_to(start_road) > 0.5:
+	var start_approach := Vector2(start_road.x, start.y)
+	if points[points.size()-1].distance_to(start_approach) > 0.5:
+		points.append(start_approach)
+	if points[points.size()-1].distance_to(start_road) > 0.5:
 		points.append(start_road)
-	if absf(target_road.x - start_road.x) > 0.5:
-		points.append(Vector2(target_road.x, start_road.y))
-	if absf(target_road.y - start_road.y) > 0.5:
+	var horizontal_turn := Vector2(target_road.x, start_road.y)
+	if points[points.size()-1].distance_to(horizontal_turn) > 0.5:
+		points.append(horizontal_turn)
+	if points[points.size()-1].distance_to(target_road) > 0.5:
 		points.append(target_road)
-	if points.is_empty() or points[points.size()-1].distance_to(target) > 0.5:
+	var target_approach := Vector2(target_road.x, target.y)
+	if points[points.size()-1].distance_to(target_approach) > 0.5:
+		points.append(target_approach)
+	if points[points.size()-1].distance_to(target) > 0.5:
 		points.append(target)
 	return points
 
