@@ -134,6 +134,7 @@ func _build_home() -> void:
 	_stat_tile(stats, "HEALTH", GameState.health, Color(0.32,0.83,0.57))
 	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
 	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
+	_stat_tile(stats, "HUNGER", GameState.hunger, Color(0.91,0.69,0.36))
 	var intel := _card()
 	var intel_body := VBoxContainer.new()
 	intel.add_child(intel_body)
