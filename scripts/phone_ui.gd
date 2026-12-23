@@ -156,6 +156,13 @@ func _build_home() -> void:
 	mission_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_feed.add_theme_color_override("font_color", WHITE)
 	feed_body.add_child(mission_feed)
+	if not GameState.bank_notifications.is_empty():
+		var latest_payment: Dictionary = GameState.bank_notifications[0]
+		var payment_alert := Label.new()
+		payment_alert.text = "BANK CREDIT  •  +$%s from %s" % [_money(latest_payment.get("amount", 0)), str(latest_payment.get("payer", "Unknown"))]
+		payment_alert.add_theme_color_override("font_color", ACCENT)
+		payment_alert.add_theme_font_size_override("font_size", 11)
+		feed_body.add_child(payment_alert)
 	var notice_feed := Label.new()
 	notice_feed.text = "LATEST UPDATE  •  " + GameState.notice
 	notice_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -219,6 +226,24 @@ func _build_wallet() -> void:
 	snapshot.add_theme_color_override("font_color", MUTED)
 	body.add_child(snapshot)
 	_note("Bank transfers are completed at Infinity City Bank. Property purchases can combine wallet cash and bank savings.")
+	_section("RECENT BANK ACTIVITY")
+	if GameState.bank_notifications.is_empty():
+		_note("No incoming transfers yet. Money sent by your contacts will appear here instantly.")
+	else:
+		for payment in GameState.bank_notifications.slice(0, 6):
+			var payment_card := _card()
+			var payment_body := VBoxContainer.new()
+			payment_card.add_child(payment_body)
+			var payment_head := Label.new()
+			payment_head.text = "+$%s  •  %s" % [_money(payment.get("amount", 0)), str(payment.get("payer", "Unknown"))]
+			payment_head.add_theme_color_override("font_color", ACCENT)
+			payment_head.add_theme_font_size_override("font_size", 16)
+			payment_body.add_child(payment_head)
+			var payment_reason := Label.new()
+			payment_reason.text = "%s  •  DAY %d" % [str(payment.get("reason", "Transfer")), int(payment.get("day", 1))]
+			payment_reason.add_theme_color_override("font_color", MUTED)
+			payment_reason.add_theme_font_size_override("font_size", 10)
+			payment_body.add_child(payment_reason)
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
 func _build_jobs() -> void:
@@ -254,6 +279,43 @@ func _build_social() -> void:
 		var status := str(GameState.relationship_status.get(person.id, "Acquaintance"))
 		_action("%s  •  %s  •  Trust %d" % [person.name, status, affinity], GameState.request_date.bind(str(person.id)))
 	_note("Meet people in the city and build trust through real conversations before asking for a date.")
+	_section("ASK SOMEONE FOR MONEY")
+	_note("Choose a contact and amount. Trust matters: close friends may help, while others may ask you to complete a task first.")
+	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		var trust := int(GameState.relationships.get(person.id, 0))
+		var trust_label := "Trust %d" % trust
+		var contact_card := _card()
+		var contact_body := VBoxContainer.new()
+		contact_card.add_child(contact_body)
+		var contact_name := Label.new()
+		contact_name.text = "%s  •  %s" % [person.name, trust_label]
+		contact_name.add_theme_color_override("font_color", WHITE)
+		contact_body.add_child(contact_name)
+		var request_row := HBoxContainer.new()
+		contact_body.add_child(request_row)
+		for amount in [50, 150, 500]:
+			var request_button := Button.new()
+			request_button.text = "$%d" % amount
+			request_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			request_button.custom_minimum_size.y = 38
+			request_button.pressed.connect(GameState.request_money_from_contact.bind(str(person.id), amount))
+			_style_button(request_button, CARD_ALT, ACCENT)
+			request_row.add_child(request_button)
+	if not GameState.money_request_offer.is_empty():
+		var offer := GameState.money_request_offer
+		var offer_card := _card()
+		var offer_body := VBoxContainer.new()
+		offer_card.add_child(offer_body)
+		_kicker(offer_body, "A FAVOUR IN EXCHANGE FOR MONEY")
+		var offer_text := Label.new()
+		offer_text.text = "%s will pay $%s if you complete: %s" % [str(offer.get("name", "Contact")), _money(offer.get("amount", 0)), str(offer.get("task", "an errand"))]
+		offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		offer_text.add_theme_color_override("font_color", WHITE)
+		offer_body.add_child(offer_text)
+		_action("ACCEPT FAVOUR  •  START GPS TASK", GameState.accept_money_favour)
+		_action("DECLINE OFFER", GameState.decline_money_favour)
+	elif GameState.money_favour_active:
+		_note("FAVOUR ACTIVE: Reach the marked destination. Time remaining: %d seconds. Payment: $%s." % [int(GameState.money_favour_time_remaining), _money(GameState.money_favour_amount)])
 	_section("HOUSEHOLD")
 	_note("Household members: " + (", ".join(GameState.family_members) if not GameState.family_members.is_empty() else "No household members yet."))
 
