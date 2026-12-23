@@ -9,6 +9,20 @@ const EMPLOYERS := {
 	"market": {"name":"Riverside Market","role":"Store Assistant","salary":95,"bonus":25},
 	"hospital": {"name":"Old Town Hospital","role":"Reception Assistant","salary":140,"bonus":30}
 }
+
+const PROPERTY_CATALOG := {
+	"starter_flat": {"name":"Starter Apartment","price":18000,"income":0,"position":Vector3(48,0,48)},
+	"riverside_home": {"name":"Riverside Family Home","price":65000,"income":0,"position":Vector3(-48,0,48)},
+	"city_loft": {"name":"Central City Loft","price":95000,"income":0,"position":Vector3(48,0,-48)},
+	"duplex_investment": {"name":"Riverside Duplex","price":140000,"income":850,"position":Vector3(-48,0,-48)},
+	"commercial_shop": {"name":"High Street Retail Unit","price":220000,"income":1450,"position":Vector3(75,0,30)}
+}
+const CONTRACT_CATALOG := {
+	"express_courier": {"name":"Executive Express Delivery","reward":1800,"target":Vector3(72,0,42),"deadline":240},
+	"security_escort": {"name":"VIP Event Support","reward":3200,"target":Vector3(-72,0,42),"deadline":300},
+	"recovery_job": {"name":"Special Vehicle Recovery","reward":4800,"target":Vector3(72,0,-42),"deadline":360}
+}
+
 const SHOP_ITEMS := {
 	"water": {"name":"Bottled Water","price":8},
 	"meal": {"name":"Hot Meal","price":22},
@@ -80,6 +94,15 @@ var inventory: Dictionary = {}
 var weapon_inventory: Dictionary = {}
 var equipped_weapon_id: String = ""
 var owned_vehicles: Array[String] = []
+var owned_properties: Array[String] = []
+var active_contract_id: String = ""
+var contract_stage: int = 0
+var contract_time_remaining: float = 0.0
+var contract_target: Vector3 = Vector3.ZERO
+var brad_is_companion: bool = false
+var wanted_escape_timer: float = 0.0
+var safehouse_escape_seconds: float = 0.0
+var police_nearby: bool = false
 var active_vehicle_id: String = ""
 var car_is_locked: bool = true
 var car_is_parked: bool = true
@@ -111,6 +134,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
+		_update_wanted_escape(delta)
 	if hospital_recovery_timer > 0.0:
 		hospital_recovery_timer -= delta
 		if hospital_recovery_timer <= 0.0:
@@ -148,6 +172,17 @@ func _process(delta: float) -> void:
 			relationships["maya"] = maxi(0, int(relationships.get("maya", 0)) - 1)
 			notice = "Maya waited too long and left. Talk to her again to rebuild trust; the reward will be lower."
 			save_game()
+			hud_updated.emit()
+	if contract_stage == 1 and is_instance_valid(player):
+		contract_time_remaining -= delta
+		if player.global_position.distance_to(contract_target) < 4.0:
+			contract_stage = 2
+			notice = "Contract objective complete. Return to PHONE to collect payment."
+			hud_updated.emit()
+		elif contract_time_remaining <= 0.0:
+			contract_stage = 0
+			active_contract_id = ""
+			notice = "Contract expired. The client withdrew the offer."
 			hud_updated.emit()
 	if shift_active and job_delivery_stage == 1 and is_instance_valid(player):
 		job_deadline_remaining -= delta
@@ -563,12 +598,102 @@ func get_mission_text() -> String:
 		4: return "MISSION FAILED: Maya lost trust. Speak to her to retry for a smaller reward."
 		_: return "MISSION: Explore the city and build your life"
 
+
+func purchase_property(property_id: String) -> void:
+	if not PROPERTY_CATALOG.has(property_id):
+		return
+	if property_id in owned_properties:
+		notice = "You already own this property."
+		return
+	var property: Dictionary = PROPERTY_CATALOG[property_id]
+	var price: int = int(property.price)
+	if wallet + bank_balance < price:
+		notice = "Not enough money. You can combine cash and bank savings."
+		return
+	var from_wallet: int = mini(wallet, price)
+	wallet -= from_wallet
+	bank_balance -= price - from_wallet
+	owned_properties.append(property_id)
+	notice = "Property purchased: %s. It is now yours." % property.name
+	save_game()
+	hud_updated.emit()
+
+func accept_high_value_contract(contract_id: String) -> void:
+	if not CONTRACT_CATALOG.has(contract_id):
+		return
+	if contract_stage != 0:
+		notice = "Finish or let your current special contract expire first."
+		return
+	var contract: Dictionary = CONTRACT_CATALOG[contract_id]
+	active_contract_id = contract_id
+	contract_stage = 1
+	contract_target = contract.target
+	contract_time_remaining = float(contract.deadline)
+	notice = "Contract accepted: %s. Reward $%d. Call Brad if you need backup." % [contract.name, contract.reward]
+	save_game()
+	hud_updated.emit()
+
+func collect_contract_payment() -> void:
+	if contract_stage != 2 or not CONTRACT_CATALOG.has(active_contract_id):
+		return
+	var contract: Dictionary = CONTRACT_CATALOG[active_contract_id]
+	wallet += int(contract.reward)
+	experience += 100
+	completed_jobs += 1
+	_check_level_up()
+	notice = "Contract completed: %s. Payment received: $%d." % [contract.name, contract.reward]
+	contract_stage = 0
+	active_contract_id = ""
+	save_game()
+	hud_updated.emit()
+
+func call_brad_for_backup() -> void:
+	brad_is_companion = true
+	var brad := get_tree().get_first_node_in_group("brad")
+	if is_instance_valid(brad):
+		brad.set("is_companion", true)
+	notice = "Brad is on his way. Your best friend is ready to back you up."
+	save_game()
+	hud_updated.emit()
+
+func _update_wanted_escape(delta: float) -> void:
+	if wanted_level <= 0 or not is_instance_valid(player):
+		return
+	var safehouse_distance: float = player.global_position.distance_to(Vector3(48,0,48))
+	var moving_fast: bool = false
+	if player is CharacterBody3D:
+		var body := player as CharacterBody3D
+		moving_fast = Vector2(body.velocity.x, body.velocity.z).length() >= 5.0
+	var escape_allowed: bool = wanted_level <= 3
+	var sheltered: bool = safehouse_distance <= 9.0
+	if escape_allowed and (sheltered or (moving_fast and not police_nearby)):
+		safehouse_escape_seconds += delta
+		if safehouse_escape_seconds >= 12.0:
+			wanted_escape_timer += delta
+			if wanted_escape_timer >= 8.0:
+				wanted_level = maxi(0, wanted_level - 1)
+				wanted_escape_timer = 0.0
+				notice = "You lost the police. Wanted level reduced to %d." % wanted_level
+				if wanted_level == 0:
+					police_response_timer = 0.0
+					safehouse_escape_seconds = 0.0
+					notice = "You escaped. Your wanted level is clear."
+				hud_updated.emit()
+	else:
+		safehouse_escape_seconds = 0.0
+		wanted_escape_timer = 0.0
+	if wanted_level >= 4:
+		notice = "HIGH ALERT: %d stars. Police response is intense; escape will be difficult." % wanted_level
+
 func report_crime(reason: String = "Public assault") -> void:
 	if is_in_prison:
 		return
 	last_crime_reason = reason
 	wanted_level = mini(5, wanted_level + 1)
 	police_response_timer = 25.0 if wanted_level == 1 else 15.0
+	police_nearby = true
+	safehouse_escape_seconds = 0.0
+	wanted_escape_timer = 0.0
 	notice = "WANTED LEVEL %d: Police have been alerted. Evade the search or you will be arrested." % wanted_level
 	hud_updated.emit()
 
@@ -579,6 +704,9 @@ func arrest_player() -> void:
 	prison_days_remaining = 7
 	wanted_level = 0
 	police_response_timer = 0.0
+	police_nearby = false
+	safehouse_escape_seconds = 0.0
+	wanted_escape_timer = 0.0
 	shift_active = false
 	job_delivery_stage = 0
 	if is_instance_valid(player):
@@ -727,6 +855,12 @@ func save_game() -> void:
 	config.set_value("inventory", "weapons", weapon_inventory)
 	config.set_value("inventory", "equipped_weapon", equipped_weapon_id)
 	config.set_value("vehicles", "owned", owned_vehicles)
+	config.set_value("property", "owned", owned_properties)
+	config.set_value("contracts", "active_id", active_contract_id)
+	config.set_value("contracts", "stage", contract_stage)
+	config.set_value("contracts", "time_remaining", contract_time_remaining)
+	config.set_value("contracts", "target", contract_target)
+	config.set_value("social", "brad_is_companion", brad_is_companion)
 	config.set_value("vehicles", "active", active_vehicle_id)
 	config.set_value("vehicles", "locked", car_is_locked)
 	config.set_value("vehicles", "parked", car_is_parked)
@@ -783,6 +917,12 @@ func load_game() -> void:
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
 	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
+	owned_properties = config.get_value("property", "owned", owned_properties)
+	active_contract_id = str(config.get_value("contracts", "active_id", active_contract_id))
+	contract_stage = int(config.get_value("contracts", "stage", contract_stage))
+	contract_time_remaining = float(config.get_value("contracts", "time_remaining", contract_time_remaining))
+	contract_target = config.get_value("contracts", "target", contract_target)
+	brad_is_companion = bool(config.get_value("social", "brad_is_companion", brad_is_companion))
 	active_vehicle_id = str(config.get_value("vehicles", "active", active_vehicle_id))
 	car_is_locked = bool(config.get_value("vehicles", "locked", car_is_locked))
 	car_is_parked = bool(config.get_value("vehicles", "parked", car_is_parked))
