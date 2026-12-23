@@ -340,6 +340,10 @@ func get_mission_text() -> String:
 		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
 	if side_mission_stage == 2:
 		return "SIDE MISSION: Return Daniel's phone"
+	if side_mission_stage == 3:
+		return "SIDE MISSION FAILED: Daniel left. Speak to him to retry for a smaller reward."
+	if side_mission_stage == 4:
+		return "SIDE MISSION COMPLETE: Daniel's phone returned"
 	match mission_stage:
 		0: return "MISSION: Meet Maya and hear her request"
 		1: return "MISSION: Find Maya's parcel — %ds remaining" % maxi(0, roundi(mission_time_remaining))
