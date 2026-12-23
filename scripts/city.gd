@@ -20,6 +20,7 @@ var navigation_destination: Dictionary = {}
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
+var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
 
@@ -1148,12 +1149,17 @@ func _sync_owned_vehicle() -> void:
 		if is_instance_valid(owned_vehicle):
 			owned_vehicle.queue_free()
 		owned_vehicle = null
+		spawned_vehicle_id = ""
 		return
+	if is_instance_valid(owned_vehicle) and spawned_vehicle_id != GameState.active_vehicle_id:
+		owned_vehicle.queue_free()
+		owned_vehicle = null
 	if not is_instance_valid(owned_vehicle):
 		owned_vehicle = CharacterBody3D.new()
 		owned_vehicle.set_script(OWNED_VEHICLE_SCRIPT)
 		owned_vehicle.name = "PlayerOwnedVehicle"
 		owned_vehicle.set("vehicle_id", GameState.active_vehicle_id)
+		spawned_vehicle_id = GameState.active_vehicle_id
 		var vehicle_info: Dictionary = GameState.VEHICLE_CATALOG.get(GameState.active_vehicle_id, {})
 		owned_vehicle.set("display_name", str(vehicle_info.get("name", "Owned Car")))
 		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
