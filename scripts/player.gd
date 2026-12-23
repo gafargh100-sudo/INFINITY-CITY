@@ -75,6 +75,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
+	if GameState.is_in_prison:
+		velocity = Vector3.ZERO
+		_update_model_animation(0.0)
+		move_and_slide()
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	if Input.is_action_just_pressed("jump") and is_on_floor():
