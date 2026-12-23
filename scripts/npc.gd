@@ -35,6 +35,8 @@ func _find_animations(node: Node) -> void:
 		_find_animations(child)
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(animation_player):
+		_find_animations(self)
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
