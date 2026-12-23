@@ -8,6 +8,9 @@ extends CharacterBody3D
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pivot: Node3D
 var visual_root: Node3D
+var animation_player: AnimationPlayer
+var idle_animation := ""
+var walk_animation := ""
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
@@ -30,6 +33,26 @@ func _load_player_model() -> void:
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
 	visual_root.add_child(model)
+	_find_model_animations(model)
+
+func _find_model_animations(node: Node) -> void:
+	if node is AnimationPlayer:
+		animation_player = node
+		for animation_name in animation_player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
+				idle_animation = str(animation_name)
+			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
+				walk_animation = str(animation_name)
+	for child in node.get_children():
+		_find_model_animations(child)
+
+func _update_model_animation(moving: bool) -> void:
+	if not is_instance_valid(animation_player):
+		return
+	var clip := walk_animation if moving and walk_animation != "" else idle_animation
+	if clip != "" and animation_player.current_animation != clip:
+		animation_player.play(clip)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -57,6 +80,7 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
+	_update_model_animation(direction.length() > 0.05)
 	move_and_slide()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
