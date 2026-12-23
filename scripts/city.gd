@@ -10,6 +10,8 @@ var notice_label: Label
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
+var map_panel: PanelContainer
+var map_view: Control
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -269,6 +271,31 @@ func _create_hud() -> void:
 	phone_button.custom_minimum_size = Vector2(170, 54)
 	phone_button.pressed.connect(_toggle_phone)
 	layer.add_child(phone_button)
+	var map_button := Button.new()
+	map_button.text = "MAP"
+	map_button.position = Vector2(1080, 82)
+	map_button.custom_minimum_size = Vector2(170, 54)
+	map_button.pressed.connect(_toggle_map)
+	layer.add_child(map_button)
+	map_panel = PanelContainer.new()
+	map_panel.position = Vector2(300, 90)
+	map_panel.custom_minimum_size = Vector2(580, 620)
+	map_panel.visible = false
+	layer.add_child(map_panel)
+	var map_column := VBoxContainer.new()
+	map_panel.add_child(map_column)
+	var map_heading := Label.new()
+	map_heading.text = "CITY MAP  •  CENTRAL DISTRICT"
+	map_heading.add_theme_font_size_override("font_size", 20)
+	map_column.add_child(map_heading)
+	map_view = Control.new()
+	map_view.set_script(load("res://scripts/map_view.gd"))
+	map_view.custom_minimum_size = Vector2(560, 560)
+	map_column.add_child(map_view)
+	var map_close := Button.new()
+	map_close.text = "CLOSE MAP"
+	map_close.pressed.connect(_toggle_map)
+	map_column.add_child(map_close)
 	phone_panel = PanelContainer.new()
 	phone_panel.position = Vector2(870, 82)
 	phone_panel.custom_minimum_size = Vector2(380, 440)
@@ -314,6 +341,12 @@ func _interact_with_nearest_npc() -> void:
 		GameState.talk_to_npc(nearest)
 	else:
 		GameState.set_notice("Move closer to someone to start a conversation.")
+
+func _toggle_map() -> void:
+	if is_instance_valid(map_panel):
+		map_panel.visible = not map_panel.visible
+		if map_panel.visible and is_instance_valid(map_view):
+			map_view.queue_redraw()
 
 func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
