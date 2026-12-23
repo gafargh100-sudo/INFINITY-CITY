@@ -91,3 +91,14 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - Arrest begins a seven in-game-day sentence. The player is moved into the prison, movement is locked while incarcerated, and the sentence/status are saved.
 - Use PHONE → PRISON — COMPLETE ONE INMATE DAY to complete the inmate routine (meals, yard time and lock-up). Each completed routine advances one in-game day. After day seven the player is released outside the facility.
 - This is an early system: visible police patrols, pursuit AI, court hearings, bail, prison staff/inmate social AI, detailed prison schedules and job/relationship consequences still need development. The current arrest timer represents police apprehension; it is not yet a physical police chase.
+
+
+## Police pursuit and BUSTED / WASTED
+
+- Two physical patrol vehicles circulate the Central District, display alternating red/blue emergency lights and pursue the player after the police response delay.
+- Patrol vehicles also respond to wanted pedestrians. Pedestrians can occasionally commit a minor offence, become wanted and be arrested by a passing patrol.
+- Arrested named pedestrians are saved in a prison roster for seven in-game days. When their sentence ends, they return to the city at their recorded location and can be encountered again.
+- Police apprehension sends the player directly to the existing seven-day prison sentence.
+- If player health reaches zero, the player is moved to Old Town Hospital for an eight-second recovery. If wanted status was active at the time of defeat, recovery is followed by arrest and prison; otherwise the player recovers and returns to city life.
+- Hospital recovery, pending custody, and pedestrian prison records are saved.
+- This is an early AI implementation: road-aware navigation, officer characters, full witness evidence, court/bail, and detailed prison social routines remain future work.
