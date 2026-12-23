@@ -965,125 +965,14 @@ func _create_hud() -> void:
 	map_close.text = "CLOSE MAP"
 	map_close.pressed.connect(_toggle_map)
 	map_column.add_child(map_close)
-	phone_panel = PanelContainer.new()
-	phone_panel.position = Vector2(870, 82)
-	phone_panel.custom_minimum_size = Vector2(380, 440)
+	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
+	phone_panel.name = "InfinitySmartphone"
+	phone_panel.position = Vector2(870, 58)
+	phone_panel.custom_minimum_size = Vector2(370, 590)
+	phone_panel.size = Vector2(370, 590)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
-	var phone_scroll := ScrollContainer.new()
-	phone_scroll.custom_minimum_size = Vector2(350, 580)
-	phone_panel.add_child(phone_scroll)
-	var phone_column := VBoxContainer.new()
-	phone_scroll.add_child(phone_column)
-	var phone_title := Label.new()
-	phone_title.text = "MY PHONE"
-	phone_title.add_theme_font_size_override("font_size", 24)
-	phone_column.add_child(phone_title)
-	phone_details = Label.new()
-	phone_details.text = "INFINITY MOBILE\nWallet\nMessages\nContacts\nJobs\nMap\n\nMore apps will unlock as the city grows."
-	phone_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	phone_column.add_child(phone_details)
-	var jobs_button := Button.new()
-	jobs_button.text = "JOBS — QUICK DELIVERY ($75)"
-	jobs_button.pressed.connect(GameState.accept_delivery_job)
-	phone_column.add_child(jobs_button)
-	var prison_day_button := Button.new()
-	prison_day_button.text = "PRISON — COMPLETE ONE INMATE DAY"
-	prison_day_button.pressed.connect(GameState.serve_prison_day)
-	phone_column.add_child(prison_day_button)
-
-	var job_title := Label.new()
-	job_title.text = "CAREER APPLICATIONS"
-	phone_column.add_child(job_title)
-	for job in [{"id":"metro","label":"Apply: Metro Logistics"},{"id":"bank","label":"Apply: City Bank"},{"id":"market","label":"Apply: Riverside Market"},{"id":"hospital","label":"Apply: City Hospital"}]:
-		var apply_button := Button.new()
-		apply_button.text = job.label
-		apply_button.pressed.connect(GameState.apply_for_job.bind(str(job.id)))
-		phone_column.add_child(apply_button)
-	var social_title := Label.new()
-	social_title.text = "DATING & RELATIONSHIPS"
-	phone_column.add_child(social_title)
-	phone_column.add_child(social_title)
-	var shopping_title := Label.new()
-	shopping_title.text = "CITY STORES  •  BUY IN PERSON"
-	phone_column.add_child(shopping_title)
-	var weapon_title := Label.new()
-	weapon_title.text = "INFINITY ARMORY — WEAPONS"
-	phone_column.add_child(weapon_title)
-	for item_id in GameState.WEAPON_CATALOG:
-		var item: Dictionary = GameState.WEAPON_CATALOG[item_id]
-		var buy_weapon := Button.new()
-		buy_weapon.text = "%s  •  $%s" % [item.name, str(item.price)]
-		buy_weapon.pressed.connect(GameState.purchase_weapon.bind(str(item_id)))
-		phone_column.add_child(buy_weapon)
-		var equip_weapon := Button.new()
-		equip_weapon.text = "EQUIP " + str(item.name).to_upper()
-		equip_weapon.pressed.connect(GameState.equip_weapon.bind(str(item_id)))
-		phone_column.add_child(equip_weapon)
-	var car_title := Label.new()
-	car_title.text = "INFINITY MOTORS — VEHICLES"
-	phone_column.add_child(car_title)
-	for vehicle_id in GameState.VEHICLE_CATALOG:
-		var vehicle: Dictionary = GameState.VEHICLE_CATALOG[vehicle_id]
-		var buy_car := Button.new()
-		buy_car.text = "%s  •  $%s" % [vehicle.name, str(vehicle.price)]
-		buy_car.pressed.connect(GameState.purchase_vehicle.bind(str(vehicle_id)))
-		phone_column.add_child(buy_car)
-	var home_title := Label.new()
-	home_title.text = "YOUR HOME  •  RESIDENTIAL DISTRICT"
-	phone_column.add_child(home_title)
-	for action in [{"id":"sleep","label":"Sleep — restore energy"},{"id":"cook","label":"Cook a meal — $15 groceries"},{"id":"relax","label":"Relax at home"}]:
-		var home_button := Button.new()
-		home_button.text = action.label
-		home_button.pressed.connect(GameState.home_action.bind(str(action.id)))
-		phone_column.add_child(home_button)
-	var car_title_phone := Label.new()
-	car_title_phone.text = "MY CAR  •  SECURITY"
-	phone_column.add_child(car_title_phone)
-	var lock_button := Button.new()
-	lock_button.text = "LOCK MY PARKED CAR"
-	lock_button.pressed.connect(GameState.lock_owned_car)
-	phone_column.add_child(lock_button)
-	var unlock_button := Button.new()
-	unlock_button.text = "UNLOCK MY CAR"
-	unlock_button.pressed.connect(GameState.unlock_owned_car)
-	phone_column.add_child(unlock_button)
-	for person in [{"id":"maya","label":"Ask Maya out"},{"id":"stranger_1","label":"Ask Daniel out"},{"id":"stranger_2","label":"Ask Amina out"},{"id":"stranger_3","label":"Ask David out"}]:
-		var date_button := Button.new()
-		date_button.text = str(person.label)
-		date_button.pressed.connect(GameState.request_date.bind(str(person.id)))
-		phone_column.add_child(date_button)
-	var property_title := Label.new()
-	property_title.text = "PROPERTY MARKET — BUY & INVEST"
-	phone_column.add_child(property_title)
-	for property_id in GameState.PROPERTY_CATALOG:
-		var property: Dictionary = GameState.PROPERTY_CATALOG[property_id]
-		var property_button := Button.new()
-		var property_status := "OWNED" if property_id in GameState.owned_properties else "$%d" % int(property.price)
-		property_button.text = "%s  •  %s" % [property.name, property_status]
-		property_button.pressed.connect(GameState.purchase_property.bind(str(property_id)))
-		phone_column.add_child(property_button)
-	var contract_title := Label.new()
-	contract_title.text = "HIGH-VALUE CONTRACTS"
-	phone_column.add_child(contract_title)
-	for contract_id in GameState.CONTRACT_CATALOG:
-		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
-		var contract_button := Button.new()
-		contract_button.text = "%s  •  $%d" % [contract.name, int(contract.reward)]
-		contract_button.pressed.connect(GameState.accept_high_value_contract.bind(str(contract_id)))
-		phone_column.add_child(contract_button)
-	var contract_collect := Button.new()
-	contract_collect.text = "COLLECT CONTRACT PAYMENT"
-	contract_collect.pressed.connect(GameState.collect_contract_payment)
-	phone_column.add_child(contract_collect)
-	var brad_button := Button.new()
-	brad_button.text = "CALL BRAD — REQUEST BACKUP"
-	brad_button.pressed.connect(GameState.call_brad_for_backup)
-	phone_column.add_child(brad_button)
-	var close_button := Button.new()
-	close_button.text = "CLOSE"
-	close_button.pressed.connect(_toggle_phone)
-	phone_column.add_child(close_button)
+	phone_panel.map_requested.connect(_toggle_map)
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -1092,13 +981,8 @@ func _refresh_hud() -> void:
 	if is_instance_valid(mission_label):
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
-	if is_instance_valid(phone_details):
-		var justice_status := "No active warrant"
-		if GameState.is_in_prison:
-			justice_status = "IN PRISON — %d day(s) left" % GameState.prison_days_remaining
-		elif GameState.wanted_level > 0:
-			justice_status = "WANTED LEVEL %d" % GameState.wanted_level
-		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%  |  Energy: %d%%  |  Mood: %d%%\nWorld day: %d  |  Level: %d  |  XP: %d\nJustice: %s\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nProperties: %d  |  Contract: %s\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.energy, GameState.mood, GameState.world_day, GameState.player_level, GameState.experience, justice_status, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), GameState.owned_properties.size(), GameState.active_contract_id if GameState.active_contract_id != "" else "None", str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles) + "\nCar: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "None") + "  |  " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED")]
+	if is_instance_valid(phone_panel):
+		phone_panel.refresh()
 
 func _interact_with_nearest_npc() -> void:
 	if GameState.is_in_prison:
