@@ -67,7 +67,12 @@ func _draw() -> void:
 			continue
 		var building_position: Vector2 = location.building_position
 		var footprint_center := _world_to_map(building_position, world_center, center)
-		draw_rect(Rect2(footprint_center - Vector2(7.0,6.0) * zoom, Vector2(14.0,12.0) * zoom), Color(0.43,0.49,0.52), true)
+		var footprint_size := Vector2(14.0,12.0)
+		if kind == "weapons":
+			footprint_size = Vector2(17.0,14.0)
+		elif kind == "dealership":
+			footprint_size = Vector2(23.0,19.0)
+		draw_rect(Rect2(footprint_center - footprint_size * 0.5 * zoom, footprint_size * zoom), Color(0.43,0.49,0.52), true)
 
 	# Route follows the connected street grid, with short walking connectors at both ends.
 	if not destination.is_empty():
