@@ -49,6 +49,7 @@ func _process(delta: float) -> void:
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
+	_sync_objective_navigation()
 	_update_navigation_guidance()
 	performance_refresh_timer -= delta
 	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
@@ -741,6 +742,34 @@ func _set_navigation_destination(location: Dictionary) -> void:
 		map_view.set_destination(location)
 	GameState.set_notice("GPS destination set: %s, %s." % [location.name, location.district])
 	_toggle_map()
+
+func _sync_objective_navigation() -> void:
+	var next_destination: Dictionary = {}
+	if GameState.shift_active and GameState.job_delivery_stage == 1:
+		next_destination = {"id":"work_delivery","name":"Work Delivery","district":"Central District","position":Vector2(GameState.active_job_target.x,GameState.active_job_target.z)}
+	elif GameState.shift_active and GameState.job_delivery_stage == 2:
+		var workplace_ids := {"metro":"metro_office","bank":"city_bank","market":"riverside_market","hospital":"old_town_hospital"}
+		var workplace_id := str(workplace_ids.get(GameState.employer_id,""))
+		for location in MAP_SCRIPT.LOCATIONS:
+			if str(location.id) == workplace_id:
+				next_destination = location
+				break
+	elif GameState.mission_stage == 1:
+		next_destination = {"id":"lost_parcel","name":"Maya's Lost Parcel","district":"Central District","position":Vector2(GameState.objective_position.x,GameState.objective_position.z)}
+	elif GameState.mission_stage == 2:
+		var maya_position := Vector2(5,9)
+		if is_instance_valid(GameState.mission_contact):
+			maya_position = Vector2(GameState.mission_contact.global_position.x,GameState.mission_contact.global_position.z)
+		next_destination = {"id":"return_to_maya","name":"Return to Maya","district":"Central District","position":maya_position}
+	if not next_destination.is_empty():
+		if str(navigation_destination.get("id","")) != str(next_destination.id):
+			navigation_destination = next_destination
+			if is_instance_valid(map_view):
+				map_view.set_destination(navigation_destination)
+	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya"]:
+		navigation_destination = {}
+		if is_instance_valid(map_view):
+			map_view.set_destination({})
 
 func _update_navigation_guidance() -> void:
 	if not is_instance_valid(navigation_label):
