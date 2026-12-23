@@ -284,6 +284,10 @@ func _create_hud() -> void:
 	phone_details.text = "INFINITY MOBILE\nWallet\nMessages\nContacts\nJobs\nMap\n\nMore apps will unlock as the city grows."
 	phone_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	phone_column.add_child(phone_details)
+	var jobs_button := Button.new()
+	jobs_button.text = "JOBS — QUICK DELIVERY ($75)"
+	jobs_button.pressed.connect(GameState.accept_delivery_job)
+	phone_column.add_child(jobs_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_phone)
@@ -294,7 +298,7 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_details):
-		phone_details.text = "INFINITY MOBILE\nWallet: $%d\nContacts: 4 people nearby\nMessages: No new messages\nJobs: Coming in the next milestone\nMap: Central District\n\nPhone apps will expand with future updates." % GameState.wallet
+		phone_details.text = "INFINITY MOBILE\nWallet: $%d\nLevel: %d  |  XP: %d\nContacts: %d acquaintances\nJobs: Delivery board\n\nTap JOBS to take a starter delivery.\nMap: Central District" % [GameState.wallet, GameState.player_level, GameState.experience, GameState.relationships.size()]
 
 func _interact_with_nearest_npc() -> void:
 	var nearest: Node3D
