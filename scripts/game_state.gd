@@ -617,7 +617,9 @@ func request_money_from_contact(contact_id: String, amount: int) -> void:
 		save_game()
 		hud_updated.emit()
 		return
-	if trust < 2 or amount > 500:
+	if trust <= 1 and amount >= 500:
+		notice = "%s: I can't lend you that much. I have my own bills to handle." % payer
+	else:
 		money_request_offer = {
 			"contact": contact_id,
 			"name": payer,
@@ -625,8 +627,6 @@ func request_money_from_contact(contact_id: String, amount: int) -> void:
 			"task": "Help with an urgent errand"
 		}
 		notice = "%s: I can't just send you that money. Help me with an urgent errand and I'll pay you $%s." % [payer, _format_money(amount)]
-	else:
-		notice = "%s: Sorry, I'm not able to lend you money right now. Maybe another time." % payer
 	save_game()
 	hud_updated.emit()
 
