@@ -1,16 +1,11 @@
-# Character asset setup
+# Character assets
 
-Preferred rigged characters are downloaded separately to keep the repository light.
+INFINITY CITY downloads its licensed character GLB files automatically on first launch.
 
-Download: https://models.vinish.dev/people/people.zip
+- The installer is `scripts/character_assets.gd` and is registered as the `CharacterAssets` autoload.
+- Files are cached in Godot's writable `user://characters/` directory; they are not written into the project folder.
+- Only missing files are requested. The downloads are sequential to reduce network pressure on mobile devices.
+- The game can start without a connection, but the rigged human models will only appear after their files have been downloaded successfully.
+- Local GLB files in this folder can be used as offline overrides.
 
-Extract the ZIP with Android Files and copy the GLB files into this folder. The game looks for:
-- casual-man.glb
-- casual-woman.glb
-- business-man.glb
-- business-woman.glb
-- doctor.glb
-- construction-worker.glb
-- runner.glb
-
-Source: Vinish.Dev, Rigged People 3D Models. CC BY 4.0. Credit: Character name by vinish.dev, https://vinish.dev/free-3d-models/people/.
+Source: Vinish.Dev, Rigged People 3D Models. Models are released under Creative Commons Attribution 4.0 (CC BY 4.0). Required attribution: "Character name" by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
