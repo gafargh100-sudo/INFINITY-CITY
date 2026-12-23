@@ -30,7 +30,10 @@ func _load_character_model() -> void:
 		return
 	var character: Node3D = CharacterAssets.get_character_model(character_asset_id)
 	if character == null:
+		var fallback_id := "young_black_man" if character_asset_id in ["casual-man", "business-man", "construction-worker", "soldier"] else "young_black_woman"
 		var fallback := "res://assets/characters/" + character_asset_id + ".glb"
+		if not ResourceLoader.exists(fallback):
+			fallback = "res://assets/characters/" + fallback_id + ".glb"
 		if ResourceLoader.exists(fallback):
 			var packed := load(fallback) as PackedScene
 			if packed != null:
