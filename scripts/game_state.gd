@@ -673,6 +673,7 @@ func save_game() -> void:
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
 	config.set_value("justice", "world_day", world_day)
 	config.set_value("justice", "wanted_level", wanted_level)
+	config.set_value("justice", "police_response_timer", police_response_timer)
 	config.set_value("justice", "last_crime_reason", last_crime_reason)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
@@ -724,4 +725,5 @@ func load_game() -> void:
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
 	world_day = int(config.get_value("justice", "world_day", world_day))
 	wanted_level = int(config.get_value("justice", "wanted_level", wanted_level))
+	police_response_timer = float(config.get_value("justice", "police_response_timer", police_response_timer))
 	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
