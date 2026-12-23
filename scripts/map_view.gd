@@ -18,7 +18,7 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 90),"building_position":Vector2(0,90),"building_type":"prison"}
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 75),"building_position":Vector2(0,75),"building_type":"prison"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
