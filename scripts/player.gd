@@ -25,7 +25,7 @@ func _load_player_model() -> void:
 	if not ResourceLoader.exists(model_path):
 		model_path = "res://assets/characters/young_black_man.glb"
 	if not ResourceLoader.exists(model_path):
-		push_warning("Human character asset missing. Run tools/download_character_assets.sh.")
+		push_warning("Human character asset missing. Download the rigged character ZIP and extract it into assets/characters/.")
 		return
 	var packed := load(model_path) as PackedScene
 	if packed == null:
