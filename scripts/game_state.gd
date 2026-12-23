@@ -20,7 +20,10 @@ const PROPERTY_CATALOG := {
 const CONTRACT_CATALOG := {
 	"express_courier": {"name":"Executive Express Delivery","reward":1800,"target":Vector3(72,0,42),"deadline":240},
 	"security_escort": {"name":"VIP Event Support","reward":3200,"target":Vector3(-72,0,42),"deadline":300},
-	"recovery_job": {"name":"Special Vehicle Recovery","reward":4800,"target":Vector3(72,0,-42),"deadline":360}
+	"recovery_job": {"name":"Special Vehicle Recovery","reward":4800,"target":Vector3(72,0,-42),"deadline":360},
+	"corporate_data_recovery": {"name":"Corporate Data Recovery","reward":250000,"target":Vector3(-72,0,-42),"deadline":720},
+	"port_security_transfer": {"name":"Port Executive Security Transfer","reward":350000,"target":Vector3(72,0,42),"deadline":840},
+	"luxury_vehicle_recovery": {"name":"International Luxury Vehicle Recovery","reward":500000,"target":Vector3(-72,0,42),"deadline":900}
 }
 
 const SHOP_ITEMS := {
@@ -71,6 +74,8 @@ var hunger: int = 100
 var days_without_food: int = 0
 var starvation_hospital_trip: bool = false
 var hospital_bill_pending: int = 0
+var hospital_debt_days_remaining: int = 0
+var hospital_service_stage: int = 0
 var bank_notifications: Array[Dictionary] = []
 var money_request_offer: Dictionary = {}
 var money_favour_active: bool = false
@@ -112,6 +117,12 @@ var contract_stage: int = 0
 var contract_time_remaining: float = 0.0
 var contract_target: Vector3 = Vector3.ZERO
 var brad_is_companion: bool = false
+var brad_meeting_active: bool = false
+var brad_meeting_arrived: bool = false
+var brad_crew_ready: bool = false
+var brad_meeting_target: Vector3 = Vector3.ZERO
+var brad_earnings: int = 0
+var contract_is_team_job: bool = false
 var wanted_escape_timer: float = 0.0
 var safehouse_escape_seconds: float = 0.0
 var police_nearby: bool = false
@@ -405,7 +416,20 @@ func _market_service() -> void:
 	save_game()
 
 func _hospital_service() -> void:
-	if health >= 100:
+	if hospital_service_stage == 1:
+		hospital_service_stage = 2
+		notice = "HOSPITAL COMMUNITY SERVICE: Ward cleaned. Go to Riverside Market and collect the medical supplies."
+	elif hospital_service_stage == 3:
+		var reduction := mini(1500, cash_debt)
+		cash_debt -= reduction
+		hospital_service_stage = 0
+		if cash_debt > 0:
+			hospital_debt_days_remaining = 3
+			notice = "Supplies delivered. The hospital credited $%d. Remaining debt: $%d. Another service assignment may follow in 3 days." % [reduction, cash_debt]
+		else:
+			hospital_debt_days_remaining = 0
+			notice = "COMMUNITY SERVICE COMPLETE: The hospital cleared your remaining medical debt. You are free to go."
+	elif health >= 100:
 		if wallet >= 10:
 			wallet -= 10
 			notice = "Hospital: Routine check-up complete. No treatment needed. $10 paid."
@@ -419,7 +443,15 @@ func _hospital_service() -> void:
 		hospital_visits += 1
 		notice = "Treatment complete. Health restored. You paid $40."
 	save_game()
+	hud_updated.emit()
 
+func collect_hospital_supplies() -> void:
+	if hospital_service_stage != 2:
+		return
+	hospital_service_stage = 3
+	notice = "Medical supplies collected. Return to Old Town Hospital and hand them to the nurse."
+	save_game()
+	hud_updated.emit()
 func _cafe_service() -> void:
 	if wallet < 15:
 		notice = "Café: A coffee costs $15. Come back when you can afford it."
@@ -744,18 +776,29 @@ func purchase_property(property_id: String) -> void:
 	save_game()
 	hud_updated.emit()
 
-func accept_high_value_contract(contract_id: String) -> void:
+func accept_high_value_contract(contract_id: String, with_brad: bool = false) -> void:
 	if not CONTRACT_CATALOG.has(contract_id):
 		return
 	if contract_stage != 0:
 		notice = "Finish or let your current special contract expire first."
 		return
+	if with_brad and not brad_crew_ready:
+		notice = "Call Brad, agree on a meeting point, then meet him there before accepting a team contract."
+		hud_updated.emit()
+		return
 	var contract: Dictionary = CONTRACT_CATALOG[contract_id]
 	active_contract_id = contract_id
 	contract_stage = 1
+	contract_is_team_job = with_brad
 	contract_target = contract.target
 	contract_time_remaining = float(contract.deadline)
-	notice = "Contract accepted: %s. Reward $%d. Call Brad if you need backup." % [contract.name, contract.reward]
+	if with_brad:
+		notice = "TEAM CONTRACT ACCEPTED: %s. Total $%d. Franklin gets 60%%; Brad gets 40%%. Stay together." % [contract.name, contract.reward]
+		var brad := get_tree().get_first_node_in_group("brad")
+		if is_instance_valid(brad):
+			brad.set("is_companion", true)
+	else:
+		notice = "SOLO CONTRACT ACCEPTED: %s. Full reward $%d is yours." % [contract.name, contract.reward]
 	save_game()
 	hud_updated.emit()
 
@@ -763,24 +806,83 @@ func collect_contract_payment() -> void:
 	if contract_stage != 2 or not CONTRACT_CATALOG.has(active_contract_id):
 		return
 	var contract: Dictionary = CONTRACT_CATALOG[active_contract_id]
-	receive_bank_payment(str(contract.name), int(contract.reward), "Completed contract payment")
-	experience += 100
+	var total_reward := int(contract.reward)
+	var franklin_reward := total_reward
+	if contract_is_team_job:
+		franklin_reward = int(floor(float(total_reward) * 0.6))
+		var brad_share := total_reward - franklin_reward
+		brad_earnings += brad_share
+		notice = "TEAM CONTRACT COMPLETE: Franklin received $%d. Brad's $%d share has been credited to his earnings." % [franklin_reward, brad_share]
+	else:
+		notice = "SOLO CONTRACT COMPLETE: Franklin received the full $%d reward." % franklin_reward
+	receive_bank_payment(str(contract.name), franklin_reward, "Completed solo contract payment" if not contract_is_team_job else "Franklin's 60% team contract share")
+	experience += 250 if total_reward >= 200000 else 100
 	completed_jobs += 1
 	_check_level_up()
-	notice = "Contract completed: %s. Payment received: $%d." % [contract.name, contract.reward]
 	contract_stage = 0
 	active_contract_id = ""
+	contract_is_team_job = false
+	brad_crew_ready = false
+	brad_is_companion = false
+	var brad := get_tree().get_first_node_in_group("brad")
+	if is_instance_valid(brad):
+		brad.set("is_companion", false)
+	save_game()
+	hud_updated.emit()
+
+func call_brad_to_meeting(location_id: String) -> void:
+	var locations := {
+		"plaza": Vector3(0.0, 0.0, 0.0),
+		"bank": Vector3(70.0, 0.0, -45.0),
+		"hospital": Vector3(-70.0, 0.0, -45.0)
+	}
+	if not locations.has(location_id):
+		return
+	brad_meeting_target = locations[location_id]
+	brad_meeting_active = true
+	brad_meeting_arrived = false
+	brad_crew_ready = false
+	brad_is_companion = false
+	var brad := get_tree().get_first_node_in_group("brad")
+	if is_instance_valid(brad):
+		brad.set("is_meeting", true)
+		brad.set("meeting_target", brad_meeting_target)
+		brad.set("is_companion", false)
+		notice = "Brad answered. He is heading to %s. Meet him there or wait for his arrival." % str({"plaza":"Central Plaza","bank":"Infinity City Bank","hospital":"Old Town Hospital"}[location_id])
+	else:
+		notice = "Brad is unavailable right now. Try calling again when he is in the city."
+		brad_meeting_active = false
+	save_game()
+	hud_updated.emit()
+
+func brad_arrived_at_meeting() -> void:
+	brad_meeting_active = false
+	brad_meeting_arrived = true
+	notice = "BRAD: I'm here, Franklin. Come meet me and we'll take the contract together."
+	save_game()
+	hud_updated.emit()
+
+func meet_brad() -> void:
+	if not brad_meeting_arrived:
+		notice = "Brad hasn't arrived at the agreed meeting point yet."
+		hud_updated.emit()
+		return
+	var brad := get_tree().get_first_node_in_group("brad")
+	if not is_instance_valid(brad) or not is_instance_valid(player) or player.global_position.distance_to(brad.global_position) > 5.0:
+		notice = "Walk up to Brad at the meeting point to confirm the meet-up."
+		hud_updated.emit()
+		return
+	brad_crew_ready = true
+	brad_is_companion = true
+	brad_meeting_arrived = false
+	brad.set("is_meeting", false)
+	brad.set("is_companion", true)
+	notice = "MEET-UP COMPLETE: Brad is on your crew. Open WORK and choose a team contract to split the earnings."
 	save_game()
 	hud_updated.emit()
 
 func call_brad_for_backup() -> void:
-	brad_is_companion = true
-	var brad := get_tree().get_first_node_in_group("brad")
-	if is_instance_valid(brad):
-		brad.set("is_companion", true)
-	notice = "Brad is on his way. Your best friend is ready to back you up."
-	save_game()
-	hud_updated.emit()
+	call_brad_to_meeting("plaza")
 
 func _update_wanted_escape(delta: float) -> void:
 	if wanted_level <= 0 or not is_instance_valid(player):
@@ -875,6 +977,15 @@ func advance_world_day() -> void:
 			notice = "STARVATION WARNING: You have not eaten for %d days. Health is falling. Buy food and eat now." % days_without_food
 		if days_without_food >= 7 and not starvation_hospital_trip:
 			_start_starvation_hospital()
+	if cash_debt > 0 and hospital_service_stage == 0 and not is_in_prison:
+		hospital_debt_days_remaining = maxi(0, hospital_debt_days_remaining - 1)
+		if hospital_debt_days_remaining == 0:
+			hospital_service_stage = 1
+			notice = "OLD TOWN HOSPITAL NOTICE: Your bill is overdue. Report for ward cleaning and supply errands to reduce your medical debt."
+			hud_updated.emit()
+	elif cash_debt <= 0:
+		hospital_debt_days_remaining = 0
+		hospital_service_stage = 0
 	var daily_property_income: int = 0
 	for property_id in owned_properties:
 		if PROPERTY_CATALOG.has(property_id):
@@ -934,7 +1045,12 @@ func pay_medical_debt(amount: int) -> void:
 	wallet -= from_wallet
 	bank_balance -= payment - from_wallet
 	cash_debt -= payment
-	notice = "Medical debt payment: $%d. Remaining debt: $%d." % [payment, cash_debt]
+	if cash_debt <= 0:
+		hospital_debt_days_remaining = 0
+		hospital_service_stage = 0
+		notice = "Medical debt fully repaid. Hospital service requirement cancelled."
+	else:
+		notice = "Medical debt payment: $%d. Remaining debt: $%d." % [payment, cash_debt]
 	save_game()
 	hud_updated.emit()
 
@@ -956,12 +1072,16 @@ func _start_starvation_hospital() -> void:
 
 func _settle_starvation_hospital_bill() -> void:
 	var bill := hospital_bill_pending
+	var previous_debt := cash_debt
 	var available := wallet + bank_balance
 	var paid_now := mini(available, bill)
 	var from_wallet := mini(wallet, paid_now)
 	wallet -= from_wallet
 	bank_balance -= paid_now - from_wallet
 	cash_debt += bill - paid_now
+	if cash_debt > previous_debt and previous_debt == 0:
+		hospital_debt_days_remaining = 3
+		hospital_service_stage = 0
 	hospital_bill_pending = 0
 	if cash_debt > 0:
 		notice = "Hospital treatment complete. Health restored to full. $%d added to medical debt." % (bill - paid_now)
@@ -1068,6 +1188,8 @@ func save_game() -> void:
 	config.set_value("player", "days_without_food", days_without_food)
 	config.set_value("player", "starvation_hospital_trip", starvation_hospital_trip)
 	config.set_value("player", "hospital_bill_pending", hospital_bill_pending)
+	config.set_value("player", "hospital_debt_days_remaining", hospital_debt_days_remaining)
+	config.set_value("player", "hospital_service_stage", hospital_service_stage)
 	config.set_value("banking", "notifications", bank_notifications)
 	config.set_value("banking", "request_offer", money_request_offer)
 	config.set_value("banking", "favour_active", money_favour_active)
@@ -1104,6 +1226,12 @@ func save_game() -> void:
 	config.set_value("contracts", "time_remaining", contract_time_remaining)
 	config.set_value("contracts", "target", contract_target)
 	config.set_value("social", "brad_is_companion", brad_is_companion)
+	config.set_value("social", "brad_meeting_active", brad_meeting_active)
+	config.set_value("social", "brad_meeting_arrived", brad_meeting_arrived)
+	config.set_value("social", "brad_crew_ready", brad_crew_ready)
+	config.set_value("social", "brad_meeting_target", brad_meeting_target)
+	config.set_value("social", "brad_earnings", brad_earnings)
+	config.set_value("contracts", "is_team_job", contract_is_team_job)
 	config.set_value("vehicles", "active", active_vehicle_id)
 	config.set_value("vehicles", "locked", car_is_locked)
 	config.set_value("vehicles", "parked", car_is_parked)
@@ -1142,6 +1270,8 @@ func load_game() -> void:
 	days_without_food = int(config.get_value("player", "days_without_food", days_without_food))
 	starvation_hospital_trip = bool(config.get_value("player", "starvation_hospital_trip", starvation_hospital_trip))
 	hospital_bill_pending = int(config.get_value("player", "hospital_bill_pending", hospital_bill_pending))
+	hospital_debt_days_remaining = int(config.get_value("player", "hospital_debt_days_remaining", hospital_debt_days_remaining))
+	hospital_service_stage = int(config.get_value("player", "hospital_service_stage", hospital_service_stage))
 	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
 	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
 	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
@@ -1178,6 +1308,12 @@ func load_game() -> void:
 	contract_time_remaining = float(config.get_value("contracts", "time_remaining", contract_time_remaining))
 	contract_target = config.get_value("contracts", "target", contract_target)
 	brad_is_companion = bool(config.get_value("social", "brad_is_companion", brad_is_companion))
+	brad_meeting_active = bool(config.get_value("social", "brad_meeting_active", brad_meeting_active))
+	brad_meeting_arrived = bool(config.get_value("social", "brad_meeting_arrived", brad_meeting_arrived))
+	brad_crew_ready = bool(config.get_value("social", "brad_crew_ready", brad_crew_ready))
+	brad_meeting_target = config.get_value("social", "brad_meeting_target", brad_meeting_target)
+	brad_earnings = int(config.get_value("social", "brad_earnings", brad_earnings))
+	contract_is_team_job = bool(config.get_value("contracts", "is_team_job", contract_is_team_job))
 	active_vehicle_id = str(config.get_value("vehicles", "active", active_vehicle_id))
 	car_is_locked = bool(config.get_value("vehicles", "locked", car_is_locked))
 	car_is_parked = bool(config.get_value("vehicles", "parked", car_is_parked))
