@@ -293,9 +293,13 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
+	if shift_active and job_delivery_stage == 1:
+		return "WORK: Complete delivery — %ds remaining" % maxi(0, roundi(job_deadline_remaining))
+	if shift_active and job_delivery_stage == 2:
+		return "WORK: Return to your employer to collect $%d" % daily_salary
 	match mission_stage:
 		0: return "MISSION: Meet Maya and hear her request"
-		1: return "MISSION: Find Maya's parcel — follow the marker"
+		1: return "MISSION: Find Maya's parcel — %ds remaining" % maxi(0, roundi(mission_time_remaining))
 		2: return "MISSION: Return the parcel to Maya"
 		3: return "MISSION COMPLETE: Stranger in Need"
 		4: return "MISSION FAILED: Maya lost trust. Speak to her to retry for a smaller reward."
