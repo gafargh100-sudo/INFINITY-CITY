@@ -880,6 +880,11 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		npc.set("max_health", 100)
 		npc.set("hit_damage_received", 5)
 		npc.add_to_group("brad")
+		if GameState.brad_meeting_active:
+			npc.set("is_meeting", true)
+			npc.set("meeting_target", GameState.brad_meeting_target)
+		elif GameState.brad_meeting_arrived:
+			npc.position = GameState.brad_meeting_target
 	npc.position = npc_position
 	add_child(npc)
 	var collision := CollisionShape3D.new()
