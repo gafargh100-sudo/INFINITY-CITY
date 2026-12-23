@@ -352,7 +352,44 @@ func _create_destination_buildings() -> void:
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		building.add_child(sign)
 
+		_create_destination_interior(building, kind, width, depth, height)
 		_create_location_entrance(location)
+
+func _create_destination_interior(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
+	var floor_y := -height * 0.5 + 0.65
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.32,0.2,0.13)
+	var fabric := StandardMaterial3D.new()
+	fabric.albedo_color = Color(0.18,0.36,0.42)
+	var pale := StandardMaterial3D.new()
+	pale.albedo_color = Color(0.72,0.74,0.7)
+	match kind:
+		"bank":
+			_add_destination_piece(building, Vector3(7.0,1.0,1.0), Vector3(0,floor_y,-2.0), wood, true)
+			_add_destination_piece(building, Vector3(2.0,1.8,0.8), Vector3(-3.5,floor_y+0.4,-4.0), pale, true)
+			_add_destination_piece(building, Vector3(2.0,1.8,0.8), Vector3(3.5,floor_y+0.4,-4.0), pale, true)
+		"office":
+			for x in [-3.0,3.0]:
+				_add_destination_piece(building, Vector3(2.5,0.18,1.4), Vector3(x,floor_y+0.9,-2.0), wood, true)
+				_add_destination_piece(building, Vector3(0.55,1.6,0.55), Vector3(x,floor_y+0.15,-3.8), fabric, true)
+		"university":
+			for row in range(2):
+				for col in range(3):
+					_add_destination_piece(building, Vector3(3.4,0.16,0.85), Vector3(-5.0+float(col)*5.0,floor_y+0.8,-3.0+float(row)*3.2), wood, true)
+			_add_destination_piece(building, Vector3(7.0,2.0,0.18), Vector3(0,floor_y+2.0,-5.8), pale, false)
+		"market":
+			for shelf_x in [-4.0,0.0,4.0]:
+				_add_destination_piece(building, Vector3(1.0,2.1,5.0), Vector3(shelf_x,floor_y+0.9,-2.0), wood, true)
+		"hospital":
+			for bed_x in [-3.0,3.0]:
+				_add_destination_piece(building, Vector3(2.2,0.35,4.0), Vector3(bed_x,floor_y+0.35,-2.0), pale, true)
+				_add_destination_piece(building, Vector3(2.3,0.18,0.25), Vector3(bed_x,floor_y+0.62,-4.0), fabric, false)
+		"cafe":
+			for table_x in [-3.0,3.0]:
+				_add_destination_piece(building, Vector3(1.8,0.15,1.8), Vector3(table_x,floor_y+1.0,-2.0), wood, true)
+				_add_destination_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
+		"home":
+			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
