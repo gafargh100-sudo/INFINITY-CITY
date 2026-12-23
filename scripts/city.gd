@@ -28,6 +28,8 @@ func _ready() -> void:
 	_refresh_hud()
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(objective_marker):
+		objective_marker.visible = GameState.mission_stage == 1
 	if Input.is_action_just_pressed("interact"):
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
@@ -177,8 +179,8 @@ func _create_npcs() -> void:
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, color: Color) -> void:
 	var npc := StaticBody3D.new()
 	npc.set_script(NPC_SCRIPT)
-	npc.npc_id = npc_id
-	npc.npc_name = npc_name
+	npc.set("npc_id", npc_id)
+	npc.set("npc_name", npc_name)
 	npc.position = npc_position
 	add_child(npc)
 	var shape_node := CollisionShape3D.new()
