@@ -82,3 +82,12 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - The player has 100 health. The player damage handler applies 5 damage per hit, so 20 successful hits deplete full health; defeat returns the player to the city spawn with 35 health.
 - Buy weapons at INFINITY ARMORY and equip an owned weapon from the phone. The selected weapon is saved.
 - This is an early fictional combat implementation. Enemy retaliation, weapon-specific firing behaviour, reload/ammunition, animation, sound, cover, law enforcement and Android device validation remain outstanding.
+
+
+## Justice and prison — first implementation
+
+- The map includes City Correctional Facility in the Civic District, with a basic secured interior and cell bunks.
+- Defeating a pedestrian during combat reports a serious assault and starts a wanted response timer. If the player does not evade the search, the current first-pass justice system apprehends them.
+- Arrest begins a seven in-game-day sentence. The player is moved into the prison, movement is locked while incarcerated, and the sentence/status are saved.
+- Use PHONE → PRISON — COMPLETE ONE INMATE DAY to complete the inmate routine (meals, yard time and lock-up). Each completed routine advances one in-game day. After day seven the player is released outside the facility.
+- This is an early system: visible police patrols, pursuit AI, court hearings, bail, prison staff/inmate social AI, detailed prison schedules and job/relationship consequences still need development. The current arrest timer represents police apprehension; it is not yet a physical police chase.
