@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 	crime_event_timer -= delta
 	if crime_event_timer <= 0.0 and not defeated and not is_in_prison:
 		crime_event_timer = rng.randf_range(150.0, 260.0)
-		if rng.randf() < 0.12:
+		if rng.randf() < 0.035:
 			add_to_group("npc_wanted")
 			GameState.set_notice("%s has been reported for a minor offence. Police are searching the area." % npc_name)
 	if defeated:
