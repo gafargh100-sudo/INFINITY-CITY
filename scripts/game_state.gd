@@ -408,6 +408,9 @@ func lock_owned_car() -> void:
 	else:
 		car_is_locked = true
 		car_theft_timer = 0.0
+		for vehicle in get_tree().get_nodes_in_group("owned_player_vehicle"):
+			if vehicle.has_method("set_locked"):
+				vehicle.call("set_locked", true)
 		notice = "Car locked. It cannot be stolen while the lock is active."
 	save_game()
 	hud_updated.emit()
@@ -420,6 +423,9 @@ func unlock_owned_car() -> void:
 	else:
 		car_is_locked = false
 		car_theft_timer = 0.0
+		for vehicle in get_tree().get_nodes_in_group("owned_player_vehicle"):
+			if vehicle.has_method("set_locked"):
+				vehicle.call("set_locked", false)
 		notice = "Car unlocked. Lock it when you leave it unattended."
 	save_game()
 	hud_updated.emit()
