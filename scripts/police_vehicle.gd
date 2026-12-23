@@ -33,7 +33,7 @@ func _physics_process(delta: float) -> void:
 	var target_is_player: bool = false
 	if GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0:
 		target_position = GameState.player.global_position
-		move_speed = pursuit_speed
+		move_speed = pursuit_speed + float(maxi(0, GameState.wanted_level - 1)) * 1.8
 		target_is_player = true
 	elif is_instance_valid(npc_target):
 		target_position = npc_target.global_position
