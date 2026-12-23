@@ -7,6 +7,7 @@ signal destination_selected(location: Dictionary)
 const LOCATIONS := [
 	{"id":"central_plaza","name":"Central Plaza","district":"Central District","category":"Landmark","position":Vector2(0, 0),"building_position":Vector2(0,0),"building_type":"plaza"},
 	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(70, -75),"building_position":Vector2(75,-75),"building_type":"home"},
+	{"id":"player_home","name":"Your Home","district":"Residential District","category":"Home","position":Vector2(63.5, 75),"building_position":Vector2(75,75),"building_type":"player_home"},
 	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(70, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
 	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(70, 15),"building_position":Vector2(75,15),"building_type":"office"},
 	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-70, 45),"building_position":Vector2(-75,45),"building_type":"university"},
@@ -141,6 +142,7 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		{"name":"FINANCIAL QUARTER","pos":Vector2(38,-48)},
 		{"name":"CENTRAL DISTRICT","pos":Vector2(-15,-15)},
 		{"name":"RIVERSIDE DISTRICT","pos":Vector2(42,32)},
+		{"name":"RESIDENTIAL DISTRICT","pos":Vector2(58,82)},
 		{"name":"UNIVERSITY DISTRICT","pos":Vector2(-35,70)}
 	]
 	for district in districts:
