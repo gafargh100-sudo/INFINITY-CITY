@@ -770,7 +770,7 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_details):
-		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nFriends/acquaintances: %d\nInventory: %s\n\nVisit real destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.inventory)]
+		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory)]
 
 func _interact_with_nearest_npc() -> void:
 	if not is_instance_valid(GameState.player):
