@@ -23,11 +23,20 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _load_player_model() -> void:
-	if visual_root.get_child_count() > 0:
-		return
-	var model: Node3D = CharacterAssets.get_character_model("casual-man")
+	refresh_character_model()
+
+func refresh_character_model() -> void:
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	animation_player = null
+	idle_animation = ""
+	walk_animation = ""
+	run_animation = ""
+	var asset_id := GameState.get_active_character_asset_id()
+	var model: Node3D = CharacterAssets.get_character_model(asset_id)
 	if model == null:
-		for model_path in ["res://assets/characters/casual-man.glb", "res://assets/characters/young_black_man.glb"]:
+		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
 				var packed := load(model_path) as PackedScene
 				if packed != null:
