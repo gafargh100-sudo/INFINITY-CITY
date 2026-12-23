@@ -401,6 +401,11 @@ func _create_destination_buildings() -> void:
 				width = 23.0
 				depth = 19.0
 				height = 8.0
+			"prison":
+				wall_material.albedo_color = Color(0.24, 0.29, 0.32)
+				width = 20.0
+				depth = 18.0
+				height = 10.0
 		wall_material.roughness = 0.86
 		building.position.y = height * 0.5
 
@@ -500,6 +505,17 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				_add_destination_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
 		"home":
 			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
+		"prison":
+			var steel := StandardMaterial3D.new()
+			steel.albedo_color = Color(0.22,0.26,0.29)
+			var mattress := StandardMaterial3D.new()
+			mattress.albedo_color = Color(0.42,0.46,0.43)
+			for cell_x in [-5.0,5.0]:
+				_add_destination_piece(building, Vector3(3.2,0.35,5.0), Vector3(cell_x,floor_y+0.3,-2.0), mattress, true)
+				_add_destination_piece(building, Vector3(3.2,0.18,0.25), Vector3(cell_x,floor_y+0.62,-4.4), steel, true)
+				for bar_x in [-1.25,-0.65,0.0,0.65,1.25]:
+					_add_destination_piece(building, Vector3(0.09,2.6,0.09), Vector3(cell_x+bar_x,floor_y+1.3,1.2), steel, false)
+			_add_destination_piece(building, Vector3(2.0,0.7,1.0), Vector3(0,floor_y+0.35,-4.8), steel, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
 			_add_destination_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
@@ -933,6 +949,10 @@ func _create_hud() -> void:
 	jobs_button.text = "JOBS — QUICK DELIVERY ($75)"
 	jobs_button.pressed.connect(GameState.accept_delivery_job)
 	phone_column.add_child(jobs_button)
+	var prison_day_button := Button.new()
+	prison_day_button.text = "PRISON — COMPLETE ONE INMATE DAY"
+	prison_day_button.pressed.connect(GameState.serve_prison_day)
+	phone_column.add_child(prison_day_button)
 
 	var job_title := Label.new()
 	job_title.text = "CAREER APPLICATIONS"
@@ -1011,6 +1031,9 @@ func _refresh_hud() -> void:
 		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%  |  Energy: %d%%  |  Mood: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.energy, GameState.mood, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles) + "\nCar: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "None") + "  |  " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED")]
 
 func _interact_with_nearest_npc() -> void:
+	if GameState.is_in_prison:
+		GameState.set_notice("INMATE ROUTINE: Use PHONE → PRISON to complete today's meals, yard time and lock-up.")
+		return
 	if not is_instance_valid(GameState.player):
 		return
 	var nearest_npc: Node3D
