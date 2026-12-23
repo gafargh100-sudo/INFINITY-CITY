@@ -2,18 +2,47 @@ extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
+const NPC_SCRIPT = preload("res://scripts/npc.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
+var mission_label: Label
+var notice_label: Label
+var phone_panel: PanelContainer
+var phone_details: Label
+var objective_marker: Node3D
 
 func _ready() -> void:
+	_setup_input_actions()
 	_create_lighting()
 	_create_materials()
 	_create_ground()
 	_create_roads()
 	_create_buildings()
 	_create_player()
+	_create_npcs()
+	_create_objective_marker()
 	_create_mobile_controls()
 	_create_title_marker()
+	_create_hud()
+	GameState.hud_updated.connect(_refresh_hud)
+	_refresh_hud()
+
+func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("interact"):
+		_interact_with_nearest_npc()
+	if Input.is_action_just_pressed("phone"):
+		_toggle_phone()
+
+func _setup_input_actions() -> void:
+	_add_key_action("interact", KEY_E)
+	_add_key_action("phone", KEY_TAB)
+
+func _add_key_action(action_name: String, key: Key) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	InputMap.action_add_event(action_name, event)
 
 func _create_lighting() -> void:
 	var sun := DirectionalLight3D.new()
@@ -21,7 +50,6 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
 	add_child(sun)
-
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -35,13 +63,7 @@ func _create_lighting() -> void:
 	add_child(environment)
 
 func _create_materials() -> void:
-	var colors := [
-		Color(0.16, 0.24, 0.34),
-		Color(0.23, 0.31, 0.42),
-		Color(0.34, 0.38, 0.46),
-		Color(0.18, 0.34, 0.38),
-		Color(0.39, 0.30, 0.24)
-	]
+	var colors := [Color(0.16, 0.24, 0.34), Color(0.23, 0.31, 0.42), Color(0.34, 0.38, 0.46), Color(0.18, 0.34, 0.38), Color(0.39, 0.30, 0.24)]
 	for color in colors:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
@@ -52,7 +74,6 @@ func _create_ground() -> void:
 	var ground := StaticBody3D.new()
 	ground.name = "Ground"
 	add_child(ground)
-
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(180.0, 180.0)
@@ -62,7 +83,6 @@ func _create_ground() -> void:
 	material.roughness = 1.0
 	mesh.material_override = material
 	ground.add_child(mesh)
-
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(180.0, 0.2, 180.0)
@@ -104,14 +124,7 @@ func _add_road_markings() -> void:
 		add_child(dash)
 
 func _create_buildings() -> void:
-	var lots := [
-		Vector3(-22, 0, -22), Vector3(22, 0, -22),
-		Vector3(-22, 0, 22), Vector3(22, 0, 22),
-		Vector3(-48, 0, -18), Vector3(48, 0, -18),
-		Vector3(-48, 0, 18), Vector3(48, 0, 18),
-		Vector3(-18, 0, -48), Vector3(18, 0, -48),
-		Vector3(-18, 0, 48), Vector3(18, 0, 48)
-	]
+	var lots := [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
 	for i in range(lots.size()):
 		var height := 9.0 + float((i * 7) % 5) * 4.0
 		_add_building(lots[i], Vector3(10.0, height, 10.0), i)
@@ -121,23 +134,20 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	building.name = "Building_%02d" % index
 	building.position = lot_position + Vector3(0, size.y * 0.5, 0)
 	add_child(building)
-
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
 	mesh.material_override = building_materials[index % building_materials.size()]
 	building.add_child(mesh)
-
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
 	collision.shape = shape
 	building.add_child(collision)
+	_add_windows(building, size)
 
-	_add_windows(building, size, index)
-
-func _add_windows(parent: Node3D, size: Vector3, seed_value: int) -> void:
+func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var window_material := StandardMaterial3D.new()
 	window_material.albedo_color = Color(0.42, 0.68, 0.82)
 	window_material.metallic = 0.18
@@ -156,6 +166,146 @@ func _create_player() -> void:
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0, 0.2, 9)
 	add_child(player)
+	GameState.set_player(player)
+
+func _create_npcs() -> void:
+	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
+	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
+	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
+	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
+
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, color: Color) -> void:
+	var npc := StaticBody3D.new()
+	npc.set_script(NPC_SCRIPT)
+	npc.npc_id = npc_id
+	npc.npc_name = npc_name
+	npc.position = npc_position
+	add_child(npc)
+	var shape_node := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.8
+	shape_node.shape = shape
+	shape_node.position.y = 0.9
+	npc.add_child(shape_node)
+	var body := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.38
+	capsule.height = 1.8
+	body.mesh = capsule
+	body.position.y = 0.9
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.7
+	body.material_override = material
+	npc.add_child(body)
+	var name_tag := Label3D.new()
+	name_tag.text = npc_name
+	name_tag.position.y = 2.1
+	name_tag.font_size = 30
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	npc.add_child(name_tag)
+
+func _create_objective_marker() -> void:
+	objective_marker = Node3D.new()
+	objective_marker.position = GameState.objective_position
+	add_child(objective_marker)
+	var marker := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.75
+	cylinder.bottom_radius = 0.75
+	cylinder.height = 0.12
+	marker.mesh = cylinder
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.18)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.55, 0.05)
+	marker.material_override = material
+	marker.position.y = 0.12
+	objective_marker.add_child(marker)
+	var tag := Label3D.new()
+	tag.text = "LOST PARCEL"
+	tag.position.y = 1.6
+	tag.font_size = 28
+	tag.modulate = Color(1.0, 0.82, 0.28)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	objective_marker.add_child(tag)
+
+func _create_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "GameHUD"
+	add_child(layer)
+	var top := PanelContainer.new()
+	top.position = Vector2(16, 16)
+	top.custom_minimum_size = Vector2(390, 104)
+	layer.add_child(top)
+	var top_column := VBoxContainer.new()
+	top.add_child(top_column)
+	var heading := Label.new()
+	heading.text = "INFINITY CITY  •  CENTRAL DISTRICT"
+	heading.add_theme_font_size_override("font_size", 18)
+	top_column.add_child(heading)
+	mission_label = Label.new()
+	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mission_label.custom_minimum_size = Vector2(360, 42)
+	top_column.add_child(mission_label)
+	notice_label = Label.new()
+	notice_label.position = Vector2(16, 132)
+	notice_label.custom_minimum_size = Vector2(520, 72)
+	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(notice_label)
+	var phone_button := Button.new()
+	phone_button.text = "PHONE"
+	phone_button.position = Vector2(1080, 18)
+	phone_button.custom_minimum_size = Vector2(170, 54)
+	phone_button.pressed.connect(_toggle_phone)
+	layer.add_child(phone_button)
+	phone_panel = PanelContainer.new()
+	phone_panel.position = Vector2(870, 82)
+	phone_panel.custom_minimum_size = Vector2(380, 440)
+	phone_panel.visible = false
+	layer.add_child(phone_panel)
+	var phone_column := VBoxContainer.new()
+	phone_panel.add_child(phone_column)
+	var phone_title := Label.new()
+	phone_title.text = "MY PHONE"
+	phone_title.add_theme_font_size_override("font_size", 24)
+	phone_column.add_child(phone_title)
+	phone_details = Label.new()
+	phone_details.text = "INFINITY MOBILE\nWallet\nMessages\nContacts\nJobs\nMap\n\nMore apps will unlock as the city grows."
+	phone_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	phone_column.add_child(phone_details)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(_toggle_phone)
+	phone_column.add_child(close_button)
+
+func _refresh_hud() -> void:
+	if is_instance_valid(mission_label):
+		mission_label.text = GameState.get_mission_text()
+		notice_label.text = GameState.notice
+	if is_instance_valid(phone_details):
+		phone_details.text = "INFINITY MOBILE\nWallet: $%d\nContacts: 4 people nearby\nMessages: No new messages\nJobs: Coming in the next milestone\nMap: Central District\n\nPhone apps will expand with future updates." % GameState.wallet
+
+func _interact_with_nearest_npc() -> void:
+	var nearest: Node3D
+	var nearest_distance := 3.5
+	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not is_instance_valid(candidate):
+			continue
+		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = candidate
+	if nearest:
+		GameState.talk_to_npc(nearest)
+	else:
+		GameState.set_notice("Move closer to someone to start a conversation.")
+
+func _toggle_phone() -> void:
+	if is_instance_valid(phone_panel):
+		phone_panel.visible = not phone_panel.visible
+		_refresh_hud()
 
 func _create_title_marker() -> void:
 	var label := Label3D.new()
