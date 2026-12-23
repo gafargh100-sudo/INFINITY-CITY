@@ -2,18 +2,22 @@ extends Control
 
 signal destination_selected(location: Dictionary)
 
+# Every destination has a real 3D building location and a reachable entrance.
+# "position" is the GPS target at the entrance; "building_position" is the structure centre.
 const LOCATIONS := [
-	{"id":"central_plaza","name":"Central Plaza","district":"Central District","category":"Landmark","position":Vector2(0, 0)},
-	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(5, 9)},
-	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(48, -42)},
-	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(30, -54)},
-	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-18, 62)},
-	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(18, 48)},
-	{"id":"riverside_market","name":"Riverside Market","district":"Riverside District","category":"Shopping","position":Vector2(62, 18)},
-	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(72, 48)},
-	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-62, -18)},
-	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-48, 18)}
+	{"id":"central_plaza","name":"Central Plaza","district":"Central District","category":"Landmark","position":Vector2(0, 0),"building_position":Vector2(0,0),"building_type":"plaza"},
+	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(67, -75),"building_position":Vector2(75,-75),"building_type":"home"},
+	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(67, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
+	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(67, 15),"building_position":Vector2(75,15),"building_type":"office"},
+	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-67, 45),"building_position":Vector2(-75,45),"building_type":"university"},
+	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 67),"building_position":Vector2(-45,75),"building_type":"plaza"},
+	{"id":"riverside_market","name":"Riverside Market","district":"Riverside District","category":"Shopping","position":Vector2(67, 45),"building_position":Vector2(75,45),"building_type":"market"},
+	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(45, 67),"building_position":Vector2(45,75),"building_type":"park"},
+	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-67, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
+	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-45, -67),"building_position":Vector2(-45,-75),"building_type":"cafe"}
 ]
+
+const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
 
 var zoom: float = 2.6
 var pan := Vector2.ZERO
@@ -37,9 +41,10 @@ func _draw() -> void:
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var world_center := player_pos - pan / zoom
 	_draw_districts(world_center, center)
-	for road_x in [-60.0, -30.0, 0.0, 30.0, 60.0]:
+
+	for road_x in ROAD_GRID:
 		_draw_world_rect(Vector2(road_x, 0), Vector2(5.5, 180), world_center, center, Color(0.17,0.23,0.27))
-	for road_z in [-60.0, -30.0, 0.0, 30.0, 60.0]:
+	for road_z in ROAD_GRID:
 		_draw_world_rect(Vector2(0, road_z), Vector2(180, 5.5), world_center, center, Color(0.17,0.23,0.27))
 	for x in range(-90, 91, 15):
 		var p := _world_to_map(Vector2(x, -90), world_center, center)
@@ -47,27 +52,64 @@ func _draw() -> void:
 	for z in range(-90, 91, 15):
 		var p := _world_to_map(Vector2(-90, z), world_center, center)
 		draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
-	# Existing city buildings.
+
+	# Existing generic building footprints.
 	for lot in [Vector2(-22,-22),Vector2(22,-22),Vector2(-22,22),Vector2(22,22),Vector2(-48,-18),Vector2(48,-18),Vector2(-48,18),Vector2(48,18),Vector2(-18,-48),Vector2(18,-48),Vector2(-18,48),Vector2(18,48)]:
 		var p := _world_to_map(lot, world_center, center)
 		draw_rect(Rect2(p - Vector2(4,4) * zoom, Vector2(8,8) * zoom), Color(0.35,0.43,0.47), true)
-	# GPS route: direct guidance line until road-network routing is implemented.
+
+	# Route follows the connected street grid, with short walking connectors at both ends.
 	if not destination.is_empty():
 		var target: Vector2 = destination.position
-		draw_line(_world_to_map(player_pos, world_center, center), _world_to_map(target, world_center, center), Color(1.0,0.68,0.16), 4.0)
+		var route_points := _build_road_route(player_pos, target)
+		for i in range(route_points.size() - 1):
+			var a := _world_to_map(route_points[i], world_center, center)
+			var b := _world_to_map(route_points[i + 1], world_center, center)
+			draw_line(a, b, Color(0.035,0.045,0.05), 8.0, true)
+			draw_line(a, b, Color(1.0,0.68,0.16), 4.0, true)
+		var target_map := _world_to_map(target, world_center, center)
+		draw_circle(target_map, 8.0, Color(1.0,0.68,0.16))
+		draw_circle(target_map, 3.0, Color(0.06,0.08,0.09))
+
 	for location in LOCATIONS:
 		var p := _world_to_map(location.position, world_center, center)
 		var is_target := not destination.is_empty() and location.id == destination.id
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
 		if zoom >= 2.0:
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
+
 	for npc in get_tree().get_nodes_in_group("talkable_npcs"):
 		if is_instance_valid(npc):
 			draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
 	draw_circle(center, 8.0, Color(0.18,0.65,1.0))
 	draw_line(center, center + Vector2(0,-16), Color.WHITE, 3.0)
-	draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
+	draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
 	draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
+
+func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
+	var start_road := Vector2(_nearest_road(start.x), _nearest_road(start.y))
+	var target_road := Vector2(_nearest_road(target.x), _nearest_road(target.y))
+	var points := PackedVector2Array()
+	points.append(start)
+	if start.distance_to(start_road) > 0.5:
+		points.append(start_road)
+	if absf(target_road.x - start_road.x) > 0.5:
+		points.append(Vector2(target_road.x, start_road.y))
+	if absf(target_road.y - start_road.y) > 0.5:
+		points.append(target_road)
+	if points.is_empty() or points[points.size()-1].distance_to(target) > 0.5:
+		points.append(target)
+	return points
+
+func _nearest_road(value: float) -> float:
+	var selected := ROAD_GRID[0]
+	var best_distance := absf(value - selected)
+	for road in ROAD_GRID:
+		var distance := absf(value - road)
+		if distance < best_distance:
+			best_distance = distance
+			selected = road
+	return selected
 
 func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 	var districts := [
