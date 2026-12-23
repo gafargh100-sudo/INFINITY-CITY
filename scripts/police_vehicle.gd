@@ -16,59 +16,55 @@ func _ready() -> void:
 	_build_car()
 
 func _physics_process(delta: float) -> void:
-	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
-		if is_instance_valid(suspect) and global_position.distance_to(suspect.global_position) < 3.0:
-			GameState.record_npc_arrest(suspect)
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
 		return
-	var npc_target: Node3D
-	var npc_distance := 999999.0
+	var npc_target: Node3D = null
+	var npc_distance: float = 999999.0
 	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
-		if is_instance_valid(suspect):
-			var suspect_distance := global_position.distance_to(suspect.global_position)
+		if suspect is Node3D:
+			var suspect_node := suspect as Node3D
+			var suspect_distance: float = global_position.distance_to(suspect_node.global_position)
 			if suspect_distance < npc_distance:
 				npc_distance = suspect_distance
-				npc_target = suspect
+				npc_target = suspect_node
+	var target_position: Vector3
+	var move_speed: float
+	var target_is_player: bool = false
 	if GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0:
-		var offset := GameState.player.global_position - global_position
-		offset.y = 0.0
-		if offset.length() <= catch_distance:
-			GameState.arrest_player()
-			velocity = Vector3.ZERO
-			return
-		var direction := offset.normalized()
-		velocity.x = direction.x * pursuit_speed
-		velocity.z = direction.z * pursuit_speed
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		target_position = GameState.player.global_position
+		move_speed = pursuit_speed
+		target_is_player = true
 	elif is_instance_valid(npc_target):
-		var offset := npc_target.global_position - global_position
-		offset.y = 0.0
-		if offset.length() <= catch_distance:
-			GameState.record_npc_arrest(npc_target)
-			velocity = Vector3.ZERO
-			return
-		var direction := offset.normalized()
-		velocity.x = direction.x * pursuit_speed
-		velocity.z = direction.z * pursuit_speed
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		target_position = npc_target.global_position
+		move_speed = pursuit_speed
 	else:
-		var offset := patrol_points[waypoint_index] - global_position
-		offset.y = 0.0
-		if offset.length() < 4.0:
+		target_position = patrol_points[waypoint_index]
+		move_speed = 4.2
+		if global_position.distance_to(target_position) < 4.0:
 			waypoint_index = (waypoint_index + 1) % patrol_points.size()
-			offset = patrol_points[waypoint_index] - global_position
-			offset.y = 0.0
-		var direction := offset.normalized()
-		velocity.x = direction.x * 4.2
-		velocity.z = direction.z * 4.2
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 3.0 * delta)
+			target_position = patrol_points[waypoint_index]
+	var offset: Vector3 = target_position - global_position
+	offset.y = 0.0
+	if target_is_player and offset.length() <= catch_distance:
+		GameState.arrest_player()
+		velocity = Vector3.ZERO
+		return
+	if not target_is_player and is_instance_valid(npc_target) and offset.length() <= catch_distance:
+		GameState.record_npc_arrest(npc_target)
+		velocity = Vector3.ZERO
+		return
+	var direction: Vector3 = offset.normalized()
+	velocity.x = direction.x * move_speed
+	velocity.z = direction.z * move_speed
+	if direction.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
 	move_and_slide()
 	siren_timer += delta
 	if siren_timer >= 0.3:
 		siren_timer = 0.0
 		siren_phase = not siren_phase
-		var active := GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
+		var active: bool = GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
 		red_light.light_energy = 2.5 if active and siren_phase else 0.0
 		blue_light.light_energy = 2.5 if active and not siren_phase else 0.0
 
