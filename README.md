@@ -16,10 +16,10 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
   - Café: purchase coffee.
 - Phone career applications for Metro Logistics, City Bank, Riverside Market and City Hospital.
 - Social progression: acquaintance to friend, optional dating, and a basic partner/household milestone.
-- Timed stranger-help mission with a trust/reward consequence if the deadline is missed.
+- Two stranger-help missions: Maya's missing parcel and Daniel's lost phone, each with GPS objectives, deadlines, rewards and reduced rewards after failure.
 - Persistent save data for money, bank balance, health, career, education, inventory, relationships and mission progress.
 - Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
-- Basic looping road traffic and street furniture.
+- Basic looping road traffic, sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
 
 ## Rigged human characters (Android-friendly setup)
 
@@ -57,12 +57,12 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Current limitations — not a release build yet
 
-- The city architecture and vehicles are still procedural blockout-level assets. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
+- The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
 - Rigged character playback is wired to embedded Idle/Walk/Run clips, but the animated GLB pack must be downloaded and imported by the user. No photorealistic character pack is committed in this repository.
 - Destination interiors are simple walk-in service spaces; detailed furnishing, door animations and deeper interior layouts remain to be built.
 - Job applications, salary shifts, college credits, shopping, health treatment, friendship and dating are early gameplay systems, not a complete life simulator.
-- Mission consequences currently cover the starter delivery deadline and reduced reward. A full branching story, mission journal and wider consequence system remain future work.
+- Mission consequences currently cover two timed stranger-help quests, trust loss and reduced retry rewards. A full branching story, mission journal and wider consequence system remain future work.
 - Android performance profiling, device compatibility testing, APK/AAB export, signing and release validation have not yet been completed.
 
 Do not treat this repository as a finished or release-tested game until the Android build has been run and verified on the target device.
