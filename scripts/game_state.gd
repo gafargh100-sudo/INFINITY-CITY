@@ -397,7 +397,7 @@ func _market_service() -> void:
 	var item: Dictionary = SHOP_ITEMS[item_id]
 	var price := int(item.price)
 	if wallet < price:
-		notice = "Riverside Market: %s costs $%d. You cannot afford it yet." % [item.name, price]
+		notice = "Riverside Market: %s costs $%d. You have $%d cash. Withdraw from Infinity ATM or the bank if you have savings." % [item.name, price, wallet]
 	else:
 		wallet -= price
 		inventory[item_id] = int(inventory.get(item_id, 0)) + 1
