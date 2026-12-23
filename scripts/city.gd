@@ -887,6 +887,10 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	if npc_id == "brad" and GameState.brad_meeting_arrived:
 		npc.position = GameState.brad_meeting_target
 	add_child(npc)
+	if npc_id == "brad" and GameState.active_protagonist_id == "brad":
+		npc.visible = false
+		npc.set_physics_process(false)
+		npc.set_process(false)
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.32
