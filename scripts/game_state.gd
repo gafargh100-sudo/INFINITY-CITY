@@ -78,6 +78,7 @@ var college_course: String = ""
 var college_credits: int = 0
 var inventory: Dictionary = {}
 var weapon_inventory: Dictionary = {}
+var equipped_weapon_id: String = ""
 var owned_vehicles: Array[String] = []
 var active_vehicle_id: String = ""
 var car_is_locked: bool = true
@@ -366,8 +367,18 @@ func purchase_weapon(item_id: String) -> void:
 		else:
 			wallet -= price
 			weapon_inventory[item_id] = 1
+			if equipped_weapon_id.is_empty():
+				equipped_weapon_id = item_id
 			notice = "Purchased %s for $%d. It has been added to your equipment." % [item.name, price]
 	save_game()
+	hud_updated.emit()
+
+func equip_weapon(item_id: String) -> void:
+	if not WEAPON_CATALOG.has(item_id) or int(weapon_inventory.get(item_id, 0)) <= 0:
+		notice = "You do not own that weapon. Visit INFINITY ARMORY."
+	else:
+		equipped_weapon_id = item_id
+		notice = "%s equipped." % WEAPON_CATALOG[item_id].name
 	hud_updated.emit()
 
 func purchase_vehicle(vehicle_id: String) -> void:
@@ -561,6 +572,7 @@ func save_game() -> void:
 	config.set_value("social", "family_members", family_members)
 	config.set_value("inventory", "items", inventory)
 	config.set_value("inventory", "weapons", weapon_inventory)
+	config.set_value("inventory", "equipped_weapon", equipped_weapon_id)
 	config.set_value("vehicles", "owned", owned_vehicles)
 	config.set_value("vehicles", "active", active_vehicle_id)
 	config.set_value("vehicles", "locked", car_is_locked)
@@ -606,6 +618,7 @@ func load_game() -> void:
 	family_members = config.get_value("social", "family_members", family_members)
 	inventory = config.get_value("inventory", "items", inventory)
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
+	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
 	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
 	active_vehicle_id = str(config.get_value("vehicles", "active", active_vehicle_id))
 	car_is_locked = bool(config.get_value("vehicles", "locked", car_is_locked))
