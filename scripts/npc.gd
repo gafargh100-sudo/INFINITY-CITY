@@ -19,6 +19,7 @@ var health: int = 100
 var defeated: bool = false
 var is_companion: bool = false
 var hit_damage_received: int = 25
+var crime_event_timer: float = 120.0
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
