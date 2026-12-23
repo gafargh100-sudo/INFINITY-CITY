@@ -94,11 +94,21 @@ var side_mission_time_remaining: float = 0.0
 var side_mission_target: Vector3 = Vector3(-30.0,0.0,20.0)
 var side_mission_contact: Node3D
 var side_mission_penalty: bool = false
+var is_in_prison: bool = false
+var prison_days_remaining: int = 0
+var world_day: int = 1
+var wanted_level: int = 0
+var police_response_timer: float = 0.0
+var last_crime_reason: String = ""
 
 func _ready() -> void:
 	load_game()
 
 func _process(delta: float) -> void:
+	if wanted_level > 0 and not is_in_prison:
+		police_response_timer -= delta
+		if police_response_timer <= 0.0:
+			arrest_player()
 	if not active_vehicle_id.is_empty() and car_is_parked and not car_is_locked:
 		car_theft_timer += delta
 		if car_theft_timer >= 90.0:
@@ -212,7 +222,16 @@ func talk_to_npc(npc: Node3D) -> void:
 	hud_updated.emit()
 
 func interact_with_location(location_id: String) -> void:
+	if is_in_prison and location_id != "city_prison":
+		notice = "You are serving a prison sentence. You cannot leave the facility yet."
+		hud_updated.emit()
+		return
 	match location_id:
+		"city_prison":
+			if is_in_prison:
+				serve_prison_day()
+			else:
+				notice = "CITY CORRECTIONAL FACILITY: This is a restricted government facility."
 		"city_bank":
 			if employer_id == "bank":
 				_career_service("bank")
@@ -442,12 +461,17 @@ func unlock_owned_car() -> void:
 	hud_updated.emit()
 
 func home_action(action: String) -> void:
+	if is_in_prison:
+		notice = "You are in custody. Use the inmate routine to serve your sentence."
+		hud_updated.emit()
+		return
 	if not _is_near_store(Vector2(63.5, 75.0)):
 		notice = "Go to your home in the Residential District to use these facilities."
 		hud_updated.emit()
 		return
 	match action:
 		"sleep":
+			world_day += 1
 			energy = 100
 			health = mini(100, health + 25)
 			mood = mini(100, mood + 10)
@@ -531,7 +555,65 @@ func get_mission_text() -> String:
 		4: return "MISSION FAILED: Maya lost trust. Speak to her to retry for a smaller reward."
 		_: return "MISSION: Explore the city and build your life"
 
+func report_crime(reason: String = "Public assault") -> void:
+	if is_in_prison:
+		return
+	last_crime_reason = reason
+	wanted_level = mini(5, wanted_level + 1)
+	police_response_timer = 25.0 if wanted_level == 1 else 15.0
+	notice = "WANTED LEVEL %d: Police have been alerted. Evade the search or you will be arrested." % wanted_level
+	hud_updated.emit()
+
+func arrest_player() -> void:
+	if is_in_prison:
+		return
+	is_in_prison = true
+	prison_days_remaining = 7
+	wanted_level = 0
+	police_response_timer = 0.0
+	shift_active = false
+	job_delivery_stage = 0
+	if is_instance_valid(player):
+		player.global_position = Vector3(0.0, 0.2, 90.0)
+		player.velocity = Vector3.ZERO
+	notice = "ARRESTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	save_game()
+	hud_updated.emit()
+
+func serve_prison_day() -> void:
+	if not is_in_prison:
+		notice = "You are not serving a prison sentence."
+		hud_updated.emit()
+		return
+	if prison_days_remaining <= 0:
+		release_from_prison()
+		return
+	world_day += 1
+	prison_days_remaining -= 1
+	energy = 100
+	mood = maxi(0, mood - 3)
+	health = mini(100, health + 2)
+	if prison_days_remaining > 0:
+		notice = "INMATE DAY COMPLETE: Meals, yard time and lock-up finished. %d prison day(s) remaining." % prison_days_remaining
+	else:
+		release_from_prison()
+	save_game()
+	hud_updated.emit()
+
+func release_from_prison() -> void:
+	is_in_prison = false
+	prison_days_remaining = 0
+	last_crime_reason = ""
+	if is_instance_valid(player):
+		player.global_position = Vector3(8.0, 0.2, 90.0)
+		player.velocity = Vector3.ZERO
+	notice = "RELEASED: Your 7-day sentence is complete. You are free to return to city life."
+	save_game()
+	hud_updated.emit()
+
 func apply_player_bullet_damage(damage: int = 5) -> void:
+	if is_in_prison:
+		return
 	health = maxi(0, health - damage)
 	if health <= 0:
 		notice = "You were defeated. You will recover at the hospital."
@@ -587,6 +669,11 @@ func save_game() -> void:
 	config.set_value("progress", "side_mission_stage", side_mission_stage)
 	config.set_value("progress", "side_mission_time_remaining", side_mission_time_remaining)
 	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
+	config.set_value("justice", "is_in_prison", is_in_prison)
+	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
+	config.set_value("justice", "world_day", world_day)
+	config.set_value("justice", "wanted_level", wanted_level)
+	config.set_value("justice", "last_crime_reason", last_crime_reason)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -633,3 +720,8 @@ func load_game() -> void:
 	side_mission_stage = int(config.get_value("progress", "side_mission_stage", side_mission_stage))
 	side_mission_time_remaining = float(config.get_value("progress", "side_mission_time_remaining", side_mission_time_remaining))
 	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
+	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
+	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
+	world_day = int(config.get_value("justice", "world_day", world_day))
+	wanted_level = int(config.get_value("justice", "wanted_level", wanted_level))
+	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
