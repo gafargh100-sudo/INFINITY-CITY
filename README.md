@@ -112,3 +112,12 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - Franklin's best friend Brad is a named pedestrian who can be called from the phone. He follows Franklin as a companion after the call. Franklin has 100 health and takes 5 damage per hit; Brad has 100 health and takes 5 damage per hit, so each can withstand 20 hits at full health. Other pedestrians retain their separate combat balance.
 - Wanted escape is designed around evasion: at one to three stars, reach the safehouse or keep driving/running quickly while police are no longer close. After maintaining the escape for a period, stars decay one at a time. Four- and five-star wanted levels are intentionally much harder and do not use the easy escape decay.
 - Franklin and Brad are original character names in this project; this is not an adaptation or use of characters from an existing commercial game.
+
+
+### Latest gameplay additions
+- Franklin's phone now exposes the property market, optional high-value contracts, contract payment collection and a call-for-backup action for Brad.
+- Contract destinations are connected to the GPS and world objective marker.
+- Property income is deposited into the bank when an in-game day advances.
+- Wanted escape is available at up to three stars through safehouse shelter or sustained fast travel while police are no longer close. Higher wanted levels increase police pursuit speed and do not receive the easy escape decay.
+- Franklin and Brad are both designed with 100 health and 5 damage received per hit (20 hits to deplete full health). Brad follows Franklin after the player requests backup.
+- These additions are committed but have not yet received a new GitHub Actions validation run or Android playtest.
