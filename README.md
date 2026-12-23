@@ -5,9 +5,11 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 ## Implemented gameplay systems
 
 - Third-person movement, touch controls, camera and jump.
-- Named city districts, discoverable destinations, map panning/zoom and road-grid GPS guidance.
+- Named city districts, discoverable destinations, map panning/zoom and road-grid GPS guidance, including INFINITY ARMORY and INFINITY MOTORS.
 - Physical destination buildings with collision, interior floor space and street-facing door openings.
 - Destination interactions:
+  - INFINITY ARMORY: a dedicated weapon retailer with display racks and a purchase catalogue; purchases are saved to the player inventory.
+  - INFINITY MOTORS: a glass-front showroom with a display car and three vehicle purchase options; owned vehicles are saved to the player collection. Vehicle driving/spawning is not yet implemented.
   - Bank: deposit and withdraw cash in $50 transactions.
   - Careers office: apply for work, start a shift, complete a timed delivery objective and return for salary.
   - University: pay tuition, enroll and earn course credits through repeat classes/exams.
@@ -56,6 +58,8 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Keyboard: WASD / arrows, Space, E, Tab.
 
 ## Current limitations — not a release build yet
+
+- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles and has a showroom display; player-owned vehicle spawning, driving and vehicle storage are not implemented yet.
 
 - The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
