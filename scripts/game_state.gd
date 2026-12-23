@@ -66,6 +66,13 @@ const VEHICLE_CATALOG := {
 var player: Node3D
 var wallet: int = 250
 var bank_balance: int = 0
+var bank_notifications: Array[Dictionary] = []
+var money_request_offer: Dictionary = {}
+var money_favour_active: bool = false
+var money_favour_target: Vector3 = Vector3.ZERO
+var money_favour_amount: int = 0
+var money_favour_contact: String = ""
+var money_favour_time_remaining: float = 0.0
 var health: int = 100
 var mission_stage: int = 0
 var mission_contact: Node3D
@@ -151,6 +158,17 @@ func _process(delta: float) -> void:
 			hud_updated.emit()
 	elif car_is_locked:
 		car_theft_timer = 0.0
+	if money_favour_active:
+		money_favour_time_remaining -= delta
+		if is_instance_valid(player) and player.global_position.distance_to(money_favour_target) < 3.0:
+			_complete_money_favour()
+		elif money_favour_time_remaining <= 0.0:
+			money_favour_active = false
+			money_favour_amount = 0
+			money_favour_contact = ""
+			notice = "You missed the favour deadline. The contact cancelled the promised transfer."
+			save_game()
+			hud_updated.emit()
 	if side_mission_stage == 1:
 		side_mission_time_remaining -= delta
 		if is_instance_valid(player) and player.global_position.distance_to(side_mission_target) < 3.0:
@@ -550,6 +568,115 @@ func accept_delivery_job() -> bool:
 	hud_updated.emit()
 	return true
 
+func receive_bank_payment(payer: String, amount: int, reason: String) -> void:
+	if amount <= 0:
+		return
+	bank_balance += amount
+	var payment := {
+		"payer": payer,
+		"amount": amount,
+		"reason": reason,
+		"day": world_day,
+		"read": false
+	}
+	bank_notifications.push_front(payment)
+	while bank_notifications.size() > 20:
+		bank_notifications.pop_back()
+	notice = "BANK ALERT: %s paid $%s into your account. %s" % [payer, _format_money(amount), reason]
+	save_game()
+	hud_updated.emit()
+
+func request_money_from_contact(contact_id: String, amount: int) -> void:
+	if amount <= 0 or amount > 5000:
+		notice = "Choose a request between $1 and $5,000."
+		hud_updated.emit()
+		return
+	if money_favour_active or not money_request_offer.is_empty():
+		notice = "Resolve your current money favour before asking someone else."
+		hud_updated.emit()
+		return
+	var names := {
+		"brad": "Brad",
+		"maya": "Maya",
+		"stranger_1": "Daniel",
+		"stranger_2": "Amina",
+		"stranger_3": "David"
+	}
+	if not names.has(contact_id):
+		notice = "You don't have this person's contact details yet."
+		hud_updated.emit()
+		return
+	var payer: String = names[contact_id]
+	var trust := int(relationships.get(contact_id, 0))
+	var can_help := (contact_id == "brad" and amount <= 150 and trust >= 0) or (trust >= 7 and amount <= 500) or (trust >= 4 and amount <= 100)
+	if can_help:
+		receive_bank_payment(payer, amount, "Personal support transfer")
+		if trust > 0:
+			relationships[contact_id] = trust - 1
+			notice += " They expect you to remember the favour."
+		save_game()
+		hud_updated.emit()
+		return
+	if trust < 2 or amount > 500:
+		money_request_offer = {
+			"contact": contact_id,
+			"name": payer,
+			"amount": amount,
+			"task": "Help with an urgent errand"
+		}
+		notice = "%s: I can't just send you that money. Help me with an urgent errand and I'll pay you $%s." % [payer, _format_money(amount)]
+	else:
+		notice = "%s: Sorry, I'm not able to lend you money right now. Maybe another time." % payer
+	save_game()
+	hud_updated.emit()
+
+func accept_money_favour() -> void:
+	if money_request_offer.is_empty() or money_favour_active:
+		return
+	money_favour_contact = str(money_request_offer.get("contact", ""))
+	money_favour_amount = int(money_request_offer.get("amount", 0))
+	var targets := {
+		"brad": Vector3(37.0, 0.0, 25.0),
+		"maya": Vector3(-30.0, 0.0, 20.0),
+		"stranger_1": Vector3(37.0, 0.0, 25.0),
+		"stranger_2": Vector3(-37.0, 0.0, 25.0),
+		"stranger_3": Vector3(30.0, 0.0, -30.0)
+	}
+	money_favour_target = targets.get(money_favour_contact, Vector3(37.0, 0.0, 25.0))
+	money_favour_active = true
+	money_favour_time_remaining = 180.0
+	var payer := str(money_request_offer.get("name", "Your contact"))
+	money_request_offer.clear()
+	notice = "%s sent you a favour request. Reach the marked location within 180 seconds to receive the agreed bank transfer." % payer
+	save_game()
+	hud_updated.emit()
+
+func decline_money_favour() -> void:
+	if money_request_offer.is_empty():
+		return
+	var payer := str(money_request_offer.get("name", "Your contact"))
+	money_request_offer.clear()
+	notice = "You declined %s's favour. No money was transferred." % payer
+	save_game()
+	hud_updated.emit()
+
+func _complete_money_favour() -> void:
+	var names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
+	var payer: String = str(names.get(money_favour_contact, "Your contact"))
+	var amount := money_favour_amount
+	money_favour_active = false
+	money_favour_time_remaining = 0.0
+	money_favour_amount = 0
+	money_favour_contact = ""
+	receive_bank_payment(payer, amount, "Favour completed")
+	experience += 20
+	_check_level_up()
+	save_game()
+	hud_updated.emit()
+
+func _format_money(amount: int) -> String:
+	return String.num_int64(amount)
+
 func request_date(npc_id: String) -> void:
 	var affinity := int(relationships.get(npc_id, 0))
 	var status := str(relationship_status.get(npc_id, ""))
@@ -839,6 +966,13 @@ func save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("player", "wallet", wallet)
 	config.set_value("player", "bank_balance", bank_balance)
+	config.set_value("banking", "notifications", bank_notifications)
+	config.set_value("banking", "request_offer", money_request_offer)
+	config.set_value("banking", "favour_active", money_favour_active)
+	config.set_value("banking", "favour_target", money_favour_target)
+	config.set_value("banking", "favour_amount", money_favour_amount)
+	config.set_value("banking", "favour_contact", money_favour_contact)
+	config.set_value("banking", "favour_time", money_favour_time_remaining)
 	config.set_value("player", "health", health)
 	config.set_value("player", "mission_stage", mission_stage)
 	config.set_value("player", "player_level", player_level)
@@ -901,6 +1035,13 @@ func load_game() -> void:
 		return
 	wallet = int(config.get_value("player", "wallet", wallet))
 	bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
+	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
+	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
+	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
+	money_favour_target = config.get_value("banking", "favour_target", money_favour_target)
+	money_favour_amount = int(config.get_value("banking", "favour_amount", money_favour_amount))
+	money_favour_contact = str(config.get_value("banking", "favour_contact", money_favour_contact))
+	money_favour_time_remaining = float(config.get_value("banking", "favour_time", money_favour_time_remaining))
 	health = int(config.get_value("player", "health", health))
 	mission_stage = int(config.get_value("player", "mission_stage", mission_stage))
 	player_level = int(config.get_value("player", "player_level", player_level))
