@@ -292,7 +292,7 @@ func _build_social() -> void:
 	card.add_child(body)
 	_kicker(body, "BEST FRIEND")
 	var brad := Label.new()
-	brad.text = "BRAD  •  " + ("BACKUP ACTIVE" if GameState.brad_is_companion else "AVAILABLE")
+	brad.text = "BRAD  •  " + ("CREW READY" if GameState.brad_crew_ready else "WAITING AT MEET POINT" if GameState.brad_meeting_arrived else "ON HIS WAY" if GameState.brad_meeting_active else "BACKUP ACTIVE" if GameState.brad_is_companion else "AVAILABLE")
 	brad.add_theme_font_size_override("font_size", 20)
 	brad.add_theme_color_override("font_color", ACCENT)
 	body.add_child(brad)
