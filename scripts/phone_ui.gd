@@ -1,0 +1,445 @@
+extends PanelContainer
+
+signal map_requested
+
+const BG := Color(0.025, 0.045, 0.075, 0.98)
+const CARD := Color(0.065, 0.095, 0.135, 1.0)
+const CARD_ALT := Color(0.085, 0.135, 0.17, 1.0)
+const ACCENT := Color(0.20, 0.82, 0.72, 1.0)
+const GOLD := Color(0.96, 0.72, 0.32, 1.0)
+const MUTED := Color(0.62, 0.70, 0.78, 1.0)
+const WHITE := Color(0.94, 0.97, 0.99, 1.0)
+
+var page_root: VBoxContainer
+var page_title: Label
+var clock_label: Label
+var balance_label: Label
+var current_page := "home"
+var city_node: Node
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(370, 590)
+	size = Vector2(370, 590)
+	add_theme_stylebox_override("panel", _panel_style(BG, 24, Color(0.18, 0.34, 0.40, 0.95), 2))
+	_build_shell()
+	_open_page("home")
+	refresh()
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(clock_label):
+		clock_label.text = Time.get_time_string_from_system().substr(0, 5)
+
+func _build_shell() -> void:
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	add_child(outer)
+	var status := HBoxContainer.new()
+	outer.add_child(status)
+	var brand := Label.new()
+	brand.text = "◈  INFINITY"
+	brand.add_theme_font_size_override("font_size", 16)
+	brand.add_theme_color_override("font_color", ACCENT)
+	status.add_child(brand)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.add_child(spacer)
+	clock_label = Label.new()
+	clock_label.add_theme_color_override("font_color", MUTED)
+	status.add_child(clock_label)
+	var header := HBoxContainer.new()
+	outer.add_child(header)
+	var heading_column := VBoxContainer.new()
+	heading_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(heading_column)
+	page_title = Label.new()
+	page_title.text = "Good day, Franklin"
+	page_title.add_theme_font_size_override("font_size", 23)
+	page_title.add_theme_color_override("font_color", WHITE)
+	heading_column.add_child(page_title)
+	var subtitle := Label.new()
+	subtitle.text = "YOUR CITY. YOUR LIFE. YOUR MOVE."
+	subtitle.add_theme_font_size_override("font_size", 9)
+	subtitle.add_theme_color_override("font_color", MUTED)
+	heading_column.add_child(subtitle)
+	var close := Button.new()
+	close.text = "×"
+	close.custom_minimum_size = Vector2(38, 38)
+	close.pressed.connect(func(): visible = false)
+	_style_button(close, CARD_ALT, WHITE)
+	header.add_child(close)
+	var rule := ColorRect.new()
+	rule.color = Color(0.18, 0.30, 0.36, 1)
+	rule.custom_minimum_size.y = 1
+	outer.add_child(rule)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	page_root = VBoxContainer.new()
+	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_root.add_theme_constant_override("separation", 10)
+	scroll.add_child(page_root)
+	var dock_rule := ColorRect.new()
+	dock_rule.color = Color(0.18, 0.30, 0.36, 1)
+	dock_rule.custom_minimum_size.y = 1
+	outer.add_child(dock_rule)
+	var dock := GridContainer.new()
+	dock.columns = 4
+	dock.add_theme_constant_override("h_separation", 5)
+	outer.add_child(dock)
+	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
+		var button := Button.new()
+		button.text = "%s  %s" % [item.icon, item.name]
+		button.custom_minimum_size = Vector2(76, 38)
+		button.pressed.connect(_open_page.bind(str(item.id)))
+		_style_button(button, CARD_ALT, ACCENT)
+		dock.add_child(button)
+
+func _open_page(page: String) -> void:
+	current_page = page
+	for child in page_root.get_children():
+		page_root.remove_child(child)
+		child.queue_free()
+	match page:
+		"home": _build_home()
+		"wallet": _build_wallet()
+		"jobs": _build_jobs()
+		"social": _build_social()
+		"properties": _build_properties()
+		"garage": _build_garage()
+		"lifestyle": _build_lifestyle()
+		"justice": _build_justice()
+	refresh()
+
+func _build_home() -> void:
+	page_title.text = "Good day, Franklin"
+	var hero := _card()
+	var hero_body := VBoxContainer.new()
+	hero.add_child(hero_body)
+	var greeting := Label.new()
+	greeting.text = "FRANKLIN'S CITY OVERVIEW"
+	greeting.add_theme_font_size_override("font_size", 10)
+	greeting.add_theme_color_override("font_color", ACCENT)
+	hero_body.add_child(greeting)
+	balance_label = Label.new()
+	balance_label.add_theme_font_size_override("font_size", 27)
+	balance_label.add_theme_color_override("font_color", WHITE)
+	hero_body.add_child(balance_label)
+	var bank := Label.new()
+	bank.text = "BANK BALANCE  $%s" % _money(GameState.bank_balance)
+	bank.add_theme_color_override("font_color", MUTED)
+	hero_body.add_child(bank)
+	var stats := GridContainer.new()
+	stats.columns = 3
+	hero_body.add_child(stats)
+	_stat_tile(stats, "HEALTH", GameState.health, Color(0.32,0.83,0.57))
+	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
+	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
+	var intel := _card()
+	var intel_body := VBoxContainer.new()
+	intel.add_child(intel_body)
+	var intel_title := Label.new()
+	intel_title.text = "✦  CITY INTELLIGENCE"
+	intel_title.add_theme_color_override("font_color", GOLD)
+	intel_title.add_theme_font_size_override("font_size", 13)
+	intel_body.add_child(intel_title)
+	var insight := Label.new()
+	insight.text = _city_insight()
+	insight.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	insight.add_theme_color_override("font_color", WHITE)
+	intel_body.add_child(insight)
+	var apps_title := Label.new()
+	apps_title.text = "YOUR APPS"
+	apps_title.add_theme_color_override("font_color", MUTED)
+	apps_title.add_theme_font_size_override("font_size", 11)
+	page_root.add_child(apps_title)
+	var apps := GridContainer.new()
+	apps.columns = 3
+	apps.add_theme_constant_override("h_separation", 8)
+	apps.add_theme_constant_override("v_separation", 8)
+	page_root.add_child(apps)
+	for item in [
+		{"id":"jobs","icon":"✦","name":"Careers","color":Color(0.15,0.42,0.47)},
+		{"id":"social","icon":"◎","name":"Contacts","color":Color(0.35,0.25,0.49)},
+		{"id":"properties","icon":"⌂","name":"Properties","color":Color(0.40,0.32,0.18)},
+		{"id":"garage","icon":"▰","name":"Garage","color":Color(0.20,0.34,0.52)},
+		{"id":"lifestyle","icon":"♡","name":"Lifestyle","color":Color(0.48,0.22,0.32)},
+		{"id":"justice","icon":"⚖","name":"Justice","color":Color(0.30,0.34,0.39)},
+		{"id":"wallet","icon":"$","name":"Wallet","color":Color(0.13,0.40,0.32)}
+	]:
+		_app_tile(apps, str(item.id), str(item.icon), str(item.name), item.color)
+	var map_button := Button.new()
+	map_button.text = "⌖  OPEN CITY MAP & GPS"
+	map_button.custom_minimum_size.y = 44
+	map_button.pressed.connect(func(): map_requested.emit())
+	_style_button(map_button, Color(0.10,0.32,0.34), ACCENT)
+	page_root.add_child(map_button)
+
+func _build_wallet() -> void:
+	page_title.text = "Infinity Wallet"
+	var card := _card()
+	var body := VBoxContainer.new()
+	card.add_child(body)
+	_kicker(body, "AVAILABLE CASH")
+	var cash := Label.new()
+	cash.text = "$" + _money(GameState.wallet)
+	cash.add_theme_font_size_override("font_size", 31)
+	cash.add_theme_color_override("font_color", ACCENT)
+	body.add_child(cash)
+	_kicker(body, "BANK SAVINGS")
+	var bank := Label.new()
+	bank.text = "$" + _money(GameState.bank_balance)
+	bank.add_theme_font_size_override("font_size", 24)
+	body.add_child(bank)
+	_kicker(body, "FINANCIAL SNAPSHOT")
+	var snapshot := Label.new()
+	snapshot.text = "Owned properties: %d\nCompleted jobs: %d\nCareer salary: $%d per shift\nLevel %d  •  %d XP" % [GameState.owned_properties.size(), GameState.completed_jobs, GameState.daily_salary, GameState.player_level, GameState.experience]
+	snapshot.add_theme_color_override("font_color", MUTED)
+	body.add_child(snapshot)
+	_note("Bank transfers are completed at Infinity City Bank. Property purchases can combine wallet cash and bank savings.")
+	_action("OPEN CITY MAP", func(): map_requested.emit())
+
+func _build_jobs() -> void:
+	page_title.text = "Work & Opportunities"
+	_section("QUICK TASK")
+	_action("Complete starter delivery  •  $75", GameState.accept_delivery_job)
+	_section("CAREER APPLICATIONS")
+	for job in [{"id":"metro","label":"Metro Logistics","role":"Courier Associate"},{"id":"bank","label":"Infinity City Bank","role":"Customer Assistant"},{"id":"market","label":"Riverside Market","role":"Store Assistant"},{"id":"hospital","label":"Old Town Hospital","role":"Reception Assistant"}]:
+		var data: Dictionary = GameState.EMPLOYERS[job.id]
+		_action("%s  •  $%d / shift\n%s" % [job.label, int(data.salary), job.role], GameState.apply_for_job.bind(str(job.id)))
+	_section("PREMIUM CONTRACT BOARD")
+	for contract_id in GameState.CONTRACT_CATALOG:
+		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
+		_action("%s\n$%s  •  %d sec deadline" % [contract.name, _money(contract.reward), int(contract.deadline)], GameState.accept_high_value_contract.bind(str(contract_id)))
+	_action("COLLECT COMPLETED CONTRACT PAYMENT", GameState.collect_contract_payment)
+	_note("Special contracts have timed GPS objectives. Complete the objective before collecting the reward.")
+
+func _build_social() -> void:
+	page_title.text = "People & Contacts"
+	var card := _card()
+	var body := VBoxContainer.new()
+	card.add_child(body)
+	_kicker(body, "BEST FRIEND")
+	var brad := Label.new()
+	brad.text = "BRAD  •  " + ("BACKUP ACTIVE" if GameState.brad_is_companion else "AVAILABLE")
+	brad.add_theme_font_size_override("font_size", 20)
+	brad.add_theme_color_override("font_color", ACCENT)
+	body.add_child(brad)
+	_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
+	_section("YOUR SOCIAL CIRCLE")
+	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		var affinity := int(GameState.relationships.get(person.id, 0))
+		var status := str(GameState.relationship_status.get(person.id, "Acquaintance"))
+		_action("%s  •  %s  •  Trust %d" % [person.name, status, affinity], GameState.request_date.bind(str(person.id)))
+	_note("Meet people in the city and build trust through real conversations before asking for a date.")
+	_section("HOUSEHOLD")
+	_note("Household members: " + (", ".join(GameState.family_members) if not GameState.family_members.is_empty() else "No household members yet."))
+
+func _build_properties() -> void:
+	page_title.text = "Property Portfolio"
+	var summary := _card()
+	var body := VBoxContainer.new()
+	summary.add_child(body)
+	_kicker(body, "YOUR REAL ESTATE")
+	var count := Label.new()
+	count.text = "%d PROPERTIES OWNED" % GameState.owned_properties.size()
+	count.add_theme_font_size_override("font_size", 20)
+	count.add_theme_color_override("font_color", ACCENT)
+	body.add_child(count)
+	var daily := 0
+	for property_id in GameState.owned_properties:
+		if GameState.PROPERTY_CATALOG.has(property_id):
+			daily += int(GameState.PROPERTY_CATALOG[property_id].get("income", 0))
+	_note("Current listed income: $%s per in-game day. Income is deposited when a new day advances." % _money(daily))
+	_section("CITY PROPERTY LISTINGS")
+	for property_id in GameState.PROPERTY_CATALOG:
+		var property: Dictionary = GameState.PROPERTY_CATALOG[property_id]
+		var owned := property_id in GameState.owned_properties
+		var rent := int(property.get("income", 0))
+		var label := "%s\n%s  •  %s" % [property.name, "OWNED" if owned else "$"+_money(property.price), ("$%s / day" % _money(rent)) if rent > 0 else "Personal residence"]
+		_action(label, GameState.purchase_property.bind(str(property_id)), owned)
+
+func _build_garage() -> void:
+	page_title.text = "Garage & Equipment"
+	_section("ACTIVE VEHICLE")
+	_note("Current car: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "No vehicle registered") + "\nSecurity: " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED"))
+	_action("LOCK PARKED VEHICLE", GameState.lock_owned_car)
+	_action("UNLOCK VEHICLE", GameState.unlock_owned_car)
+	_section("VEHICLE SHOWROOM")
+	for vehicle_id in GameState.VEHICLE_CATALOG:
+		var vehicle: Dictionary = GameState.VEHICLE_CATALOG[vehicle_id]
+		var owned := vehicle_id in GameState.owned_vehicles
+		_action("%s  •  $%s" % [vehicle.name, _money(vehicle.price)], GameState.purchase_vehicle.bind(str(vehicle_id)), owned)
+	_section("WEAPON STORAGE")
+	for weapon_id in GameState.WEAPON_CATALOG:
+		var weapon: Dictionary = GameState.WEAPON_CATALOG[weapon_id]
+		var owned := int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
+		var selected := GameState.equipped_weapon_id == weapon_id
+		_action("%s  •  %s" % [weapon.name, "EQUIPPED" if selected else ("OWNED" if owned else "$"+_money(weapon.price))], GameState.equip_weapon.bind(str(weapon_id)) if owned else GameState.purchase_weapon.bind(str(weapon_id)), selected)
+
+func _build_lifestyle() -> void:
+	page_title.text = "Lifestyle & Home"
+	_section("PERSONAL WELLBEING")
+	_note("Energy %d%%   •   Mood %d%%   •   Health %d%%" % [GameState.energy, GameState.mood, GameState.health])
+	_action("SLEEP  •  RESTORE ENERGY", GameState.home_action.bind("sleep"))
+	_action("COOK A MEAL  •  $15", GameState.home_action.bind("cook"))
+	_action("RELAX AT HOME", GameState.home_action.bind("relax"))
+	_section("EDUCATION")
+	_note("College credits earned: %d. Visit the university to enrol, attend classes and take exams." % GameState.college_credits)
+	_section("DAILY LIFE")
+	_note("World day %d  •  Player level %d\nYour lifestyle actions depend on being at the correct location." % [GameState.world_day, GameState.player_level])
+
+func _build_justice() -> void:
+	page_title.text = "Justice & Safety"
+	var card := _card()
+	var body := VBoxContainer.new()
+	card.add_child(body)
+	_kicker(body, "CURRENT STATUS")
+	var status := Label.new()
+	if GameState.is_in_prison:
+		status.text = "IN CUSTODY  •  %d DAYS LEFT" % GameState.prison_days_remaining
+	elif GameState.wanted_level > 0:
+		status.text = "WANTED  •  %d / 5 STARS" % GameState.wanted_level
+	else:
+		status.text = "NO ACTIVE WARRANT"
+	status.add_theme_font_size_override("font_size", 19)
+	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
+	body.add_child(status)
+	_action("COMPLETE TODAY'S INMATE ROUTINE", GameState.serve_prison_day)
+	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
+	_action("OPEN CITY MAP", func(): map_requested.emit())
+
+func _city_insight() -> String:
+	if GameState.is_in_prison:
+		return "Your priority is serving the remaining %d-day sentence. Keep your routine steady; city opportunities will still be there after release." % GameState.prison_days_remaining
+	if GameState.wanted_level >= 4:
+		return "Police pressure is critical. Avoid risky activity and focus on survival. Four- and five-star pursuits are difficult to shake."
+	if GameState.wanted_level > 0:
+		return "You have a %d-star wanted level. Break line of sight, get away from nearby patrols or reach your safehouse." % GameState.wanted_level
+	if GameState.contract_stage == 1:
+		return "Your premium contract is active. Follow the GPS objective before the deadline expires."
+	if GameState.contract_stage == 2:
+		return "Contract objective complete. Open WORK and collect your payment."
+	if GameState.owned_properties.is_empty():
+		return "Build your first income stream: take a job, save your earnings and browse the property listings."
+	if GameState.employer_id == "":
+		return "You are self-employed. Apply for a career or accept a premium contract to build steady income."
+	return "Keep building your career, relationships and property portfolio. New opportunities appear as your city life develops."
+
+func refresh() -> void:
+	if not is_inside_tree():
+		return
+	if current_page == "home":
+		_open_page("home")
+	elif current_page == "wallet":
+		_open_page("wallet")
+	elif current_page == "jobs":
+		_open_page("jobs")
+	elif current_page == "social":
+		_open_page("social")
+	elif current_page == "properties":
+		_open_page("properties")
+	elif current_page == "garage":
+		_open_page("garage")
+	elif current_page == "lifestyle":
+		_open_page("lifestyle")
+	elif current_page == "justice":
+		_open_page("justice")
+
+func _card() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style(CARD, 15, Color(0.15,0.27,0.33), 1))
+	page_root.add_child(panel)
+	return panel
+
+func _section(text_value: String) -> void:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", ACCENT)
+	page_root.add_child(label)
+
+func _note(text_value: String) -> void:
+	var panel := _card()
+	var label := Label.new()
+	label.text = text_value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color", MUTED)
+	panel.add_child(label)
+
+func _action(text_value: String, callback: Callable, disabled: bool = false) -> void:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size = Vector2(0, 48)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.disabled = disabled
+	button.pressed.connect(callback)
+	_style_button(button, CARD_ALT, WHITE)
+	page_root.add_child(button)
+
+func _app_tile(parent: GridContainer, page: String, glyph: String, title: String, tint: Color) -> void:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(100, 72)
+	button.text = glyph + "\n" + title
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_color_override("font_color", WHITE)
+	button.pressed.connect(_open_page.bind(page))
+	_style_button(button, tint, WHITE)
+	parent.add_child(button)
+
+func _stat_tile(parent: GridContainer, title: String, value: int, tint: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(90, 58)
+	panel.add_theme_stylebox_override("panel", _panel_style(CARD_ALT, 10, tint, 1))
+	parent.add_child(panel)
+	var col := VBoxContainer.new()
+	panel.add_child(col)
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 9)
+	heading.add_theme_color_override("font_color", MUTED)
+	col.add_child(heading)
+	var progress := ProgressBar.new()
+	progress.min_value = 0
+	progress.max_value = 100
+	progress.value = value
+	progress.show_percentage = true
+	progress.custom_minimum_size.y = 17
+	col.add_child(progress)
+
+func _kicker(parent: Node, text_value: String) -> void:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", MUTED)
+	parent.add_child(label)
+
+func _style_button(button: Button, background: Color, foreground: Color) -> void:
+	button.add_theme_stylebox_override("normal", _panel_style(background, 11, background.lightened(0.12), 1))
+	button.add_theme_stylebox_override("hover", _panel_style(background.lightened(0.12), 11, ACCENT, 1))
+	button.add_theme_stylebox_override("pressed", _panel_style(background.darkened(0.15), 11, ACCENT, 1))
+	button.add_theme_color_override("font_color", foreground)
+	button.add_theme_color_override("font_hover_color", WHITE)
+	button.add_theme_color_override("font_pressed_color", WHITE)
+
+func _panel_style(fill: Color, radius: int, border: Color, border_size: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.corner_radius_top_left = radius
+	style.corner_radius_top_right = radius
+	style.corner_radius_bottom_left = radius
+	style.corner_radius_bottom_right = radius
+	style.border_width_left = border_size
+	style.border_width_right = border_size
+	style.border_width_top = border_size
+	style.border_width_bottom = border_size
+	style.border_color = border
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
+
+func _money(value: Variant) -> String:
+	return String.num_int64(int(value))
+
