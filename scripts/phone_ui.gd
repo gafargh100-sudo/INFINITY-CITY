@@ -147,6 +147,29 @@ func _build_home() -> void:
 	insight.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	insight.add_theme_color_override("font_color", WHITE)
 	intel_body.add_child(insight)
+	var feed := _card()
+	var feed_body := VBoxContainer.new()
+	feed.add_child(feed_body)
+	_kicker(feed_body, "LIVE CITY FEED  •  DAY %d" % GameState.world_day)
+	var mission_feed := Label.new()
+	mission_feed.text = GameState.get_mission_text()
+	mission_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mission_feed.add_theme_color_override("font_color", WHITE)
+	feed_body.add_child(mission_feed)
+	var notice_feed := Label.new()
+	notice_feed.text = "LATEST UPDATE  •  " + GameState.notice
+	notice_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_feed.add_theme_font_size_override("font_size", 11)
+	notice_feed.add_theme_color_override("font_color", MUTED)
+	feed_body.add_child(notice_feed)
+	_kicker(feed_body, "PLAYER PROGRESS  •  LEVEL %d" % GameState.player_level)
+	var xp_bar := ProgressBar.new()
+	xp_bar.min_value = 0
+	xp_bar.max_value = maxi(100, GameState.player_level * 100)
+	xp_bar.value = GameState.experience
+	xp_bar.show_percentage = false
+	xp_bar.custom_minimum_size.y = 12
+	feed_body.add_child(xp_bar)
 	var apps_title := Label.new()
 	apps_title.text = "YOUR APPS"
 	apps_title.add_theme_color_override("font_color", MUTED)
