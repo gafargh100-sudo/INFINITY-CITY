@@ -30,7 +30,7 @@ The project now has a first-launch character installer. When the device is onlin
 - `business-woman.glb`
 - `doctor.glb`
 - `construction-worker.glb`
-- `runner.glb`
+- `runner-woman.glb`
 
 The installer retrieves individual GLB files from the model author’s official file host. A local copy placed in `assets/characters/` can still be used as an offline override.
 
