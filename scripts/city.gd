@@ -575,14 +575,20 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set("npc_name", npc_name)
 	var character_id := "casual-woman"
 	match npc_id:
-		"stranger_1", "stranger_3", "stranger_5", "stranger_7":
+		"stranger_1":
 			character_id = "casual-man"
 		"stranger_2":
 			character_id = "doctor"
+		"stranger_3":
+			character_id = "construction-worker"
 		"stranger_4":
 			character_id = "business-woman"
+		"stranger_5":
+			character_id = "business-man"
 		"stranger_6":
 			character_id = "runner-woman"
+		"stranger_7":
+			character_id = "soldier"
 	npc.set("character_asset_id", character_id)
 	npc.position = npc_position
 	add_child(npc)
