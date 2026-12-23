@@ -630,6 +630,8 @@ func take_released_npcs() -> Array[Dictionary]:
 
 func _finish_hospital_recovery() -> void:
 	hospital_recovery_timer = 0.0
+	if is_instance_valid(player):
+		player.set_physics_process(true)
 	health = 35
 	if pending_prison_after_hospital:
 		pending_prison_after_hospital = false
@@ -684,6 +686,7 @@ func apply_player_bullet_damage(damage: int = 5) -> void:
 		pending_prison_after_hospital = wanted_level > 0
 		hospital_recovery_timer = 8.0
 		if is_instance_valid(player):
+			player.set_physics_process(false)
 			player.global_position = Vector3(-70.0, 0.2, -45.0)
 			if player is CharacterBody3D:
 				(player as CharacterBody3D).velocity = Vector3.ZERO
