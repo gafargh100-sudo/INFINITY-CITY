@@ -790,6 +790,7 @@ func _create_npcs() -> void:
 	_add_npc("stranger_5", "Ibrahim", Vector3(-18, 0, 14), Color(0.34, 0.58, 0.74))
 	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
 	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
+	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
 	var npc := CharacterBody3D.new()
@@ -797,6 +798,8 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
 	var character_id := "casual-woman"
+	if npc_id == "brad":
+		character_id = "casual-man"
 	match npc_id:
 		"stranger_1":
 			character_id = "casual-man"
@@ -813,6 +816,12 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		"stranger_7":
 			character_id = "soldier"
 	npc.set("character_asset_id", character_id)
+	if npc_id == "brad":
+		npc.set("is_companion", GameState.brad_is_companion)
+		npc.set("health", 100)
+		npc.set("max_health", 100)
+		npc.set("hit_damage_received", 5)
+		npc.add_to_group("brad")
 	npc.position = npc_position
 	add_child(npc)
 	var collision := CollisionShape3D.new()
@@ -865,7 +874,7 @@ func _create_hud() -> void:
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY  •  CENTRAL DISTRICT"
+	heading.text = "INFINITY CITY  •  FRANKLIN"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
@@ -1042,6 +1051,33 @@ func _create_hud() -> void:
 		date_button.text = str(person.label)
 		date_button.pressed.connect(GameState.request_date.bind(str(person.id)))
 		phone_column.add_child(date_button)
+	var property_title := Label.new()
+	property_title.text = "PROPERTY MARKET — BUY & INVEST"
+	phone_column.add_child(property_title)
+	for property_id in GameState.PROPERTY_CATALOG:
+		var property: Dictionary = GameState.PROPERTY_CATALOG[property_id]
+		var property_button := Button.new()
+		var property_status := "OWNED" if property_id in GameState.owned_properties else "$%d" % int(property.price)
+		property_button.text = "%s  •  %s" % [property.name, property_status]
+		property_button.pressed.connect(GameState.purchase_property.bind(str(property_id)))
+		phone_column.add_child(property_button)
+	var contract_title := Label.new()
+	contract_title.text = "HIGH-VALUE CONTRACTS"
+	phone_column.add_child(contract_title)
+	for contract_id in GameState.CONTRACT_CATALOG:
+		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
+		var contract_button := Button.new()
+		contract_button.text = "%s  •  $%d" % [contract.name, int(contract.reward)]
+		contract_button.pressed.connect(GameState.accept_high_value_contract.bind(str(contract_id)))
+		phone_column.add_child(contract_button)
+	var contract_collect := Button.new()
+	contract_collect.text = "COLLECT CONTRACT PAYMENT"
+	contract_collect.pressed.connect(GameState.collect_contract_payment)
+	phone_column.add_child(contract_collect)
+	var brad_button := Button.new()
+	brad_button.text = "CALL BRAD — REQUEST BACKUP"
+	brad_button.pressed.connect(GameState.call_brad_for_backup)
+	phone_column.add_child(brad_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_phone)
@@ -1060,7 +1096,7 @@ func _refresh_hud() -> void:
 			justice_status = "IN PRISON — %d day(s) left" % GameState.prison_days_remaining
 		elif GameState.wanted_level > 0:
 			justice_status = "WANTED LEVEL %d" % GameState.wanted_level
-		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%  |  Energy: %d%%  |  Mood: %d%%\nWorld day: %d  |  Level: %d  |  XP: %d\nJustice: %s\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.energy, GameState.mood, GameState.world_day, GameState.player_level, GameState.experience, justice_status, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles) + "\nCar: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "None") + "  |  " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED")]
+		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%  |  Energy: %d%%  |  Mood: %d%%\nWorld day: %d  |  Level: %d  |  XP: %d\nJustice: %s\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.energy, GameState.mood, GameState.world_day, GameState.player_level, GameState.experience, justice_status, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), GameState.owned_properties.size(), GameState.active_contract_id if GameState.active_contract_id != "" else "None", str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles) + "\nCar: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "None") + "  |  " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED")]
 
 func _interact_with_nearest_npc() -> void:
 	if GameState.is_in_prison:
