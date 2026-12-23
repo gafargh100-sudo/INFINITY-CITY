@@ -24,6 +24,7 @@ func _ready() -> void:
 	destination = home_position
 	rng.randomize()
 	wait_time = rng.randf_range(0.5, 3.0)
+	crime_event_timer = rng.randf_range(100.0, 180.0)
 	_find_animations(self)
 	CharacterAssets.assets_updated.connect(_load_character_model)
 	_load_character_model()
@@ -73,6 +74,12 @@ func take_bullet_hit(damage: int = 25) -> void:
 		queue_free()
 
 func _physics_process(delta: float) -> void:
+	crime_event_timer -= delta
+	if crime_event_timer <= 0.0 and not defeated and not is_in_prison:
+		crime_event_timer = rng.randf_range(150.0, 260.0)
+		if rng.randf() < 0.12:
+			add_to_group("npc_wanted")
+			GameState.set_notice("%s has been reported for a minor offence. Police are searching the area." % npc_name)
 	if defeated:
 		return
 	if not is_instance_valid(animation_player):
