@@ -23,6 +23,7 @@ func _ready() -> void:
 	_create_materials()
 	_create_ground()
 	_create_roads()
+	_create_city_furniture()
 	_create_traffic()
 	_create_buildings()
 	_create_destination_buildings()
@@ -138,6 +139,67 @@ func _add_road_markings() -> void:
 		dash.position = Vector3(float(i) * 5.0, 0.06, 0)
 		add_child(dash)
 
+
+func _create_city_furniture() -> void:
+	var lamp_material := StandardMaterial3D.new()
+	lamp_material.albedo_color = Color(0.12, 0.15, 0.18)
+	var glow_material := StandardMaterial3D.new()
+	glow_material.albedo_color = Color(1.0, 0.82, 0.48)
+	glow_material.emission_enabled = true
+	glow_material.emission = Color(1.0, 0.55, 0.2)
+	for position in [Vector3(-45,0,-8),Vector3(-15,0,-8),Vector3(15,0,-8),Vector3(45,0,-8),Vector3(-45,0,8),Vector3(-15,0,8),Vector3(15,0,8),Vector3(45,0,8),Vector3(-8,0,-45),Vector3(-8,0,-15),Vector3(-8,0,15),Vector3(-8,0,45),Vector3(8,0,-45),Vector3(8,0,-15),Vector3(8,0,15),Vector3(8,0,45)]:
+		var lamp := Node3D.new()
+		lamp.position = position
+		add_child(lamp)
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.09
+		pole_mesh.bottom_radius = 0.14
+		pole_mesh.height = 5.2
+		pole.mesh = pole_mesh
+		pole.material_override = lamp_material
+		pole.position.y = 2.6
+		lamp.add_child(pole)
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(1.0,0.12,0.12)
+		arm.mesh = arm_mesh
+		arm.material_override = lamp_material
+		arm.position = Vector3(0.42,5.0,0)
+		lamp.add_child(arm)
+		var bulb := MeshInstance3D.new()
+		var bulb_mesh := SphereMesh.new()
+		bulb_mesh.radius = 0.22
+		bulb_mesh.height = 0.44
+		bulb.mesh = bulb_mesh
+		bulb.material_override = glow_material
+		bulb.position = Vector3(0.82,4.95,0)
+		lamp.add_child(bulb)
+	for position in [Vector3(-35,0,-35),Vector3(35,0,-35),Vector3(-35,0,35),Vector3(35,0,35),Vector3(-75,0,0),Vector3(75,0,0)]:
+		var tree := Node3D.new()
+		tree.position = position
+		add_child(tree)
+		var trunk := MeshInstance3D.new()
+		var trunk_mesh := CylinderMesh.new()
+		trunk_mesh.top_radius = 0.28
+		trunk_mesh.bottom_radius = 0.4
+		trunk_mesh.height = 3.0
+		trunk.mesh = trunk_mesh
+		var bark := StandardMaterial3D.new()
+		bark.albedo_color = Color(0.28,0.17,0.11)
+		trunk.material_override = bark
+		trunk.position.y = 1.5
+		tree.add_child(trunk)
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 2.1
+		crown_mesh.height = 3.8
+		crown.mesh = crown_mesh
+		var foliage := StandardMaterial3D.new()
+		foliage.albedo_color = Color(0.12,0.32,0.18)
+		crown.material_override = foliage
+		crown.position.y = 4.0
+		tree.add_child(crown)
 
 func _create_traffic() -> void:
 	var traffic_positions := [
@@ -541,8 +603,11 @@ func _create_hud() -> void:
 	phone_panel.custom_minimum_size = Vector2(380, 440)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
+	var phone_scroll := ScrollContainer.new()
+	phone_scroll.custom_minimum_size = Vector2(350, 580)
+	phone_panel.add_child(phone_scroll)
 	var phone_column := VBoxContainer.new()
-	phone_panel.add_child(phone_column)
+	phone_scroll.add_child(phone_column)
 	var phone_title := Label.new()
 	phone_title.text = "MY PHONE"
 	phone_title.add_theme_font_size_override("font_size", 24)
