@@ -17,6 +17,8 @@ var walk_animation := ""
 var max_health: int = 100
 var health: int = 100
 var defeated: bool = false
+var is_companion: bool = false
+var hit_damage_received: int = 25
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -64,7 +66,7 @@ func _find_animations(node: Node) -> void:
 func take_bullet_hit(damage: int = 25) -> void:
 	if defeated:
 		return
-	health = maxi(0, health - damage)
+	health = maxi(0, health - (hit_damage_received if npc_id == "brad" else damage))
 	GameState.set_notice("%s hit. Health: %d%%" % [npc_name, health])
 	if health <= 0:
 		defeated = true
@@ -74,6 +76,22 @@ func take_bullet_hit(damage: int = 25) -> void:
 		queue_free()
 
 func _physics_process(delta: float) -> void:
+	if is_companion and is_instance_valid(GameState.player):
+		var follow_offset: Vector3 = GameState.player.global_position - global_position
+		follow_offset.y = 0.0
+		if follow_offset.length() > 3.0:
+			var follow_direction: Vector3 = follow_offset.normalized()
+			velocity.x = follow_direction.x * 4.8
+			velocity.z = follow_direction.z * 4.8
+			rotation.y = lerp_angle(rotation.y, atan2(-follow_direction.x, -follow_direction.z), 5.0 * delta)
+			move_and_slide()
+			_play_animation(true)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+			move_and_slide()
+			_play_animation(false)
+		return
 	crime_event_timer -= delta
 	if crime_event_timer <= 0.0 and not defeated and not is_in_prison:
 		crime_event_timer = rng.randf_range(150.0, 260.0)
