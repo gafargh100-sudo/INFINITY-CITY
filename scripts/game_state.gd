@@ -866,13 +866,14 @@ func record_npc_arrest(npc: Node3D) -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
-	days_without_food += 1
-	hunger = maxi(0, hunger - 30)
-	if days_without_food >= 3 and days_without_food < 7:
-		health = maxi(1, health - 10)
-		notice = "STARVATION WARNING: You have not eaten for %d days. Health is falling. Buy food and eat now." % days_without_food
-	if days_without_food >= 7 and not starvation_hospital_trip:
-		_start_starvation_hospital()
+	if not is_in_prison:
+		days_without_food += 1
+		hunger = maxi(0, hunger - 30)
+		if days_without_food >= 3 and days_without_food < 7:
+			health = maxi(1, health - 10)
+			notice = "STARVATION WARNING: You have not eaten for %d days. Health is falling. Buy food and eat now." % days_without_food
+		if days_without_food >= 7 and not starvation_hospital_trip:
+			_start_starvation_hospital()
 	var daily_property_income: int = 0
 	for property_id in owned_properties:
 		if PROPERTY_CATALOG.has(property_id):
