@@ -18,6 +18,8 @@ var max_health: int = 100
 var health: int = 100
 var defeated: bool = false
 var is_companion: bool = false
+var is_meeting: bool = false
+var meeting_target: Vector3 = Vector3.ZERO
 var hit_damage_received: int = 25
 var crime_event_timer: float = 120.0
 
@@ -77,7 +79,26 @@ func take_bullet_hit(damage: int = 25) -> void:
 		queue_free()
 
 func _physics_process(delta: float) -> void:
+	if is_meeting:
+		var meeting_offset := meeting_target - global_position
+		meeting_offset.y = 0.0
+		if meeting_offset.length() <= 1.5:
+			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+			move_and_slide()
+			_play_animation(false)
+			is_meeting = false
+			GameState.brad_arrived_at_meeting()
+		else:
+			var meeting_direction := meeting_offset.normalized()
+			velocity.x = meeting_direction.x * 4.4
+			velocity.z = meeting_direction.z * 4.4
+			rotation.y = lerp_angle(rotation.y, atan2(-meeting_direction.x, -meeting_direction.z), 5.0 * delta)
+			move_and_slide()
+			_play_animation(true)
+		return
 	if is_companion and is_instance_valid(GameState.player):
+
 		var follow_offset: Vector3 = GameState.player.global_position - global_position
 		follow_offset.y = 0.0
 		if follow_offset.length() > 3.0:
