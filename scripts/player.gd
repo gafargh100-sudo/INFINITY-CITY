@@ -18,12 +18,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera_pivot.rotation.y -= event.relative.x * mouse_sensitivity
-		camera_pivot.rotation.x = clamp(
-			camera_pivot.rotation.x - event.relative.y * mouse_sensitivity,
-			deg_to_rad(-45.0),
-			deg_to_rad(35.0)
-		)
+		_rotate_camera(event.relative)
+	elif event is InputEventScreenDrag:
+		_rotate_camera(event.relative)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -49,3 +46,11 @@ func _physics_process(delta: float) -> void:
 		body_mesh.rotation.y = lerp_angle(body_mesh.rotation.y, target_angle, 10.0 * delta)
 
 	move_and_slide()
+
+func _rotate_camera(delta_motion: Vector2) -> void:
+	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
+	camera_pivot.rotation.x = clamp(
+		camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity,
+		deg_to_rad(-45.0),
+		deg_to_rad(35.0)
+	)
