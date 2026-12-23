@@ -67,6 +67,11 @@ const VEHICLE_CATALOG := {
 }
 
 var player: Node3D
+var active_protagonist_id: String = "franklin"
+var protagonist_profiles: Dictionary = {}
+var brad_profile: Dictionary = {"cash":1200,"bank":18500,"home":"Riverside Apartment","job":"Independent Vehicle Broker","daily_income":950,"daily_expenses":260,"ambition":"Build an executive transport company","relationship":"Single","relationship_trust":65,"health":100,"energy":85,"mood":78,"hunger":90,"location":Vector3(3.0,0.2,13.0)}
+var brad_pending_call: Dictionary = {}
+var brad_call_cooldown_days: int = 2
 var wallet: int = 250
 var bank_balance: int = 0
 var cash_debt: int = 0
@@ -153,6 +158,8 @@ var npc_release_queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	load_game()
+	_ensure_protagonist_profiles()
+	_apply_active_protagonist_profile()
 
 func _process(delta: float) -> void:
 	if wanted_level > 0 and not is_in_prison:
@@ -242,6 +249,90 @@ func set_player(value: Node3D) -> void:
 	player = value
 	if is_in_prison and is_instance_valid(player):
 		player.global_position = Vector3(0.0, 0.2, 75.0)
+
+
+func active_protagonist_name() -> String:
+	return "Brad" if active_protagonist_id == "brad" else "Franklin"
+
+func _make_profile_from_current_state() -> Dictionary:
+	return {"name":"Franklin","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
+
+func _ensure_protagonist_profiles() -> void:
+	if not protagonist_profiles.has("franklin"):
+		protagonist_profiles["franklin"] = _make_profile_from_current_state()
+	if not protagonist_profiles.has("brad"):
+		protagonist_profiles["brad"] = brad_profile.duplicate(true)
+
+func _capture_active_protagonist_profile() -> void:
+	_ensure_protagonist_profiles()
+	var profile: Dictionary = protagonist_profiles[active_protagonist_id]
+	for key in ["cash","bank","debt","health","hunger","energy","mood","level","experience","completed_jobs","employer_id","job_title","daily_salary","college_enrolled","college_course","college_credits","active_vehicle_id","equipped_weapon_id"]:
+		var source := {"cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"active_vehicle_id":active_vehicle_id,"equipped_weapon_id":equipped_weapon_id}
+		profile[key] = source[key]
+	profile["owned_properties"] = owned_properties.duplicate()
+	profile["owned_vehicles"] = owned_vehicles.duplicate()
+	profile["inventory"] = inventory.duplicate(true)
+	profile["weapon_inventory"] = weapon_inventory.duplicate(true)
+	profile["relationships"] = relationships.duplicate(true)
+	profile["relationship_status"] = relationship_status.duplicate(true)
+	profile["family_members"] = family_members.duplicate()
+	if is_instance_valid(player):
+		profile["location"] = player.global_position
+	protagonist_profiles[active_protagonist_id] = profile
+	if active_protagonist_id == "brad":
+		brad_profile = profile.duplicate(true)
+
+func _apply_active_protagonist_profile() -> void:
+	_ensure_protagonist_profiles()
+	var profile: Dictionary = protagonist_profiles[active_protagonist_id]
+	wallet = int(profile.get("cash", wallet))
+	bank_balance = int(profile.get("bank", bank_balance))
+	cash_debt = int(profile.get("debt", 0))
+	health = int(profile.get("health", 100))
+	hunger = int(profile.get("hunger", 100))
+	energy = int(profile.get("energy", 100))
+	mood = int(profile.get("mood", 70))
+	player_level = int(profile.get("level", 1))
+	experience = int(profile.get("experience", 0))
+	completed_jobs = int(profile.get("completed_jobs", 0))
+	employer_id = str(profile.get("employer_id", ""))
+	job_title = str(profile.get("job_title", ""))
+	daily_salary = int(profile.get("daily_salary", 0))
+	college_enrolled = bool(profile.get("college_enrolled", false))
+	college_course = str(profile.get("college_course", ""))
+	college_credits = int(profile.get("college_credits", 0))
+	owned_properties = profile.get("owned_properties", []).duplicate()
+	owned_vehicles = profile.get("owned_vehicles", []).duplicate()
+	active_vehicle_id = str(profile.get("active_vehicle_id", ""))
+	inventory = profile.get("inventory", {}).duplicate(true)
+	weapon_inventory = profile.get("weapon_inventory", {}).duplicate(true)
+	equipped_weapon_id = str(profile.get("equipped_weapon_id", ""))
+	relationships = profile.get("relationships", {}).duplicate(true)
+	relationship_status = profile.get("relationship_status", {}).duplicate(true)
+	family_members = profile.get("family_members", []).duplicate()
+	if is_instance_valid(player):
+		player.global_position = profile.get("location", player.global_position)
+	var brad_npc := get_tree().get_first_node_in_group("brad")
+	if is_instance_valid(brad_npc):
+		brad_npc.visible = active_protagonist_id != "brad"
+		brad_npc.set_physics_process(active_protagonist_id != "brad")
+		brad_npc.set_process(active_protagonist_id != "brad")
+	if is_instance_valid(player) and player.has_method("refresh_character_model"):
+		player.call("refresh_character_model")
+
+func switch_protagonist(character_id: String) -> void:
+	if character_id not in ["franklin","brad"] or character_id == active_protagonist_id:
+		return
+	if is_in_prison or hospital_recovery_timer > 0.0:
+		notice = "Character switching is unavailable during imprisonment or hospital recovery."
+		hud_updated.emit()
+		return
+	_capture_active_protagonist_profile()
+	active_protagonist_id = character_id
+	_apply_active_protagonist_profile()
+	notice = "You are now playing as %s. Each protagonist has separate finances and progress." % active_protagonist_name()
+	save_game()
+	hud_updated.emit()
 
 func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
@@ -1201,8 +1292,13 @@ func set_notice(value: String) -> void:
 	hud_updated.emit()
 
 func save_game() -> void:
+	_capture_active_protagonist_profile()
 	var config := ConfigFile.new()
 	config.set_value("player", "wallet", wallet)
+	config.set_value("protagonists", "active_id", active_protagonist_id)
+	config.set_value("protagonists", "profiles", protagonist_profiles)
+	config.set_value("protagonists", "brad_pending_call", brad_pending_call)
+	config.set_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days)
 	config.set_value("player", "bank_balance", bank_balance)
 	config.set_value("player", "cash_debt", cash_debt)
 	config.set_value("player", "hunger", hunger)
@@ -1360,3 +1456,9 @@ func load_game() -> void:
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
+	active_protagonist_id = str(config.get_value("protagonists", "active_id", active_protagonist_id))
+	protagonist_profiles = config.get_value("protagonists", "profiles", protagonist_profiles)
+	brad_pending_call = config.get_value("protagonists", "brad_pending_call", brad_pending_call)
+	brad_call_cooldown_days = int(config.get_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days))
+	if active_protagonist_id not in ["franklin","brad"]:
+		active_protagonist_id = "franklin"
