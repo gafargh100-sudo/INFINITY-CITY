@@ -123,15 +123,24 @@ func talk_to_npc(npc: Node3D) -> void:
 func interact_with_location(location_id: String) -> void:
 	match location_id:
 		"city_bank":
-			_bank_service()
+			if employer_id == "bank":
+				_career_service("bank")
+			else:
+				_bank_service()
 		"metro_office":
 			_career_service("metro")
 		"university":
 			_university_service()
 		"riverside_market":
-			_market_service()
+			if employer_id == "market":
+				_career_service("market")
+			else:
+				_market_service()
 		"old_town_hospital":
-			_hospital_service()
+			if employer_id == "hospital":
+				_career_service("hospital")
+			else:
+				_hospital_service()
 		"old_town_cafe":
 			_cafe_service()
 		"maya_home":
