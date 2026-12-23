@@ -1164,7 +1164,7 @@ func _sync_owned_vehicle() -> void:
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
 		var driving := is_instance_valid(owned_vehicle.get("driver"))
-		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) < 5.5 if is_instance_valid(GameState.player) else false
+		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 7.0 if is_instance_valid(GameState.player) else false
 		drive_button.visible = close_to_car and not driving
 		exit_vehicle_button.visible = driving
 
