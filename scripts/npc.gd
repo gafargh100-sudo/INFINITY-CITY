@@ -14,6 +14,9 @@ var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
+var max_health: int = 100
+var health: int = 100
+var defeated: bool = false
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -57,7 +60,20 @@ func _find_animations(node: Node) -> void:
 	for child in node.get_children():
 		_find_animations(child)
 
+func take_bullet_hit(damage: int = 25) -> void:
+	if defeated:
+		return
+	health = maxi(0, health - damage)
+	GameState.set_notice("%s hit. Health: %d%%" % [npc_name, health])
+	if health <= 0:
+		defeated = true
+		GameState.set_notice("%s has been defeated." % npc_name)
+		remove_from_group("talkable_npcs")
+		queue_free()
+
 func _physics_process(delta: float) -> void:
+	if defeated:
+		return
 	if not is_instance_valid(animation_player):
 		_find_animations(self)
 	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
