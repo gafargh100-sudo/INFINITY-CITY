@@ -1060,7 +1060,7 @@ func _sync_objective_navigation() -> void:
 			navigation_destination = next_destination
 			if is_instance_valid(map_view):
 				map_view.set_destination(navigation_destination)
-	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","special_contract"]:
+	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","special_contract","money_favour"]:
 		navigation_destination = {}
 		if is_instance_valid(map_view):
 			map_view.set_destination({})
