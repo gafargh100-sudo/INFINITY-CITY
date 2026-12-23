@@ -109,7 +109,6 @@ func _open_page(page: String) -> void:
 		"garage": _build_garage()
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
-	refresh()
 
 func _build_home() -> void:
 	page_title.text = "Good day, Franklin"
