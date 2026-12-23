@@ -2,44 +2,56 @@
 
 A 3D open-world global city life simulation game.
 
-## Current milestone: first playable district
+## First testing milestone
 
-The first Godot 4 prototype includes:
-- A procedurally assembled city district with roads and buildings.
-- A third-person player character and follow camera.
-- Keyboard movement, mouse camera look and jumping.
-- On-screen touch controls for Android testing.
-- Godot's mobile-friendly GL Compatibility renderer.
+This is the first feature-complete prototype intended for an initial Godot import and device test. It is not yet verified as runnable on a device.
+
+Included:
+- Procedurally assembled Central District with roads, buildings and collision.
+- Third-person player movement, follow camera, jumping and touchscreen camera look.
+- On-screen Android movement, jump, talk and phone controls.
+- Four named pedestrian characters you can approach and talk to.
+- First mission: accept Maya's request, find the glowing parcel marker, return to Maya and receive $150.
+- HUD showing the current mission and conversation feedback.
+- In-game phone panel showing wallet balance and placeholder app categories.
+- Godot 4 with GL Compatibility renderer for mobile testing.
 
 ## Requirements
-
 - Godot 4.3 or newer.
 - Renderer: GL Compatibility.
 
-## Run
-
-1. Clone or download this repository.
+## First test
+1. Download or clone the repository.
 2. Open the project folder in Godot.
-3. Import the project if prompted.
+3. Let Godot import the project.
 4. Run the main scene.
+5. Walk close to a pedestrian and press TALK (or E on keyboard).
+6. Speak to Maya to start the mission.
+7. Follow the glowing LOST PARCEL marker and walk close to it.
+8. Return to Maya and speak to her to complete the mission and receive $150.
+9. Open the phone using PHONE (or Tab).
 
 ## Controls
-
 - WASD or arrow keys: move.
-- Mouse: look around on desktop (click the game window to capture).
+- Mouse / touchscreen drag: rotate camera.
 - Space: jump on desktop.
-- On-screen directional buttons and JUMP: touch controls.
-- Escape: release the mouse on desktop.
+- E / TALK: interact with nearby pedestrian.
+- Tab / PHONE: open or close phone.
+- Escape: release mouse on desktop.
+- On-screen directional buttons: move on Android.
 
-## Development principles
+## Known limitations
+- NPCs are stationary prototype characters; schedules, walking routines and deeper dialogue are not implemented yet.
+- The phone is an initial interface, not yet connected to real job, banking, messaging or map systems.
+- Mission progress and wallet are not yet saved between sessions.
+- City is a small test district, not the full planned metropolis.
+- No Android APK has been built yet.
 
-Gameplay systems must be implemented and tested before being described as functional. Planned systems include the in-game smartphone, jobs and career progression, banking, housing, education, relationships, social connections, vehicles and a living NPC population.
+## Development rule
+Do not describe a feature as working on-device until it has been run and verified in Godot. Record actual errors from the first import/test and fix those before adding more systems.
 
 ## Roadmap
-
-1. First explorable 3D district and player controller.
-2. Mobile touch controls and in-game smartphone.
-3. Job applications, work shifts, salary and wallet.
-4. NPC schedules, conversations and social relationships.
-5. College, property, transport and business ownership.
-6. Larger city districts, events and persistent progression.
+1. Verify this prototype in Godot on Android and fix issues.
+2. Add moving pedestrians, richer conversations, stranger-help missions and persistent saves.
+3. Add phone apps, jobs, salaries, banking, education, relationships and property.
+4. Expand the city with transport, traffic, businesses, events and more districts.
