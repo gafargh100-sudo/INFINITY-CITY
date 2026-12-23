@@ -857,6 +857,9 @@ func call_brad_to_meeting(location_id: String) -> void:
 
 func brad_arrived_at_meeting() -> void:
 	brad_meeting_active = false
+	var brad := get_tree().get_first_node_in_group("brad")
+	if is_instance_valid(brad):
+		brad.set("is_meeting", false)
 	brad_meeting_arrived = true
 	notice = "BRAD: I'm here, Franklin. Come meet me and we'll take the contract together."
 	save_game()
