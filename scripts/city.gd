@@ -543,7 +543,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		character.scale = Vector3.ONE * 0.94
 		npc.add_child(character)
 	else:
-		push_warning("Missing human model: " + model_path + ". Run tools/download_character_assets.sh.")
+		push_warning("Missing human model: " + model_path + ". Download the rigged character ZIP and extract it into assets/characters/.")
 
 	var name_tag := Label3D.new()
 	name_tag.text = npc_name
