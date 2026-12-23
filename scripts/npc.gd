@@ -1,14 +1,18 @@
-extends StaticBody3D
+extends CharacterBody3D
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
-@export var wander_radius: float = 2.5
-@export var wander_speed: float = 0.8
+@export var wander_radius: float = 7.0
+@export var wander_speed: float = 1.15
 
 var home_position: Vector3
 var destination: Vector3
 var wait_time: float = 0.0
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var rng := RandomNumberGenerator.new()
+var animation_player: AnimationPlayer
+var idle_animation := ""
+var walk_animation := ""
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -16,16 +20,51 @@ func _ready() -> void:
 	destination = home_position
 	rng.randomize()
 	wait_time = rng.randf_range(0.5, 3.0)
+	_find_animations(self)
+
+func _find_animations(node: Node) -> void:
+	if node is AnimationPlayer:
+		animation_player = node
+		for animation_name in animation_player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
+				idle_animation = str(animation_name)
+			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
+				walk_animation = str(animation_name)
+	for child in node.get_children():
+		_find_animations(child)
 
 func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = 0.0
 	if wait_time > 0.0:
 		wait_time -= delta
+		velocity.x = move_toward(velocity.x, 0.0, 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 5.0 * delta)
+		move_and_slide()
+		_play_animation(false)
 		return
 	var offset := destination - global_position
 	offset.y = 0.0
-	if offset.length() < 0.18:
+	if offset.length() < 0.45:
 		destination = home_position + Vector3(rng.randf_range(-wander_radius, wander_radius), 0.0, rng.randf_range(-wander_radius, wander_radius))
 		wait_time = rng.randf_range(1.0, 4.0)
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_play_animation(false)
 		return
 	var direction := offset.normalized()
-	global_position += direction * wander_speed * delta
+	velocity.x = direction.x * wander_speed
+	velocity.z = direction.z * wander_speed
+	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+	move_and_slide()
+	_play_animation(true)
+
+func _play_animation(walking: bool) -> void:
+	if not is_instance_valid(animation_player):
+		return
+	var clip := walk_animation if walking and walk_animation != "" else idle_animation
+	if clip != "" and animation_player.current_animation != clip:
+		animation_player.play(clip)
