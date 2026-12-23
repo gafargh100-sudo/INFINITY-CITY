@@ -308,7 +308,7 @@ func _cafe_service() -> void:
 
 
 func purchase_weapon(item_id: String) -> void:
-	if not _is_near_store(Vector2(-70.0, -15.0)):
+	if not _is_near_store(Vector2(-66.5, -15.0)):
 		notice = "Visit INFINITY ARMORY in the West Market District to buy equipment."
 	elif not WEAPON_CATALOG.has(item_id):
 		notice = "That item is not in the current catalogue."
@@ -327,7 +327,7 @@ func purchase_weapon(item_id: String) -> void:
 	hud_updated.emit()
 
 func purchase_vehicle(vehicle_id: String) -> void:
-	if not _is_near_store(Vector2(70.0, -15.0)):
+	if not _is_near_store(Vector2(63.5, -15.0)):
 		notice = "Visit INFINITY MOTORS in the Financial Quarter to buy a vehicle."
 	elif not VEHICLE_CATALOG.has(vehicle_id):
 		notice = "That vehicle is not in the current catalogue."
