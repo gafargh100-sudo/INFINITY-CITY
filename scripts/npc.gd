@@ -51,6 +51,8 @@ func _load_character_model() -> void:
 		return
 	character.name = "HumanCharacter"
 	character.scale = Vector3.ONE * 0.94
+	# Match the player rig orientation so NPCs face the direction they walk.
+	character.rotation.y = PI
 	add_child(character)
 	_find_animations(character)
 
