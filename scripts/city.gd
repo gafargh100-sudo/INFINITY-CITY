@@ -216,6 +216,7 @@ func _create_destination_buildings() -> void:
 				depth = 10.0
 				height = 7.0
 		wall_material.roughness = 0.86
+		building.position.y = height * 0.5
 
 		var body_mesh := MeshInstance3D.new()
 		var body_box := BoxMesh.new()
@@ -555,19 +556,46 @@ func _update_navigation_guidance() -> void:
 		return
 	var target: Vector2 = navigation_destination.position
 	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var delta := target - current
-	var distance := delta.length()
+	var route := _build_navigation_route(current, target)
+	var route_distance := 0.0
+	for i in range(route.size() - 1):
+		route_distance += route[i].distance_to(route[i + 1])
+	var next_waypoint: Vector2 = route[1] if route.size() > 1 else target
+	var direction := next_waypoint - current
 	var bearing := "N"
-	if absf(delta.x) > absf(delta.y):
-		bearing = "E" if delta.x > 0.0 else "W"
+	if absf(direction.x) > absf(direction.y):
+		bearing = "E" if direction.x > 0.0 else "W"
 	else:
-		bearing = "S" if delta.y > 0.0 else "N"
-	if absf(delta.x) > 5.0 and absf(delta.y) > 5.0:
-		bearing = ("S" if delta.y > 0.0 else "N") + ("E" if delta.x > 0.0 else "W")
+		bearing = "S" if direction.y > 0.0 else "N"
 	var district := str(navigation_destination.district)
-	navigation_label.text = "GPS  •  %s  •  %dm  •  %s" % [navigation_destination.name, roundi(distance), bearing]
-	if distance < 3.0:
+	navigation_label.text = "GPS  •  %s  •  %dm  •  Head %s" % [navigation_destination.name, roundi(route_distance), bearing]
+	if route_distance < 3.0:
 		navigation_label.text = "ARRIVED  •  %s (%s)" % [navigation_destination.name, district]
+
+func _build_navigation_route(start: Vector2, target: Vector2) -> PackedVector2Array:
+	var roads := [-60.0, -30.0, 0.0, 30.0, 60.0]
+	var start_road := Vector2(_nearest_road_coordinate(start.x, roads), _nearest_road_coordinate(start.y, roads))
+	var target_road := Vector2(_nearest_road_coordinate(target.x, roads), _nearest_road_coordinate(target.y, roads))
+	var route := PackedVector2Array([start])
+	if start.distance_to(start_road) > 0.5:
+		route.append(start_road)
+	if absf(target_road.x - start_road.x) > 0.5:
+		route.append(Vector2(target_road.x, start_road.y))
+	if absf(target_road.y - start_road.y) > 0.5:
+		route.append(target_road)
+	if route[route.size() - 1].distance_to(target) > 0.5:
+		route.append(target)
+	return route
+
+func _nearest_road_coordinate(value: float, roads: Array) -> float:
+	var selected: float = roads[0]
+	var best_distance := absf(value - selected)
+	for road_value in roads:
+		var candidate := absf(value - float(road_value))
+		if candidate < best_distance:
+			best_distance = candidate
+			selected = float(road_value)
+	return selected
 
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
