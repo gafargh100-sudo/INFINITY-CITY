@@ -36,7 +36,9 @@ func _ready() -> void:
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
+	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
+	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
@@ -755,6 +757,9 @@ func _create_hud() -> void:
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_phone)
 	phone_column.add_child(close_button)
+
+func _on_character_download_status(message: String) -> void:
+	GameState.set_notice(message)
 
 func _refresh_hud() -> void:
 	if is_instance_valid(mission_label):
