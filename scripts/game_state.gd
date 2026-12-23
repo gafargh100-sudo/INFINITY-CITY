@@ -21,9 +21,9 @@ const CONTRACT_CATALOG := {
 	"express_courier": {"name":"Executive Express Delivery","reward":1800,"target":Vector3(72,0,42),"deadline":240},
 	"security_escort": {"name":"VIP Event Support","reward":3200,"target":Vector3(-72,0,42),"deadline":300},
 	"recovery_job": {"name":"Special Vehicle Recovery","reward":4800,"target":Vector3(72,0,-42),"deadline":360},
-	"corporate_data_recovery": {"name":"Corporate Data Recovery","reward":250000,"target":Vector3(-72,0,-42),"deadline":720},
-	"port_security_transfer": {"name":"Port Executive Security Transfer","reward":350000,"target":Vector3(72,0,42),"deadline":840},
-	"luxury_vehicle_recovery": {"name":"International Luxury Vehicle Recovery","reward":500000,"target":Vector3(-72,0,42),"deadline":900}
+	"corporate_data_recovery": {"name":"Corporate Data Recovery","reward":350000,"target":Vector3(-72,0,-42),"deadline":720},
+	"port_security_transfer": {"name":"Port Executive Security Transfer","reward":500000,"target":Vector3(72,0,42),"deadline":840},
+	"luxury_vehicle_recovery": {"name":"International Luxury Vehicle Recovery","reward":750000,"target":Vector3(-72,0,42),"deadline":900}
 }
 
 const SHOP_ITEMS := {
