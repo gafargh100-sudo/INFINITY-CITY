@@ -40,9 +40,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1)
+		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1)
 		if GameState.shift_active and GameState.job_delivery_stage == 1:
 			objective_marker.position = GameState.active_job_target
+		elif GameState.side_mission_stage == 1:
+			objective_marker.position = GameState.side_mission_target
 		else:
 			objective_marker.position = GameState.objective_position
 	if Input.is_action_just_pressed("interact"):
@@ -754,6 +756,13 @@ func _sync_objective_navigation() -> void:
 			if str(location.id) == workplace_id:
 				next_destination = location
 				break
+	elif GameState.side_mission_stage == 1:
+		next_destination = {"id":"daniel_phone","name":"Daniel's Lost Phone","district":"Central District","position":Vector2(GameState.side_mission_target.x,GameState.side_mission_target.z)}
+	elif GameState.side_mission_stage == 2:
+		var daniel_position := Vector2(-8,7)
+		if is_instance_valid(GameState.side_mission_contact):
+			daniel_position = Vector2(GameState.side_mission_contact.global_position.x,GameState.side_mission_contact.global_position.z)
+		next_destination = {"id":"return_to_daniel","name":"Return to Daniel","district":"Central District","position":daniel_position}
 	elif GameState.mission_stage == 1:
 		next_destination = {"id":"lost_parcel","name":"Maya's Lost Parcel","district":"Central District","position":Vector2(GameState.objective_position.x,GameState.objective_position.z)}
 	elif GameState.mission_stage == 2:
@@ -766,7 +775,7 @@ func _sync_objective_navigation() -> void:
 			navigation_destination = next_destination
 			if is_instance_valid(map_view):
 				map_view.set_destination(navigation_destination)
-	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya"]:
+	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel"]:
 		navigation_destination = {}
 		if is_instance_valid(map_view):
 			map_view.set_destination({})
