@@ -226,6 +226,15 @@ func _build_wallet() -> void:
 	snapshot.add_theme_color_override("font_color", MUTED)
 	body.add_child(snapshot)
 	_note("Bank transfers are completed at Infinity City Bank. Property purchases can combine wallet cash and bank savings.")
+	_section("CASH ACCESS")
+	_note("Withdrawals require Franklin to be physically at Infinity ATM or Infinity City Bank. Cash is needed for shops, food and everyday purchases.")
+	for amount in [100, 250, 500]:
+		_action("WITHDRAW $%d" % amount, GameState.withdraw_cash.bind(amount), GameState.bank_balance < amount)
+	if GameState.cash_debt > 0:
+		_section("MEDICAL DEBT")
+		_note("Outstanding hospital debt: $%s. Pay from available cash and bank savings." % _money(GameState.cash_debt))
+		_action("REPAY $100 MEDICAL DEBT", GameState.pay_medical_debt.bind(100), GameState.wallet + GameState.bank_balance < 100)
+		_action("REPAY ALL MEDICAL DEBT", GameState.pay_medical_debt.bind(GameState.cash_debt), GameState.wallet + GameState.bank_balance < GameState.cash_debt)
 	_section("RECENT BANK ACTIVITY")
 	if GameState.bank_notifications.is_empty():
 		_note("No incoming transfers yet. Money sent by your contacts will appear here instantly.")
@@ -363,6 +372,10 @@ func _build_garage() -> void:
 
 func _build_lifestyle() -> void:
 	page_title.text = "Lifestyle & Home"
+	_section("HUNGER & NUTRITION")
+	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Franklin is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
+	_action("EAT A HOT MEAL  •  %d IN BAG" % int(GameState.inventory.get("meal", 0)), GameState.eat_food.bind("meal"), int(GameState.inventory.get("meal", 0)) <= 0)
+	_action("OPEN RIVERSIDE MARKET ON MAP", func(): map_requested.emit())
 	_section("PERSONAL WELLBEING")
 	_note("Energy %d%%   •   Mood %d%%   •   Health %d%%" % [GameState.energy, GameState.mood, GameState.health])
 	_action("SLEEP  •  RESTORE ENERGY", GameState.home_action.bind("sleep"))
