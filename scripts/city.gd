@@ -523,22 +523,36 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_details):
-		phone_details.text = "INFINITY MOBILE\nWallet: $%d\nLevel: %d  |  XP: %d\nContacts: %d acquaintances\nJobs: Delivery board\n\nTap JOBS to take a starter delivery.\nMap: Central District" % [GameState.wallet, GameState.player_level, GameState.experience, GameState.relationships.size()]
+		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nFriends/acquaintances: %d\nInventory: %s\n\nVisit real destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.inventory)]
 
 func _interact_with_nearest_npc() -> void:
-	var nearest: Node3D
-	var nearest_distance := 3.5
+	if not is_instance_valid(GameState.player):
+		return
+	var nearest_npc: Node3D
+	var npc_distance := 3.5
 	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
 		if not is_instance_valid(candidate):
 			continue
 		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = candidate
-	if nearest:
-		GameState.talk_to_npc(nearest)
+		if distance < npc_distance:
+			npc_distance = distance
+			nearest_npc = candidate
+	if nearest_npc:
+		GameState.talk_to_npc(nearest_npc)
+		return
+	var nearest_location: Dictionary = {}
+	var location_distance := 5.5
+	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	for location in MAP_SCRIPT.LOCATIONS:
+		var target: Vector2 = location.position
+		var distance := player_position.distance_to(target)
+		if distance < location_distance:
+			location_distance = distance
+			nearest_location = location
+	if not nearest_location.is_empty():
+		GameState.interact_with_location(str(nearest_location.id))
 	else:
-		GameState.set_notice("Move closer to someone to start a conversation.")
+		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
 
 func _set_navigation_destination(location: Dictionary) -> void:
