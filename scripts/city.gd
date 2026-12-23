@@ -577,12 +577,19 @@ func _build_navigation_route(start: Vector2, target: Vector2) -> PackedVector2Ar
 	var start_road := Vector2(_nearest_road_coordinate(start.x, roads), _nearest_road_coordinate(start.y, roads))
 	var target_road := Vector2(_nearest_road_coordinate(target.x, roads), _nearest_road_coordinate(target.y, roads))
 	var route := PackedVector2Array([start])
-	if start.distance_to(start_road) > 0.5:
+	var start_approach := Vector2(start_road.x, start.y)
+	if route[route.size() - 1].distance_to(start_approach) > 0.5:
+		route.append(start_approach)
+	if route[route.size() - 1].distance_to(start_road) > 0.5:
 		route.append(start_road)
-	if absf(target_road.x - start_road.x) > 0.5:
-		route.append(Vector2(target_road.x, start_road.y))
-	if absf(target_road.y - start_road.y) > 0.5:
+	var horizontal_turn := Vector2(target_road.x, start_road.y)
+	if route[route.size() - 1].distance_to(horizontal_turn) > 0.5:
+		route.append(horizontal_turn)
+	if route[route.size() - 1].distance_to(target_road) > 0.5:
 		route.append(target_road)
+	var target_approach := Vector2(target_road.x, target.y)
+	if route[route.size() - 1].distance_to(target_approach) > 0.5:
+		route.append(target_approach)
 	if route[route.size() - 1].distance_to(target) > 0.5:
 		route.append(target)
 	return route
