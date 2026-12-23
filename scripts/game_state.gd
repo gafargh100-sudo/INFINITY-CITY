@@ -66,6 +66,11 @@ const VEHICLE_CATALOG := {
 var player: Node3D
 var wallet: int = 250
 var bank_balance: int = 0
+var cash_debt: int = 0
+var hunger: int = 100
+var days_without_food: int = 0
+var starvation_hospital_trip: bool = false
+var hospital_bill_pending: int = 0
 var bank_notifications: Array[Dictionary] = []
 var money_request_offer: Dictionary = {}
 var money_favour_active: bool = false
@@ -338,16 +343,7 @@ func apply_for_job(id: String) -> void:
 	hud_updated.emit()
 
 func _bank_service() -> void:
-	if wallet >= 50:
-		wallet -= 50
-		bank_balance += 50
-		notice = "Infinity City Bank: $50 deposited. Bank balance: $%d." % bank_balance
-	elif bank_balance >= 50:
-		bank_balance -= 50
-		wallet += 50
-		notice = "Infinity City Bank: $50 withdrawn. Bank balance: $%d." % bank_balance
-	else:
-		notice = "Bank: You need $50 cash to deposit, or $50 in your account to withdraw."
+	notice = "INFINITY CITY BANK: Use the Wallet app to deposit, withdraw cash or repay medical debt."
 	save_game()
 
 func _career_service(id: String) -> void:
@@ -868,6 +864,13 @@ func record_npc_arrest(npc: Node3D) -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
+	days_without_food += 1
+	hunger = maxi(0, hunger - 30)
+	if days_without_food >= 3 and days_without_food < 7:
+		health = maxi(1, health - 10)
+		notice = "STARVATION WARNING: You have not eaten for %d days. Health is falling. Buy food and eat now." % days_without_food
+	if days_without_food >= 7 and not starvation_hospital_trip:
+		_start_starvation_hospital()
 	var daily_property_income: int = 0
 	for property_id in owned_properties:
 		if PROPERTY_CATALOG.has(property_id):
@@ -884,6 +887,83 @@ func advance_world_day() -> void:
 			npc_prisoners[i] = record
 	save_game()
 
+func eat_food(item_id: String = "meal") -> void:
+	if is_in_prison or hospital_recovery_timer > 0.0:
+		return
+	var count := int(inventory.get(item_id, 0))
+	if count <= 0:
+		notice = "You have no food. Visit Riverside Market or Old Town Café to buy something to eat."
+	else:
+		inventory[item_id] = count - 1
+		if int(inventory[item_id]) <= 0:
+			inventory.erase(item_id)
+		hunger = mini(100, hunger + 55)
+		days_without_food = 0
+		health = mini(100, health + 5)
+		notice = "You ate a meal. Hunger restored to %d%%." % hunger
+	save_game()
+	hud_updated.emit()
+
+func withdraw_cash(amount: int) -> void:
+	if amount <= 0:
+		return
+	if not _is_near_store(Vector2(70.0, -45.0)) and not _is_near_store(Vector2(58.0, -30.0)):
+		notice = "Use an ATM or visit Infinity City Bank to withdraw cash."
+	elif bank_balance < amount:
+		notice = "Insufficient bank balance. Available: $%d." % bank_balance
+	else:
+		bank_balance -= amount
+		wallet += amount
+		notice = "ATM withdrawal successful: $%d added to your cash wallet." % amount
+	save_game()
+	hud_updated.emit()
+
+func pay_medical_debt(amount: int) -> void:
+	if amount <= 0 or cash_debt <= 0:
+		return
+	var payment := mini(amount, cash_debt)
+	if wallet + bank_balance < payment:
+		notice = "You need more available money to repay this medical debt."
+		hud_updated.emit()
+		return
+	var from_wallet := mini(wallet, payment)
+	wallet -= from_wallet
+	bank_balance -= payment - from_wallet
+	cash_debt -= payment
+	notice = "Medical debt payment: $%d. Remaining debt: $%d." % [payment, cash_debt]
+	save_game()
+	hud_updated.emit()
+
+func _start_starvation_hospital() -> void:
+	if starvation_hospital_trip or is_in_prison:
+		return
+	starvation_hospital_trip = true
+	hospital_bill_pending = 1500
+	hospital_recovery_timer = 10.0
+	pending_prison_after_hospital = false
+	if is_instance_valid(player):
+		player.set_physics_process(false)
+		player.global_position = Vector3(-70.0, 0.2, -45.0)
+		if player is CharacterBody3D:
+			(player as CharacterBody3D).velocity = Vector3.ZERO
+	notice = "EMERGENCY: Severe starvation. Franklin has been admitted to Old Town Hospital."
+	save_game()
+	hud_updated.emit()
+
+func _settle_starvation_hospital_bill() -> void:
+	var bill := hospital_bill_pending
+	var available := wallet + bank_balance
+	var paid_now := mini(available, bill)
+	var from_wallet := mini(wallet, paid_now)
+	wallet -= from_wallet
+	bank_balance -= paid_now - from_wallet
+	cash_debt += bill - paid_now
+	hospital_bill_pending = 0
+	if cash_debt > 0:
+		notice = "Hospital treatment complete. Health restored to full. $%d added to medical debt." % (bill - paid_now)
+	else:
+		notice = "Hospital treatment complete. Full health restored. Medical bill of $%d paid." % bill
+
 func take_released_npcs() -> Array[Dictionary]:
 	var released := npc_release_queue.duplicate(true)
 	npc_release_queue.clear()
@@ -893,6 +973,18 @@ func _finish_hospital_recovery() -> void:
 	hospital_recovery_timer = 0.0
 	if is_instance_valid(player):
 		player.set_physics_process(true)
+	if starvation_hospital_trip:
+		health = 100
+		hunger = 100
+		days_without_food = 0
+		starvation_hospital_trip = false
+		energy = 100
+		_settle_starvation_hospital_bill()
+		if is_instance_valid(player):
+			player.global_position = Vector3(-70.0, 0.2, -45.0)
+		save_game()
+		hud_updated.emit()
+		return
 	health = 35
 	if pending_prison_after_hospital:
 		pending_prison_after_hospital = false
@@ -965,6 +1057,11 @@ func save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("player", "wallet", wallet)
 	config.set_value("player", "bank_balance", bank_balance)
+config.set_value("player", "cash_debt", cash_debt)
+	config.set_value("player", "hunger", hunger)
+	config.set_value("player", "days_without_food", days_without_food)
+	config.set_value("player", "starvation_hospital_trip", starvation_hospital_trip)
+	config.set_value("player", "hospital_bill_pending", hospital_bill_pending)
 	config.set_value("banking", "notifications", bank_notifications)
 	config.set_value("banking", "request_offer", money_request_offer)
 	config.set_value("banking", "favour_active", money_favour_active)
@@ -1034,6 +1131,11 @@ func load_game() -> void:
 		return
 	wallet = int(config.get_value("player", "wallet", wallet))
 	bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
+cash_debt = int(config.get_value("player", "cash_debt", cash_debt))
+	hunger = int(config.get_value("player", "hunger", hunger))
+	days_without_food = int(config.get_value("player", "days_without_food", days_without_food))
+	starvation_hospital_trip = bool(config.get_value("player", "starvation_hospital_trip", starvation_hospital_trip))
+	hospital_bill_pending = int(config.get_value("player", "hospital_bill_pending", hospital_bill_pending))
 	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
 	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
 	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
