@@ -958,6 +958,10 @@ func _create_hud() -> void:
 		buy_weapon.text = "%s  •  $%s" % [item.name, str(item.price)]
 		buy_weapon.pressed.connect(GameState.purchase_weapon.bind(str(item_id)))
 		phone_column.add_child(buy_weapon)
+		var equip_weapon := Button.new()
+		equip_weapon.text = "EQUIP " + str(item.name).to_upper()
+		equip_weapon.pressed.connect(GameState.equip_weapon.bind(str(item_id)))
+		phone_column.add_child(equip_weapon)
 	var car_title := Label.new()
 	car_title.text = "INFINITY MOTORS — VEHICLES"
 	phone_column.add_child(car_title)
