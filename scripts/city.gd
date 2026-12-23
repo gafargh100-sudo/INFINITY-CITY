@@ -37,7 +37,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1
+		objective_marker.visible = GameState.mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1)
+		if GameState.shift_active and GameState.job_delivery_stage == 1:
+			objective_marker.position = GameState.active_job_target
+		else:
+			objective_marker.position = GameState.objective_position
 	if Input.is_action_just_pressed("interact"):
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
@@ -449,7 +453,7 @@ func _create_objective_marker() -> void:
 	marker.position.y = 0.12
 	objective_marker.add_child(marker)
 	var tag := Label3D.new()
-	tag.text = "LOST PARCEL"
+	tag.text = "MISSION / WORK OBJECTIVE"
 	tag.position.y = 1.6
 	tag.font_size = 28
 	tag.modulate = Color(1.0, 0.82, 0.28)
@@ -551,6 +555,19 @@ func _create_hud() -> void:
 	jobs_button.text = "JOBS — QUICK DELIVERY ($75)"
 	jobs_button.pressed.connect(GameState.accept_delivery_job)
 	phone_column.add_child(jobs_button)
+
+	var job_title := Label.new()
+	job_title.text = "CAREER APPLICATIONS"
+	phone_column.add_child(job_title)
+	for job in [{"id":"metro","label":"Apply: Metro Logistics"},{"id":"bank","label":"Apply: City Bank"},{"id":"market","label":"Apply: Riverside Market"},{"id":"hospital","label":"Apply: City Hospital"}]:
+		var apply_button := Button.new()
+		apply_button.text = job.label
+		apply_button.pressed.connect(GameState.apply_for_job.bind(str(job.id)))
+		phone_column.add_child(apply_button)
+	var date_button := Button.new()
+	date_button.text = "ASK MAYA OUT"
+	date_button.pressed.connect(GameState.request_date.bind("maya"))
+	phone_column.add_child(date_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(_toggle_phone)
