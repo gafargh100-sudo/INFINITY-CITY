@@ -386,7 +386,12 @@ func _create_destination_buildings() -> void:
 		# Interior floor and four walls leave a real doorway on the street-facing side.
 		_add_destination_piece(building, Vector3(width, 0.35, depth), Vector3(0, -height * 0.5 + 0.175, 0), wall_material, true)
 		_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, -depth * 0.5), wall_material, true)
-		_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, depth * 0.5), wall_material, true)
+		if kind == "weapons" or kind == "dealership":
+			for front_x in [-width * 0.5 + 0.35, width * 0.5 - 0.35]:
+				_add_destination_piece(building, Vector3(0.7, height, 0.45), Vector3(front_x, 0, depth * 0.5), wall_material, true)
+			_add_destination_piece(building, Vector3(width, 1.2, 0.45), Vector3(0, height * 0.5 - 0.6, depth * 0.5), wall_material, true)
+		else:
+			_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, depth * 0.5), wall_material, true)
 		var street_side := -1.0 if centre.x > 0.0 else 1.0
 		var side_x := street_side * width * 0.5
 		_add_destination_piece(building, Vector3(0.45, height, depth), Vector3(-side_x, 0, 0), wall_material, true)
@@ -498,7 +503,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			var showroom_floor := StandardMaterial3D.new()
 			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
 			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
-			_add_showroom_vehicle(building, Vector3(0,floor_y+0.25,-1.0), Color(0.72,0.12,0.09))
+			_add_showroom_vehicle(building, Vector3(0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
 
