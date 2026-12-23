@@ -23,6 +23,10 @@ var owned_vehicle: CharacterBody3D
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
+var aimed_target: Node3D
+var aim_marker: MeshInstance3D
+var shoot_cooldown: float = 0.0
+var combat_status_label: Label
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -59,6 +63,10 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
 	_sync_owned_vehicle()
+	_update_aim_marker()
+	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
+	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
+		_fire_at_aimed_target()
 	_sync_objective_navigation()
 	_update_navigation_guidance()
 	performance_refresh_timer -= delta
@@ -69,6 +77,8 @@ func _process(delta: float) -> void:
 func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
 	_add_key_action("phone", KEY_TAB)
+	if not InputMap.has_action("shoot"):
+		InputMap.add_action("shoot")
 
 func _add_key_action(action_name: String, key: Key) -> void:
 	if not InputMap.has_action(action_name):
@@ -834,6 +844,11 @@ func _create_hud() -> void:
 	performance_label.text = "FPS --  •  NODES --"
 	performance_label.add_theme_font_size_override("font_size", 13)
 	layer.add_child(performance_label)
+	combat_status_label = Label.new()
+	combat_status_label.position = Vector2(16, 320)
+	combat_status_label.custom_minimum_size = Vector2(340, 42)
+	combat_status_label.text = "COMBAT  •  Tap a character to aim"
+	layer.add_child(combat_status_label)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.position = Vector2(1080, 18)
@@ -1142,6 +1157,101 @@ func _create_title_marker() -> void:
 func _create_mobile_controls() -> void:
 	var controls := MOBILE_CONTROLS_SCENE.instantiate()
 	add_child(controls)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var screen_position := Vector2.ZERO
+	var is_tap := false
+	if event is InputEventScreenTouch and event.pressed:
+		screen_position = event.position
+		is_tap = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		screen_position = event.position
+		is_tap = true
+	if not is_tap or not is_instance_valid(GameState.player):
+		return
+	var camera := GameState.player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if camera == null:
+		return
+	var ray_origin := camera.project_ray_origin(screen_position)
+	var ray_end := ray_origin + camera.project_ray_normal(screen_position) * 65.0
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
+	query.collide_with_areas = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider := hit.get("collider") as Node3D
+	if is_instance_valid(collider) and collider.is_in_group("talkable_npcs"):
+		aimed_target = collider
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "AIMING  •  %s  •  4 hits to defeat" % str(collider.get("npc_name"))
+		if is_instance_valid(aim_marker):
+			aim_marker.visible = true
+	elif is_instance_valid(combat_status_label):
+		combat_status_label.text = "COMBAT  •  Tap a character to aim"
+
+func _update_aim_marker() -> void:
+	if not is_instance_valid(aimed_target) or not is_instance_valid(aimed_target.get_parent()):
+		aimed_target = null
+		if is_instance_valid(aim_marker):
+			aim_marker.visible = false
+		return
+	if not is_instance_valid(aim_marker):
+		aim_marker = MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.48
+		ring.outer_radius = 0.62
+		aim_marker.mesh = ring
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.18, 0.12)
+		material.emission_enabled = true
+		material.emission = Color(0.8, 0.06, 0.03)
+		aim_marker.material_override = material
+		add_child(aim_marker)
+	aim_marker.visible = true
+	aim_marker.global_position = aimed_target.global_position + Vector3(0, 0.12, 0)
+	aim_marker.rotation.x = PI * 0.5
+
+func _fire_at_aimed_target() -> void:
+	if not is_instance_valid(aimed_target):
+		return
+	if GameState.equipped_weapon_id.is_empty() or int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) <= 0:
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "NO WEAPON  •  Buy and equip one at INFINITY ARMORY"
+		shoot_cooldown = 0.3
+		return
+	shoot_cooldown = 0.22
+	if aimed_target.has_method("take_bullet_hit"):
+		aimed_target.call("take_bullet_hit", 25)
+		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
+			combat_status_label.text = "HIT  •  %s  •  %d%% health" % [str(aimed_target.get("npc_name")), int(aimed_target.get("health"))]
+		_show_shot_effect(aimed_target.global_position + Vector3(0, 1.0, 0))
+	else:
+		aimed_target = null
+
+func _show_shot_effect(end_position: Vector3) -> void:
+	if not is_instance_valid(GameState.player):
+		return
+	var camera := GameState.player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if camera == null:
+		return
+	var start_position := camera.global_position - camera.global_transform.basis.z * 0.4
+	var line := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.018
+	cylinder.bottom_radius = 0.018
+	cylinder.height = start_position.distance_to(end_position)
+	line.mesh = cylinder
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.3)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.35, 0.08)
+	line.material_override = material
+	line.global_position = (start_position + end_position) * 0.5
+	line.look_at(end_position, Vector3.UP)
+	add_child(line)
+	var timer := get_tree().create_timer(0.055)
+	timer.timeout.connect(line.queue_free)
 
 
 func _sync_owned_vehicle() -> void:
