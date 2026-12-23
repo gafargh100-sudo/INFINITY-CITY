@@ -1,53 +1,68 @@
 # INFINITY CITY
 
-A 3D life-simulation game built in Godot 4 for Android and desktop.
+INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Android first.
 
-## Current playable milestone
-- Third-person movement, camera look and jump.
-- Realistic human character meshes for the player and named pedestrians (download assets once using the script below).
-- Central District exploration and pedestrian conversations.
-- Five named districts with physical destination buildings and outdoor landmarks.
-- GPS destinations placed at reachable entrances, with routes drawn along the city street grid.
-- First stranger-help mission: accept Maya's request, find her parcel, return it and earn $150.
-- Phone panel with wallet and contact information.
-- Touch controls for movement, jumping and talking.
+## Implemented gameplay systems
 
+- Third-person movement, touch controls, camera and jump.
+- Named city districts, discoverable destinations, map panning/zoom and road-grid GPS guidance.
+- Physical destination buildings with collision, interior floor space and street-facing door openings.
+- Destination interactions:
+  - Bank: deposit and withdraw cash in $50 transactions.
+  - Careers office: apply for work, start a shift, complete a timed delivery objective and return for salary.
+  - University: pay tuition, enroll and earn course credits through repeat classes/exams.
+  - Market: purchase meals and maintain an inventory.
+  - Hospital: pay for treatment and restore health.
+  - Café: purchase coffee.
+- Phone career applications for Metro Logistics, City Bank, Riverside Market and City Hospital.
+- Social progression: acquaintance to friend, optional dating, and a basic partner/household milestone.
+- Timed stranger-help mission with a trust/reward consequence if the deadline is missed.
+- Persistent save data for money, bank balance, health, career, education, inventory, relationships and mission progress.
+- Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
+- Basic looping road traffic and street furniture.
 
-## City navigation milestone
-The map destinations now correspond to 3D structures or outdoor landmarks in the world. The bank, careers office, university, hospital, market, café and Maya's home have collision-enabled exterior buildings with named signs and marked entrance areas. Central Plaza, Student Square and Riverside Park are outdoor landmarks. Their entrance/visit points are the GPS targets.
+## Rigged human characters (Android-friendly setup)
 
-The current road layout is a fixed grid. GPS guidance calculates a Manhattan-style route across that grid, then adds short walking connectors from the player to the road and from the road to the destination entrance. This is not yet full A* pathfinding, traffic-aware navigation, or enterable building interiors. Those are separate milestones.
+The project supports rigged GLB characters with embedded Idle, Walk and Run clips. The preferred files are:
+- `casual-man.glb`
+- `casual-woman.glb`
+- `business-man.glb`
+- `business-woman.glb`
+- `doctor.glb`
+- `construction-worker.glb`
+- `runner.glb`
 
-## Required character assets
-The human models are separate CC0 GLB assets. From the project root in Termux, run:
+Download the free character pack from [Vinish.Dev — Rigged People](https://models.vinish.dev/people/people.zip). Extract the ZIP using the Android Files app, then copy the GLB files into `assets/characters/`. No Termux is required. The game automatically prefers these animated characters; it falls back to the older character files if present.
 
-```sh
-bash tools/download_character_assets.sh
-```
+These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
+"Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
 
-Then reopen the project in Godot and allow the GLB files to import. The models are static meshes at this stage: they replace the capsule people, but skeletal walking animations and facial animation are not yet implemented.
+## Run in Godot 4
 
-Assets are from Mint's free CC0 character library:
-- Realistic Young Black Man
-- Realistic Young Black Woman
-- Realistic Human (male in white shirt)
-
-## Run
-1. Open this folder in Godot 4.
-2. Wait for asset import to finish.
-3. Run the main scene.
-4. Use the left touch pad to move and drag the right side of the screen to rotate the camera.
-5. Approach Maya and press TALK to start the parcel mission.
-6. Follow the objective marker, then return to Maya.
-7. Use PHONE to view the wallet.
+1. Download or update the repository ZIP from GitHub.
+2. Extract it on the Android device.
+3. Open the project folder in Godot 4 and allow asset imports to finish.
+4. Press Play.
+5. Walk to a marked destination and press TALK to use it. Open MAP to set a destination; open PHONE for job applications and social actions.
 
 ## Controls
-- WASD / arrow keys: move.
-- Mouse or touchscreen drag: camera.
-- Space: jump.
-- E / TALK: interact.
-- Tab / PHONE: open phone.
-- Escape: release mouse.
 
-## Honest limitations
-This is an early playable slice, not the complete planned global city. The supplied realistic human models are static and do not yet have walk cycles. NPC schedules, traffic, saving, full phone apps, jobs, college, relationships and the wider city remain future work. Test on the target Android device before treating the build as verified.
+- On-screen directional controls: movement.
+- Drag the right side of the screen: rotate camera.
+- JUMP: jump.
+- TALK: speak to a nearby pedestrian or use a nearby destination.
+- PHONE: open the phone.
+- MAP: open city navigation.
+- Keyboard: WASD / arrows, Space, E, Tab.
+
+## Current limitations — not a release build yet
+
+- The city architecture and vehicles are still procedural blockout-level assets. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
+- Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
+- Rigged character playback is wired to embedded Idle/Walk/Run clips, but the animated GLB pack must be downloaded and imported by the user. No photorealistic character pack is committed in this repository.
+- Destination interiors are simple walk-in service spaces; detailed furnishing, door animations and deeper interior layouts remain to be built.
+- Job applications, salary shifts, college credits, shopping, health treatment, friendship and dating are early gameplay systems, not a complete life simulator.
+- Mission consequences currently cover the starter delivery deadline and reduced reward. A full branching story, mission journal and wider consequence system remain future work.
+- Android performance profiling, device compatibility testing, APK/AAB export, signing and release validation have not yet been completed.
+
+Do not treat this repository as a finished or release-tested game until the Android build has been run and verified on the target device.
