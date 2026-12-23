@@ -17,26 +17,27 @@ func _ready() -> void:
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
 	add_child(visual_root)
+	CharacterAssets.assets_updated.connect(_load_player_model)
 	_load_player_model()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _load_player_model() -> void:
-	var model_path := "res://assets/characters/casual-man.glb"
-	if not ResourceLoader.exists(model_path):
-		model_path = "res://assets/characters/young_black_man.glb"
-	if not ResourceLoader.exists(model_path):
-		push_warning("Human character asset missing. Download the rigged character ZIP and extract it into assets/characters/.")
+	if visual_root.get_child_count() > 0:
 		return
-	var packed := load(model_path) as PackedScene
-	if packed == null:
-		push_error("Could not load player human model: " + model_path)
+	var model: Node3D = CharacterAssets.get_character_model("casual-man")
+	if model == null:
+		for model_path in ["res://assets/characters/casual-man.glb", "res://assets/characters/young_black_man.glb"]:
+			if ResourceLoader.exists(model_path):
+				var packed := load(model_path) as PackedScene
+				if packed != null:
+					model = packed.instantiate()
+					break
+	if model == null:
 		return
-	var model := packed.instantiate()
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
 	visual_root.add_child(model)
 	_find_model_animations(model)
-
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
 		animation_player = node
