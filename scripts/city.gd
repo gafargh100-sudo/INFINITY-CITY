@@ -5,6 +5,7 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
@@ -18,6 +19,9 @@ var navigation_label: Label
 var navigation_destination: Dictionary = {}
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
+var owned_vehicle: CharacterBody3D
+var drive_button: Button
+var exit_vehicle_button: Button
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -53,6 +57,7 @@ func _process(delta: float) -> void:
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
+	_sync_owned_vehicle()
 	_sync_objective_navigation()
 	_update_navigation_guidance()
 	performance_refresh_timer -= delta
@@ -834,6 +839,20 @@ func _create_hud() -> void:
 	phone_button.custom_minimum_size = Vector2(170, 54)
 	phone_button.pressed.connect(_toggle_phone)
 	layer.add_child(phone_button)
+	drive_button = Button.new()
+	drive_button.text = "DRIVE CAR"
+	drive_button.position = Vector2(1080, 146)
+	drive_button.custom_minimum_size = Vector2(170, 54)
+	drive_button.visible = false
+	drive_button.pressed.connect(_toggle_vehicle_entry)
+	layer.add_child(drive_button)
+	exit_vehicle_button = Button.new()
+	exit_vehicle_button.text = "EXIT CAR"
+	exit_vehicle_button.position = Vector2(1080, 146)
+	exit_vehicle_button.custom_minimum_size = Vector2(170, 54)
+	exit_vehicle_button.visible = false
+	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
+	layer.add_child(exit_vehicle_button)
 	var map_button := Button.new()
 	map_button.text = "MAP"
 	map_button.position = Vector2(1080, 82)
@@ -1122,3 +1141,40 @@ func _create_title_marker() -> void:
 func _create_mobile_controls() -> void:
 	var controls := MOBILE_CONTROLS_SCENE.instantiate()
 	add_child(controls)
+
+
+func _sync_owned_vehicle() -> void:
+	if GameState.active_vehicle_id.is_empty():
+		if is_instance_valid(owned_vehicle):
+			owned_vehicle.queue_free()
+		owned_vehicle = null
+		return
+	if not is_instance_valid(owned_vehicle):
+		owned_vehicle = CharacterBody3D.new()
+		owned_vehicle.set_script(OWNED_VEHICLE_SCRIPT)
+		owned_vehicle.name = "PlayerOwnedVehicle"
+		owned_vehicle.set("vehicle_id", GameState.active_vehicle_id)
+		var vehicle_info: Dictionary = GameState.VEHICLE_CATALOG.get(GameState.active_vehicle_id, {})
+		owned_vehicle.set("display_name", str(vehicle_info.get("name", "Owned Car")))
+		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
+		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
+		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
+		owned_vehicle.position = Vector3(58.0, 0.0, -15.0)
+		owned_vehicle.set("locked", GameState.car_is_locked)
+		add_child(owned_vehicle)
+	if is_instance_valid(drive_button):
+		var driving := is_instance_valid(owned_vehicle.get("driver"))
+		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) < 5.5 if is_instance_valid(GameState.player) else false
+		drive_button.visible = close_to_car and not driving
+		exit_vehicle_button.visible = driving
+
+func _toggle_vehicle_entry() -> void:
+	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
+		return
+	owned_vehicle.call("enter_vehicle", GameState.player, self)
+	_sync_owned_vehicle()
+
+func _exit_owned_vehicle() -> void:
+	if is_instance_valid(owned_vehicle):
+		owned_vehicle.call("exit_vehicle")
+	_sync_owned_vehicle()
