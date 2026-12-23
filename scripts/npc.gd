@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
+@export var character_asset_id: String = "casual-woman"
 @export var wander_radius: float = 7.0
 @export var wander_speed: float = 1.15
 
@@ -21,6 +22,25 @@ func _ready() -> void:
 	rng.randomize()
 	wait_time = rng.randf_range(0.5, 3.0)
 	_find_animations(self)
+	CharacterAssets.assets_updated.connect(_load_character_model)
+	_load_character_model()
+
+func _load_character_model() -> void:
+	if get_node_or_null("HumanCharacter") != null:
+		return
+	var character: Node3D = CharacterAssets.get_character_model(character_asset_id)
+	if character == null:
+		var fallback := "res://assets/characters/" + character_asset_id + ".glb"
+		if ResourceLoader.exists(fallback):
+			var packed := load(fallback) as PackedScene
+			if packed != null:
+				character = packed.instantiate()
+	if character == null:
+		return
+	character.name = "HumanCharacter"
+	character.scale = Vector3.ONE * 0.94
+	add_child(character)
+	_find_animations(character)
 
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
