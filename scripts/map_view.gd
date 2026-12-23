@@ -6,15 +6,15 @@ signal destination_selected(location: Dictionary)
 # "position" is the GPS target at the entrance; "building_position" is the structure centre.
 const LOCATIONS := [
 	{"id":"central_plaza","name":"Central Plaza","district":"Central District","category":"Landmark","position":Vector2(0, 0),"building_position":Vector2(0,0),"building_type":"plaza"},
-	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(67, -75),"building_position":Vector2(75,-75),"building_type":"home"},
-	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(67, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
-	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(67, 15),"building_position":Vector2(75,15),"building_type":"office"},
-	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-67, 45),"building_position":Vector2(-75,45),"building_type":"university"},
-	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 67),"building_position":Vector2(-45,75),"building_type":"plaza"},
-	{"id":"riverside_market","name":"Riverside Market","district":"Riverside District","category":"Shopping","position":Vector2(67, 45),"building_position":Vector2(75,45),"building_type":"market"},
-	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(45, 67),"building_position":Vector2(45,75),"building_type":"park"},
-	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-67, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
-	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-45, -67),"building_position":Vector2(-45,-75),"building_type":"cafe"}
+	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(64, -75),"building_position":Vector2(75,-75),"building_type":"home"},
+	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(64, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
+	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(64, 15),"building_position":Vector2(75,15),"building_type":"office"},
+	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-64, 45),"building_position":Vector2(-75,45),"building_type":"university"},
+	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 64),"building_position":Vector2(-45,75),"building_type":"plaza"},
+	{"id":"riverside_market","name":"Riverside Market","district":"Riverside District","category":"Shopping","position":Vector2(64, 45),"building_position":Vector2(75,45),"building_type":"market"},
+	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(45, 64),"building_position":Vector2(45,75),"building_type":"park"},
+	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-64, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
+	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-45, -64),"building_position":Vector2(-45,-75),"building_type":"cafe"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
