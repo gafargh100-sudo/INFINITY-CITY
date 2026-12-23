@@ -380,6 +380,11 @@ func _create_destination_buildings() -> void:
 			"bank":
 				wall_material.albedo_color = Color(0.25, 0.34, 0.43)
 				height = 12.0
+			"atm":
+				wall_material.albedo_color = Color(0.12, 0.35, 0.37)
+				width = 4.0
+				depth = 3.0
+				height = 2.8
 			"office":
 				wall_material.albedo_color = Color(0.32, 0.39, 0.46)
 				height = 10.0
