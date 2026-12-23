@@ -366,6 +366,9 @@ func _create_destination_buildings() -> void:
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
 			continue
+		if kind == "atm":
+			_create_atm_kiosk(location, centre)
+			continue
 		var building := StaticBody3D.new()
 		building.name = "Destination_" + str(location.id)
 		building.position = Vector3(centre.x, 4.5, centre.y)
@@ -490,6 +493,46 @@ func _create_destination_buildings() -> void:
 			_add_premium_storefront(building, kind, width, height, depth)
 		_create_destination_interior(building, kind, width, depth, height)
 		_create_location_entrance(location)
+
+func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
+	var kiosk := StaticBody3D.new()
+	kiosk.name = "Infinity_ATM_Kiosk"
+	kiosk.position = Vector3(centre.x, 1.35, centre.y)
+	kiosk.add_to_group("city_locations")
+	add_child(kiosk)
+	var shell_material := StandardMaterial3D.new()
+	shell_material.albedo_color = Color(0.08, 0.22, 0.27)
+	shell_material.metallic = 0.35
+	shell_material.roughness = 0.42
+	var shell := MeshInstance3D.new()
+	var shell_box := BoxMesh.new()
+	shell_box.size = Vector3(3.8, 2.7, 2.4)
+	shell.mesh = shell_box
+	shell.material_override = shell_material
+	kiosk.add_child(shell)
+	var collision := CollisionShape3D.new()
+	var shell_shape := BoxShape3D.new()
+	shell_shape.size = shell_box.size
+	collision.shape = shell_shape
+	kiosk.add_child(collision)
+	var screen := MeshInstance3D.new()
+	var screen_box := BoxMesh.new()
+	screen_box.size = Vector3(1.0, 0.72, 0.08)
+	screen.mesh = screen_box
+	var screen_material := StandardMaterial3D.new()
+	screen_material.albedo_color = Color(0.08, 0.72, 0.66)
+	screen_material.emission_enabled = true
+	screen_material.emission = Color(0.02, 0.28, 0.24)
+	screen.material_override = screen_material
+	screen.position = Vector3(0.0, 0.25, 1.25)
+	kiosk.add_child(screen)
+	var label := Label3D.new()
+	label.text = "INFINITY ATM"
+	label.font_size = 28
+	label.position = Vector3(0.0, 1.0, 1.26)
+	label.modulate = Color(0.45, 0.95, 0.86)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	kiosk.add_child(label)
 
 func _create_destination_interior(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
 	var floor_y := -height * 0.5 + 0.65
