@@ -370,6 +370,16 @@ func _create_destination_buildings() -> void:
 				width = 11.0
 				depth = 10.0
 				height = 7.0
+			"weapons":
+				wall_material.albedo_color = Color(0.12, 0.19, 0.25)
+				width = 17.0
+				depth = 14.0
+				height = 8.5
+			"dealership":
+				wall_material.albedo_color = Color(0.16, 0.22, 0.28)
+				width = 23.0
+				depth = 19.0
+				height = 8.0
 		wall_material.roughness = 0.86
 		building.position.y = height * 0.5
 
@@ -423,6 +433,8 @@ func _create_destination_buildings() -> void:
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		building.add_child(sign)
 
+		if kind == "weapons" or kind == "dealership":
+			_add_premium_storefront(building, kind, width, height, depth)
 		_create_destination_interior(building, kind, width, depth, height)
 		_create_location_entrance(location)
 
@@ -461,6 +473,130 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				_add_destination_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
 		"home":
 			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
+		"weapons":
+			var rack_material := StandardMaterial3D.new()
+			rack_material.albedo_color = Color(0.08,0.11,0.14)
+			var glass_material := StandardMaterial3D.new()
+			glass_material.albedo_color = Color(0.22,0.55,0.66,0.32)
+			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			for rack_x in [-5.0,0.0,5.0]:
+				_add_destination_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+1.0,-4.4), rack_material, true)
+				_add_destination_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+2.0,-4.4), rack_material, true)
+				_add_destination_piece(building, Vector3(3.4,0.12,1.0), Vector3(rack_x,floor_y+3.0,-4.4), glass_material, false)
+				for display_index in range(3):
+					var display := MeshInstance3D.new()
+					var display_mesh := BoxMesh.new()
+					display_mesh.size = Vector3(0.22,0.55,1.25)
+					display.mesh = display_mesh
+					var display_material := StandardMaterial3D.new()
+					display_material.albedo_color = Color(0.42,0.48,0.52)
+					display.material_override = display_material
+					display.position = Vector3(rack_x-0.9+float(display_index)*0.9,floor_y+1.38,-4.4)
+					building.add_child(display)
+			_add_destination_piece(building, Vector3(5.0,0.9,1.1), Vector3(0,floor_y+0.45,2.7), wood, true)
+		"dealership":
+			var showroom_floor := StandardMaterial3D.new()
+			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
+			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
+			_add_showroom_vehicle(building, Vector3(0,floor_y+0.25,-1.0), Color(0.72,0.12,0.09))
+			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
+			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
+
+
+func _add_premium_storefront(building: StaticBody3D, kind: String, width: float, height: float, depth: float) -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12,0.35,0.43,0.42) if kind == "dealership" else Color(0.12,0.28,0.35,0.48)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.25
+	glass.roughness = 0.18
+	# Street-facing display glazing and slim architectural mullions.
+	for pane_x in [-width*0.32,-width*0.16,width*0.16,width*0.32]:
+		_add_destination_piece(building, Vector3(width*0.13,height*0.62,0.12), Vector3(pane_x,-height*0.02,depth*0.5+0.12), glass, false)
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color(0.86,0.65,0.25) if kind == "dealership" else Color(0.12,0.78,0.72)
+	trim.emission_enabled = true
+	trim.emission = trim.albedo_color * 0.22
+	_add_destination_piece(building, Vector3(width+0.6,0.24,0.32), Vector3(0,height*0.5-0.25,depth*0.5+0.2), trim, false)
+	var awning := MeshInstance3D.new()
+	var awning_mesh := BoxMesh.new()
+	awning_mesh.size = Vector3(width+0.4,0.22,1.0)
+	awning.mesh = awning_mesh
+	awning.material_override = trim
+	awning.position = Vector3(0,height*0.5-1.7,depth*0.5+0.42)
+	building.add_child(awning)
+	var sign := Label3D.new()
+	sign.text = "INFINITY ARMORY" if kind == "weapons" else "INFINITY MOTORS  •  SHOWROOM"
+	sign.font_size = 30 if kind == "dealership" else 26
+	sign.position = Vector3(0,height*0.5-0.9,depth*0.5+0.42)
+	sign.modulate = Color(0.48,0.96,0.88) if kind == "weapons" else Color(1.0,0.82,0.42)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	building.add_child(sign)
+	for side in [-1.0,1.0]:
+		var planter := MeshInstance3D.new()
+		var pot := CylinderMesh.new()
+		pot.top_radius = 0.55
+		pot.bottom_radius = 0.48
+		pot.height = 0.75
+		planter.mesh = pot
+		var pot_material := StandardMaterial3D.new()
+		pot_material.albedo_color = Color(0.16,0.18,0.2)
+		planter.material_override = pot_material
+		planter.position = Vector3(side*(width*0.5+1.1),-height*0.5+0.38,depth*0.5+0.8)
+		building.add_child(planter)
+
+func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -> void:
+	var vehicle := Node3D.new()
+	vehicle.name = "ShowroomVehicle"
+	vehicle.position = origin
+	parent.add_child(vehicle)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = body_color
+	paint.metallic = 0.55
+	paint.roughness = 0.24
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.055,0.12,0.16)
+	glass.metallic = 0.25
+	glass.roughness = 0.12
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color(0.025,0.03,0.035)
+	var body := MeshInstance3D.new()
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(2.15,0.72,4.25)
+	body.mesh = body_mesh
+	body.material_override = paint
+	body.position.y = 0.78
+	vehicle.add_child(body)
+	var cabin := MeshInstance3D.new()
+	var cabin_mesh := BoxMesh.new()
+	cabin_mesh.size = Vector3(1.65,0.72,2.05)
+	cabin.mesh = cabin_mesh
+	cabin.material_override = glass
+	cabin.position = Vector3(0,1.43,-0.15)
+	vehicle.add_child(cabin)
+	for x in [-1.12,1.12]:
+		for z in [-1.35,1.35]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.42
+			wheel_mesh.bottom_radius = 0.42
+			wheel_mesh.height = 0.28
+			wheel.mesh = wheel_mesh
+			wheel.material_override = rubber
+			wheel.rotation.z = PI*0.5
+			wheel.position = Vector3(x,0.48,z)
+			vehicle.add_child(wheel)
+	var headlamp := StandardMaterial3D.new()
+	headlamp.albedo_color = Color(0.92,0.95,0.88)
+	headlamp.emission_enabled = true
+	headlamp.emission = Color(0.7,0.75,0.65)
+	for x in [-0.72,0.72]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42,0.18,0.08)
+		lamp.mesh = lamp_mesh
+		lamp.material_override = headlamp
+		lamp.position = Vector3(x,0.88,2.16)
+		vehicle.add_child(lamp)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
@@ -748,6 +884,25 @@ func _create_hud() -> void:
 	var social_title := Label.new()
 	social_title.text = "DATING & RELATIONSHIPS"
 	phone_column.add_child(social_title)
+	var shopping_title := Label.new()
+	shopping_title.text = "CITY STORES  •  BUY IN PERSON"
+	phone_column.add_child(shopping_title)
+	var weapon_title := Label.new()
+	weapon_title.text = "INFINITY ARMORY — WEAPONS"
+	phone_column.add_child(weapon_title)
+	for item in [{"id":"service_sidearm","label":"Service Sidearm — $450"},{"id":"compact_carbine","label":"Compact Carbine — $900"},{"id":"riot_shotgun","label":"Riot Shotgun — $1,200"}]:
+		var buy_weapon := Button.new()
+		buy_weapon.text = item.label
+		buy_weapon.pressed.connect(GameState.purchase_weapon.bind(str(item.id)))
+		phone_column.add_child(buy_weapon)
+	var car_title := Label.new()
+	car_title.text = "INFINITY MOTORS — VEHICLES"
+	phone_column.add_child(car_title)
+	for vehicle in [{"id":"used_compact","label":"Used Compact — $2,500"},{"id":"family_sedan","label":"Family Sedan — $6,500"},{"id":"city_suv","label":"City SUV — $12,000"}]:
+		var buy_car := Button.new()
+		buy_car.text = vehicle.label
+		buy_car.pressed.connect(GameState.purchase_vehicle.bind(str(vehicle.id)))
+		phone_column.add_child(buy_car)
 	for person in [{"id":"maya","label":"Ask Maya out"},{"id":"stranger_1","label":"Ask Daniel out"},{"id":"stranger_2","label":"Ask Amina out"},{"id":"stranger_3","label":"Ask David out"}]:
 		var date_button := Button.new()
 		date_button.text = str(person.label)
@@ -766,7 +921,7 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_details):
-		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory)]
+		phone_details.text = "INFINITY MOBILE\nCash: $%d  |  Bank: $%d\nHealth: %d%%\nLevel: %d  |  XP: %d\nEmployer: %s\nSalary: $%d / shift\nCollege credits: %d\nContacts: %d\nRelationships: %s\nHousehold: %s\nInventory: %s\n\nVisit destinations and press TALK to use their services." % [GameState.wallet, GameState.bank_balance, GameState.health, GameState.player_level, GameState.experience, GameState.employer_id if GameState.employer_id != "" else "Unemployed", GameState.daily_salary, GameState.college_credits, GameState.relationships.size(), str(GameState.relationship_status), str(GameState.family_members), str(GameState.inventory) + "  |  Weapons: " + str(GameState.weapon_inventory) + "  |  Vehicles: " + str(GameState.owned_vehicles)]
 
 func _interact_with_nearest_npc() -> void:
 	if not is_instance_valid(GameState.player):
