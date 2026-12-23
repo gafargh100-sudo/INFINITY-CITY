@@ -102,3 +102,13 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - If player health reaches zero, the player is moved to Old Town Hospital for an eight-second recovery. If wanted status was active at the time of defeat, recovery is followed by arrest and prison; otherwise the player recovers and returns to city life.
 - Hospital recovery, pending custody, and pedestrian prison records are saved.
 - This is an early AI implementation: road-aware navigation, officer characters, full witness evidence, court/bail, and detailed prison social routines remain future work.
+
+
+## Property ownership, premium work and companion
+
+- The phone includes a property market with five purchasable assets. Purchases can use wallet cash and bank savings together and are saved to the player profile.
+- The Riverside Duplex and High Street Retail Unit generate recurring in-game rental/business income when the player advances a world day.
+- The phone offers three optional high-value contracts paying $1,800, $3,200 and $4,800. Each has a timed GPS objective; complete it and collect payment through the phone. Contract progress is saved.
+- Franklin's best friend Brad is a named pedestrian who can be called from the phone. He follows Franklin as a companion after the call. Franklin has 100 health and takes 5 damage per hit; Brad has 100 health and takes 5 damage per hit, so each can withstand 20 hits at full health. Other pedestrians retain their separate combat balance.
+- Wanted escape is designed around evasion: at one to three stars, reach the safehouse or keep driving/running quickly while police are no longer close. After maintaining the escape for a period, stars decay one at a time. Four- and five-star wanted levels are intentionally much harder and do not use the easy escape decay.
+- Franklin and Brad are original character names in this project; this is not an adaptation or use of characters from an existing commercial game.
