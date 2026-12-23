@@ -328,14 +328,14 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
-	if side_mission_stage == 1:
-		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
-	if side_mission_stage == 2:
-		return "SIDE MISSION: Return Daniel's phone"
 	if shift_active and job_delivery_stage == 1:
 		return "WORK: Complete delivery — %ds remaining" % maxi(0, roundi(job_deadline_remaining))
 	if shift_active and job_delivery_stage == 2:
 		return "WORK: Return to your employer to collect $%d" % daily_salary
+	if side_mission_stage == 1:
+		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
+	if side_mission_stage == 2:
+		return "SIDE MISSION: Return Daniel's phone"
 	match mission_stage:
 		0: return "MISSION: Meet Maya and hear her request"
 		1: return "MISSION: Find Maya's parcel — %ds remaining" % maxi(0, roundi(mission_time_remaining))
