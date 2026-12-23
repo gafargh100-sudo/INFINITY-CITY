@@ -21,7 +21,9 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _load_player_model() -> void:
-	var model_path := "res://assets/characters/young_black_man.glb"
+	var model_path := "res://assets/characters/casual-man.glb"
+	if not ResourceLoader.exists(model_path):
+		model_path = "res://assets/characters/young_black_man.glb"
 	if not ResourceLoader.exists(model_path):
 		push_warning("Human character asset missing. Run tools/download_character_assets.sh.")
 		return
