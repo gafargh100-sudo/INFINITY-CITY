@@ -111,7 +111,7 @@ func _open_page(page: String) -> void:
 		"justice": _build_justice()
 
 func _build_home() -> void:
-	page_title.text = "Good day, Franklin"
+	page_title.text = "Good day, " + GameState.active_protagonist_name()
 	var hero := _card()
 	var hero_body := VBoxContainer.new()
 	hero.add_child(hero_body)
@@ -317,13 +317,14 @@ func _build_social() -> void:
 			_note("Help Brad with this job. Potential reward: $%s." % _money(brad_offer.get("reward",0)))
 		_action("ACCEPT BRAD'S CALL", GameState.accept_brad_call)
 		_action("DECLINE FOR NOW", GameState.decline_brad_call)
-	_action("CALL BRAD  •  MEET AT CENTRAL PLAZA", GameState.call_brad_to_meeting.bind("plaza"))
-	_action("CALL BRAD  •  MEET AT INFINITY BANK", GameState.call_brad_to_meeting.bind("bank"))
-	_action("CALL BRAD  •  MEET AT OLD TOWN HOSPITAL", GameState.call_brad_to_meeting.bind("hospital"))
-	if GameState.brad_meeting_active:
-		_note("Brad is travelling to the agreed location. Follow the GPS or wait for his arrival.")
-	if GameState.brad_meeting_arrived:
-		_action("MEET BRAD HERE  •  FORM CREW", GameState.meet_brad)
+	if GameState.active_protagonist_id == "franklin":
+		_action("CALL BRAD  •  MEET AT CENTRAL PLAZA", GameState.call_brad_to_meeting.bind("plaza"))
+		_action("CALL BRAD  •  MEET AT INFINITY BANK", GameState.call_brad_to_meeting.bind("bank"))
+		_action("CALL BRAD  •  MEET AT OLD TOWN HOSPITAL", GameState.call_brad_to_meeting.bind("hospital"))
+		if GameState.brad_meeting_active:
+			_note("Brad is travelling to the agreed location. Follow the GPS or wait for his arrival.")
+		if GameState.brad_meeting_arrived:
+			_action("MEET BRAD HERE  •  FORM CREW", GameState.meet_brad)
 	if GameState.brad_crew_ready:
 		_note("CREW READY: Brad is with you. His earned share so far: $%s." % _money(GameState.brad_earnings))
 	else:
