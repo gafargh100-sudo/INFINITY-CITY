@@ -176,35 +176,42 @@ func _create_npcs() -> void:
 	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
 	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
 
-func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, color: Color) -> void:
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
 	var npc := StaticBody3D.new()
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
 	npc.position = npc_position
 	add_child(npc)
-	var shape_node := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.38
-	shape.height = 1.8
-	shape_node.shape = shape
-	shape_node.position.y = 0.9
-	npc.add_child(shape_node)
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.8
-	body.mesh = capsule
-	body.position.y = 0.9
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.7
-	body.material_override = material
-	npc.add_child(body)
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.75
+	collision.shape = capsule
+	collision.position.y = 0.88
+	npc.add_child(collision)
+
+	var model_path := "res://assets/characters/young_black_woman.glb"
+	match npc_id:
+		"stranger_1":
+			model_path = "res://assets/characters/realistic_human_male.glb"
+		"stranger_2":
+			model_path = "res://assets/characters/young_black_woman.glb"
+		"stranger_3":
+			model_path = "res://assets/characters/young_black_man.glb"
+	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+	if packed != null:
+		var character := packed.instantiate()
+		character.name = "HumanCharacter"
+		character.scale = Vector3.ONE * 0.94
+		npc.add_child(character)
+	else:
+		push_warning("Missing human model: " + model_path + ". Run tools/download_character_assets.sh.")
+
 	var name_tag := Label3D.new()
 	name_tag.text = npc_name
-	name_tag.position.y = 2.1
-	name_tag.font_size = 30
+	name_tag.position.y = 2.15
+	name_tag.font_size = 26
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	npc.add_child(name_tag)
 
