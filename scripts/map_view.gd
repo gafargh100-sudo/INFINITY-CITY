@@ -58,6 +58,15 @@ func _draw() -> void:
 		var p := _world_to_map(lot, world_center, center)
 		draw_rect(Rect2(p - Vector2(4,4) * zoom, Vector2(8,8) * zoom), Color(0.35,0.43,0.47), true)
 
+	# Physical landmark footprints match the buildings created in the 3D world.
+	for location in LOCATIONS:
+		var kind := str(location.get("building_type", ""))
+		if kind == "plaza" or kind == "park":
+			continue
+		var building_position: Vector2 = location.building_position
+		var footprint_center := _world_to_map(building_position, world_center, center)
+		draw_rect(Rect2(footprint_center - Vector2(7.0,6.0) * zoom, Vector2(14.0,12.0) * zoom), Color(0.43,0.49,0.52), true)
+
 	# Route follows the connected street grid, with short walking connectors at both ends.
 	if not destination.is_empty():
 		var target: Vector2 = destination.position
