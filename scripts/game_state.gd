@@ -247,8 +247,13 @@ func _process(delta: float) -> void:
 
 func set_player(value: Node3D) -> void:
 	player = value
-	if is_in_prison and is_instance_valid(player):
-		player.global_position = Vector3(0.0, 0.2, 75.0)
+	if is_instance_valid(player):
+		if is_in_prison and active_protagonist_id == "franklin":
+			player.global_position = Vector3(0.0, 0.2, 75.0)
+		elif protagonist_profiles.has(active_protagonist_id):
+			player.global_position = protagonist_profiles[active_protagonist_id].get("location", player.global_position)
+		if player.has_method("refresh_character_model"):
+			player.call("refresh_character_model")
 
 
 func active_protagonist_name() -> String:
@@ -1079,8 +1084,33 @@ func record_npc_arrest(npc: Node3D) -> void:
 	save_game()
 	hud_updated.emit()
 
+func _update_brad_independent_life() -> void:
+	var profile: Dictionary = protagonist_profiles.get("brad", brad_profile)
+	profile["cash"] = int(profile.get("cash", 1200)) + int(profile.get("daily_income", 950)) - int(profile.get("daily_expenses", 260))
+	if int(profile.cash) > 2500:
+		profile["bank"] = int(profile.get("bank", 18500)) + int(profile.cash) - 1500
+		profile["cash"] = 1500
+	profile["energy"] = clampi(int(profile.get("energy", 85)) + 12, 0, 100)
+	profile["hunger"] = clampi(int(profile.get("hunger", 90)) - 18, 0, 100)
+	profile["mood"] = clampi(int(profile.get("mood", 78)) + (2 if int(profile.get("relationship_trust", 65)) >= 60 else -2), 0, 100)
+	brad_profile = profile.duplicate(true)
+	protagonist_profiles["brad"] = brad_profile
+	brad_call_cooldown_days -= 1
+	if brad_pending_call.is_empty() and brad_call_cooldown_days <= 0:
+		var roll := randi_range(0, 99)
+		if roll < 42:
+			brad_pending_call = {"type":"help","title":"an executive vehicle transfer","reward":45000,"target":Vector3(72.0,0.0,42.0),"day":world_day}
+			brad_call_cooldown_days = 4
+		elif roll < 72:
+			brad_pending_call = {"type":"business","title":"an executive transport partnership","investment":25000,"reward":65000,"day":world_day}
+			brad_call_cooldown_days = 5
+		if not brad_pending_call.is_empty():
+			notice = "INCOMING CALL • BRAD: %s. Open PHONE → CONTACTS to respond." % str(brad_pending_call.title)
+
 func advance_world_day() -> void:
 	world_day += 1
+	if active_protagonist_id == "franklin":
+		_update_brad_independent_life()
 	if not is_in_prison:
 		days_without_food += 1
 		hunger = maxi(0, hunger - 30)
