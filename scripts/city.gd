@@ -123,6 +123,38 @@ func _create_roads() -> void:
 	for z in [-60.0, -30.0, 30.0, 60.0]:
 		_add_road(Vector3(0, 0.03, z), Vector3(180, 0.06, 7))
 	_add_road_markings()
+	_add_sidewalks()
+
+func _add_sidewalks() -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.34,0.37,0.39)
+	concrete.roughness = 0.95
+	for offset in [-7.8,7.8]:
+		var horizontal := MeshInstance3D.new()
+		var horizontal_mesh := BoxMesh.new()
+		horizontal_mesh.size = Vector3(180,0.12,2.2)
+		horizontal.mesh = horizontal_mesh
+		horizontal.material_override = concrete
+		horizontal.position = Vector3(0,0.08,offset)
+		add_child(horizontal)
+		var vertical := MeshInstance3D.new()
+		var vertical_mesh := BoxMesh.new()
+		vertical_mesh.size = Vector3(2.2,0.12,180)
+		vertical.mesh = vertical_mesh
+		vertical.material_override = concrete
+		vertical.position = Vector3(offset,0.08,0)
+		add_child(vertical)
+	var crossing_material := StandardMaterial3D.new()
+	crossing_material.albedo_color = Color(0.85,0.86,0.82)
+	for i in range(-3,4):
+		for crossing in [Vector3(float(i)*1.5,0.07,7.0),Vector3(float(i)*1.5,0.07,-7.0)]:
+			var stripe := MeshInstance3D.new()
+			var stripe_mesh := BoxMesh.new()
+			stripe_mesh.size = Vector3(0.85,0.04,2.0)
+			stripe.mesh = stripe_mesh
+			stripe.material_override = crossing_material
+			stripe.position = crossing
+			add_child(stripe)
 
 func _add_road(position: Vector3, size: Vector3) -> void:
 	var mesh := MeshInstance3D.new()
