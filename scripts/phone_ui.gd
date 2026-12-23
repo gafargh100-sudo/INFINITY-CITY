@@ -274,7 +274,7 @@ func _build_jobs() -> void:
 	for contract_id in GameState.CONTRACT_CATALOG:
 		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
 		if int(contract.reward) >= 200000:
-			var label := "%s\nTOTAL $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), int(contract.deadline)]
+			var label := "%s\nTOTAL $%s  •  YOUR TEAM SHARE $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), _money(int(floor(float(contract.reward) * 0.6))), int(contract.deadline)]
 			_action(label + "\nTAKE SOLO  •  KEEP 100%", GameState.accept_high_value_contract.bind(str(contract_id), false), GameState.contract_stage != 0)
 			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
 	_section("STANDARD CONTRACTS")
