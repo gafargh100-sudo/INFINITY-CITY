@@ -532,9 +532,10 @@ func home_action(action: String) -> void:
 		"sleep":
 			advance_world_day()
 			energy = 100
-			health = mini(100, health + 25)
+			if hunger >= 50:
+				health = mini(100, health + 5)
 			mood = mini(100, mood + 10)
-			notice = "You slept in your bed. Energy restored and health improved."
+			notice = "You slept in your bed. Energy restored." if hunger < 50 else "You slept after eating. Energy restored and health slightly improved."
 		"cook":
 			if wallet < 15:
 				notice = "You need $15 for groceries before cooking."
