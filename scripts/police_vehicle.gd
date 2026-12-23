@@ -22,11 +22,30 @@ func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
 		return
+	var npc_target: Node3D
+	var npc_distance := 999999.0
+	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
+		if is_instance_valid(suspect):
+			var suspect_distance := global_position.distance_to(suspect.global_position)
+			if suspect_distance < npc_distance:
+				npc_distance = suspect_distance
+				npc_target = suspect
 	if GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0:
 		var offset := GameState.player.global_position - global_position
 		offset.y = 0.0
 		if offset.length() <= catch_distance:
 			GameState.arrest_player()
+			velocity = Vector3.ZERO
+			return
+		var direction := offset.normalized()
+		velocity.x = direction.x * pursuit_speed
+		velocity.z = direction.z * pursuit_speed
+		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+	elif is_instance_valid(npc_target):
+		var offset := npc_target.global_position - global_position
+		offset.y = 0.0
+		if offset.length() <= catch_distance:
+			GameState.record_npc_arrest(npc_target)
 			velocity = Vector3.ZERO
 			return
 		var direction := offset.normalized()
