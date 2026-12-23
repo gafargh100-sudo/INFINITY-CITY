@@ -972,7 +972,7 @@ func _create_hud() -> void:
 	phone_panel.size = Vector2(370, 590)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
-	phone_panel.map_requested.connect(_toggle_map)
+	phone_panel.connect("map_requested", _toggle_map)
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -982,7 +982,7 @@ func _refresh_hud() -> void:
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
 	if is_instance_valid(phone_panel):
-		phone_panel.refresh()
+		phone_panel.call("refresh")
 
 func _interact_with_nearest_npc() -> void:
 	if GameState.is_in_prison:
