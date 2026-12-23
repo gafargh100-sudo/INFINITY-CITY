@@ -12,6 +12,8 @@ var phone_details: Label
 var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
+var navigation_label: Label
+var navigation_destination: Dictionary = {}
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -36,6 +38,7 @@ func _process(_delta: float) -> void:
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
+	_update_navigation_guidance()
 
 func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
@@ -265,6 +268,11 @@ func _create_hud() -> void:
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(notice_label)
+	navigation_label = Label.new()
+	navigation_label.position = Vector2(16, 205)
+	navigation_label.custom_minimum_size = Vector2(340, 44)
+	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(navigation_label)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.position = Vector2(1080, 18)
@@ -279,19 +287,36 @@ func _create_hud() -> void:
 	layer.add_child(map_button)
 	map_panel = PanelContainer.new()
 	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(580, 620)
+	map_panel.custom_minimum_size = Vector2(720, 540)
 	map_panel.visible = false
 	layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
-	map_heading.text = "CITY MAP  •  CENTRAL DISTRICT"
+	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(560, 560)
-	map_column.add_child(map_view)
+	var map_content := HBoxContainer.new()
+	map_column.add_child(map_content)
+	map_view = Control.new()
+	map_view.set_script(load("res://scripts/map_view.gd"))
+	map_view.custom_minimum_size = Vector2(430, 430)
+	map_content.add_child(map_view)
+	map_view.destination_selected.connect(_set_navigation_destination)
+	var places_column := VBoxContainer.new()
+	places_column.custom_minimum_size = Vector2(220, 0)
+	map_content.add_child(places_column)
+	var places_heading := Label.new()
+	places_heading.text = "DISCOVER PLACES"
+	places_column.add_child(places_heading)
+	for location in map_view.LOCATIONS:
+		var place_button := Button.new()
+		place_button.text = "%s  ·  %s" % [location.name, location.district]
+		place_button.custom_minimum_size.y = 38
+		place_button.pressed.connect(_set_navigation_destination.bind(location))
+		places_column.add_child(place_button)
 	var map_close := Button.new()
 	map_close.text = "CLOSE MAP"
 	map_close.pressed.connect(_toggle_map)
@@ -341,6 +366,36 @@ func _interact_with_nearest_npc() -> void:
 		GameState.talk_to_npc(nearest)
 	else:
 		GameState.set_notice("Move closer to someone to start a conversation.")
+
+
+func _set_navigation_destination(location: Dictionary) -> void:
+	navigation_destination = location
+	if is_instance_valid(map_view):
+		map_view.set_destination(location)
+	GameState.set_notice("GPS destination set: %s, %s." % [location.name, location.district])
+	_toggle_map()
+
+func _update_navigation_guidance() -> void:
+	if not is_instance_valid(navigation_label):
+		return
+	if navigation_destination.is_empty() or not is_instance_valid(GameState.player):
+		navigation_label.text = "GPS  •  No destination selected. Open MAP to discover places."
+		return
+	var target: Vector2 = navigation_destination.position
+	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var delta := target - current
+	var distance := delta.length()
+	var bearing := "N"
+	if absf(delta.x) > absf(delta.y):
+		bearing = "E" if delta.x > 0.0 else "W"
+	else:
+		bearing = "S" if delta.y > 0.0 else "N"
+	if absf(delta.x) > 5.0 and absf(delta.y) > 5.0:
+		bearing = ("S" if delta.y > 0.0 else "N") + ("E" if delta.x > 0.0 else "W")
+	var district := str(navigation_destination.district)
+	navigation_label.text = "GPS  •  %s  •  %dm  •  %s" % [navigation_destination.name, roundi(distance), bearing]
+	if distance < 3.0:
+		navigation_label.text = "ARRIVED  •  %s (%s)" % [navigation_destination.name, district]
 
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
