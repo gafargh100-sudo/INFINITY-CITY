@@ -479,7 +479,7 @@ func home_action(action: String) -> void:
 		return
 	match action:
 		"sleep":
-			world_day += 1
+			advance_world_day()
 			energy = 100
 			health = mini(100, health + 25)
 			mood = mini(100, mood + 10)
