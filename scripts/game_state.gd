@@ -520,6 +520,18 @@ func get_mission_text() -> String:
 		4: return "MISSION FAILED: Maya lost trust. Speak to her to retry for a smaller reward."
 		_: return "MISSION: Explore the city and build your life"
 
+func apply_player_bullet_damage(damage: int = 5) -> void:
+	health = maxi(0, health - damage)
+	if health <= 0:
+		notice = "You were defeated. You will recover at the hospital."
+		if is_instance_valid(player):
+			player.global_position = Vector3(0.0, 0.2, 9.0)
+		health = 35
+	else:
+		notice = "You were hit. Health: %d%%" % health
+	save_game()
+	hud_updated.emit()
+
 func set_notice(value: String) -> void:
 	notice = value
 	hud_updated.emit()
