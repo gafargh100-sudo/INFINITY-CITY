@@ -23,6 +23,7 @@ func _ready() -> void:
 	_create_ground()
 	_create_roads()
 	_create_buildings()
+	_create_destination_buildings()
 	_create_player()
 	_create_npcs()
 	_create_objective_marker()
@@ -169,6 +170,176 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 			window.material_override = window_material
 			window.position = Vector3(-2.5 + float(side_index) * 5.0, float(floor_index) * 3.0 - size.y * 0.5, size.z * 0.5 + 0.045)
 			parent.add_child(window)
+
+
+func _create_destination_buildings() -> void:
+	for location in MAP_SCRIPT.LOCATIONS:
+		var kind := str(location.get("building_type", ""))
+		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
+		if kind == "plaza" or kind == "park":
+			_create_open_landmark(location, centre, kind)
+			continue
+		var building := StaticBody3D.new()
+		building.name = "Destination_" + str(location.id)
+		building.position = Vector3(centre.x, 4.5, centre.y)
+		building.add_to_group("city_locations")
+		add_child(building)
+
+		var width := 14.0
+		var depth := 12.0
+		var height := 9.0
+		var wall_material := StandardMaterial3D.new()
+		match kind:
+			"bank":
+				wall_material.albedo_color = Color(0.25, 0.34, 0.43)
+				height = 12.0
+			"office":
+				wall_material.albedo_color = Color(0.32, 0.39, 0.46)
+				height = 10.0
+			"university":
+				wall_material.albedo_color = Color(0.56, 0.43, 0.29)
+				width = 18.0
+				depth = 14.0
+				height = 10.0
+			"hospital":
+				wall_material.albedo_color = Color(0.72, 0.75, 0.76)
+				height = 10.0
+			"market":
+				wall_material.albedo_color = Color(0.48, 0.31, 0.22)
+				height = 7.0
+			"cafe":
+				wall_material.albedo_color = Color(0.42, 0.25, 0.19)
+				height = 7.0
+			"home":
+				wall_material.albedo_color = Color(0.48, 0.37, 0.31)
+				width = 11.0
+				depth = 10.0
+				height = 7.0
+		wall_material.roughness = 0.86
+
+		var body_mesh := MeshInstance3D.new()
+		var body_box := BoxMesh.new()
+		body_box.size = Vector3(width, height, depth)
+		body_mesh.mesh = body_box
+		body_mesh.material_override = wall_material
+		body_mesh.position.y = 0.0
+		building.add_child(body_mesh)
+
+		var body_collision := CollisionShape3D.new()
+		var body_shape := BoxShape3D.new()
+		body_shape.size = Vector3(width, height, depth)
+		body_collision.shape = body_shape
+		building.add_child(body_collision)
+
+		var roof_mesh := MeshInstance3D.new()
+		var roof_box := BoxMesh.new()
+		roof_box.size = Vector3(width + 0.8, 0.35, depth + 0.8)
+		roof_mesh.mesh = roof_box
+		var roof_material := StandardMaterial3D.new()
+		roof_material.albedo_color = Color(0.12, 0.16, 0.2)
+		roof_mesh.material_override = roof_material
+		roof_mesh.position.y = height * 0.5 + 0.15
+		building.add_child(roof_mesh)
+
+		var window_material := StandardMaterial3D.new()
+		window_material.albedo_color = Color(0.32, 0.68, 0.82)
+		window_material.metallic = 0.12
+		window_material.roughness = 0.24
+		for side in [-1.0, 1.0]:
+			for floor_y in range(1, int(height / 3.0)):
+				var window := MeshInstance3D.new()
+				var pane := BoxMesh.new()
+				pane.size = Vector3(1.7, 1.25, 0.08)
+				window.mesh = pane
+				window.material_override = window_material
+				window.position = Vector3(side * width * 0.25, float(floor_y) * 2.7 - height * 0.5, depth * 0.5 + 0.05)
+				building.add_child(window)
+
+		var sign := Label3D.new()
+		sign.text = str(location.name).to_upper()
+		sign.font_size = 24
+		sign.position = Vector3(0, height * 0.5 - 1.0, depth * 0.5 + 0.12)
+		sign.modulate = Color(1.0, 0.83, 0.45)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		building.add_child(sign)
+
+		_create_location_entrance(location)
+
+func _create_open_landmark(location: Dictionary, centre: Vector2, kind: String) -> void:
+	var landmark := Node3D.new()
+	landmark.name = "Landmark_" + str(location.id)
+	landmark.position = Vector3(centre.x, 0.0, centre.y)
+	landmark.add_to_group("city_locations")
+	add_child(landmark)
+	if kind == "plaza":
+		var platform := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 7.0
+		disc.bottom_radius = 7.0
+		disc.height = 0.18
+		platform.mesh = disc
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color(0.48, 0.51, 0.49)
+		platform.material_override = stone
+		platform.position.y = 0.12
+		landmark.add_child(platform)
+	else:
+		for i in range(5):
+			var tree := MeshInstance3D.new()
+			var trunk := CylinderMesh.new()
+			trunk.top_radius = 0.22
+			trunk.bottom_radius = 0.32
+			trunk.height = 2.2
+			tree.mesh = trunk
+			var bark := StandardMaterial3D.new()
+			bark.albedo_color = Color(0.3, 0.19, 0.12)
+			tree.material_override = bark
+			tree.position = Vector3(float(i - 2) * 3.0, 1.1, 0.0)
+			landmark.add_child(tree)
+			var crown := MeshInstance3D.new()
+			var foliage := SphereMesh.new()
+			foliage.radius = 1.7
+			foliage.height = 3.2
+			crown.mesh = foliage
+			var green := StandardMaterial3D.new()
+			green.albedo_color = Color(0.16, 0.38, 0.2)
+			crown.material_override = green
+			crown.position = tree.position + Vector3(0, 1.8, 0)
+			landmark.add_child(crown)
+	_create_location_entrance(location)
+
+func _create_location_entrance(location: Dictionary) -> void:
+	var target: Vector2 = location.position
+	var entrance := Area3D.new()
+	entrance.name = "Entrance_" + str(location.id)
+	entrance.position = Vector3(target.x, 0.0, target.y)
+	entrance.add_to_group("city_location_entrances")
+	var trigger := CollisionShape3D.new()
+	var trigger_shape := SphereShape3D.new()
+	trigger_shape.radius = 2.8
+	trigger.shape = trigger_shape
+	trigger.position.y = 1.0
+	entrance.add_child(trigger)
+	entrance.body_entered.connect(_on_city_location_entered.bind(location))
+	add_child(entrance)
+
+	var marker := MeshInstance3D.new()
+	var ring := CylinderMesh.new()
+	ring.top_radius = 1.0
+	ring.bottom_radius = 1.0
+	ring.height = 0.08
+	marker.mesh = ring
+	var marker_material := StandardMaterial3D.new()
+	marker_material.albedo_color = Color(0.18, 0.78, 0.72)
+	marker_material.emission_enabled = true
+	marker_material.emission = Color(0.05, 0.35, 0.3)
+	marker.material_override = marker_material
+	marker.position = Vector3(target.x, 0.12, target.y)
+	add_child(marker)
+
+func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
+	if body == GameState.player:
+		GameState.set_notice("You arrived at %s in %s." % [location.name, location.district])
 
 func _create_player() -> void:
 	var player := PLAYER_SCENE.instantiate()
