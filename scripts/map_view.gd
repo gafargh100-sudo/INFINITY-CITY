@@ -137,6 +137,7 @@ func _nearest_road(value: float) -> float:
 func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 	var districts := [
 		{"name":"OLD TOWN","pos":Vector2(-60,-48)},
+		{"name":"WEST MARKET DISTRICT","pos":Vector2(-84,-4)},
 		{"name":"FINANCIAL QUARTER","pos":Vector2(38,-48)},
 		{"name":"CENTRAL DISTRICT","pos":Vector2(-15,-15)},
 		{"name":"RIVERSIDE DISTRICT","pos":Vector2(42,32)},
