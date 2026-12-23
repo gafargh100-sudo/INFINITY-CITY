@@ -166,7 +166,7 @@ func _process(delta: float) -> void:
 func set_player(value: Node3D) -> void:
 	player = value
 	if is_in_prison and is_instance_valid(player):
-		player.global_position = Vector3(0.0, 0.2, 90.0)
+		player.global_position = Vector3(0.0, 0.2, 75.0)
 
 func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
@@ -576,7 +576,7 @@ func arrest_player() -> void:
 	shift_active = false
 	job_delivery_stage = 0
 	if is_instance_valid(player):
-		player.global_position = Vector3(0.0, 0.2, 90.0)
+		player.global_position = Vector3(0.0, 0.2, 75.0)
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
@@ -609,7 +609,7 @@ func release_from_prison() -> void:
 	prison_days_remaining = 0
 	last_crime_reason = ""
 	if is_instance_valid(player):
-		player.global_position = Vector3(8.0, 0.2, 90.0)
+		player.global_position = Vector3(8.0, 0.2, 75.0)
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
