@@ -736,6 +736,20 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
+	if hospital_service_stage == 1:
+		return "HOSPITAL DEBT: Clean the ward at Old Town Hospital"
+	if hospital_service_stage == 2:
+		return "HOSPITAL DEBT: Collect medical supplies at Riverside Market"
+	if hospital_service_stage == 3:
+		return "HOSPITAL DEBT: Return medical supplies to Old Town Hospital"
+	if brad_meeting_active:
+		return "BRAD: Travelling to your agreed meeting point"
+	if brad_meeting_arrived:
+		return "BRAD: Waiting for you at the agreed meeting point"
+	if contract_stage == 1:
+		return "ELITE CONTRACT: Reach the objective — %ds remaining" % maxi(0, roundi(contract_time_remaining))
+	if contract_stage == 2:
+		return "CONTRACT COMPLETE: Collect your $%d payment" % int(CONTRACT_CATALOG.get(active_contract_id, {}).get("reward", 0))
 	if shift_active and job_delivery_stage == 1:
 		return "WORK: Complete delivery — %ds remaining" % maxi(0, roundi(job_deadline_remaining))
 	if shift_active and job_delivery_stage == 2:
