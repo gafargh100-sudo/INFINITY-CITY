@@ -52,7 +52,7 @@ func _build_shell() -> void:
 	heading_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading_column)
 	page_title = Label.new()
-	page_title.text = "Good day, Franklin"
+	page_title.text = "Good day, " + GameState.active_protagonist_name()
 	page_title.add_theme_font_size_override("font_size", 23)
 	page_title.add_theme_color_override("font_color", WHITE)
 	heading_column.add_child(page_title)
@@ -116,7 +116,7 @@ func _build_home() -> void:
 	var hero_body := VBoxContainer.new()
 	hero.add_child(hero_body)
 	var greeting := Label.new()
-	greeting.text = "FRANKLIN'S CITY OVERVIEW"
+	greeting.text = GameState.active_protagonist_name().to_upper() + "'S CITY OVERVIEW"
 	greeting.add_theme_font_size_override("font_size", 10)
 	greeting.add_theme_color_override("font_color", ACCENT)
 	hero_body.add_child(greeting)
@@ -198,6 +198,7 @@ func _build_home() -> void:
 		{"id":"wallet","icon":"$","name":"Wallet","color":Color(0.13,0.40,0.32)}
 	]:
 		_app_tile(apps, str(item.id), str(item.icon), str(item.name), item.color)
+	_action("SWITCH CHARACTER  •  PLAY AS " + ("FRANKLIN" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
 	var map_button := Button.new()
 	map_button.text = "⌖  OPEN CITY MAP & GPS"
 	map_button.custom_minimum_size.y = 44
