@@ -5,6 +5,7 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_create_roads()
 	_create_city_furniture()
 	_create_traffic()
+	_create_police_patrols()
 	_create_buildings()
 	_create_destination_buildings()
 	_create_player()
@@ -274,6 +276,15 @@ func _create_traffic() -> void:
 		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
+
+func _create_police_patrols() -> void:
+	for i in range(2):
+		var patrol := CharacterBody3D.new()
+		patrol.name = "PolicePatrol_%02d" % i
+		patrol.set_script(POLICE_SCRIPT)
+		patrol.set("patrol_offset", i)
+		patrol.position = Vector3(-60.0 if i == 0 else 60.0, 0.0, -3.0 if i == 0 else 3.0)
+		add_child(patrol)
 
 func _create_buildings() -> void:
 	var lots := [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
