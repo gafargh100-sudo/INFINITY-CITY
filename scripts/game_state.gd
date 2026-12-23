@@ -102,6 +102,8 @@ var police_response_timer: float = 0.0
 var last_crime_reason: String = ""
 var hospital_recovery_timer: float = 0.0
 var pending_prison_after_hospital: bool = false
+var npc_prisoners: Array[Dictionary] = []
+var npc_release_queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	load_game()
@@ -588,6 +590,44 @@ func arrest_player() -> void:
 	save_game()
 	hud_updated.emit()
 
+func record_npc_arrest(npc: Node3D) -> void:
+	if not is_instance_valid(npc):
+		return
+	var record := {
+		"id": str(npc.get("npc_id")),
+		"name": str(npc.get("npc_name")),
+		"asset": str(npc.get("character_asset_id")),
+		"position": npc.global_position,
+		"days": 7
+	}
+	for existing in npc_prisoners:
+		if str(existing.get("id", "")) == str(record.id):
+			return
+	npc_prisoners.append(record)
+	npc.remove_from_group("npc_wanted")
+	npc.remove_from_group("talkable_npcs")
+	npc.queue_free()
+	notice = "%s was arrested and transferred to City Correctional Facility." % record.name
+	save_game()
+	hud_updated.emit()
+
+func advance_world_day() -> void:
+	world_day += 1
+	for i in range(npc_prisoners.size() - 1, -1, -1):
+		var record: Dictionary = npc_prisoners[i]
+		record["days"] = int(record.get("days", 7)) - 1
+		if int(record.days) <= 0:
+			npc_release_queue.append(record)
+			npc_prisoners.remove_at(i)
+		else:
+			npc_prisoners[i] = record
+	save_game()
+
+func take_released_npcs() -> Array[Dictionary]:
+	var released := npc_release_queue.duplicate(true)
+	npc_release_queue.clear()
+	return released
+
 func _finish_hospital_recovery() -> void:
 	hospital_recovery_timer = 0.0
 	health = 35
@@ -611,7 +651,7 @@ func serve_prison_day() -> void:
 	if prison_days_remaining <= 0:
 		release_from_prison()
 		return
-	world_day += 1
+	advance_world_day()
 	prison_days_remaining -= 1
 	energy = 100
 	mood = maxi(0, mood - 3)
@@ -705,6 +745,8 @@ func save_game() -> void:
 	config.set_value("justice", "last_crime_reason", last_crime_reason)
 	config.set_value("justice", "hospital_recovery_timer", hospital_recovery_timer)
 	config.set_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital)
+	config.set_value("justice", "npc_prisoners", npc_prisoners)
+	config.set_value("justice", "npc_release_queue", npc_release_queue)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -759,3 +801,5 @@ func load_game() -> void:
 	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
 	hospital_recovery_timer = float(config.get_value("justice", "hospital_recovery_timer", hospital_recovery_timer))
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
+	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
+	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
