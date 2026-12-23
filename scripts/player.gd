@@ -11,6 +11,7 @@ var visual_root: Node3D
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
+var run_animation := ""
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
@@ -45,15 +46,21 @@ func _find_model_animations(node: Node) -> void:
 			var lower := str(animation_name).to_lower()
 			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
 				idle_animation = str(animation_name)
-			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
+			if walk_animation == "" and lower.contains("walk"):
 				walk_animation = str(animation_name)
+			if run_animation == "" and (lower.contains("run") or lower.contains("jog")):
+				run_animation = str(animation_name)
 	for child in node.get_children():
 		_find_model_animations(child)
 
-func _update_model_animation(moving: bool) -> void:
+func _update_model_animation(speed_ratio: float) -> void:
 	if not is_instance_valid(animation_player):
 		return
-	var clip := walk_animation if moving and walk_animation != "" else idle_animation
+	var clip := idle_animation
+	if speed_ratio > 0.08:
+		clip = walk_animation if walk_animation != "" else idle_animation
+	if speed_ratio > 0.72 and run_animation != "":
+		clip = run_animation
 	if clip != "" and animation_player.current_animation != clip:
 		animation_player.play(clip)
 
@@ -73,17 +80,24 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
+	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
+		var analog_vector: Vector2 = joystick.get_move_vector()
+		if analog_vector.length() > 0.01:
+			input_vector = analog_vector
+	var move_amount := clampf(input_vector.length(), 0.0, 1.0)
 	var camera_basis := camera_pivot.global_transform.basis
 	var direction := camera_basis.x * input_vector.x + camera_basis.z * input_vector.y
 	direction.y = 0.0
 	direction = direction.normalized()
-	var target_velocity := direction * move_speed
+	var analog_speed := lerpf(1.35, 7.2, move_amount)
+	var target_velocity := direction * analog_speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
-	_update_model_animation(direction.length() > 0.05)
+	_update_model_animation(move_amount)
 	move_and_slide()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
