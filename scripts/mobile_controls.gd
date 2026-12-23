@@ -11,7 +11,6 @@ func _ready() -> void:
 	_make_button(layer, "▶", "move_right", 0.08, 0.785)
 	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
 	_make_button(layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
-	_make_button(layer, "PHONE", "phone", 0.86, 0.48, Vector2(112, 62))
 
 func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2 = Vector2(64, 64)) -> void:
 	var button := Button.new()
