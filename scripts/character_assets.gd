@@ -59,6 +59,7 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 		if file != null:
 			file.store_buffer(body)
 			file.close()
+			assets_updated.emit()
 		else:
 			push_warning("Could not cache character model: " + _active_id)
 	else:
