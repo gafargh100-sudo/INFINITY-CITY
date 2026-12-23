@@ -303,6 +303,8 @@ func interact_with_location(location_id: String) -> void:
 				_career_service("bank")
 			else:
 				_bank_service()
+		"city_atm":
+			notice = "INFINITY ATM: Open PHONE → WALLET to withdraw cash. Keep your PIN private."
 		"metro_office":
 			_career_service("metro")
 		"university":
@@ -1007,6 +1009,8 @@ func serve_prison_day() -> void:
 		release_from_prison()
 		return
 	advance_world_day()
+	days_without_food = 0
+	hunger = 100
 	prison_days_remaining -= 1
 	energy = 100
 	mood = maxi(0, mood - 3)
@@ -1057,7 +1061,7 @@ func save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("player", "wallet", wallet)
 	config.set_value("player", "bank_balance", bank_balance)
-config.set_value("player", "cash_debt", cash_debt)
+	config.set_value("player", "cash_debt", cash_debt)
 	config.set_value("player", "hunger", hunger)
 	config.set_value("player", "days_without_food", days_without_food)
 	config.set_value("player", "starvation_hospital_trip", starvation_hospital_trip)
@@ -1131,7 +1135,7 @@ func load_game() -> void:
 		return
 	wallet = int(config.get_value("player", "wallet", wallet))
 	bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
-cash_debt = int(config.get_value("player", "cash_debt", cash_debt))
+	cash_debt = int(config.get_value("player", "cash_debt", cash_debt))
 	hunger = int(config.get_value("player", "hunger", hunger))
 	days_without_food = int(config.get_value("player", "days_without_food", days_without_food))
 	starvation_hospital_trip = bool(config.get_value("player", "starvation_hospital_trip", starvation_hospital_trip))
