@@ -412,7 +412,7 @@ func _city_insight() -> String:
 	if GameState.days_without_food >= 6:
 		return "MEDICAL EMERGENCY: You are close to the seven-day starvation limit. Eat immediately or you will be hospitalised and billed."
 	if GameState.days_without_food >= 3:
-		return "STARVATION WARNING: Your health is falling because you have not eaten for %d days. Buy a meal at Riverside Market or eat your home-cooked food."
+		return "STARVATION WARNING: Your health is falling because you have not eaten for %d days. Buy a meal at Riverside Market or eat your home-cooked food." % GameState.days_without_food
 	if GameState.hunger <= 40:
 		return "Your hunger is getting low. Pick up food at Riverside Market or cook at home before the next day."
 	if GameState.is_in_prison:
