@@ -376,6 +376,7 @@ func _build_lifestyle() -> void:
 	_section("HUNGER & NUTRITION")
 	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Franklin is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
 	_action("EAT A HOT MEAL  •  %d IN BAG" % int(GameState.inventory.get("meal", 0)), GameState.eat_food.bind("meal"), int(GameState.inventory.get("meal", 0)) <= 0)
+	_action("EAT HOME-COOKED MEAL  •  %d IN BAG" % int(GameState.inventory.get("home_cooked_meal", 0)), GameState.eat_food.bind("home_cooked_meal"), int(GameState.inventory.get("home_cooked_meal", 0)) <= 0)
 	_action("OPEN RIVERSIDE MARKET ON MAP", func(): map_requested.emit())
 	_section("PERSONAL WELLBEING")
 	_note("Energy %d%%   •   Mood %d%%   •   Health %d%%" % [GameState.energy, GameState.mood, GameState.health])
@@ -408,6 +409,12 @@ func _build_justice() -> void:
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
 func _city_insight() -> String:
+	if GameState.days_without_food >= 6:
+		return "MEDICAL EMERGENCY: You are close to the seven-day starvation limit. Eat immediately or you will be hospitalised and billed."
+	if GameState.days_without_food >= 3:
+		return "STARVATION WARNING: Your health is falling because you have not eaten for %d days. Buy a meal at Riverside Market or eat your home-cooked food."
+	if GameState.hunger <= 40:
+		return "Your hunger is getting low. Pick up food at Riverside Market or cook at home before the next day."
 	if GameState.is_in_prison:
 		return "Your priority is serving the remaining %d-day sentence. Keep your routine steady; city opportunities will still be there after release." % GameState.prison_days_remaining
 	if GameState.wanted_level >= 4:
