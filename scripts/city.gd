@@ -355,7 +355,7 @@ func _create_npcs() -> void:
 	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
-	var npc := StaticBody3D.new()
+	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
