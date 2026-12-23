@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 
 var building_materials: Array[StandardMaterial3D] = []
 
@@ -11,6 +12,7 @@ func _ready() -> void:
 	_create_roads()
 	_create_buildings()
 	_create_player()
+	_create_mobile_controls()
 	_create_title_marker()
 
 func _create_lighting() -> void:
@@ -163,3 +165,7 @@ func _create_title_marker() -> void:
 	label.position = Vector3(0, 8, -18)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
+
+func _create_mobile_controls() -> void:
+	var controls := MOBILE_CONTROLS_SCENE.instantiate()
+	add_child(controls)
