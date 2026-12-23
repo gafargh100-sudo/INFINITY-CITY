@@ -477,14 +477,22 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	collision.position.y = 0.88
 	npc.add_child(collision)
 
-	var model_path := "res://assets/characters/young_black_woman.glb"
+	var model_path := "res://assets/characters/casual-woman.glb"
 	match npc_id:
-		"stranger_1":
-			model_path = "res://assets/characters/realistic_human_male.glb"
+		"stranger_1", "stranger_3", "stranger_5", "stranger_7":
+			model_path = "res://assets/characters/casual-man.glb"
 		"stranger_2":
-			model_path = "res://assets/characters/young_black_woman.glb"
-		"stranger_3", "stranger_5", "stranger_7":
-			model_path = "res://assets/characters/young_black_man.glb"
+			model_path = "res://assets/characters/doctor.glb"
+		"stranger_4":
+			model_path = "res://assets/characters/business-woman.glb"
+		"stranger_6":
+			model_path = "res://assets/characters/runner.glb"
+	if not ResourceLoader.exists(model_path):
+		match npc_id:
+			"stranger_1", "stranger_3", "stranger_5", "stranger_7":
+				model_path = "res://assets/characters/young_black_man.glb"
+			_:
+				model_path = "res://assets/characters/young_black_woman.glb"
 	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
 	if packed != null:
 		var character := packed.instantiate()
