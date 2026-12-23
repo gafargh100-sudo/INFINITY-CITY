@@ -14,6 +14,16 @@ const SHOP_ITEMS := {
 	"meal": {"name":"Hot Meal","price":22},
 	"phone": {"name":"Phone Upgrade","price":180}
 }
+const WEAPON_CATALOG := {
+	"service_sidearm": {"name":"Service Sidearm","price":450},
+	"compact_carbine": {"name":"Compact Carbine","price":900},
+	"riot_shotgun": {"name":"Riot Shotgun","price":1200}
+}
+const VEHICLE_CATALOG := {
+	"used_compact": {"name":"Used Compact","price":2500},
+	"family_sedan": {"name":"Family Sedan","price":6500},
+	"city_suv": {"name":"City SUV","price":12000}
+}
 
 var player: Node3D
 var wallet: int = 250
@@ -43,6 +53,8 @@ var college_enrolled: bool = false
 var college_course: String = ""
 var college_credits: int = 0
 var inventory: Dictionary = {}
+var weapon_inventory: Dictionary = {}
+var owned_vehicles: Array[String] = []
 var hospital_visits: int = 0
 var mission_deadlines_missed: int = 0
 var mission_flags: Dictionary = {}
@@ -179,6 +191,10 @@ func interact_with_location(location_id: String) -> void:
 				_hospital_service()
 		"old_town_cafe":
 			_cafe_service()
+		"weapons_store":
+			notice = "INFINITY ARMORY: Browse the weapon catalogue on your phone while inside the store."
+		"car_dealership":
+			notice = "INFINITY MOTORS: Browse the vehicle showroom catalogue on your phone while inside the dealership."
 		"maya_home":
 			notice = "Maya's home. Visit respectfully; she may be home later."
 		"central_plaza", "student_square", "riverside_park":
@@ -290,6 +306,51 @@ func _cafe_service() -> void:
 		notice = "You bought coffee. Maybe invite a friend next time."
 	save_game()
 
+
+func purchase_weapon(item_id: String) -> void:
+	if not _is_near_store(Vector2(-70.0, -15.0)):
+		notice = "Visit INFINITY ARMORY in the West Market District to buy equipment."
+	elif not WEAPON_CATALOG.has(item_id):
+		notice = "That item is not in the current catalogue."
+	elif int(weapon_inventory.get(item_id, 0)) > 0:
+		notice = "You already own the %s." % WEAPON_CATALOG[item_id].name
+	else:
+		var item: Dictionary = WEAPON_CATALOG[item_id]
+		var price := int(item.price)
+		if wallet < price:
+			notice = "%s costs $%d. Earn more money before purchasing." % [item.name, price]
+		else:
+			wallet -= price
+			weapon_inventory[item_id] = 1
+			notice = "Purchased %s for $%d. It has been added to your equipment." % [item.name, price]
+	save_game()
+	hud_updated.emit()
+
+func purchase_vehicle(vehicle_id: String) -> void:
+	if not _is_near_store(Vector2(70.0, -15.0)):
+		notice = "Visit INFINITY MOTORS in the Financial Quarter to buy a vehicle."
+	elif not VEHICLE_CATALOG.has(vehicle_id):
+		notice = "That vehicle is not in the current catalogue."
+	elif owned_vehicles.has(vehicle_id):
+		notice = "You already own the %s." % VEHICLE_CATALOG[vehicle_id].name
+	else:
+		var vehicle: Dictionary = VEHICLE_CATALOG[vehicle_id]
+		var price := int(vehicle.price)
+		if wallet < price:
+			notice = "%s costs $%d. Save more money before purchasing." % [vehicle.name, price]
+		else:
+			wallet -= price
+			owned_vehicles.append(vehicle_id)
+			notice = "Purchased %s for $%d. It is now registered in your vehicle collection." % [vehicle.name, price]
+	save_game()
+	hud_updated.emit()
+
+func _is_near_store(entrance: Vector2) -> bool:
+	if not is_instance_valid(player):
+		return false
+	var player_position := Vector2(player.global_position.x, player.global_position.z)
+	return player_position.distance_to(entrance) <= 22.0
+
 func accept_delivery_job() -> bool:
 	if completed_jobs > 0:
 		notice = "No new delivery jobs are available right now."
@@ -380,6 +441,8 @@ func save_game() -> void:
 	config.set_value("social", "relationship_status", relationship_status)
 	config.set_value("social", "family_members", family_members)
 	config.set_value("inventory", "items", inventory)
+	config.set_value("inventory", "weapons", weapon_inventory)
+	config.set_value("vehicles", "owned", owned_vehicles)
 	config.set_value("progress", "hospital_visits", hospital_visits)
 	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
 	config.set_value("progress", "mission_time_remaining", mission_time_remaining)
@@ -417,6 +480,8 @@ func load_game() -> void:
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
 	family_members = config.get_value("social", "family_members", family_members)
 	inventory = config.get_value("inventory", "items", inventory)
+	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
+	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
 	hospital_visits = int(config.get_value("progress", "hospital_visits", hospital_visits))
 	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
 	mission_time_remaining = float(config.get_value("progress", "mission_time_remaining", mission_time_remaining))
