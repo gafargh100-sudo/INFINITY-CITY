@@ -577,7 +577,9 @@ func arrest_player() -> void:
 	job_delivery_stage = 0
 	if is_instance_valid(player):
 		player.global_position = Vector3(0.0, 0.2, 90.0)
-		player.velocity = Vector3.ZERO
+		if player is CharacterBody3D:
+			var player_body := player as CharacterBody3D
+			player_body.velocity = Vector3.ZERO
 	notice = "ARRESTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
 	save_game()
 	hud_updated.emit()
@@ -608,7 +610,9 @@ func release_from_prison() -> void:
 	last_crime_reason = ""
 	if is_instance_valid(player):
 		player.global_position = Vector3(8.0, 0.2, 90.0)
-		player.velocity = Vector3.ZERO
+		if player is CharacterBody3D:
+			var player_body := player as CharacterBody3D
+			player_body.velocity = Vector3.ZERO
 	notice = "RELEASED: Your 7-day sentence is complete. You are free to return to city life."
 	save_game()
 	hud_updated.emit()
