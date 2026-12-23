@@ -15,8 +15,8 @@ const LOCATIONS := [
 	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(45, 64),"building_position":Vector2(45,75),"building_type":"park"},
 	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-70, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
-	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-70, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
-	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(70, -15),"building_position":Vector2(75,-15),"building_type":"dealership"}
+	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
+	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
