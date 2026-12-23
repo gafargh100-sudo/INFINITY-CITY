@@ -13,8 +13,8 @@ const LOCATIONS := [
 	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 64),"building_position":Vector2(-45,75),"building_type":"plaza"},
 	{"id":"riverside_market","name":"Riverside Market","district":"Riverside District","category":"Shopping","position":Vector2(70, 45),"building_position":Vector2(75,45),"building_type":"market"},
 	{"id":"riverside_park","name":"Riverside Park","district":"Riverside District","category":"Park","position":Vector2(45, 64),"building_position":Vector2(45,75),"building_type":"park"},
-	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-64, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
-	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-45, -64),"building_position":Vector2(-45,-75),"building_type":"cafe"}
+	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-70, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
+	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
