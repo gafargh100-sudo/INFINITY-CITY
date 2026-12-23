@@ -17,7 +17,8 @@ const LOCATIONS := [
 	{"id":"old_town_hospital","name":"Old Town Hospital","district":"Old Town","category":"Hospital","position":Vector2(-70, -45),"building_position":Vector2(-75,-45),"building_type":"hospital"},
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
-	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"}
+	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 90),"building_position":Vector2(0,90),"building_type":"prison"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -143,7 +144,8 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		{"name":"CENTRAL DISTRICT","pos":Vector2(-15,-15)},
 		{"name":"RIVERSIDE DISTRICT","pos":Vector2(42,32)},
 		{"name":"RESIDENTIAL DISTRICT","pos":Vector2(58,82)},
-		{"name":"UNIVERSITY DISTRICT","pos":Vector2(-35,70)}
+		{"name":"UNIVERSITY DISTRICT","pos":Vector2(-35,70)},
+		{"name":"CIVIC DISTRICT","pos":Vector2(-12,82)}
 	]
 	for district in districts:
 		draw_string(ThemeDB.fallback_font, _world_to_map(district.pos,world_center,map_center), district.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 13, Color(0.45,0.7,0.72,0.9))
