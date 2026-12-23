@@ -4,6 +4,7 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
+const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_create_materials()
 	_create_ground()
 	_create_roads()
+	_create_traffic()
 	_create_buildings()
 	_create_destination_buildings()
 	_create_player()
@@ -131,6 +133,22 @@ func _add_road_markings() -> void:
 		dash.material_override = line_material
 		dash.position = Vector3(float(i) * 5.0, 0.06, 0)
 		add_child(dash)
+
+
+func _create_traffic() -> void:
+	var traffic_positions := [
+		Vector3(-60.0, 0.0, -3.0),
+		Vector3(60.0, 0.0, -60.0),
+		Vector3(60.0, 0.0, 3.0),
+		Vector3(-60.0, 0.0, 60.0)
+	]
+	for i in range(traffic_positions.size()):
+		var vehicle := CharacterBody3D.new()
+		vehicle.name = "CityTraffic_%02d" % i
+		vehicle.set_script(TRAFFIC_SCRIPT)
+		vehicle.set("route_offset", [0,6,5,2][i])
+		vehicle.position = traffic_positions[i]
+		add_child(vehicle)
 
 func _create_buildings() -> void:
 	var lots := [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
