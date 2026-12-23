@@ -339,6 +339,45 @@ func switch_protagonist(character_id: String) -> void:
 	save_game()
 	hud_updated.emit()
 
+
+func accept_brad_call() -> void:
+	if brad_pending_call.is_empty():
+		return
+	var offer: Dictionary = brad_pending_call.duplicate(true)
+	if str(offer.get("type", "")) == "business":
+		var investment := int(offer.get("investment", 0))
+		if wallet + bank_balance < investment:
+			notice = "Brad's opportunity requires $%d. Save more before accepting." % investment
+			hud_updated.emit()
+			return
+		var from_wallet := mini(wallet, investment)
+		wallet -= from_wallet
+		bank_balance -= investment - from_wallet
+		brad_profile["bank"] = int(brad_profile.get("bank", 18500)) + investment
+		brad_profile["business_reputation"] = int(brad_profile.get("business_reputation", 12)) + 8
+		receive_bank_payment("Brad's business partnership", int(offer.get("reward", 65000)), "Your agreed share of the executive transport deal")
+		brad_pending_call.clear()
+		notice = "You and Brad secured the executive transport partnership. Your share has arrived."
+	else:
+		money_favour_active = true
+		money_favour_target = offer.get("target", Vector3(72.0,0.0,42.0))
+		money_favour_amount = int(offer.get("reward", 45000))
+		money_favour_contact = "Brad"
+		money_favour_time_remaining = 600.0
+		brad_pending_call.clear()
+		notice = "Brad needs you on an executive vehicle transfer. Reach the marked meet-up point before the deadline."
+	save_game()
+	hud_updated.emit()
+
+func decline_brad_call() -> void:
+	if brad_pending_call.is_empty():
+		return
+	brad_pending_call.clear()
+	brad_profile["relationship_trust"] = maxi(0, int(brad_profile.get("relationship_trust", 65)) - 3)
+	notice = "You declined Brad's call. He understands, but your friendship took a small hit."
+	save_game()
+	hud_updated.emit()
+
 func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
 		return
