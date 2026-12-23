@@ -165,6 +165,8 @@ func _process(delta: float) -> void:
 
 func set_player(value: Node3D) -> void:
 	player = value
+	if is_in_prison and is_instance_valid(player):
+		player.global_position = Vector3(0.0, 0.2, 90.0)
 
 func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
