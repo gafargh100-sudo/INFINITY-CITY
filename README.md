@@ -8,8 +8,8 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Named city districts, discoverable destinations, map panning/zoom and road-grid GPS guidance, including INFINITY ARMORY and INFINITY MOTORS.
 - Physical destination buildings with collision, interior floor space and street-facing door openings.
 - Destination interactions:
-  - INFINITY ARMORY: a dedicated weapon retailer with display racks and a purchase catalogue; purchases are saved to the player inventory.
-  - INFINITY MOTORS: a glass-front showroom with a display car and three vehicle purchase options; owned vehicles are saved to the player collection. Vehicle driving/spawning is not yet implemented.
+  - INFINITY ARMORY: a dedicated weapon retailer with display racks and a 10-item catalogue spanning standard to premium equipment; purchases are saved to the player inventory.
+  - INFINITY MOTORS: a glass-front showroom with a display car and 20 vehicles ranging from affordable starter cars to ultra-luxury models; owned vehicles are saved to the player collection. A parked-car security state supports locking and unlocking; full player driving and vehicle spawning remain future work.
   - Bank: deposit and withdraw cash in $50 transactions.
   - Careers office: apply for work, start a shift, complete a timed delivery objective and return for salary.
   - University: pay tuition, enroll and earn course credits through repeat classes/exams.
@@ -19,7 +19,9 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Phone career applications for Metro Logistics, City Bank, Riverside Market and City Hospital.
 - Social progression: acquaintance to friend, optional dating, and a basic partner/household milestone.
 - Two stranger-help missions: Maya's missing parcel and Daniel's lost phone, each with GPS objectives, deadlines, rewards and reduced rewards after failure.
-- Persistent save data for money, bank balance, health, career, education, inventory, relationships and mission progress.
+- Personal home in the Residential District with a bedroom, kitchen and living room; sleep restores energy and health, cooking costs groceries and adds a meal, and relaxing improves mood.
+- Parked-car lock state and theft timer: a locked parked car is protected; an unlocked parked car can be stolen after being left unattended.
+- Persistent save data for money, bank balance, health, energy, mood, career, education, inventory, relationships, vehicle ownership/security and mission progress.
 - Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
 - Basic looping road traffic, sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
 
@@ -59,7 +61,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Current limitations — not a release build yet
 
-- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles and has a showroom display; player-owned vehicle spawning, driving and vehicle storage are not implemented yet.
+- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles; the security system tracks whether the active car is parked and locked. Player-owned vehicle spawning, driving, and physical vehicle storage are not implemented yet.
 
 - The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
