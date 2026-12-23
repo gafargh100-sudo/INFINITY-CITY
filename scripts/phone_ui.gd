@@ -291,13 +291,32 @@ func _build_social() -> void:
 	var card := _card()
 	var body := VBoxContainer.new()
 	card.add_child(body)
-	_kicker(body, "BEST FRIEND")
+	_kicker(body, "BEST FRIEND  •  BRAD'S INDEPENDENT LIFE")
+	var brad_profile: Dictionary = GameState.brad_profile
+	var brad_life := Label.new()
+	brad_life.text = "HOME  %s\nWORK  %s\nCASH  $%s  •  BANK  $%s\nAMBITION  %s\nRELATIONSHIP  %s" % [str(brad_profile.get("home","Riverside Apartment")),str(brad_profile.get("job","Independent Vehicle Broker")),_money(brad_profile.get("cash",1200)),_money(brad_profile.get("bank",18500)),str(brad_profile.get("ambition","Build a transport company")),str(brad_profile.get("relationship","Single"))]
+	brad_life.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	brad_life.add_theme_color_override("font_color", MUTED)
+	body.add_child(brad_life)
 	var brad := Label.new()
 	brad.text = "BRAD  •  " + ("CREW READY" if GameState.brad_crew_ready else "WAITING AT MEET POINT" if GameState.brad_meeting_arrived else "ON HIS WAY" if GameState.brad_meeting_active else "BACKUP ACTIVE" if GameState.brad_is_companion else "AVAILABLE")
 	brad.add_theme_font_size_override("font_size", 20)
 	brad.add_theme_color_override("font_color", ACCENT)
 	body.add_child(brad)
-	_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
+	if GameState.active_protagonist_id == "brad":
+		_action("SWITCH BACK TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
+	else:
+		_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
+	if not GameState.brad_pending_call.is_empty():
+		var brad_offer: Dictionary = GameState.brad_pending_call
+		_section("INCOMING CALL  •  BRAD")
+		_note("Brad: %s" % str(brad_offer.get("title","I have something to discuss.")))
+		if str(brad_offer.get("type","")) == "business":
+			_note("Investment: $%s  •  Your projected return: $%s" % [_money(brad_offer.get("investment",0)),_money(brad_offer.get("reward",0))])
+		else:
+			_note("Help Brad with this job. Potential reward: $%s." % _money(brad_offer.get("reward",0)))
+		_action("ACCEPT BRAD'S CALL", GameState.accept_brad_call)
+		_action("DECLINE FOR NOW", GameState.decline_brad_call)
 	_action("CALL BRAD  •  MEET AT CENTRAL PLAZA", GameState.call_brad_to_meeting.bind("plaza"))
 	_action("CALL BRAD  •  MEET AT INFINITY BANK", GameState.call_brad_to_meeting.bind("bank"))
 	_action("CALL BRAD  •  MEET AT OLD TOWN HOSPITAL", GameState.call_brad_to_meeting.bind("hospital"))
