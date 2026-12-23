@@ -59,7 +59,6 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	GameState.car_is_locked = false
 	GameState.car_theft_timer = 0.0
 	player.set_physics_process(false)
-	player.set_process_unhandled_input(false)
 	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if player_collision:
 		player_collision.disabled = true
@@ -68,6 +67,9 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	player.reparent(self, true)
 	player.position = Vector3(0, 0.9, -0.15)
 	player.rotation = Vector3.ZERO
+	var player_visual := player.get_node_or_null("HumanVisual") as Node3D
+	if player_visual:
+		player_visual.visible = false
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(true)
 	GameState.set_notice("Driving %s. Push the joystick forward to accelerate and left or right to steer. Tap EXIT CAR to leave." % display_name)
@@ -83,12 +85,14 @@ func exit_vehicle() -> void:
 	player.global_position = exit_position
 	player.rotation.y = rotation.y
 	player.set_physics_process(true)
-	player.set_process_unhandled_input(true)
 	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if player_collision:
 		player_collision.disabled = false
 	player.collision_layer = 1
 	player.collision_mask = 1
+	var player_visual := player.get_node_or_null("HumanVisual") as Node3D
+	if player_visual:
+		player_visual.visible = true
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
