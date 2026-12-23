@@ -47,7 +47,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Controls
 
-- On-screen directional controls: movement.
+- On-screen analog joystick: push slightly to walk, push farther to move faster, and push fully to run. Direction and speed respond continuously to the stick.
 - Drag the right side of the screen: rotate camera.
 - JUMP: jump.
 - TALK: speak to a nearby pedestrian or use a nearby destination.
