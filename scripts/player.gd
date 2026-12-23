@@ -7,12 +7,29 @@ extends CharacterBody3D
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pivot: Node3D
-var body_mesh: MeshInstance3D
+var visual_root: Node3D
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
-	body_mesh = get_node("BodyMesh")
+	visual_root = Node3D.new()
+	visual_root.name = "HumanVisual"
+	add_child(visual_root)
+	_load_player_model()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _load_player_model() -> void:
+	var model_path := "res://assets/characters/young_black_man.glb"
+	if not ResourceLoader.exists(model_path):
+		push_warning("Human character asset missing. Run tools/download_character_assets.sh.")
+		return
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_error("Could not load player human model: " + model_path)
+		return
+	var model := packed.instantiate()
+	model.name = "PlayerHuman"
+	model.scale = Vector3.ONE * 0.94
+	visual_root.add_child(model)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -31,7 +48,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var camera_basis := camera_pivot.global_transform.basis
-	var direction := (camera_basis.x * input_vector.x + camera_basis.z * input_vector.y)
+	var direction := camera_basis.x * input_vector.x + camera_basis.z * input_vector.y
 	direction.y = 0.0
 	direction = direction.normalized()
 	var target_velocity := direction * move_speed
@@ -39,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
-		body_mesh.rotation.y = lerp_angle(body_mesh.rotation.y, target_angle, 10.0 * delta)
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
 	move_and_slide()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
