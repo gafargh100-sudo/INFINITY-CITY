@@ -260,7 +260,7 @@ func active_protagonist_name() -> String:
 	return "Brad" if active_protagonist_id == "brad" else "Franklin"
 
 func _make_profile_from_current_state() -> Dictionary:
-	return {"name":"Franklin","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
+	return {"name":"Franklin","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"days_without_food":days_without_food,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
 
 func _ensure_protagonist_profiles() -> void:
 	if not protagonist_profiles.has("franklin"):
@@ -271,8 +271,8 @@ func _ensure_protagonist_profiles() -> void:
 func _capture_active_protagonist_profile() -> void:
 	_ensure_protagonist_profiles()
 	var profile: Dictionary = protagonist_profiles[active_protagonist_id]
-	for key in ["cash","bank","debt","health","hunger","energy","mood","level","experience","completed_jobs","employer_id","job_title","daily_salary","college_enrolled","college_course","college_credits","active_vehicle_id","equipped_weapon_id"]:
-		var source := {"cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"active_vehicle_id":active_vehicle_id,"equipped_weapon_id":equipped_weapon_id}
+	for key in ["cash","bank","debt","health","hunger","days_without_food","energy","mood","level","experience","completed_jobs","employer_id","job_title","daily_salary","college_enrolled","college_course","college_credits","active_vehicle_id","equipped_weapon_id"]:
+		var source := {"cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"days_without_food":days_without_food,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"active_vehicle_id":active_vehicle_id,"equipped_weapon_id":equipped_weapon_id}
 		profile[key] = source[key]
 	profile["owned_properties"] = owned_properties.duplicate()
 	profile["owned_vehicles"] = owned_vehicles.duplicate()
@@ -290,11 +290,14 @@ func _capture_active_protagonist_profile() -> void:
 func _apply_active_protagonist_profile() -> void:
 	_ensure_protagonist_profiles()
 	var profile: Dictionary = protagonist_profiles[active_protagonist_id]
+	if active_protagonist_id == "brad":
+		brad_profile = profile.duplicate(true)
 	wallet = int(profile.get("cash", wallet))
 	bank_balance = int(profile.get("bank", bank_balance))
 	cash_debt = int(profile.get("debt", 0))
 	health = int(profile.get("health", 100))
 	hunger = int(profile.get("hunger", 100))
+	days_without_food = int(profile.get("days_without_food", 0))
 	energy = int(profile.get("energy", 100))
 	mood = int(profile.get("mood", 70))
 	player_level = int(profile.get("level", 1))
