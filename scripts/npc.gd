@@ -37,6 +37,18 @@ func _find_animations(node: Node) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(animation_player):
 		_find_animations(self)
+	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
+		var toward_player := GameState.player.global_position - global_position
+		toward_player.y = 0.0
+		if toward_player.length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(-toward_player.x, -toward_player.z), 7.0 * delta)
+		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		move_and_slide()
+		_play_animation(false)
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
