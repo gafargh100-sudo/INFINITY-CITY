@@ -270,6 +270,7 @@ func _ensure_protagonist_profiles() -> void:
 		protagonist_profiles["franklin"] = _make_profile_from_current_state()
 	if not protagonist_profiles.has("brad"):
 		protagonist_profiles["brad"] = brad_profile.duplicate(true)
+	brad_profile = protagonist_profiles["brad"].duplicate(true)
 
 func _capture_active_protagonist_profile() -> void:
 	_ensure_protagonist_profiles()
