@@ -146,7 +146,7 @@ func _create_traffic() -> void:
 		var vehicle := CharacterBody3D.new()
 		vehicle.name = "CityTraffic_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
-		vehicle.set("route_offset", [0,6,5,2][i])
+		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
 
