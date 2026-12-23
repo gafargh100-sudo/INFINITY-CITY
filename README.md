@@ -23,7 +23,7 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 
 ## Rigged human characters (Android-friendly setup)
 
-The project supports rigged GLB characters with embedded Idle, Walk and Run clips. The preferred files are:
+The project now has a first-launch character installer. When the device is online, Godot downloads the eight licensed GLB models directly into its writable `user://characters/` cache, then loads them for the player and pedestrians. You do not need to download, extract or copy the models manually. The download is sequential and only missing files are requested; if a download fails, the game keeps running and retries on a later launch. Allow the first launch time and an internet connection for the models to arrive. The preferred character roles are:
 - `casual-man.glb`
 - `casual-woman.glb`
 - `business-man.glb`
@@ -32,7 +32,7 @@ The project supports rigged GLB characters with embedded Idle, Walk and Run clip
 - `construction-worker.glb`
 - `runner.glb`
 
-Download the free character pack from [Vinish.Dev — Rigged People](https://models.vinish.dev/people/people.zip). Extract the ZIP using the Android Files app, then copy the GLB files into `assets/characters/`. No Termux is required. The game automatically prefers these animated characters; it falls back to the older character files if present.
+The installer retrieves individual GLB files from the model author’s official file host. A local copy placed in `assets/characters/` can still be used as an offline override.
 
 These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
 "Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
@@ -59,7 +59,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 - The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
-- Rigged character playback is wired to embedded Idle/Walk/Run clips, but the animated GLB pack must be downloaded and imported by the user. No photorealistic character pack is committed in this repository.
+- Rigged character playback is wired to embedded Idle/Walk/Run clips, but the first-launch installer needs an internet connection to populate the local character cache. No binary model files are committed in this repository. The models are stylized and textured, not photorealistic.
 - Destination interiors are simple walk-in service spaces; detailed furnishing, door animations and deeper interior layouts remain to be built.
 - Job applications, salary shifts, college credits, shopping, health treatment, friendship and dating are early gameplay systems, not a complete life simulator.
 - Mission consequences currently cover two timed stranger-help quests, trust loss and reduced retry rewards. A full branching story, mission journal and wider consequence system remain future work.
