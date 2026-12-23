@@ -6,7 +6,8 @@ const SAVE_PATH := "user://infinity_city_save.cfg"
 const EMPLOYERS := {
 	"metro": {"name":"Metro Logistics","role":"Courier Associate","salary":120,"bonus":35},
 	"bank": {"name":"Infinity City Bank","role":"Customer Assistant","salary":165,"bonus":45},
-	"market": {"name":"Riverside Market","role":"Store Assistant","salary":95,"bonus":25}
+	"market": {"name":"Riverside Market","role":"Store Assistant","salary":95,"bonus":25},
+	"hospital": {"name":"Old Town Hospital","role":"Reception Assistant","salary":140,"bonus":30}
 }
 const SHOP_ITEMS := {
 	"water": {"name":"Bottled Water","price":8},
@@ -32,6 +33,12 @@ var employer_id: String = ""
 var job_title: String = ""
 var daily_salary: int = 0
 var shift_active: bool = false
+var job_delivery_stage: int = 0
+var job_deadline_remaining: float = 0.0
+var missed_shifts: int = 0
+var mission_time_remaining: float = 0.0
+var mission_penalty: bool = false
+var active_job_target: Vector3 = Vector3(30.0, 0.0, 30.0)
 var college_enrolled: bool = false
 var college_course: String = ""
 var college_credits: int = 0
@@ -43,7 +50,29 @@ var mission_flags: Dictionary = {}
 func _ready() -> void:
 	load_game()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if mission_stage == 1 and mission_time_remaining > 0.0:
+		mission_time_remaining -= delta
+		if mission_time_remaining <= 0.0:
+			mission_stage = 4
+			mission_penalty = true
+			relationships["maya"] = maxi(0, int(relationships.get("maya", 0)) - 1)
+			notice = "Maya waited too long and left. Talk to her again to rebuild trust; the reward will be lower."
+			save_game()
+			hud_updated.emit()
+	if shift_active and job_delivery_stage == 1 and is_instance_valid(player):
+		job_deadline_remaining -= delta
+		if player.global_position.distance_to(active_job_target) < 3.0:
+			job_delivery_stage = 2
+			notice = "Work delivery completed. Return to your employer to collect your salary."
+			hud_updated.emit()
+		elif job_deadline_remaining <= 0.0:
+			shift_active = false
+			job_delivery_stage = 0
+			missed_shifts += 1
+			notice = "You missed your work deadline. Your employer has recorded a missed shift."
+			save_game()
+			hud_updated.emit()
 	if mission_stage == 1 and is_instance_valid(player):
 		if player.global_position.distance_to(objective_position) < 3.0:
 			mission_stage = 2
@@ -65,14 +94,21 @@ func talk_to_npc(npc: Node3D) -> void:
 		if mission_stage == 0:
 			mission_contact = npc
 			mission_stage = 1
+			mission_time_remaining = 180.0
 			notice = "Maya: I lost a parcel near the eastern plaza. Could you help me?"
 		elif mission_stage == 1:
 			notice = "Maya: Please look for the parcel near the eastern plaza."
+		elif mission_stage == 4:
+			mission_stage = 1
+			mission_time_remaining = 180.0
+			notice = "Maya: I'll give you another chance. Please hurry this time."
 		elif mission_stage == 2:
 			mission_stage = 3
-			wallet += 150
+			var reward := 100 if mission_penalty else 150
+			wallet += reward
 			experience += 50
-			notice = "Maya: You found it! $150 received. Our friendship has grown."
+			mission_time_remaining = 0.0
+			notice = "Maya: You found it! $%d received. Our friendship has grown." % reward
 			_check_level_up()
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
@@ -106,6 +142,10 @@ func interact_with_location(location_id: String) -> void:
 			notice = "There is nothing to do at this location yet."
 	hud_updated.emit()
 
+func apply_for_job(id: String) -> void:
+	_career_service(id)
+	hud_updated.emit()
+
 func _bank_service() -> void:
 	if wallet >= 50:
 		wallet -= 50
@@ -123,21 +163,26 @@ func _career_service(id: String) -> void:
 	if employer_id == id:
 		if not shift_active:
 			shift_active = true
-			notice = "%s: Your %s shift has started. Return here after your shift to collect $%d." % [EMPLOYERS[id].name, job_title, daily_salary]
-		else:
+			job_delivery_stage = 1
+			job_deadline_remaining = 150.0
+			notice = "%s: Shift started. Complete the delivery at the marked work location, then return here." % EMPLOYERS[id].name
+		elif job_delivery_stage == 2:
 			shift_active = false
+			job_delivery_stage = 0
 			wallet += daily_salary
 			experience += 30
 			completed_jobs += 1
 			_check_level_up()
 			notice = "Shift completed at %s. Salary paid: $%d." % [EMPLOYERS[id].name, daily_salary]
+		else:
+			notice = "Your shift is active. Complete the delivery objective before returning here."
 	elif employer_id != "":
 		notice = "You already work for %s. Resign there before applying elsewhere." % EMPLOYERS[employer_id].name
 	else:
 		employer_id = id
 		job_title = str(EMPLOYERS[id].role)
 		daily_salary = int(EMPLOYERS[id].salary)
-		notice = "Application accepted! %s hired you as %s. Daily salary: $%d. Visit again to start your shift." % [EMPLOYERS[id].name, job_title, daily_salary]
+		notice = "Application accepted! %s hired you as %s. Salary: $%d per completed shift. Visit the workplace to start." % [EMPLOYERS[id].name, job_title, daily_salary]
 	save_game()
 
 func _university_service() -> void:
@@ -205,6 +250,23 @@ func accept_delivery_job() -> bool:
 	hud_updated.emit()
 	return true
 
+func request_date(npc_id: String) -> void:
+	var affinity := int(relationships.get(npc_id, 0))
+	var status := str(relationship_status.get(npc_id, ""))
+	var display_name := "Maya" if npc_id == "maya" else npc_id.replace("_", " ").capitalize()
+	if status == "Friend" and affinity >= 3:
+		relationship_status[npc_id] = "Dating"
+		notice = "%s accepted your invitation. You're now dating. Keep building trust through conversations." % display_name
+	elif status == "Dating" and affinity >= 6:
+		relationship_status[npc_id] = "Partner"
+		if not family_members.has(display_name):
+			family_members.append(display_name)
+		notice = "You and %s agreed to build a life together. They are now part of your household." % display_name
+	else:
+		notice = "Build a friendship first. Meet and talk to this person more before asking them out."
+	save_game()
+	hud_updated.emit()
+
 func _location_name(location_id: String) -> String:
 	var names := {"central_plaza":"Central Plaza","student_square":"Student Square","riverside_park":"Riverside Park"}
 	return str(names.get(location_id, location_id))
@@ -240,6 +302,10 @@ func save_game() -> void:
 	config.set_value("career", "job_title", job_title)
 	config.set_value("career", "daily_salary", daily_salary)
 	config.set_value("career", "shift_active", shift_active)
+	config.set_value("career", "job_delivery_stage", job_delivery_stage)
+	config.set_value("career", "job_deadline_remaining", job_deadline_remaining)
+	config.set_value("career", "missed_shifts", missed_shifts)
+	config.set_value("career", "active_job_target", active_job_target)
 	config.set_value("education", "college_enrolled", college_enrolled)
 	config.set_value("education", "college_course", college_course)
 	config.set_value("education", "college_credits", college_credits)
@@ -249,6 +315,8 @@ func save_game() -> void:
 	config.set_value("inventory", "items", inventory)
 	config.set_value("progress", "hospital_visits", hospital_visits)
 	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
+	config.set_value("progress", "mission_time_remaining", mission_time_remaining)
+	config.set_value("progress", "mission_penalty", mission_penalty)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -268,6 +336,10 @@ func load_game() -> void:
 	job_title = str(config.get_value("career", "job_title", job_title))
 	daily_salary = int(config.get_value("career", "daily_salary", daily_salary))
 	shift_active = bool(config.get_value("career", "shift_active", shift_active))
+	job_delivery_stage = int(config.get_value("career", "job_delivery_stage", job_delivery_stage))
+	job_deadline_remaining = float(config.get_value("career", "job_deadline_remaining", job_deadline_remaining))
+	missed_shifts = int(config.get_value("career", "missed_shifts", missed_shifts))
+	active_job_target = config.get_value("career", "active_job_target", active_job_target)
 	college_enrolled = bool(config.get_value("education", "college_enrolled", college_enrolled))
 	college_course = str(config.get_value("education", "college_course", college_course))
 	college_credits = int(config.get_value("education", "college_credits", college_credits))
@@ -277,3 +349,5 @@ func load_game() -> void:
 	inventory = config.get_value("inventory", "items", inventory)
 	hospital_visits = int(config.get_value("progress", "hospital_visits", hospital_visits))
 	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
+	mission_time_remaining = float(config.get_value("progress", "mission_time_remaining", mission_time_remaining))
+	mission_penalty = bool(config.get_value("progress", "mission_penalty", mission_penalty))
