@@ -9,6 +9,7 @@ const LOCATIONS := [
 	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(70, -75),"building_position":Vector2(75,-75),"building_type":"home"},
 	{"id":"player_home","name":"Your Home","district":"Residential District","category":"Home","position":Vector2(63.5, 75),"building_position":Vector2(75,75),"building_type":"player_home"},
 	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(70, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
+	{"id":"city_atm","name":"Infinity ATM","district":"Financial Quarter","category":"ATM","position":Vector2(58, -30),"building_position":Vector2(58,-30),"building_type":"atm"},
 	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(70, 15),"building_position":Vector2(75,15),"building_type":"office"},
 	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-70, 45),"building_position":Vector2(-75,45),"building_type":"university"},
 	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 64),"building_position":Vector2(-45,75),"building_type":"plaza"},
