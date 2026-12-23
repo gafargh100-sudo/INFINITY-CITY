@@ -131,7 +131,7 @@ func talk_to_npc(npc: Node3D) -> void:
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
 	else:
-		if npc_id == "stranger_1" and mission_stage >= 3:
+		if npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
 				side_mission_stage = 1
@@ -267,7 +267,11 @@ func _market_service() -> void:
 
 func _hospital_service() -> void:
 	if health >= 100:
-		notice = "Hospital: Your health is already full."
+		if wallet >= 10:
+			wallet -= 10
+			notice = "Hospital: Routine check-up complete. No treatment needed. $10 paid."
+		else:
+			notice = "Hospital: A routine check-up costs $10. Come back with enough cash."
 	elif wallet < 40:
 		notice = "Hospital: Treatment costs $40. You don't have enough cash."
 	else:
