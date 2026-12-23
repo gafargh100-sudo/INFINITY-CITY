@@ -55,6 +55,7 @@ func _process(delta: float) -> void:
 		mission_time_remaining -= delta
 		if mission_time_remaining <= 0.0:
 			mission_stage = 4
+			mission_deadlines_missed += 1
 			mission_penalty = true
 			relationships["maya"] = maxi(0, int(relationships.get("maya", 0)) - 1)
 			notice = "Maya waited too long and left. Talk to her again to rebuild trust; the reward will be lower."
@@ -152,7 +153,12 @@ func interact_with_location(location_id: String) -> void:
 	hud_updated.emit()
 
 func apply_for_job(id: String) -> void:
-	_career_service(id)
+	if employer_id == "":
+		_career_service(id)
+	elif employer_id == id:
+		notice = "You already work here. Visit the workplace and press TALK to start your shift."
+	else:
+		notice = "You already have a job at %s. You cannot accept a second employer yet." % EMPLOYERS[employer_id].name
 	hud_updated.emit()
 
 func _bank_service() -> void:
@@ -291,7 +297,8 @@ func get_mission_text() -> String:
 		0: return "MISSION: Meet Maya and hear her request"
 		1: return "MISSION: Find Maya's parcel — follow the marker"
 		2: return "MISSION: Return the parcel to Maya"
-		3: return "MISSION COMPLETE: Stranger in Need (+$150)"
+		3: return "MISSION COMPLETE: Stranger in Need"
+		4: return "MISSION FAILED: Maya lost trust. Speak to her to retry for a smaller reward."
 		_: return "MISSION: Explore the city and build your life"
 
 func set_notice(value: String) -> void:
