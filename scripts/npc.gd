@@ -68,6 +68,7 @@ func take_bullet_hit(damage: int = 25) -> void:
 	if health <= 0:
 		defeated = true
 		GameState.set_notice("%s has been defeated." % npc_name)
+		GameState.report_crime("serious assault against %s" % npc_name)
 		remove_from_group("talkable_npcs")
 		queue_free()
 
