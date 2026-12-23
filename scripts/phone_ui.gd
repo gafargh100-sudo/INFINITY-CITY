@@ -232,6 +232,11 @@ func _build_wallet() -> void:
 	for amount in [100, 250, 500]:
 		_action("WITHDRAW $%d" % amount, GameState.withdraw_cash.bind(amount), GameState.bank_balance < amount)
 	if GameState.cash_debt > 0:
+		_section("HOSPITAL PAYMENT DEADLINE")
+		if GameState.hospital_service_stage == 0:
+			_note("Medical debt: $%s. Pay within %d in-game day(s) or the hospital will assign ward cleaning and supply errands." % [_money(GameState.cash_debt), GameState.hospital_debt_days_remaining])
+		else:
+			_note("HOSPITAL COMMUNITY SERVICE ACTIVE • Step %d/3. Follow GPS: clean the ward, collect supplies, then return them to the hospital." % GameState.hospital_service_stage)
 		_section("MEDICAL DEBT")
 		_note("Outstanding hospital debt: $%s. Pay from available cash and bank savings." % _money(GameState.cash_debt))
 		_action("REPAY $100 MEDICAL DEBT", GameState.pay_medical_debt.bind(100), GameState.wallet + GameState.bank_balance < 100)
@@ -264,12 +269,21 @@ func _build_jobs() -> void:
 	for job in [{"id":"metro","label":"Metro Logistics","role":"Courier Associate"},{"id":"bank","label":"Infinity City Bank","role":"Customer Assistant"},{"id":"market","label":"Riverside Market","role":"Store Assistant"},{"id":"hospital","label":"Old Town Hospital","role":"Reception Assistant"}]:
 		var data: Dictionary = GameState.EMPLOYERS[job.id]
 		_action("%s  •  $%d / shift\n%s" % [job.label, int(data.salary), job.role], GameState.apply_for_job.bind(str(job.id)))
-	_section("PREMIUM CONTRACT BOARD")
+	_section("ELITE CONTRACTS  •  $200,000+")
+	_note("Major clients pay six figures for executive assignments. Work alone and keep 100%, or meet Brad first and split the contract 60/40.")
 	for contract_id in GameState.CONTRACT_CATALOG:
 		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
-		_action("%s\n$%s  •  %d sec deadline" % [contract.name, _money(contract.reward), int(contract.deadline)], GameState.accept_high_value_contract.bind(str(contract_id)))
-	_action("COLLECT COMPLETED CONTRACT PAYMENT", GameState.collect_contract_payment)
-	_note("Special contracts have timed GPS objectives. Complete the objective before collecting the reward.")
+		if int(contract.reward) >= 200000:
+			var label := "%s\nTOTAL $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), int(contract.deadline)]
+			_action(label + "\nTAKE SOLO  •  KEEP 100%", GameState.accept_high_value_contract.bind(str(contract_id), false), GameState.contract_stage != 0)
+			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
+	_section("STANDARD CONTRACTS")
+	for contract_id in GameState.CONTRACT_CATALOG:
+		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
+		if int(contract.reward) < 200000:
+			_action("%s\n$%s  •  %d sec deadline" % [contract.name, _money(contract.reward), int(contract.deadline)], GameState.accept_high_value_contract.bind(str(contract_id)), GameState.contract_stage != 0)
+	_action("COLLECT COMPLETED CONTRACT PAYMENT", GameState.collect_contract_payment, GameState.contract_stage != 2)
+	_note("Complete the GPS objective before the deadline. Team jobs require Brad to be physically met first.")
 
 func _build_social() -> void:
 	page_title.text = "People & Contacts"
@@ -283,6 +297,17 @@ func _build_social() -> void:
 	brad.add_theme_color_override("font_color", ACCENT)
 	body.add_child(brad)
 	_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
+	_action("CALL BRAD  •  MEET AT CENTRAL PLAZA", GameState.call_brad_to_meeting.bind("plaza"))
+	_action("CALL BRAD  •  MEET AT INFINITY BANK", GameState.call_brad_to_meeting.bind("bank"))
+	_action("CALL BRAD  •  MEET AT OLD TOWN HOSPITAL", GameState.call_brad_to_meeting.bind("hospital"))
+	if GameState.brad_meeting_active:
+		_note("Brad is travelling to the agreed location. Follow the GPS or wait for his arrival.")
+	if GameState.brad_meeting_arrived:
+		_action("MEET BRAD HERE  •  FORM CREW", GameState.meet_brad)
+	if GameState.brad_crew_ready:
+		_note("CREW READY: Brad is with you. His earned share so far: $%s." % _money(GameState.brad_earnings))
+	else:
+		_note("Brad's lifetime contract earnings: $%s." % _money(GameState.brad_earnings))
 	_section("YOUR SOCIAL CIRCLE")
 	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
 		var affinity := int(GameState.relationships.get(person.id, 0))
