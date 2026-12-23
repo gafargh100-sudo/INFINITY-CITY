@@ -46,6 +46,9 @@ func refresh_character_model() -> void:
 		return
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
+	# The downloaded rig faces +Z; Godot character movement faces -Z.
+	# Turn the rig around so its chest and feet point in the travel direction.
+	model.rotation.y = PI
 	visual_root.add_child(model)
 	_find_model_animations(model)
 func _find_model_animations(node: Node) -> void:
