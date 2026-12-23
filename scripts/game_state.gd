@@ -741,6 +741,13 @@ func record_npc_arrest(npc: Node3D) -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
+	var daily_property_income: int = 0
+	for property_id in owned_properties:
+		if PROPERTY_CATALOG.has(property_id):
+			daily_property_income += int(PROPERTY_CATALOG[property_id].get("income", 0))
+	if daily_property_income > 0:
+		bank_balance += daily_property_income
+		notice = "Property income received: $%d. Deposited into your bank." % daily_property_income
 	for i in range(npc_prisoners.size() - 1, -1, -1):
 		var record: Dictionary = npc_prisoners[i]
 		record["days"] = int(record.get("days", 7)) - 1
