@@ -457,6 +457,10 @@ func _create_npcs() -> void:
 	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
 	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
 	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
+	_add_npc("stranger_4", "Sarah", Vector3(16, 0, 12), Color(0.76, 0.42, 0.64))
+	_add_npc("stranger_5", "Ibrahim", Vector3(-18, 0, 14), Color(0.34, 0.58, 0.74))
+	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
+	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
 	var npc := CharacterBody3D.new()
@@ -479,7 +483,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 			model_path = "res://assets/characters/realistic_human_male.glb"
 		"stranger_2":
 			model_path = "res://assets/characters/young_black_woman.glb"
-		"stranger_3":
+		"stranger_3", "stranger_5", "stranger_7":
 			model_path = "res://assets/characters/young_black_man.glb"
 	var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
 	if packed != null:
