@@ -236,19 +236,23 @@ func _create_destination_buildings() -> void:
 		wall_material.roughness = 0.86
 		building.position.y = height * 0.5
 
-		var body_mesh := MeshInstance3D.new()
-		var body_box := BoxMesh.new()
-		body_box.size = Vector3(width, height, depth)
-		body_mesh.mesh = body_box
-		body_mesh.material_override = wall_material
-		body_mesh.position.y = 0.0
-		building.add_child(body_mesh)
-
-		var body_collision := CollisionShape3D.new()
-		var body_shape := BoxShape3D.new()
-		body_shape.size = Vector3(width, height, depth)
-		body_collision.shape = body_shape
-		building.add_child(body_collision)
+		# Interior floor and four walls leave a real doorway on the street-facing side.
+		_add_destination_piece(building, Vector3(width, 0.35, depth), Vector3(0, -height * 0.5 + 0.175, 0), wall_material, true)
+		_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, -depth * 0.5), wall_material, true)
+		_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, depth * 0.5), wall_material, true)
+		var street_side := -1.0 if centre.x > 0.0 else 1.0
+		var side_x := street_side * width * 0.5
+		_add_destination_piece(building, Vector3(0.45, height, depth), Vector3(-side_x, 0, 0), wall_material, true)
+		var door_gap := 3.2
+		var side_segment := (depth - door_gap) * 0.5
+		_add_destination_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, -(door_gap + side_segment) * 0.5), wall_material, true)
+		_add_destination_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, (door_gap + side_segment) * 0.5), wall_material, true)
+		# Door frame makes the entrance readable without blocking the opening.
+		var frame_material := StandardMaterial3D.new()
+		frame_material.albedo_color = Color(0.12, 0.16, 0.2)
+		for door_z in [-1.7, 1.7]:
+			_add_destination_piece(building, Vector3(0.22, 3.4, 0.22), Vector3(side_x, -height * 0.5 + 1.7, door_z), frame_material, false)
+		_add_destination_piece(building, Vector3(0.22, 0.22, 3.6), Vector3(side_x, -height * 0.5 + 3.5, 0), frame_material, false)
 
 		var roof_mesh := MeshInstance3D.new()
 		var roof_box := BoxMesh.new()
@@ -283,6 +287,22 @@ func _create_destination_buildings() -> void:
 		building.add_child(sign)
 
 		_create_location_entrance(location)
+
+func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = piece_size
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = piece_position
+	parent.add_child(mesh)
+	if solid:
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = piece_size
+		collision.shape = shape
+		collision.position = piece_position
+		parent.add_child(collision)
 
 func _create_open_landmark(location: Dictionary, centre: Vector2, kind: String) -> void:
 	var landmark := Node3D.new()
