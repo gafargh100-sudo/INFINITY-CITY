@@ -280,16 +280,24 @@ func _process(delta: float) -> void:
 			notice = "You missed the favour deadline. The contact cancelled the promised transfer."
 			save_game()
 			hud_updated.emit()
-	if friend_mission_stage == 1 and is_instance_valid(player) and player.global_position.distance_to(friend_mission_target) < 3.5:
-		friend_mission_stage = 2
-		notice = "DELIVERY: You reached Amina's workplace. Speak with her and hand over Daniel's documents."
-		save_game()
-		hud_updated.emit()
-	if patient_transport_stage == 1 and is_instance_valid(player) and player.global_position.distance_to(patient_transport_pickup) < 3.5:
-		patient_transport_stage = 2
-		notice = "PICKUP: Grace is waiting here. Speak with her to begin the hospital trip."
-		save_game()
-		hud_updated.emit()
+	if friend_mission_stage == 1 and is_instance_valid(player):
+		var amina := _find_talkable_npc("stranger_2")
+		if is_instance_valid(amina):
+			friend_mission_target = amina.global_position
+		if player.global_position.distance_to(friend_mission_target) < 3.5:
+			friend_mission_stage = 2
+			notice = "DELIVERY: You reached Amina. Speak with her and hand over Daniel's documents."
+			save_game()
+			hud_updated.emit()
+	if patient_transport_stage in [1, 2]:
+		var grace := _find_talkable_npc("stranger_6")
+		if is_instance_valid(grace):
+			patient_transport_pickup = grace.global_position
+		if patient_transport_stage == 1 and is_instance_valid(player) and player.global_position.distance_to(patient_transport_pickup) < 3.5:
+			patient_transport_stage = 2
+			notice = "PICKUP: Grace is here. Speak with her to begin the hospital trip."
+			save_game()
+			hud_updated.emit()
 	if patient_transport_stage == 3:
 		patient_transport_time_remaining -= delta
 		if not is_instance_valid(patient_passenger_npc):
@@ -1458,7 +1466,7 @@ func get_mission_text() -> String:
 	if shift_active and job_delivery_stage == 2:
 		return "WORK: Return to your employer to collect $%d" % daily_salary
 	if friend_mission_stage == 1:
-		return "FRIEND OPPORTUNITY: Deliver Daniel's documents to Amina"
+		return "FRIEND OPPORTUNITY: Find Amina and deliver Daniel's documents"
 	if friend_mission_stage == 2:
 		return "FRIEND OPPORTUNITY: Hand the documents to Amina"
 	if friend_mission_stage == 3:
@@ -1466,7 +1474,7 @@ func get_mission_text() -> String:
 	if friend_mission_stage == 4 and patient_transport_stage == 0:
 		return "FRIEND NETWORK: Amina's patient-transport referrals available"
 	if patient_transport_stage == 1:
-		return "PATIENT TRANSPORT: Pick up Grace near Riverside Park"
+		return "PATIENT TRANSPORT: Find Grace using the live GPS marker"
 	if patient_transport_stage == 2:
 		return "PATIENT TRANSPORT: Speak with Grace to confirm the ride"
 	if patient_transport_stage == 3:
@@ -1519,7 +1527,7 @@ func start_patient_transport_run() -> void:
 	else:
 		patient_transport_stage = 1
 		patient_transport_time_remaining = 0.0
-		notice = "AMINA'S REFERRAL: Collect Grace near Riverside Park and drive her to Old Town Hospital."
+		notice = "AMINA'S REFERRAL: Find Grace at her current location, then drive her to Old Town Hospital."
 		npc_promises["stranger_6"] = {"status":"active","type":"patient_transport_offer","day":world_day,"detail":"Amina arranged a ride for Grace to Old Town Hospital."}
 		save_game()
 	hud_updated.emit()
