@@ -621,11 +621,12 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 
 func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> void:
 	# Ground-floor shopfronts give otherwise generic blocks a believable street-level use.
+	# Opaque reflective glazing sits over the solid wall mesh. Alpha blending made
+	# the wall show through and flattened the storefront windows on mobile.
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.035, 0.095, 0.12, 0.82)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.metallic = 0.16
-	glass.roughness = 0.24
+	glass.albedo_color = Color(0.025, 0.075, 0.095)
+	glass.metallic = 0.38
+	glass.roughness = 0.19
 	var dark_frame := StandardMaterial3D.new()
 	dark_frame.albedo_color = Color(0.055, 0.07, 0.075)
 	dark_frame.metallic = 0.42
@@ -698,10 +699,11 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 
 
 func _add_windows(parent: Node3D, size: Vector3) -> void:
+	# Opaque dark reflective panes avoid alpha sorting and wall-through-glass
+	# artifacts because the procedural facade remains solid behind each pane.
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.08, 0.19, 0.25, 0.72)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.metallic = 0.24
+	glass.albedo_color = Color(0.035, 0.095, 0.135)
+	glass.metallic = 0.42
 	glass.roughness = 0.2
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color(0.075, 0.095, 0.12)
@@ -710,6 +712,9 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var sill := StandardMaterial3D.new()
 	sill.albedo_color = Color(0.38, 0.42, 0.45)
 	sill.roughness = 0.68
+	var lintel := StandardMaterial3D.new()
+	lintel.albedo_color = Color(0.25, 0.29, 0.32)
+	lintel.roughness = 0.82
 	for floor_index in range(1, int(size.y / 3.0)):
 		var window_y := float(floor_index) * 3.0 - size.y * 0.5
 		# Three properly spaced window bays per elevation replace the single-window placeholder.
@@ -718,6 +723,9 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 			for face in [-1.0, 1.0]:
 				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
 				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
+				# A projecting concrete brow gives each bay depth and shade.
+				_add_destination_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
+				_add_destination_piece(parent, Vector3(0.24, 0.12, 1.62), Vector3(face * (size.x * 0.5 + 0.12), window_y + 0.72, window_offset), lintel, false)
 		# Continuous floor bands and subtle vertical piers give the facade real depth.
 		for face in [-1.0, 1.0]:
 			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
