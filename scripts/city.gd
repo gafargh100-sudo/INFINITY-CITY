@@ -11,6 +11,9 @@ const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
 var notice_label: Label
+var dialogue_panel: PanelContainer
+var dialogue_speaker_label: Label
+var dialogue_text_label: Label
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
@@ -1105,6 +1108,36 @@ func _create_hud() -> void:
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(notice_label)
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "CharacterDialoguePanel"
+	dialogue_panel.anchor_left = 0.12
+	dialogue_panel.anchor_right = 0.88
+	dialogue_panel.anchor_top = 0.66
+	dialogue_panel.anchor_bottom = 0.96
+	dialogue_panel.offset_left = 0
+	dialogue_panel.offset_right = 0
+	dialogue_panel.offset_top = 0
+	dialogue_panel.offset_bottom = 0
+	dialogue_panel.visible = false
+	dialogue_panel.z_index = 120
+	layer.add_child(dialogue_panel)
+	var dialogue_column := VBoxContainer.new()
+	dialogue_column.add_theme_constant_override("separation", 8)
+	dialogue_panel.add_child(dialogue_column)
+	dialogue_speaker_label = Label.new()
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 22)
+	dialogue_speaker_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
+	dialogue_column.add_child(dialogue_speaker_label)
+	dialogue_text_label = Label.new()
+	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialogue_text_label.add_theme_font_size_override("font_size", 18)
+	dialogue_column.add_child(dialogue_text_label)
+	var dialogue_close_button := Button.new()
+	dialogue_close_button.text = "CONTINUE"
+	dialogue_close_button.custom_minimum_size.y = 44
+	dialogue_close_button.pressed.connect(_close_character_dialogue)
+	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
 	navigation_label.custom_minimum_size = Vector2(340, 44)
@@ -1235,8 +1268,17 @@ func _refresh_hud() -> void:
 	if is_instance_valid(mission_label):
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
+	if is_instance_valid(dialogue_panel):
+		dialogue_panel.visible = GameState.dialogue_active
+		if GameState.dialogue_active:
+			dialogue_speaker_label.text = GameState.dialogue_speaker
+			dialogue_text_label.text = GameState.dialogue_text
 	if is_instance_valid(phone_panel):
 		phone_panel.call("refresh")
+
+func _close_character_dialogue() -> void:
+	GameState.dialogue_active = false
+	GameState.hud_updated.emit()
 
 func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "") -> Node3D:
 	if not is_instance_valid(GameState.player):
