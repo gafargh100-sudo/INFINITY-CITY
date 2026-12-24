@@ -141,7 +141,8 @@ func _load_character_model() -> void:
 
 func _set_character_model_visible(root: Node, is_visible: bool) -> void:
 	if root is VisualInstance3D:
-		(root as VisualInstance3D).visible = is_visible
+		var visual := root as VisualInstance3D
+		visual.visible = is_visible
 	for child in root.get_children():
 		_set_character_model_visible(child, is_visible)
 
