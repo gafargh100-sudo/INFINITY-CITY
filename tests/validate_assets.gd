@@ -80,6 +80,15 @@ func _run_validation() -> void:
 	if failures.is_empty():
 		print("PASS Godot import: all city kit and street prop models")
 
+	var taxi_node := CharacterBody3D.new()
+	taxi_node.set_script(load("res://scripts/taxi_service_vehicle.gd"))
+	var test_route: Array[Vector3] = taxi_node.call("_build_road_route", Vector3(60.0, 0.0, -15.0), Vector3(0.0, 0.0, 0.0))
+	if test_route.size() < 3 or test_route.front() != Vector3(60.0, 0.0, -15.0) or test_route.back() != Vector3.ZERO:
+		_fail("Taxi route planner did not create a road-grid route to the destination")
+	taxi_node.free()
+	if failures.is_empty():
+		print("PASS taxi route planner: Central Rank to district destination")
+
 	for sound_id in [
 		"city_traffic_loop", "engine_idle_loop", "engine_cruise_loop",
 		"car_horn", "car_door_open", "car_door_close",
