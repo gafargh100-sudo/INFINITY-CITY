@@ -18,6 +18,7 @@ var available: bool = true
 var _using_imported_vehicle := false
 var _router
 var driver_model: Node3D
+var availability_marker: Label3D
 
 func _ready() -> void:
 	add_to_group("city_taxis")
@@ -72,6 +73,8 @@ func board(player: CharacterBody3D, world: Node3D) -> bool:
 	passenger = player
 	city_root = world
 	available = false
+	if is_instance_valid(availability_marker):
+		availability_marker.visible = false
 	AudioManager.play_door()
 	player.set_physics_process(false)
 	var shape := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
@@ -167,6 +170,8 @@ func exit_passenger() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.call("set_vehicle_mode", false)
 	available = true
+	if is_instance_valid(availability_marker):
+		availability_marker.visible = true
 	GameState.set_notice("You left the taxi. Find another taxi whenever you need a ride.")
 
 func _build_taxi() -> void:
@@ -208,13 +213,13 @@ func _build_taxi() -> void:
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
-	var marker := Label3D.new()
-	marker.text = "AVAILABLE TAXI"
-	marker.position.y = 2.5
-	marker.font_size = 24
-	marker.modulate = Color(1.0, 0.82, 0.28)
-	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(marker)
+	availability_marker = Label3D.new()
+	availability_marker.text = "AVAILABLE TAXI"
+	availability_marker.position.y = 2.5
+	availability_marker.font_size = 24
+	availability_marker.modulate = Color(1.0, 0.82, 0.28)
+	availability_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(availability_marker)
 
 func _on_driver_asset_ready(asset_id: String) -> void:
 	if asset_id != "business-man" or is_instance_valid(driver_model):
