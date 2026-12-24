@@ -974,12 +974,12 @@ func _create_hud() -> void:
 	top_column.add_child(mission_label)
 	notice_label = Label.new()
 	notice_label.position = Vector2(16, 132)
-	notice_label.custom_minimum_size = Vector2(520, 72)
+	notice_label.custom_minimum_size = Vector2(0, 48)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui_root.add_child(notice_label)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
-	navigation_label.custom_minimum_size = Vector2(340, 44)
+	navigation_label.custom_minimum_size = Vector2(0, 42)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui_root.add_child(navigation_label)
 	performance_label = Label.new()
