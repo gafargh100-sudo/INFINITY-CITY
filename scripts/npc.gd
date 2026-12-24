@@ -139,6 +139,12 @@ func _load_character_model() -> void:
 	_find_animations(character)
 	character_rest_rotation = character.rotation
 
+func _set_character_model_visible(root: Node, is_visible: bool) -> void:
+	if root is VisualInstance3D:
+		(root as VisualInstance3D).visible = is_visible
+	for child in root.get_children():
+		_set_character_model_visible(child, is_visible)
+
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
 		animation_player = node
@@ -229,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(GameState.player):
 		var player_distance := global_position.distance_to(GameState.player.global_position)
 		if is_instance_valid(character_model):
-			character_model.visible = player_distance <= max_visible_distance
+			_set_character_model_visible(character_model, player_distance <= max_visible_distance)
 		if player_distance <= max_visible_distance and not model_load_attempted:
 			_load_character_model()
 	if not is_on_floor():
