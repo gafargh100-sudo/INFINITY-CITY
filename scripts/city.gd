@@ -28,6 +28,11 @@ var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
+var hud_top_panel: PanelContainer
+var hud_phone_button: Button
+var hud_map_button: Button
+var hud_viewport_size := Vector2.ZERO
+var map_places_scroll: ScrollContainer
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -53,6 +58,10 @@ func _ready() -> void:
 	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
 func _process(delta: float) -> void:
+	var current_viewport_size := get_viewport().get_visible_rect().size
+	if current_viewport_size != hud_viewport_size:
+		hud_viewport_size = current_viewport_size
+		_layout_hud()
 	if is_instance_valid(objective_marker):
 		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
@@ -937,10 +946,10 @@ func _create_hud() -> void:
 	layer.name = "GameHUD"
 	layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	add_child(layer)
-	var top := PanelContainer.new()
-	top.position = Vector2(16, 16)
-	top.custom_minimum_size = Vector2(390, 104)
-	layer.add_child(top)
+	hud_top_panel = PanelContainer.new()
+	hud_top_panel.custom_minimum_size = Vector2(250, 104)
+	layer.add_child(hud_top_panel)
+	var top := hud_top_panel
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -971,35 +980,30 @@ func _create_hud() -> void:
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
 	layer.add_child(combat_status_label)
-	var phone_button := Button.new()
-	phone_button.text = "PHONE"
-	phone_button.position = Vector2(1080, 18)
-	phone_button.custom_minimum_size = Vector2(170, 54)
-	phone_button.pressed.connect(_toggle_phone)
-	layer.add_child(phone_button)
+	hud_phone_button = Button.new()
+	hud_phone_button.text = "▣  PHONE"
+	hud_phone_button.custom_minimum_size = Vector2(132, 48)
+	hud_phone_button.pressed.connect(_toggle_phone)
+	layer.add_child(hud_phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
-	drive_button.position = Vector2(1080, 146)
-	drive_button.custom_minimum_size = Vector2(170, 54)
+	drive_button.custom_minimum_size = Vector2(132, 46)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
 	layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
-	exit_vehicle_button.position = Vector2(1080, 146)
-	exit_vehicle_button.custom_minimum_size = Vector2(170, 54)
+	exit_vehicle_button.custom_minimum_size = Vector2(132, 46)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	layer.add_child(exit_vehicle_button)
-	var map_button := Button.new()
-	map_button.text = "MAP"
-	map_button.position = Vector2(1080, 82)
-	map_button.custom_minimum_size = Vector2(170, 54)
-	map_button.pressed.connect(_toggle_map)
-	layer.add_child(map_button)
+	hud_map_button = Button.new()
+	hud_map_button.text = "⌖  MAP"
+	hud_map_button.custom_minimum_size = Vector2(132, 46)
+	hud_map_button.pressed.connect(_toggle_map)
+	layer.add_child(hud_map_button)
 	map_panel = PanelContainer.new()
-	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(720, 540)
+	map_panel.custom_minimum_size = Vector2(280, 220)
 	map_panel.visible = false
 	layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
@@ -1014,12 +1018,18 @@ func _create_hud() -> void:
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(430, 430)
+	map_view.custom_minimum_size = Vector2(180, 180)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
+	map_places_scroll = ScrollContainer.new()
+	map_places_scroll.custom_minimum_size = Vector2(120, 0)
+	map_places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_content.add_child(map_places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size = Vector2(220, 0)
-	map_content.add_child(places_column)
+	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_places_scroll.add_child(places_column)
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
@@ -1035,12 +1045,51 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
-	phone_panel.position = Vector2(870, 58)
-	phone_panel.custom_minimum_size = Vector2(370, 590)
-	phone_panel.size = Vector2(370, 590)
+	phone_panel.custom_minimum_size = Vector2(320, 300)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
+	_layout_hud()
+
+func _layout_hud() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var width := viewport_size.x
+	var height := viewport_size.y
+	if is_instance_valid(hud_top_panel):
+		hud_top_panel.position = Vector2(12, 12)
+		hud_top_panel.size = Vector2(clampf(width * 0.52, 250.0, 390.0), 104.0)
+	if is_instance_valid(hud_phone_button):
+		hud_phone_button.position = Vector2(width - 144.0, 12.0)
+	if is_instance_valid(hud_map_button):
+		hud_map_button.position = Vector2(width - 144.0, 68.0)
+	if is_instance_valid(drive_button):
+		drive_button.position = Vector2(width - 144.0, 124.0)
+	if is_instance_valid(exit_vehicle_button):
+		exit_vehicle_button.position = Vector2(width - 144.0, 124.0)
+	if is_instance_valid(notice_label):
+		notice_label.position = Vector2(16.0, 124.0)
+		notice_label.size = Vector2(minf(390.0, width - 32.0), 48.0)
+	if is_instance_valid(navigation_label):
+		navigation_label.position = Vector2(16.0, 174.0)
+		navigation_label.size = Vector2(minf(340.0, width - 32.0), 42.0)
+	if is_instance_valid(performance_label):
+		performance_label.position = Vector2(16.0, height - 28.0)
+		performance_label.visible = width >= 600.0 and height >= 420.0
+	if is_instance_valid(combat_status_label):
+		combat_status_label.position = Vector2(16.0, height - 58.0)
+		combat_status_label.visible = width >= 600.0 and height >= 420.0
+	if is_instance_valid(phone_panel):
+		var phone_width := minf(370.0, width - 24.0)
+		var phone_height := minf(590.0, height - 24.0)
+		phone_panel.position = Vector2(width - phone_width - 12.0, 12.0)
+		phone_panel.size = Vector2(phone_width, phone_height)
+	if is_instance_valid(map_panel):
+		map_panel.position = Vector2(12.0, 12.0)
+		map_panel.size = Vector2(maxf(280.0, width - 24.0), maxf(220.0, height - 24.0))
+		if is_instance_valid(map_view):
+			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 130.0)))
+		if is_instance_valid(map_places_scroll):
+			map_places_scroll.custom_minimum_size.x = clampf(width * 0.28, 104.0, 220.0)
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -1196,12 +1245,16 @@ func _nearest_road_coordinate(value: float, roads: Array) -> float:
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.visible = not map_panel.visible
+		if map_panel.visible and is_instance_valid(phone_panel):
+			phone_panel.visible = false
 		if map_panel.visible and is_instance_valid(map_view):
 			map_view.queue_redraw()
 
 func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.visible = not phone_panel.visible
+		if phone_panel.visible and is_instance_valid(map_panel):
+			map_panel.visible = false
 		_refresh_hud()
 
 func _create_title_marker() -> void:
