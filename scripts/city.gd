@@ -141,28 +141,47 @@ func _add_key_action(action_name: String, key: Key) -> void:
 	InputMap.action_add_event(action_name, event)
 
 func _create_lighting() -> void:
+	# A warmer, more natural daylight rig with softer shadows and a controlled distance haze.
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 110.0
-	sun.shadow_bias = 0.035
+	sun.directional_shadow_max_distance = 92.0
+	sun.shadow_bias = 0.045
+	sun.shadow_blur = 1.25
+	sun.light_angular_distance = 0.38
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
+	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.13)
+	sky_material.ground_horizon_color = Color(0.48, 0.52, 0.48)
+	sky_material.sun_angle_max = 18.0
+	sky_material.energy_multiplier = 1.05
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.56, 0.72)
-	env.ambient_light_energy = 0.62
+	env.sky.sky_material = sky_material
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.72, 0.78, 0.86)
+	env.ambient_light_energy = 0.72
+	env.ambient_light_sky_contribution = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.70, 0.76)
+	env.fog_density = 0.00075
+	env.fog_sun_scatter = 0.10
+	env.fog_aerial_perspective = 0.08
+	env.fog_sky_affect = 0.18
 	env.glow_enabled = true
-	env.glow_intensity = 0.28
-	env.glow_bloom = 0.06
+	env.glow_intensity = 0.16
+	env.glow_bloom = 0.025
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.08
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.04
 	environment.environment = env
 	add_child(environment)
 
@@ -604,16 +623,19 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 	sill.roughness = 0.68
 	for floor_index in range(1, int(size.y / 3.0)):
 		var window_y := float(floor_index) * 3.0 - size.y * 0.5
-		for side_index in range(1):
-			var window_x := 0.0
+		# Three properly spaced window bays per elevation replace the single-window placeholder.
+		for window_column in range(3):
+			var window_offset := (float(window_column) - 1.0) * 2.8
 			for face in [-1.0, 1.0]:
-				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_x, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
-			for face in [-1.0, 1.0]:
-				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_x), glass, frame, sill)
-		# A continuous slab edge breaks up the tall blank wall between floors.
+				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
+				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
+		# Continuous floor bands and subtle vertical piers give the facade real depth.
 		for face in [-1.0, 1.0]:
 			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
 			_add_destination_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
+	for pier_x in [-size.x * 0.38, 0.0, size.x * 0.38]:
+		_add_destination_piece(parent, Vector3(0.14, size.y - 0.6, 0.12), Vector3(pier_x, 0.0, size.z * 0.5 + 0.12), frame, false)
+		_add_destination_piece(parent, Vector3(0.12, size.y - 0.6, 0.14), Vector3(size.x * 0.5 + 0.12, 0.0, pier_x), frame, false)
 
 
 func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
