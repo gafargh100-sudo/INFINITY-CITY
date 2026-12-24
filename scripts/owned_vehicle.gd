@@ -55,9 +55,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		var rolling_resistance := 1.8 + absf(current_speed) * 0.10
 		current_speed = move_toward(current_speed, 0.0, rolling_resistance * delta)
-	var speed_ratio := clampf(absf(current_speed) / 8.0, 0.0, 1.0)
+	var speed_ratio := clampf(absf(current_speed) / maxf(max_speed, 0.1), 0.0, 1.0)
+	# Responsive at parking speeds, progressively calmer steering at road speed.
+	var steering_response := lerpf(1.12, 0.56, speed_ratio)
 	if absf(current_speed) > 0.25:
-		rotation.y += steer * steering_rate * delta * signf(current_speed) * lerpf(0.18, 1.0, speed_ratio)
+		rotation.y += steer * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
 	# The front lamps and hood are on the positive-Z end of this vehicle model.
 	var forward := global_transform.basis.z
@@ -89,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
-			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
+			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0, minf(1.0, delta * 2.5))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
 		if not is_instance_valid(steering_wheel):
 			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
@@ -267,7 +269,7 @@ func _build_vehicle() -> void:
 func _select_vehicle_asset() -> String:
 	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
 		return "suv"
-	return "saloon"
+	return "city-car"
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
