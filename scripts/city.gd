@@ -2228,9 +2228,9 @@ func _create_hud() -> void:
 	response_row.add_theme_constant_override("h_separation", 6)
 	response_row.add_theme_constant_override("v_separation", 5)
 	dialogue_column.add_child(response_row)
-	for response_index in range(6):
+	for response_index in range(8):
 		var response_button := Button.new()
-		response_button.custom_minimum_size = Vector2(0, 36)
+		response_button.custom_minimum_size = Vector2(0, 33)
 		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		response_button.add_theme_font_size_override("font_size", 11)
 		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
