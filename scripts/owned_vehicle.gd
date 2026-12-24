@@ -19,6 +19,9 @@ var _wheel_nodes: Array[Node3D] = []
 var _backfire_effect: AnimatedSprite3D
 var _backfire_cooldown: float = 0.0
 var _engine_audio: AudioStreamPlayer3D
+var _engine_idle_stream: AudioStreamOggVorbis
+var _engine_cruise_stream: AudioStreamOggVorbis
+var _engine_is_cruising: bool = false
 
 func _ready() -> void:
 	_build_vehicle()
@@ -33,11 +36,17 @@ func _physics_process(delta: float) -> void:
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
 		if is_instance_valid(_engine_audio) and _engine_audio.playing:
 			_engine_audio.stop()
+		_engine_is_cruising = false
 		return
 	if is_instance_valid(_engine_audio):
-		if not _engine_audio.playing:
+		var cruising := absf(current_speed) > 5.0
+		if cruising != _engine_is_cruising:
+			_engine_audio.stream = _engine_cruise_stream if cruising and is_instance_valid(_engine_cruise_stream) else _engine_idle_stream
 			_engine_audio.play()
-		_engine_audio.pitch_scale = clampf(0.85 + absf(current_speed) / 32.0, 0.85, 1.55)
+			_engine_is_cruising = cruising
+		elif not _engine_audio.playing:
+			_engine_audio.play()
+		_engine_audio.pitch_scale = clampf(0.9 + absf(current_speed) / 38.0, 0.9, 1.45)
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
@@ -259,16 +268,20 @@ func _on_backfire_finished() -> void:
 
 
 func _create_engine_audio() -> void:
-	var engine_path := "res://assets/audio/engine_idle_loop.ogg"
-	if not ResourceLoader.exists(engine_path):
+	var idle_path := "res://assets/audio/engine_idle_loop.ogg"
+	var cruise_path := "res://assets/audio/engine_cruise_loop.ogg"
+	if ResourceLoader.exists(idle_path):
+		_engine_idle_stream = load(idle_path) as AudioStreamOggVorbis
+	if ResourceLoader.exists(cruise_path):
+		_engine_cruise_stream = load(cruise_path) as AudioStreamOggVorbis
+	if _engine_idle_stream == null:
 		return
-	var engine_stream := load(engine_path) as AudioStreamOggVorbis
-	if engine_stream == null:
-		return
-	engine_stream.loop = true
+	_engine_idle_stream.loop = true
+	if is_instance_valid(_engine_cruise_stream):
+		_engine_cruise_stream.loop = true
 	_engine_audio = AudioStreamPlayer3D.new()
 	_engine_audio.name = "VehicleEngineLoop"
-	_engine_audio.stream = engine_stream
+	_engine_audio.stream = _engine_idle_stream
 	_engine_audio.volume_db = -17.0
 	_engine_audio.max_distance = 42.0
 	add_child(_engine_audio)
