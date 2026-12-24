@@ -95,19 +95,26 @@ func board(player: CharacterBody3D, world: Node3D) -> bool:
 static func calculate_fare_for_distance(distance: float) -> int:
 	return maxi(20, 20 + roundi(maxf(0.0, distance) * 2.2))
 
-func start_trip(location: Dictionary) -> bool:
-	if not is_instance_valid(passenger) or trip_active:
-		return false
+func _route_to_location(location: Dictionary) -> PackedVector2Array:
 	var target: Vector2 = location.get("position", Vector2.ZERO)
 	# Drop passengers at the nearest road junction rather than trying to drive
 	# through the final building footprint.
 	var road_dropoff := Vector2(_router._nearest_road(target.x), _router._nearest_road(target.y))
 	var start := Vector2(global_position.x, global_position.z)
-	var route: PackedVector2Array = _router._build_road_route(start, road_dropoff)
+	return _router._build_road_route(start, road_dropoff)
+
+func quote_fare(location: Dictionary) -> int:
+	var route: PackedVector2Array = _route_to_location(location)
 	var distance := 0.0
 	for i in range(route.size() - 1):
 		distance += route[i].distance_to(route[i + 1])
-	fare_quote = calculate_fare_for_distance(distance)
+	return calculate_fare_for_distance(distance)
+
+func start_trip(location: Dictionary) -> bool:
+	if not is_instance_valid(passenger) or trip_active:
+		return false
+	var route: PackedVector2Array = _route_to_location(location)
+	fare_quote = quote_fare(location)
 	if GameState.wallet < fare_quote:
 		GameState.set_notice("Taxi fare is $%d. You only have $%d cash. Withdraw cash or choose a closer destination." % [fare_quote, GameState.wallet])
 		return false
