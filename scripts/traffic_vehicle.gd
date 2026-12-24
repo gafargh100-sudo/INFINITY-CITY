@@ -26,7 +26,7 @@ var commuter_hour: int = -1
 var commute_active: bool = false
 var commute_points: PackedVector3Array = PackedVector3Array()
 var commute_index: int = 0
-var _router: Node
+var _router
 var driver_model: Node3D
 
 func _ready() -> void:
