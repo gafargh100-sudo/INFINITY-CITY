@@ -97,11 +97,12 @@ static func calculate_fare_for_distance(distance: float) -> int:
 
 func _route_to_location(location: Dictionary) -> PackedVector2Array:
 	var target: Vector2 = location.get("position", Vector2.ZERO)
-	# Drop passengers at the nearest road junction rather than trying to drive
-	# through the final building footprint.
-	var road_dropoff := Vector2(_router._nearest_road(target.x), _router._nearest_road(target.y))
+	# Named city destinations store their actual street entrance. A free-form
+	# dropped pin may be inside a building, so use its nearest road junction.
+	if str(location.get("building_type", "")) == "custom":
+		target = Vector2(_router._nearest_road(target.x), _router._nearest_road(target.y))
 	var start := Vector2(global_position.x, global_position.z)
-	return _router._build_road_route(start, road_dropoff)
+	return _router._build_road_route(start, target)
 
 func quote_fare(location: Dictionary) -> int:
 	var route: PackedVector2Array = _route_to_location(location)
