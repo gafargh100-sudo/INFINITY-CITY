@@ -192,6 +192,7 @@ func exit_passenger() -> void:
 		player.call("set_vehicle_mode", false)
 	available = true
 	if is_instance_valid(availability_marker):
+		availability_marker.text = "%s • AVAILABLE TAXI" % driver_name
 		availability_marker.visible = true
 	GameState.set_notice("You left the taxi. Find another taxi whenever you need a ride.")
 
