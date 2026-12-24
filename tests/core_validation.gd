@@ -1,6 +1,9 @@
 extends Node
 
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+const NPC_SCRIPT = preload("res://scripts/npc.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
+const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 
 func _ready() -> void:
 	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
@@ -11,6 +14,7 @@ func _ready() -> void:
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
 	_test_free_destination_route(failures)
+	_test_resident_life_and_taxi(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -127,6 +131,24 @@ func _test_free_destination_route(failures: Array[String]) -> void:
 	var restored := map_view._map_to_world(map_view._world_to_map(map_point, world_center, map_center), world_center, map_center)
 	_expect(restored.distance_to(map_point) < 0.01, "map tap conversion preserves the selected world location", failures)
 	map_view.free()
+
+
+func _test_resident_life_and_taxi(failures: Array[String]) -> void:
+	_expect(NPC_SCRIPT.activity_for_hour(5) == "home", "residents are home overnight", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(8) == "working", "residents commute to work during the day", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(18) == "leisure", "residents have evening personal time", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(22) == "home", "residents return home at night", failures)
+	var resident = NPC_SCRIPT.new()
+	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"job":"Shop assistant","owns_vehicle":true})
+	_expect(resident.life_enabled and resident.home_position == Vector3(-20,0,10), "resident profiles store a home and enable daily life", failures)
+	_expect(resident.get_life_summary().contains("Shop assistant") and resident.get_life_summary().contains("Owns a vehicle"), "resident profile exposes work and vehicle ownership", failures)
+	resident.free()
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(0.0) == 20, "taxi fare has a $20 minimum", failures)
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(10.0) == 42, "taxi fare scales predictably with route distance", failures)
+	var commuter = TRAFFIC_SCRIPT.new()
+	_expect(commuter.commuter_enabled == false, "traffic vehicles remain safe before a commuter profile is assigned", failures)
+	commuter.free()
+
 
 func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
 	if save_existed:
