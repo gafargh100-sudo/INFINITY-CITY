@@ -3,6 +3,7 @@ extends Node
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
+const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
 const CITY_LIFE_SCRIPT = preload("res://scripts/city_life_director.gd")
@@ -15,6 +16,7 @@ func _ready() -> void:
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
+	_test_vehicle_presentation(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
 	_test_deeper_city_life(failures)
@@ -90,6 +92,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	var previous_mission_timer: float = GameState.mission_time_remaining
 	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
 	var previous_status: Dictionary = GameState.relationship_status.duplicate(true)
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	var previous_memories: Dictionary = GameState.social_memories.duplicate(true)
 	GameState.dialogue_active = true
 	GameState.dialogue_npc_id = "maya"
 	GameState.dialogue_npc_name = "Maya"
@@ -99,6 +103,9 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(GameState.dialogue_player_text == "I'll help you find it.", "the selected player response is displayed in the conversation", failures)
 	_expect(GameState.dialogue_text.contains("eastern plaza"), "the NPC replies to the selected response with a useful clue", failures)
 	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
+	_expect(str(GameState.npc_promises.get("maya", {}).get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
+	_expect(GameState.dialogue_choices.size() == 4, "NPC conversations provide four follow-up choices", failures)
+	_expect(str(GameState.dialogue_choices[0].get("id", "")) == "ask_memory", "NPC conversations offer a memory-based follow-up", failures)
 	GameState.mission_stage = 0
 	GameState.mission_time_remaining = 0.0
 	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
@@ -116,6 +123,18 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	GameState.mission_time_remaining = previous_mission_timer
 	GameState.relationships = previous_relationships
 	GameState.relationship_status = previous_status
+	GameState.npc_promises = previous_promises
+	GameState.social_memories = previous_memories
+
+
+func _test_vehicle_presentation(failures: Array[String]) -> void:
+	var vehicle = OWNED_VEHICLE_SCRIPT.new()
+	vehicle.vehicle_id = "used_sedan"
+	_expect(vehicle._select_vehicle_asset() == "city-car", "owned sedans use the same city-car model as taxis", failures)
+	vehicle.vehicle_id = "premium_suv"
+	_expect(vehicle._select_vehicle_asset() == "suv", "SUV ownership retains the dedicated SUV model", failures)
+	vehicle.free()
+	_expect(InputMap.has_action("sprint"), "the game exposes a dedicated sprint input for Android and keyboard controls", failures)
 
 
 func _test_free_destination_route(failures: Array[String]) -> void:
