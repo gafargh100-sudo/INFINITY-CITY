@@ -994,10 +994,10 @@ func _create_hud() -> void:
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui_root.add_child(navigation_label)
 	performance_label = Label.new()
-	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
-	performance_label.add_theme_font_size_override("font_size", 13)
-	ui_root.add_child(performance_label)
+	performance_label.custom_minimum_size = Vector2(0, 16)
+	performance_label.add_theme_font_size_override("font_size", 11)
+	top_column.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
@@ -1228,8 +1228,7 @@ func _layout_hud() -> void:
 		navigation_label.position = Vector2(16.0, 174.0)
 		navigation_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 42.0)
 	if is_instance_valid(performance_label):
-		performance_label.position = Vector2(16.0, height - 28.0)
-		performance_label.visible = width >= 600.0 and height >= 420.0
+		performance_label.visible = true
 	if is_instance_valid(combat_status_label):
 		combat_status_label.position = Vector2(16.0, height - 58.0)
 		combat_status_label.visible = width >= 600.0 and height >= 420.0
