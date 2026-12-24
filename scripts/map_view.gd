@@ -49,10 +49,14 @@ func _draw() -> void:
 	if not mini_mode:
 		_draw_districts(world_center, center)
 
+	# Match the actual 3D road widths: the central avenues are 12 m,
+	# while the four parallel streets in each direction are 7 m wide.
 	for road_x in ROAD_GRID:
-		_draw_world_rect(Vector2(road_x, 0), Vector2(5.5, 180), world_center, center, Color(0.17,0.23,0.27))
+		var road_width := 12.0 if is_zero_approx(road_x) else 7.0
+		_draw_world_rect(Vector2(road_x, 0), Vector2(road_width, 180), world_center, center, Color(0.17,0.23,0.27))
 	for road_z in ROAD_GRID:
-		_draw_world_rect(Vector2(0, road_z), Vector2(180, 5.5), world_center, center, Color(0.17,0.23,0.27))
+		var road_width := 12.0 if is_zero_approx(road_z) else 7.0
+		_draw_world_rect(Vector2(0, road_z), Vector2(180, road_width), world_center, center, Color(0.17,0.23,0.27))
 	if not mini_mode:
 		for x in range(-90, 91, 15):
 			var p := _world_to_map(Vector2(x, -90), world_center, center)
@@ -114,9 +118,14 @@ func _draw() -> void:
 				draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
 	draw_circle(center, 8.0, Color(0.18,0.65,1.0))
 	if is_instance_valid(GameState.player):
-		var forward := -GameState.player.global_transform.basis.z
+		# The CharacterBody stays world-aligned; HumanVisual is what actually
+		# turns as the player changes facing direction.
+		var facing_root := GameState.player.get_node_or_null("HumanVisual") as Node3D
+		var facing_basis := facing_root.global_transform.basis if is_instance_valid(facing_root) else GameState.player.global_transform.basis
+		var forward := -facing_basis.z
 		var heading := Vector2(forward.x, forward.z).normalized()
-		draw_colored_polygon(PackedVector2Array([center + heading * 15.0, center + heading.rotated(2.45) * 10.0, center + heading.rotated(-2.45) * 10.0]), Color.WHITE)
+		if heading.length_squared() > 0.001:
+			draw_colored_polygon(PackedVector2Array([center + heading * 15.0, center + heading.rotated(2.45) * 10.0, center + heading.rotated(-2.45) * 10.0]), Color.WHITE)
 	if not mini_mode:
 		draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
 		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
