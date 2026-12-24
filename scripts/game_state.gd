@@ -82,6 +82,9 @@ var hospital_bill_pending: int = 0
 var hospital_debt_days_remaining: int = 0
 var hospital_service_stage: int = 0
 var bank_notifications: Array[Dictionary] = []
+var contact_account_balances: Dictionary = {"maya":8200,"stranger_1":4300,"stranger_2":12500,"stranger_3":2900}
+var bank_transaction_history: Array[Dictionary] = []
+var message_threads: Dictionary = {}
 var money_request_offer: Dictionary = {}
 var money_favour_active: bool = false
 var money_favour_target: Vector3 = Vector3.ZERO
@@ -1320,6 +1323,61 @@ func eat_food(item_id: String = "meal") -> void:
 	save_game()
 	hud_updated.emit()
 
+func send_money_to_contact(contact_id: String, amount: int) -> void:
+	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
+	if not contact_names.has(contact_id) or amount <= 0:
+		return
+	if bank_balance < amount:
+		notice = "Transfer declined. Your bank account does not have enough funds."
+		hud_updated.emit()
+		return
+	bank_balance -= amount
+	if contact_id == "brad":
+		brad_profile["bank"] = int(brad_profile.get("bank", 0)) + amount
+	else:
+		contact_account_balances[contact_id] = int(contact_account_balances.get(contact_id, 0)) + amount
+	var recipient_name := str(contact_names[contact_id])
+	var transaction := {"type":"sent","contact_id":contact_id,"contact":recipient_name,"amount":amount,"day":world_day,"reference":"IC-%d-%04d" % [world_day, randi_range(1000,9999)]}
+	bank_transaction_history.push_front(transaction)
+	if bank_transaction_history.size() > 30:
+		bank_transaction_history.resize(30)
+	_append_contact_message(contact_id, "You", "You sent $%d." % amount)
+	_append_contact_message(contact_id, recipient_name, "I received your $%d transfer. Thank you." % amount)
+	notice = "Transfer successful: $%d sent to %s. Your new bank balance is $%d." % [amount, recipient_name, bank_balance]
+	save_game()
+	hud_updated.emit()
+
+
+func send_message_to_contact(contact_id: String, message_text: String) -> void:
+	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
+	var clean_message := message_text.strip_edges()
+	if not contact_names.has(contact_id) or clean_message.is_empty():
+		return
+	clean_message = clean_message.substr(0, 240)
+	var recipient_name := str(contact_names[contact_id])
+	_append_contact_message(contact_id, "You", clean_message)
+	var reply := "Got your message. I'll get back to you when I can."
+	var lower_message := clean_message.to_lower()
+	if lower_message.contains("where") or lower_message.contains("meet"):
+		reply = "Let's arrange a place to meet. I'll message you when I'm nearby."
+	elif lower_message.contains("money") or lower_message.contains("transfer"):
+		reply = "I can see your message. Check the money transfer in our chat if you sent one."
+	elif lower_message.contains("how are") or lower_message.contains("hello") or lower_message.contains("hi"):
+		reply = "I'm doing alright. Good to hear from you."
+	_append_contact_message(contact_id, recipient_name, reply)
+	notice = "Message sent to %s." % recipient_name
+	save_game()
+	hud_updated.emit()
+
+
+func _append_contact_message(contact_id: String, sender: String, body: String) -> void:
+	var thread: Array = message_threads.get(contact_id, [])
+	thread.append({"sender":sender,"body":body,"day":world_day})
+	if thread.size() > 40:
+		thread.pop_front()
+	message_threads[contact_id] = thread
+
+
 func withdraw_cash(amount: int) -> void:
 	if amount <= 0:
 		return
@@ -1497,6 +1555,9 @@ func save_game() -> void:
 	config.set_value("player", "hospital_debt_days_remaining", hospital_debt_days_remaining)
 	config.set_value("player", "hospital_service_stage", hospital_service_stage)
 	config.set_value("banking", "notifications", bank_notifications)
+	config.set_value("banking", "contact_accounts", contact_account_balances)
+	config.set_value("banking", "transactions", bank_transaction_history)
+	config.set_value("social", "message_threads", message_threads)
 	config.set_value("banking", "request_offer", money_request_offer)
 	config.set_value("banking", "favour_active", money_favour_active)
 	config.set_value("banking", "favour_target", money_favour_target)
@@ -1582,6 +1643,9 @@ func load_game() -> void:
 	if cash_debt > 0 and hospital_debt_days_remaining <= 0 and hospital_service_stage == 0:
 		hospital_debt_days_remaining = 3
 	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
+	contact_account_balances = config.get_value("banking", "contact_accounts", contact_account_balances)
+	bank_transaction_history = config.get_value("banking", "transactions", bank_transaction_history)
+	message_threads = config.get_value("social", "message_threads", message_threads)
 	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
 	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
 	money_favour_target = config.get_value("banking", "favour_target", money_favour_target)
