@@ -51,14 +51,15 @@ func _physics_process(delta: float) -> void:
 func _build_vehicle() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = [Color(0.72,0.12,0.1),Color(0.12,0.3,0.65),Color(0.78,0.68,0.22),Color(0.16,0.17,0.19)][posmod(route_offset,4)]
-	paint.metallic = 0.35
-	paint.roughness = 0.32
+	paint.metallic = 0.52
+	paint.roughness = 0.25
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.08,0.2,0.27)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.2
-	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, "sedan")
+	var body_style := ["sedan", "suv", "coupe", "micro"][posmod(route_offset, 4)]
+	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, body_style)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0,1.5,4.0)
