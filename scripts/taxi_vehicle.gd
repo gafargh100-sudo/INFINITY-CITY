@@ -89,6 +89,9 @@ func board(player: CharacterBody3D, world: Node3D) -> bool:
 	GameState.set_notice("Taxi boarded. Open the city map and choose your destination. The fare is shown before you confirm.")
 	return true
 
+static func calculate_fare_for_distance(distance: float) -> int:
+	return maxi(20, 20 + roundi(maxf(0.0, distance) * 2.2))
+
 func start_trip(location: Dictionary) -> bool:
 	if not is_instance_valid(passenger) or trip_active:
 		return false
@@ -98,7 +101,7 @@ func start_trip(location: Dictionary) -> bool:
 	var distance := 0.0
 	for i in range(route.size() - 1):
 		distance += route[i].distance_to(route[i + 1])
-	fare_quote = maxi(20, 20 + roundi(distance * 2.2))
+	fare_quote = calculate_fare_for_distance(distance)
 	if GameState.wallet < fare_quote:
 		GameState.set_notice("Taxi fare is $%d. You only have $%d cash. Withdraw cash or choose a closer destination." % [fare_quote, GameState.wallet])
 		return false
