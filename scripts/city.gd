@@ -124,6 +124,8 @@ func _create_lighting() -> void:
 	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 110.0
+	sun.shadow_bias = 0.035
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
@@ -132,8 +134,14 @@ func _create_lighting() -> void:
 	env.sky.sky_material = ProceduralSkyMaterial.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.48, 0.56, 0.72)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	env.glow_bloom = 0.06
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.08
 	environment.environment = env
 	add_child(environment)
 
@@ -886,6 +894,7 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 		lamp.material_override = headlamp
 		lamp.position = Vector3(x,0.88,2.16)
 		vehicle.add_child(lamp)
+	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
