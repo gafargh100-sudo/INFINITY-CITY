@@ -17,6 +17,9 @@ var notice_label: Label
 var dialogue_panel: PanelContainer
 var dialogue_speaker_label: Label
 var dialogue_text_label: Label
+var dialogue_player_label: Label
+var dialogue_choice_buttons: Array[Button] = []
+var dialogue_close_button: Button
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
@@ -1935,7 +1938,7 @@ func _create_hud() -> void:
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
 	dialogue_panel.anchor_right = 0.88
-	dialogue_panel.anchor_top = 0.66
+	dialogue_panel.anchor_top = 0.57
 	dialogue_panel.anchor_bottom = 0.96
 	dialogue_panel.offset_left = 0
 	dialogue_panel.offset_right = 0
@@ -1943,7 +1946,7 @@ func _create_hud() -> void:
 	dialogue_panel.offset_bottom = 0
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
-	dialogue_panel.custom_minimum_size = Vector2(0, 165)
+	dialogue_panel.custom_minimum_size = Vector2(0, 235)
 	layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
@@ -1958,9 +1961,26 @@ func _create_hud() -> void:
 	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_text_label.add_theme_font_size_override("font_size", 18)
 	dialogue_column.add_child(dialogue_text_label)
-	var dialogue_close_button := Button.new()
-	dialogue_close_button.text = "CONTINUE"
-	dialogue_close_button.custom_minimum_size.y = 44
+	dialogue_player_label = Label.new()
+	dialogue_player_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_player_label.custom_minimum_size = Vector2(0, 36)
+	dialogue_player_label.add_theme_font_size_override("font_size", 16)
+	dialogue_player_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
+	dialogue_column.add_child(dialogue_player_label)
+	var response_row := HBoxContainer.new()
+	response_row.add_theme_constant_override("separation", 6)
+	dialogue_column.add_child(response_row)
+	for response_index in range(3):
+		var response_button := Button.new()
+		response_button.custom_minimum_size = Vector2(0, 44)
+		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		response_button.add_theme_font_size_override("font_size", 13)
+		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
+		response_row.add_child(response_button)
+		dialogue_choice_buttons.append(response_button)
+	dialogue_close_button = Button.new()
+	dialogue_close_button.text = "CLOSE"
+	dialogue_close_button.custom_minimum_size.y = 42
 	dialogue_close_button.pressed.connect(_close_character_dialogue)
 	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
@@ -2158,6 +2178,17 @@ func _refresh_hud() -> void:
 		if GameState.dialogue_active:
 			dialogue_speaker_label.text = GameState.dialogue_speaker
 			dialogue_text_label.text = GameState.dialogue_text
+			dialogue_player_label.text = "YOU: " + GameState.dialogue_player_text if not GameState.dialogue_player_text.is_empty() else ""
+			dialogue_player_label.visible = not GameState.dialogue_player_text.is_empty()
+			for response_index in range(dialogue_choice_buttons.size()):
+				var response_button := dialogue_choice_buttons[response_index]
+				if response_index < GameState.dialogue_choices.size():
+					var response: Dictionary = GameState.dialogue_choices[response_index]
+					response_button.text = str(response.get("label", "RESPOND"))
+					response_button.visible = true
+				else:
+					response_button.visible = false
+			dialogue_close_button.visible = GameState.dialogue_choices.is_empty()
 			# Keep the response above other HUD controls on every screen size.
 			dialogue_panel.move_to_front()
 	if is_instance_valid(phone_panel):
@@ -2165,6 +2196,8 @@ func _refresh_hud() -> void:
 
 func _close_character_dialogue() -> void:
 	GameState.dialogue_active = false
+	GameState.dialogue_player_text = ""
+	GameState.dialogue_choices.clear()
 	GameState.hud_updated.emit()
 
 func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "") -> Node3D:
