@@ -404,8 +404,14 @@ func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
 		return
 	var npc_id := str(npc.get("npc_id"))
-	AudioManager.play_dialogue(npc_id, "greeting")
 	var npc_name := str(npc.get("npc_name"))
+	# Make the character visibly acknowledge the player before replying.
+	if is_instance_valid(player):
+		var to_player := player.global_position - npc.global_position
+		to_player.y = 0.0
+		if to_player.length_squared() > 0.01:
+			npc.rotation.y = atan2(-to_player.x, -to_player.z)
+	AudioManager.play_dialogue(npc_id, "greeting")
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	var affinity := int(relationships[npc_id])
 	if npc_id == "maya":
