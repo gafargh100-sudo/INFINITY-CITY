@@ -126,7 +126,8 @@ func take_melee_hit(bullet_damage: int = 25) -> void:
 	if defeated:
 		return
 	# One unarmed strike deals exactly one third of the equivalent bullet hit.
-	var melee_damage := maxi(1, roundi(float(bullet_damage) / 3.0))
+	var equivalent_bullet_damage := hit_damage_received if npc_id == "brad" else bullet_damage
+	var melee_damage := maxi(1, roundi(float(equivalent_bullet_damage) / 3.0))
 	_apply_damage(melee_damage, true)
 
 
