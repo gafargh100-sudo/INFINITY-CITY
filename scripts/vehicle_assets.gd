@@ -1,6 +1,7 @@
 extends Node
 
 signal assets_updated
+signal downloads_finished
 signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://vehicles"
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_finished = _queue.is_empty()
 	if _finished:
 		assets_updated.emit()
+		downloads_finished.emit()
 	else:
 		download_status_changed.emit("Preparing high-detail vehicle models…")
 		_download_next()
@@ -42,6 +44,7 @@ func _download_next() -> void:
 		_finished = true
 		download_status_changed.emit("High-detail vehicle models ready.")
 		assets_updated.emit()
+		downloads_finished.emit()
 		return
 	_active_id = _queue.pop_front()
 	download_status_changed.emit("Downloading realistic vehicle models…")
@@ -76,6 +79,10 @@ func get_vehicle_model(asset_id: String) -> Node3D:
 		push_warning("Could not import cached vehicle model %s (error %d)." % [asset_id, error])
 		return null
 	return document.generate_scene(state)
+
+func is_ready() -> bool:
+	return _finished
+
 
 func get_status() -> String:
 	if _finished:
