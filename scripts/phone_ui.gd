@@ -27,7 +27,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(clock_label):
-		clock_label.text = Time.get_time_string_from_system().substr(0, 5)
+		clock_label.text = "%02d:%02d  •  DAY %d" % [GameState.game_hour, GameState.game_minute, GameState.world_day]
 
 func _build_shell() -> void:
 	var outer := VBoxContainer.new()
@@ -73,7 +73,12 @@ func _build_shell() -> void:
 	outer.add_child(rule)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.scroll_deadzone = 8
+	scroll.follow_focus = true
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	outer.add_child(scroll)
 	page_root = VBoxContainer.new()
 	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -516,7 +521,7 @@ func _build_justice() -> void:
 	_kicker(body, "CURRENT STATUS")
 	var status := Label.new()
 	if GameState.is_in_prison:
-		status.text = "IN CUSTODY  •  %d DAYS LEFT" % GameState.prison_days_remaining
+		status.text = "IN CUSTODY  •  %d DAYS  •  %02d:%02d" % [GameState.prison_days_remaining, GameState.game_hour, GameState.game_minute]
 	elif GameState.wanted_level > 0:
 		status.text = "WANTED  •  %d / 5 STARS" % GameState.wanted_level
 	else:
@@ -524,7 +529,8 @@ func _build_justice() -> void:
 	status.add_theme_font_size_override("font_size", 19)
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
-	_action("COMPLETE TODAY'S INMATE ROUTINE", GameState.serve_prison_day)
+	if GameState.is_in_prison:
+		_note("Sentence time advances automatically: 1 real minute = 1 game hour. One full prison day takes 24 real minutes. Keep to the prison schedule; the phone cannot skip time.")
 	_section("BAIL & RECRUIT")
 	_note("Visit City Correctional Facility in person. Pay an inmate's bail and, if they agree, they will be released and join your crew. Recruits follow you through the city. Crew limit: 3.")
 	if GameState.npc_prisoners.is_empty():
