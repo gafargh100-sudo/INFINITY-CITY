@@ -160,8 +160,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.42, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
 	_add_box(root, "DriverBrakePedal", Vector3(0.14, 0.20, 0.08), Vector3(-width * 0.22, 0.63, 0.92), chrome)
 	_add_box(root, "DriverAcceleratorPedal", Vector3(0.12, 0.20, 0.08), Vector3(-width * 0.08, 0.63, 0.92), chrome)
-		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
-		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
+	for side in [-1.0, 1.0]:
 		_add_box(root, "Headlamp", Vector3(0.40, 0.15, 0.055), Vector3(side * width * 0.33, 0.87, rear + 0.085), headlamp)
 		_add_box(root, "TailLamp", Vector3(0.36, 0.16, 0.055), Vector3(side * width * 0.34, 0.84, -rear - 0.08), tail_lamp)
 		_add_box(root, "SideMirror", Vector3(0.17, 0.13, 0.22), Vector3(side * (half + 0.09), 1.34, 0.78), dark)
