@@ -71,7 +71,10 @@ func refresh_character_model() -> void:
 	var asset_id := GameState.get_active_character_asset_id()
 	# Build the replacement first. If an optional character asset is unavailable,
 	# keep the currently visible model instead of deleting it and leaving the player invisible.
-	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" and CharacterAssets.has_character("brad") else asset_id
+	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" else asset_id
+	# Ensure the selected protagonist's model is actually requested; without this,
+	# Brad could remain on Franklin's fallback model indefinitely on a fresh install.
+	CharacterAssets.request_character_model(model_asset_id)
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
