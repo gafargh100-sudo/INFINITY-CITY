@@ -16,6 +16,8 @@ var clock_label: Label
 var balance_label: Label
 var current_page := "home"
 var city_node: Node
+var scroll_container: ScrollContainer
+var scroll_touch_index: int = -1
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(370, 590)
@@ -27,7 +29,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(clock_label):
-		clock_label.text = Time.get_time_string_from_system().substr(0, 5)
+		clock_label.text = GameState.get_game_clock_text()
 
 func _build_shell() -> void:
 	var outer := VBoxContainer.new()
@@ -72,8 +74,12 @@ func _build_shell() -> void:
 	rule.custom_minimum_size.y = 1
 	outer.add_child(rule)
 	var scroll := ScrollContainer.new()
+	scroll_container = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	scroll.gui_input.connect(_on_scroll_gui_input.bind(scroll))
 	outer.add_child(scroll)
 	page_root = VBoxContainer.new()
 	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -306,6 +312,7 @@ func _build_social() -> void:
 	if GameState.active_protagonist_id == "brad":
 		_action("SWITCH BACK TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
 	else:
+		_action("SWITCH TO BRAD", GameState.switch_protagonist.bind("brad"))
 		_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
 	if not GameState.brad_pending_call.is_empty():
 		var brad_offer: Dictionary = GameState.brad_pending_call
@@ -426,13 +433,14 @@ func _build_lifestyle() -> void:
 	_action("OPEN RIVERSIDE MARKET ON MAP", func(): map_requested.emit())
 	_section("PERSONAL WELLBEING")
 	_note("Energy %d%%   •   Mood %d%%   •   Health %d%%" % [GameState.energy, GameState.mood, GameState.health])
-	_action("SLEEP  •  RESTORE ENERGY", GameState.home_action.bind("sleep"))
+	_action("SIT DOWN  •  TAKE A BREAK", GameState.home_action.bind("sit"))
+	_action("SLEEP  •  RESTORE ENERGY (8 GAME HOURS)", GameState.home_action.bind("sleep"))
 	_action("COOK A MEAL  •  $15", GameState.home_action.bind("cook"))
 	_action("RELAX AT HOME", GameState.home_action.bind("relax"))
 	_section("EDUCATION")
 	_note("College credits earned: %d. Visit the university to enrol, attend classes and take exams." % GameState.college_credits)
 	_section("DAILY LIFE")
-	_note("World day %d  •  Player level %d\nYour lifestyle actions depend on being at the correct location." % [GameState.world_day, GameState.player_level])
+	_note("World day %d  •  %s  •  Player level %d\nOne real minute equals one in-game hour." % [GameState.world_day, GameState.get_game_clock_text(), GameState.player_level])
 
 func _build_justice() -> void:
 	page_title.text = "Justice & Safety"
@@ -450,8 +458,13 @@ func _build_justice() -> void:
 	status.add_theme_font_size_override("font_size", 19)
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
-	_action("COMPLETE TODAY'S INMATE ROUTINE", GameState.serve_prison_day)
-	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
+	if GameState.is_in_prison:
+		_note("GAME CLOCK  •  %s\nOne real minute equals one in-game hour. A full 24-hour day takes 24 real minutes. Your sentence falls by one day only when the clock completes a day." % GameState.get_game_clock_text())
+		_action("SIT ON THE CELL BENCH", GameState.prison_activity.bind("sit"))
+		_action("SLEEP  •  ADVANCE 8 GAME HOURS", GameState.prison_activity.bind("sleep"))
+		_action("RELAX IN YOUR CELL", GameState.prison_activity.bind("relax"))
+	else:
+		_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
 func _city_insight() -> String:
@@ -594,3 +607,13 @@ func _panel_style(fill: Color, radius: int, border: Color, border_size: int) -> 
 func _money(value: Variant) -> String:
 	return String.num_int64(int(value))
 
+
+func _on_scroll_gui_input(event: InputEvent, scroll: ScrollContainer) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			scroll_touch_index = event.index
+		elif event.index == scroll_touch_index:
+			scroll_touch_index = -1
+	elif event is InputEventScreenDrag and event.index == scroll_touch_index:
+		scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
+		scroll.accept_event()
