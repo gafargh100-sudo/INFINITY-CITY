@@ -91,11 +91,6 @@ func _physics_process(delta: float) -> void:
 		if activity_timer <= 0.0:
 			_end_activity_pose()
 		return
-	if GameState.is_in_prison:
-		velocity = Vector3.ZERO
-		_update_model_animation(0.0)
-		move_and_slide()
-		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	if Input.is_action_just_pressed("jump") and is_on_floor():
