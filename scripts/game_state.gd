@@ -67,6 +67,7 @@ const VEHICLE_CATALOG := {
 }
 
 var player: Node3D
+var player_inside_home: bool = false
 var active_protagonist_id: String = "franklin"
 var protagonist_profiles: Dictionary = {}
 var brad_profile: Dictionary = {"cash":1200,"bank":18500,"home":"Riverside Apartment","job":"Independent Vehicle Broker","daily_income":950,"daily_expenses":260,"ambition":"Build an executive transport company","relationship":"Single","relationship_trust":65,"health":100,"energy":85,"mood":78,"hunger":90,"location":Vector3(3.0,0.2,13.0)}
@@ -962,7 +963,7 @@ func home_action(action: String) -> void:
 		notice = "You are in custody. Use the inmate routine to serve your sentence."
 		hud_updated.emit()
 		return
-	if not _is_near_store(Vector2(63.5, 75.0)):
+	if not player_inside_home and not _is_near_store(Vector2(63.5, 75.0)):
 		notice = "Go to your home in the Residential District to use these facilities."
 		hud_updated.emit()
 		return
