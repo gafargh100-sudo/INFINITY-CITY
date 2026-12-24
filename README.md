@@ -87,7 +87,7 @@ Do not treat this repository as a finished or release-tested game until the Andr
 ## Justice and prison — first implementation
 
 - The current City Correctional Facility is an early secured compound with a basic cell block and exercise yard; a larger standalone prison district, additional blocks and full prison services are still in production.
-- Arrest begins a seven in-game-day sentence. The player is moved into the prison and movement is locked while incarcerated. The sentence now advances automatically with the world clock: one real minute equals one game hour, so one game day takes 24 real minutes.
+- Arrest begins a two in-game-day sentence (48 real minutes at the current clock speed). The player is moved into the prison and movement is locked while incarcerated. The sentence now advances automatically with the world clock: one real minute equals one game hour, so one game day takes 24 real minutes.
 - Prison routines follow the in-game clock. The phone displays the game time and remaining sentence; it no longer offers an instant day-skip action.
 - This is an early system: visible police patrols, pursuit AI, court hearings, bail, prison staff/inmate social AI, detailed prison schedules and job/relationship consequences still need development. The current arrest timer represents police apprehension; it is not yet a physical police chase.
 
@@ -96,8 +96,8 @@ Do not treat this repository as a finished or release-tested game until the Andr
 
 - Two physical patrol vehicles circulate the Central District, display alternating red/blue emergency lights and pursue the player after the police response delay.
 - Patrol vehicles also respond to wanted pedestrians. Pedestrians can occasionally commit a minor offence, become wanted and be arrested by a passing patrol.
-- Arrested named pedestrians are saved in a prison roster for seven in-game days. When their sentence ends, they return to the city at their recorded location and can be encountered again.
-- Police apprehension sends the player directly to the existing seven-day prison sentence.
+- Arrested named pedestrians are saved in a prison roster for two in-game days. When their sentence ends, they return to the city at their recorded location and can be encountered again.
+- Police apprehension sends the player directly to the two-day prison sentence.
 - If player health reaches zero, the player is moved to Old Town Hospital for an eight-second recovery. If wanted status was active at the time of defeat, recovery is followed by arrest and prison; otherwise the player recovers and returns to city life.
 - Hospital recovery, pending custody, and pedestrian prison records are saved.
 - This is an early AI implementation: road-aware navigation, officer characters, full witness evidence, court/bail, and detailed prison social routines remain future work.
