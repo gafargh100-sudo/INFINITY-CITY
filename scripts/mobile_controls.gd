@@ -91,9 +91,11 @@ func _release_stick() -> void:
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	var control_layer := get_child(0) as Control
-	if is_instance_valid(control_layer):
-		control_layer.queue_redraw()
+	var display := get_child(0) as JoystickDisplay
+	if is_instance_valid(display):
+		display.stick_vector = Vector2.ZERO
+		display.active = false
+		display.queue_redraw()
 
 func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
 	var button := Button.new()
