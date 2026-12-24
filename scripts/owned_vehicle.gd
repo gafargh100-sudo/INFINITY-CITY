@@ -30,6 +30,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
+		if _using_imported_vehicle and is_instance_valid(visual_root):
+			VehicleAssets.update_wheel_motion(visual_root, 0.0)
 		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
 	# Driving controls are deliberately separated: left/right steers, GAS accelerates,
@@ -85,7 +87,6 @@ func _physics_process(delta: float) -> void:
 				if str(visual.name).begins_with("FrontTyre_"):
 					visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
-		driver.global_position = global_position + Vector3(0, 0.95, 0)
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
 			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
@@ -136,7 +137,7 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	player.collision_layer = 0
 	player.collision_mask = 0
 	player.reparent(self, true)
-	player.position = Vector3(-0.45, 0.42, -0.45)
+	player.position = Vector3(0.42, 0.42, -0.45) if _using_imported_vehicle else Vector3(-0.45, 0.42, -0.45)
 	player.rotation = Vector3.ZERO
 	var player_visual := player.get_node_or_null("HumanVisual") as Node3D
 	if player_visual:
@@ -270,7 +271,7 @@ func _select_vehicle_asset() -> String:
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
-	if asset_id != _vehicle_asset_id or not is_instance_valid(visual_root):
+	if asset_id != _vehicle_asset_id or _using_imported_vehicle or not is_instance_valid(visual_root):
 		return
 	var model := VehicleAssets.instantiate_vehicle(asset_id)
 	if model == null:
@@ -281,6 +282,8 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	model.name = "ImportedVehicleModel"
 	visual_root.add_child(model)
 	_using_imported_vehicle = true
+	if is_instance_valid(driver):
+		driver.position = Vector3(0.42, 0.42, -0.45)
 
 
 func _play_vehicle_clip(clip_name: String) -> void:
