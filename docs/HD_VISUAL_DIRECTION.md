@@ -60,3 +60,20 @@ The audio manager now has layered city music/ambience, interior room tones, pool
 - Vehicle steering follows the visual front of the car, and the collision body is aligned more closely with the wheelbase. The driver exits beside the car rather than being dropped at a distant point.
 - City Correctional Facility now has four named inmates, an officer, bounded inmate movement inside the facility, individual dialogue, and Kokoro-82M open-source American English voice lines.
 - These changes improve first-playable realism but do not make the city production-complete. The next realism passes still need a wider pedestrian population with schedules, traffic rules and collision response, more authored vehicle models/animations, richer prison routines and cell access, and device-side visual/performance testing.
+
+
+## 2026-12-24: realistic vehicle, interior and prison pass
+
+- The project now targets Godot's Mobile renderer instead of GL Compatibility so the PBR car and furniture materials can use the mobile Vulkan renderer on supported Android hardware.
+- Five licensed hero vehicle GLBs are cached on the device: executive sedan, luxury SUV, boxy off-roader, rear-engine sports coupe and retro city car. The hero models include a complete cockpit, glazing, separate wheels and steering wheel. Owned cars and dealership display cars use these models; traffic and police switch to detailed models only near the player and use lighter fallback geometry at distance.
+- The owned-car camera is positioned at the driver's seat and looks through the front windscreen. Steering wheel and front wheels respond to steering; wheel rotation follows vehicle speed. Separate GAS and BRAKE pedals remain on the right, with a horizontal-only steering joystick on the left.
+- Eleven CC BY 4.0 furniture models are cached after the vehicle downloads. Selected residential, dealership, bank, office, hospital, cafe and university interiors receive real-scale sofa, armchair, desk, chair, dining set, bookshelf, wardrobe, floor lamp and coffee-table models with collision bodies. Procedural interior props remain as fallback.
+- Prison now has two enclosed inmate cells, barred sliding gates, bunks, toilets, an officer station and a separate fenced exercise yard with benches and exercise bars. Inmates return to cells at lock-up; gates remain open while they walk back.
+- The city uses textured concrete and noise-varied asphalt/facade materials, updated sky lighting, shadows, filmic tone mapping and subtle atmospheric fog.
+- Phone contacts support message threads and custom-value transfers from the player's bank account. Transfer history and recipient balances persist.
+
+### Remaining work and validation limits
+
+- This is not yet a complete photorealistic HD world. Bespoke facial/body assets and richer character animation, authored building exteriors, proper asphalt/concrete PBR texture sets, traffic-rule/collision polish, richer interiors for every destination and the full city-map/entrance audit remain.
+- High-detail car and furniture files are downloaded once at runtime and cached under `user://`; if a download fails, the procedural fallback remains. The first download pass uses mobile data.
+- The latest GitHub Actions jobs were created but no runner was assigned (`runner_id=0`, no steps). Therefore the latest changes have not been parsed, smoke-tested or packaged by CI. Android visual, touch and performance testing is still required.
