@@ -953,12 +953,12 @@ func _create_hud() -> void:
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY  •  FRANKLIN"
+	heading.text = "INFINITY CITY"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
 	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mission_label.custom_minimum_size = Vector2(360, 42)
+	mission_label.custom_minimum_size = Vector2(0, 42)
 	top_column.add_child(mission_label)
 	notice_label = Label.new()
 	notice_label.position = Vector2(16, 132)
@@ -1012,9 +1012,11 @@ func _create_hud() -> void:
 	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
-	map_view = Control.new()
-	map_view.set_script(load("res://scripts/map_view.gd"))
 	var map_content := HBoxContainer.new()
+	map_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
@@ -1057,7 +1059,7 @@ func _layout_hud() -> void:
 	var height := viewport_size.y
 	if is_instance_valid(hud_top_panel):
 		hud_top_panel.position = Vector2(12, 12)
-		hud_top_panel.size = Vector2(clampf(width * 0.52, 250.0, 390.0), 104.0)
+		hud_top_panel.size = Vector2(minf(390.0, maxf(180.0, width - 168.0)), 104.0)
 	if is_instance_valid(hud_phone_button):
 		hud_phone_button.position = Vector2(width - 144.0, 12.0)
 	if is_instance_valid(hud_map_button):
