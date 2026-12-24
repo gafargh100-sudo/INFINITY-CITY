@@ -27,6 +27,7 @@ var _active := false
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
 	var control_layer := JoystickDisplay.new()
+	control_layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	control_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	control_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(control_layer)
