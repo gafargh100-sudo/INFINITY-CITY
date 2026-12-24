@@ -66,8 +66,10 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, -gas * 0.025 + brake * 0.018, minf(1.0, delta * 4.0))
 		for visual in visual_root.get_children():
-			if visual.name == "AlloyWheel":
+			if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
 				visual.rotation.x += current_speed * delta / 0.43
+			if str(visual.name).begins_with("FrontTyre_"):
+				visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
@@ -199,6 +201,7 @@ func _build_vehicle() -> void:
 			wheel_mesh.top_radius = 0.4
 			wheel_mesh.bottom_radius = 0.4
 			wheel_mesh.height = 0.24
+			wheel.name = ("FrontTyre_" if axle > 0.0 else "RearTyre_") + ("Left" if side < 0.0 else "Right")
 			wheel.mesh = wheel_mesh
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
