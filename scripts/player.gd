@@ -74,7 +74,7 @@ func _update_model_animation(speed_ratio: float) -> void:
 	if speed_ratio > 0.72 and run_animation != "":
 		clip = run_animation
 	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip)
+		animation_player.play(clip, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -94,6 +94,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+	else:
+		velocity.y = 0.0
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -114,9 +116,10 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
-	_update_model_animation(move_amount)
 	move_and_slide()
-	if is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.8:
+	var actual_speed := Vector2(velocity.x, velocity.z).length()
+	_update_model_animation(actual_speed / 7.2)
+	if is_on_floor() and actual_speed > 0.8:
 		AudioManager.play_footstep()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
