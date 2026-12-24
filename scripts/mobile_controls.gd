@@ -69,6 +69,8 @@ func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_display) and not _display.visible:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
@@ -118,7 +120,7 @@ func _release_stick() -> void:
 		_display.active = false
 		_display.queue_redraw()
 
-func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
+func _make_button(parent: Control, caption: String, action: String, _x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
