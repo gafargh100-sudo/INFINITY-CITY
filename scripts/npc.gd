@@ -156,7 +156,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	crime_event_timer -= delta
-	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant:
+	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate:
 		crime_event_timer = rng.randf_range(150.0, 260.0)
 		if rng.randf() < 0.035:
 			add_to_group("npc_wanted")
