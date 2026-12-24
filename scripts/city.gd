@@ -148,26 +148,36 @@ func _add_key_action(action_name: String, key: Key) -> void:
 func _create_lighting() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 110.0
-	sun.shadow_bias = 0.035
+	sun.directional_shadow_max_distance = 120.0
+	sun.shadow_bias = 0.028
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.56, 0.72)
-	env.ambient_light_energy = 0.62
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.29, 0.49)
+	sky_material.sky_horizon_color = Color(0.62, 0.72, 0.82)
+	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.15)
+	sky_material.ground_horizon_color = Color(0.42, 0.44, 0.43)
+	env.sky.sky_material = sky_material
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.82
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.28
-	env.glow_bloom = 0.06
+	env.glow_intensity = 0.24
+	env.glow_bloom = 0.045
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.64, 0.72, 0.80)
+	env.fog_density = 0.0007
+	env.fog_sun_scatter = 0.12
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.04
 	environment.environment = env
 	add_child(environment)
 
