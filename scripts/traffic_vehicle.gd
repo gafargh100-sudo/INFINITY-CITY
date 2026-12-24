@@ -24,7 +24,7 @@ func _ready() -> void:
 	_build_vehicle()
 	AudioManager.attach_vehicle_engine(self, -12.0)
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var target := route[waypoint_index]
 	var direction := target - global_position
 	direction.y = 0.0
@@ -37,13 +37,16 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, cruise_speed, true)
+	for visual in get_children():
+		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
+			visual.rotation.x += cruise_speed * delta / 0.40
 	horn_timer -= get_physics_process_delta_time()
 	if horn_timer <= 0.0:
 		horn_timer = rng.randf_range(18.0, 36.0)
 		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 22.0 and rng.randf() < 0.38:
 			AudioManager.play_horn_at(self)
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * get_physics_process_delta_time())
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
 
 func _build_vehicle() -> void:
 	var paint := StandardMaterial3D.new()
@@ -56,20 +59,6 @@ func _build_vehicle() -> void:
 	glass.metallic = 0.3
 	glass.roughness = 0.2
 	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, "sedan")
-	for side in [-1.0,1.0]:
-		for axle in [-1.25,1.25]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.38
-			wheel_mesh.bottom_radius = 0.38
-			wheel_mesh.height = 0.22
-			wheel.mesh = wheel_mesh
-			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color(0.025,0.025,0.03)
-			wheel.material_override = rubber
-			wheel.rotation.z = PI * 0.5
-			wheel.position = Vector3(side * 1.0,0.42,axle)
-			add_child(wheel)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0,1.5,4.0)
