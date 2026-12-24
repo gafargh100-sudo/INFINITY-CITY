@@ -14,6 +14,7 @@ var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
+var run_animation := ""
 var max_health: int = 100
 var health: int = 100
 var defeated: bool = false
@@ -63,8 +64,10 @@ func _find_animations(node: Node) -> void:
 			var lower := str(animation_name).to_lower()
 			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
 				idle_animation = str(animation_name)
-			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
+			if walk_animation == "" and lower.contains("walk"):
 				walk_animation = str(animation_name)
+			if run_animation == "" and (lower.contains("run") or lower.contains("jog")):
+				run_animation = str(animation_name)
 	for child in node.get_children():
 		_find_animations(child)
 
@@ -109,7 +112,7 @@ func _physics_process(delta: float) -> void:
 			velocity.z = follow_direction.z * 4.8
 			rotation.y = lerp_angle(rotation.y, atan2(-follow_direction.x, -follow_direction.z), 5.0 * delta)
 			move_and_slide()
-			_play_animation(true)
+			_play_animation(true, true)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
@@ -165,9 +168,13 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_play_animation(true)
 
-func _play_animation(walking: bool) -> void:
+func _play_animation(walking: bool, running: bool = false) -> void:
 	if not is_instance_valid(animation_player):
 		return
-	var clip := walk_animation if walking and walk_animation != "" else idle_animation
+	var clip := idle_animation
+	if walking and walk_animation != "":
+		clip = walk_animation
+	if running and run_animation != "":
+		clip = run_animation
 	if clip != "" and animation_player.current_animation != clip:
 		animation_player.play(clip)
