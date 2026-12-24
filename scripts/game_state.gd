@@ -497,6 +497,7 @@ func talk_to_npc(npc: Node3D) -> void:
 		to_player.y = 0.0
 		if to_player.length_squared() > 0.01:
 			npc.rotation.y = atan2(-to_player.x, -to_player.z)
+	var previous_encounters: Array = social_memories.get(npc_id, []).duplicate(true)
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	record_social_memory(npc_id, "conversation")
 	var affinity := int(relationships[npc_id])
@@ -613,6 +614,8 @@ func talk_to_npc(npc: Node3D) -> void:
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
+	if not previous_encounters.is_empty():
+		notice += " I remember our earlier conversations. %s" % get_social_memory_summary(npc_id)
 	dialogue_speaker = npc_name
 	var response_prefix := npc_name + ": "
 	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
@@ -680,6 +683,7 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
 			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
 		]
+	dialogue_choices.append({"id":"ask_memory","label":"REMEMBER OUR LAST MEETING","player_line":"Do you remember our previous conversation?"})
 
 func respond_to_dialogue(choice_index: int) -> void:
 	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
