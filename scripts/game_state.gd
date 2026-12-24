@@ -167,6 +167,14 @@ var side_mission_contact: Node3D
 var side_mission_penalty: bool = false
 var friend_mission_stage: int = 0
 var friend_mission_target: Vector3 = Vector3(54.0, 0.0, -28.0)
+var patient_transport_stage: int = 0
+var patient_transport_pickup: Vector3 = Vector3(52.0, 0.0, 83.0)
+var patient_transport_destination: Vector3 = Vector3(-70.0, 0.0, -45.0)
+var patient_transport_time_remaining: float = 0.0
+var patient_transport_runs_completed: int = 0
+var patient_passenger_npc: Node3D
+var patient_passenger_collision_layer: int = 1
+var patient_passenger_collision_mask: int = 1
 var is_in_prison: bool = false
 var prison_days_remaining: int = 0
 # Clock scale: one real second advances one in-game minute.
@@ -277,6 +285,31 @@ func _process(delta: float) -> void:
 		notice = "DELIVERY: You reached Amina's workplace. Speak with her and hand over Daniel's documents."
 		save_game()
 		hud_updated.emit()
+	if patient_transport_stage == 1 and is_instance_valid(player) and player.global_position.distance_to(patient_transport_pickup) < 3.5:
+		patient_transport_stage = 2
+		notice = "PICKUP: Grace is waiting here. Speak with her to begin the hospital trip."
+		save_game()
+		hud_updated.emit()
+	if patient_transport_stage == 3:
+		patient_transport_time_remaining -= delta
+		if not is_instance_valid(patient_passenger_npc):
+			_attach_patient_passenger()
+		if is_instance_valid(player) and player.global_position.distance_to(patient_transport_destination) < 4.0:
+			_release_patient_passenger(true)
+			patient_transport_stage = 4
+			npc_promises["stranger_6"] = {"status":"completed","type":"patient_transport","day":world_day,"detail":"You drove Grace safely to Old Town Hospital for her appointment."}
+			record_social_memory("stranger_6", "completed_patient_transport", "I will get you to the hospital safely.", "Grace: Thank you for getting me here. I was worried I would miss my appointment.", {})
+			notice = "PATIENT TRANSPORT COMPLETE: Grace arrived at Old Town Hospital. Open Work & Opportunities to collect your payment."
+			save_game()
+			hud_updated.emit()
+		elif patient_transport_time_remaining <= 0.0:
+			_release_patient_passenger(false)
+			patient_transport_stage = 0
+			npc_promises["stranger_6"] = {"status":"broken","type":"patient_transport","day":world_day,"detail":"You agreed to take Grace to her hospital appointment but abandoned the trip."}
+			relationships["stranger_6"] = maxi(0, int(relationships.get("stranger_6", 0)) - 1)
+			notice = "PROMISE BROKEN: Grace missed her appointment. She will remember that you left her waiting."
+			save_game()
+			hud_updated.emit()
 	if side_mission_stage == 1:
 		side_mission_time_remaining -= delta
 		if is_instance_valid(player) and player.global_position.distance_to(side_mission_target) < 3.0:
@@ -733,6 +766,12 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"ask_work","label":"ASK ABOUT THE WORK","player_line":"What kind of work are you organising here?"},
 			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I will come back later."}
 		]
+	elif dialogue_npc_id == "stranger_6" and patient_transport_stage == 2:
+		dialogue_choices = [
+			{"id":"patient_transport_pickup","label":"TAKE GRACE TO HOSPITAL","player_line":"Amina asked me to get you to your appointment. Are you ready to go?"},
+			{"id":"ask_wellbeing","label":"ASK HOW SHE IS","player_line":"How are you feeling today?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I will come back when I am ready."}
+		]
 	elif dialogue_npc_id == "stranger_1" and mission_stage == 3 and side_mission_stage in [0, 1, 3]:
 		dialogue_choices = [
 			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
@@ -783,6 +822,15 @@ func respond_to_dialogue(choice_index: int) -> void:
 			relationships["stranger_2"] = int(relationships.get("stranger_2", 0)) + 1
 			record_social_memory("stranger_2", "received_daniel_documents", dialogue_player_text, "Amina: These are exactly what I needed. I am a doctor at Old Town Hospital, and I help coordinate transport for patients who cannot easily get to appointments. Daniel told me you were reliable after you helped him. If you keep your word, I can refer you for occasional paid patient-transport runs.", dialogue_npc_life)
 			reply = "Amina: These are exactly what I needed. I am a doctor at Old Town Hospital, and I help coordinate transport for patients who cannot easily get to appointments. Daniel told me you were reliable after you helped him. If you keep your word, I can refer you for occasional paid patient-transport runs. Tell Daniel I will contact him about the next schedule."
+		"patient_transport_pickup":
+			if not _attach_patient_passenger():
+				reply = "Grace: I appreciate the offer, but I cannot climb into a car that is not here. Bring your vehicle around and speak to me again."
+			else:
+				patient_transport_stage = 3
+				patient_transport_time_remaining = 300.0
+				npc_promises["stranger_6"] = {"status":"active","type":"patient_transport","day":world_day,"detail":"You promised Grace you would drive her safely to Old Town Hospital for her appointment."}
+				record_social_memory("stranger_6", "accepted_hospital_ride", dialogue_player_text, "Grace: Thank you. My appointment is at Old Town Hospital. I have been trying to arrange a ride all morning.", {})
+				reply = "Grace: Thank you. My appointment is at Old Town Hospital. I have been trying to arrange a ride all morning. Please take me straight there; I cannot afford to miss this appointment."
 		"friend_delivery_report":
 			friend_mission_stage = 4
 			npc_promises["stranger_1"] = {"status":"completed","type":"friend_mission","day":world_day,"detail":"You delivered Daniel's documents to Amina and secured a new work contact."}
@@ -1415,8 +1463,16 @@ func get_mission_text() -> String:
 		return "FRIEND OPPORTUNITY: Hand the documents to Amina"
 	if friend_mission_stage == 3:
 		return "FRIEND OPPORTUNITY: Return to Daniel and report back"
-	if friend_mission_stage == 4:
-		return "FRIEND OPPORTUNITY COMPLETE: Amina's patient-transport referrals unlocked"
+	if friend_mission_stage == 4 and patient_transport_stage == 0:
+		return "FRIEND NETWORK: Amina's patient-transport referrals available"
+	if patient_transport_stage == 1:
+		return "PATIENT TRANSPORT: Pick up Grace near Riverside Park"
+	if patient_transport_stage == 2:
+		return "PATIENT TRANSPORT: Speak with Grace to confirm the ride"
+	if patient_transport_stage == 3:
+		return "PATIENT TRANSPORT: Drive Grace to Old Town Hospital — %ds" % maxi(0, roundi(patient_transport_time_remaining))
+	if patient_transport_stage == 4:
+		return "PATIENT TRANSPORT COMPLETE: Collect $700 in Work & Opportunities"
 	if side_mission_stage == 1:
 		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
 	if side_mission_stage == 2:
@@ -1452,6 +1508,70 @@ func purchase_property(property_id: String) -> void:
 	notice = "Property purchased: %s. It is now yours." % property.name
 	save_game()
 	hud_updated.emit()
+
+func start_patient_transport_run() -> void:
+	if friend_mission_stage < 4:
+		notice = "Amina has not referred you yet. Complete Daniel's delivery first."
+	elif patient_transport_stage != 0:
+		notice = "You already have a patient transport run in progress."
+	else:
+		patient_transport_stage = 1
+		patient_transport_time_remaining = 0.0
+		notice = "AMINA'S REFERRAL: Collect Grace near Riverside Park and drive her to Old Town Hospital."
+		npc_promises["stranger_6"] = {"status":"active","type":"patient_transport_offer","day":world_day,"detail":"Amina arranged a ride for Grace to Old Town Hospital."}
+		save_game()
+	hud_updated.emit()
+
+func collect_patient_transport_payment() -> void:
+	if patient_transport_stage != 4:
+		return
+	wallet += 700
+	experience += 45
+	patient_transport_runs_completed += 1
+	patient_transport_stage = 0
+	relationships["stranger_6"] = int(relationships.get("stranger_6", 0)) + 1
+	relationships["stranger_2"] = int(relationships.get("stranger_2", 0)) + 1
+	record_social_memory("stranger_2", "patient_transport_completed", "Grace arrived safely for her appointment.", "Amina: Grace made her appointment. Thank you for being dependable. I have another referral when you are ready.", {})
+	_check_level_up()
+	notice = "AMINA'S REFERRAL PAID: $700 received. Grace made her appointment. Completed runs: %d." % patient_transport_runs_completed
+	save_game()
+	hud_updated.emit()
+
+func _attach_patient_passenger() -> bool:
+	if is_instance_valid(patient_passenger_npc):
+		return true
+	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle") as Node3D
+	if not is_instance_valid(vehicle) or vehicle.get("driver") != player:
+		return false
+	var passenger := _find_talkable_npc("stranger_6") as Node3D
+	if not is_instance_valid(passenger):
+		return false
+	patient_passenger_npc = passenger
+	patient_passenger_collision_layer = passenger.collision_layer
+	patient_passenger_collision_mask = passenger.collision_mask
+	passenger.set_physics_process(false)
+	passenger.set_process(false)
+	passenger.collision_layer = 0
+	passenger.collision_mask = 0
+	passenger.reparent(vehicle, false)
+	passenger.position = Vector3(0.48, 0.92, 0.12)
+	passenger.rotation = Vector3.ZERO
+	return true
+
+func _release_patient_passenger(at_hospital: bool) -> void:
+	if not is_instance_valid(patient_passenger_npc):
+		return
+	var passenger := patient_passenger_npc
+	var scene_root := get_tree().current_scene
+	passenger.reparent(scene_root, true)
+	if at_hospital:
+		passenger.global_position = patient_transport_destination + Vector3(1.6, 0.0, 0.0)
+	passenger.collision_layer = patient_passenger_collision_layer
+	passenger.collision_mask = patient_passenger_collision_mask
+	passenger.set_process(true)
+	passenger.set_physics_process(true)
+	passenger.set("life_last_hour", -1)
+	patient_passenger_npc = null
 
 func accept_high_value_contract(contract_id: String, with_brad: bool = false) -> void:
 	if not CONTRACT_CATALOG.has(contract_id):
@@ -2072,6 +2192,9 @@ func save_game() -> void:
 	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
 	config.set_value("progress", "friend_mission_stage", friend_mission_stage)
 	config.set_value("progress", "friend_mission_target", friend_mission_target)
+	config.set_value("progress", "patient_transport_stage", patient_transport_stage)
+	config.set_value("progress", "patient_transport_time_remaining", patient_transport_time_remaining)
+	config.set_value("progress", "patient_transport_runs_completed", patient_transport_runs_completed)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
 	config.set_value("justice", "game_hour", game_hour)
@@ -2169,6 +2292,9 @@ func load_game() -> void:
 	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
 	friend_mission_stage = int(config.get_value("progress", "friend_mission_stage", friend_mission_stage))
 	friend_mission_target = config.get_value("progress", "friend_mission_target", friend_mission_target)
+	patient_transport_stage = int(config.get_value("progress", "patient_transport_stage", patient_transport_stage))
+	patient_transport_time_remaining = float(config.get_value("progress", "patient_transport_time_remaining", patient_transport_time_remaining))
+	patient_transport_runs_completed = int(config.get_value("progress", "patient_transport_runs_completed", patient_transport_runs_completed))
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
