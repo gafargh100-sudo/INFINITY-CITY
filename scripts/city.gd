@@ -16,7 +16,6 @@ var facade_noise_texture: NoiseTexture2D
 var mission_label: Label
 var notice_label: Label
 var dialogue_panel: PanelContainer
-var hud_layer: CanvasLayer
 var dialogue_speaker_label: Label
 var dialogue_text_label: Label
 var dialogue_player_label: Label
@@ -2066,13 +2065,13 @@ func _create_objective_marker() -> void:
 	objective_marker.add_child(tag)
 
 func _create_hud() -> void:
-	hud_layer = CanvasLayer.new()
-	hud_layer.name = "GameHUD"
-	add_child(hud_layer)
+	var layer := CanvasLayer.new()
+	layer.name = "GameHUD"
+	add_child(layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	hud_layer.add_child(top)
+	layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
