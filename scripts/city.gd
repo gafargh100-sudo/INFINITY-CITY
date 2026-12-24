@@ -1003,6 +1003,7 @@ func _create_hud() -> void:
 	hud_map_button.pressed.connect(_toggle_map)
 	layer.add_child(hud_map_button)
 	map_panel = PanelContainer.new()
+	map_panel.add_to_group("game_ui_modal")
 	map_panel.custom_minimum_size = Vector2(280, 220)
 	map_panel.visible = false
 	layer.add_child(map_panel)
@@ -1047,6 +1048,7 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
+	phone_panel.add_to_group("game_ui_modal")
 	phone_panel.custom_minimum_size = Vector2(320, 300)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
