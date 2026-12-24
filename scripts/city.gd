@@ -16,6 +16,8 @@ var phone_details: Label
 var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
+var minimap_view: Control
+var minimap_refresh_timer: float = 0.0
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
 var performance_label: Label
@@ -52,6 +54,10 @@ func _ready() -> void:
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
+	minimap_refresh_timer -= delta
+	if minimap_refresh_timer <= 0.0 and is_instance_valid(minimap_view):
+		minimap_view.queue_redraw()
+		minimap_refresh_timer = 0.18
 	if is_instance_valid(objective_marker):
 		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
@@ -1120,9 +1126,26 @@ func _create_hud() -> void:
 	map_button.custom_minimum_size = Vector2(170, 54)
 	map_button.pressed.connect(_toggle_map)
 	layer.add_child(map_button)
+	var minimap_panel := PanelContainer.new()
+	minimap_panel.name = "FixedMinimapFrame"
+	minimap_panel.position = Vector2(16, 350)
+	minimap_panel.custom_minimum_size = Vector2(188, 188)
+	minimap_panel.size = Vector2(188, 188)
+	minimap_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(minimap_panel)
+	minimap_view = Control.new()
+	minimap_view.name = "FixedMinimap"
+	minimap_view.set_script(load("res://scripts/map_view.gd"))
+	minimap_view.custom_minimum_size = Vector2(176, 176)
+	minimap_view.size = Vector2(176, 176)
+	minimap_view.set("zoom", 0.82)
+	minimap_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap_panel.add_child(minimap_view)
+	minimap_view.destination_selected.connect(_set_navigation_destination)
 	map_panel = PanelContainer.new()
-	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(720, 540)
+	map_panel.position = Vector2(250, 58)
+	map_panel.custom_minimum_size = Vector2(780, 600)
+	map_panel.size = Vector2(780, 600)
 	map_panel.visible = false
 	layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
@@ -1131,8 +1154,6 @@ func _create_hud() -> void:
 	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
-	map_view = Control.new()
-	map_view.set_script(load("res://scripts/map_view.gd"))
 	var map_content := HBoxContainer.new()
 	map_column.add_child(map_content)
 	map_view = Control.new()
@@ -1140,16 +1161,22 @@ func _create_hud() -> void:
 	map_view.custom_minimum_size = Vector2(430, 430)
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
+	var places_scroll := ScrollContainer.new()
+	places_scroll.custom_minimum_size = Vector2(220, 430)
+	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size = Vector2(220, 0)
-	map_content.add_child(places_column)
+	places_column.custom_minimum_size.x = 210
+	places_scroll.add_child(places_column)
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
 	for location in MAP_SCRIPT.LOCATIONS:
 		var place_button := Button.new()
 		place_button.text = "%s  ·  %s" % [location.name, location.district]
-		place_button.custom_minimum_size.y = 38
+		place_button.custom_minimum_size = Vector2(200, 46)
+		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		place_button.pressed.connect(_set_navigation_destination.bind(location))
 		places_column.add_child(place_button)
 	var map_close := Button.new()
