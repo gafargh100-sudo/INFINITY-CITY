@@ -115,8 +115,9 @@ def main() -> None:
     validate_folder(ROOT / "assets/game_zone", STREET, "street props")
 
     for icon in ("home", "coin", "calendar", "chat", "map"):
-        if not (ROOT / "assets/ui" / f"{icon}.png").is_file():
-            fail(f"missing UI icon {icon}.png")
+        icon_path = ROOT / "assets/ui" / f"{icon}.png"
+        if not icon_path.is_file() or icon_path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            fail(f"missing or invalid UI icon {icon}.png")
     print("PASS native UI icon pack: 5 PNG icons")
 
     vfx = ROOT / "assets/vfx/exhaust_backfire_sheet_512.png"
