@@ -16,11 +16,9 @@ var clock_label: Label
 var balance_label: Label
 var current_page := "home"
 var city_node: Node
-var dock_buttons: Dictionary = {}
 
 func _ready() -> void:
-	theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
-	custom_minimum_size = Vector2(320, 300)
+	custom_minimum_size = Vector2(370, 590)
 	size = Vector2(370, 590)
 	add_theme_stylebox_override("panel", _panel_style(BG, 24, Color(0.18, 0.34, 0.40, 0.95), 2))
 	_build_shell()
@@ -29,7 +27,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(clock_label):
-		clock_label.text = Time.get_time_string_from_system().substr(0, 5)
+		clock_label.text = "%02d:%02d  •  DAY %d" % [GameState.game_hour, GameState.game_minute, GameState.world_day]
 
 func _build_shell() -> void:
 	var outer := VBoxContainer.new()
@@ -75,7 +73,12 @@ func _build_shell() -> void:
 	outer.add_child(rule)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.scroll_deadzone = 8
+	scroll.follow_focus = true
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	outer.add_child(scroll)
 	page_root = VBoxContainer.new()
 	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -87,29 +90,18 @@ func _build_shell() -> void:
 	outer.add_child(dock_rule)
 	var dock := GridContainer.new()
 	dock.columns = 4
-	dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock.add_theme_constant_override("h_separation", 5)
 	outer.add_child(dock)
-	for item in [{"id":"home","icon":"⌂","asset":"home","name":"HOME"},{"id":"wallet","icon":"$","asset":"coin","name":"MONEY"},{"id":"jobs","icon":"✦","asset":"calendar","name":"WORK"},{"id":"social","icon":"◎","asset":"chat","name":"PEOPLE"}]:
+	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
 		var button := Button.new()
-		button.text = "%s\n%s" % [item.icon, item.name]
-		button.custom_minimum_size = Vector2(0, 48)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.focus_mode = Control.FOCUS_NONE
-		var icon_path := "res://assets/ui/" + str(item.asset) + ".png"
-		if ResourceLoader.exists(icon_path):
-			button.icon = load(icon_path) as Texture2D
-			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			button.add_theme_color_override("icon_normal_color", ACCENT)
-			button.add_theme_color_override("icon_hover_color", WHITE)
+		button.text = "%s  %s" % [item.icon, item.name]
+		button.custom_minimum_size = Vector2(76, 38)
 		button.pressed.connect(_open_page.bind(str(item.id)))
-		dock_buttons[str(item.id)] = button
 		_style_button(button, CARD_ALT, ACCENT)
 		dock.add_child(button)
 
 func _open_page(page: String) -> void:
 	current_page = page
-	_update_dock_state()
 	for child in page_root.get_children():
 		page_root.remove_child(child)
 		child.queue_free()
@@ -122,14 +114,7 @@ func _open_page(page: String) -> void:
 		"garage": _build_garage()
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
-
-func _update_dock_state() -> void:
-	for page_id in dock_buttons:
-		var button: Button = dock_buttons[page_id]
-		if page_id == current_page:
-			_style_button(button, Color(0.08, 0.25, 0.27), ACCENT)
-		else:
-			_style_button(button, CARD_ALT, MUTED)
+		"transport": _build_transport()
 
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
@@ -156,6 +141,26 @@ func _build_home() -> void:
 	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
 	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
 	_stat_tile(stats, "HUNGER", GameState.hunger, Color(0.91,0.69,0.36))
+	var apps_title := Label.new()
+	apps_title.text = "ALL FEATURES  •  SCROLL, THEN TAP"
+	apps_title.add_theme_color_override("font_color", ACCENT)
+	apps_title.add_theme_font_size_override("font_size", 12)
+	page_root.add_child(apps_title)
+	var apps := VBoxContainer.new()
+	apps.add_theme_constant_override("separation", 7)
+	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_root.add_child(apps)
+	for item in [
+		{"id":"jobs","icon":"✦","name":"CAREERS & WORK","detail":"Jobs, shifts and paid contracts","color":Color(0.15,0.42,0.47)},
+		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
+		{"id":"wallet","icon":"$","name":"MONEY & BANKING","detail":"Cash, bank balance and transfers","color":Color(0.13,0.40,0.32)},
+		{"id":"garage","icon":"▰","name":"GARAGE & VEHICLES","detail":"Owned cars, showroom and vehicle security","color":Color(0.20,0.34,0.52)},
+		{"id":"transport","icon":"TAXI","name":"CITY TAXI","detail":"Request a nearby taxi to your current location","color":Color(0.48,0.36,0.12)},
+		{"id":"properties","icon":"⌂","name":"PROPERTIES","detail":"Homes and property ownership","color":Color(0.40,0.32,0.18)},
+		{"id":"lifestyle","icon":"♡","name":"LIFESTYLE","detail":"Personal needs and everyday services","color":Color(0.48,0.22,0.32)},
+		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)}
+	]:
+		_app_tile(apps, str(item.id), str(item.icon), str(item.name), str(item.detail), item.color)
 	var intel := _card()
 	var intel_body := VBoxContainer.new()
 	intel.add_child(intel_body)
@@ -199,27 +204,6 @@ func _build_home() -> void:
 	xp_bar.show_percentage = false
 	xp_bar.custom_minimum_size.y = 12
 	feed_body.add_child(xp_bar)
-	var apps_title := Label.new()
-	apps_title.text = "YOUR APPS"
-	apps_title.add_theme_color_override("font_color", MUTED)
-	apps_title.add_theme_font_size_override("font_size", 11)
-	page_root.add_child(apps_title)
-	var apps := GridContainer.new()
-	apps.columns = 3
-	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	apps.add_theme_constant_override("h_separation", 8)
-	apps.add_theme_constant_override("v_separation", 8)
-	page_root.add_child(apps)
-	for item in [
-		{"id":"jobs","icon":"✦","name":"Careers","color":Color(0.15,0.42,0.47)},
-		{"id":"social","icon":"◎","name":"Contacts","color":Color(0.35,0.25,0.49)},
-		{"id":"properties","icon":"⌂","name":"Properties","color":Color(0.40,0.32,0.18)},
-		{"id":"garage","icon":"▰","name":"Garage","color":Color(0.20,0.34,0.52)},
-		{"id":"lifestyle","icon":"♡","name":"Lifestyle","color":Color(0.48,0.22,0.32)},
-		{"id":"justice","icon":"⚖","name":"Justice","color":Color(0.30,0.34,0.39)},
-		{"id":"wallet","icon":"$","name":"Wallet","color":Color(0.13,0.40,0.32)}
-	]:
-		_app_tile(apps, str(item.id), str(item.icon), str(item.name), item.color)
 	_action("SWITCH CHARACTER  •  PLAY AS " + ("FRANKLIN" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
 	var map_button := Button.new()
 	map_button.text = "⌖  OPEN CITY MAP & GPS"
@@ -282,6 +266,12 @@ func _build_wallet() -> void:
 			payment_reason.add_theme_color_override("font_color", MUTED)
 			payment_reason.add_theme_font_size_override("font_size", 10)
 			payment_body.add_child(payment_reason)
+	_section("OUTGOING TRANSFERS")
+	if GameState.bank_transaction_history.is_empty():
+		_note("No outgoing payments recorded.")
+	else:
+		for transaction in GameState.bank_transaction_history.slice(0, 8):
+			_note("-$%s  •  %s  •  DAY %d" % [_money(transaction.get("amount", 0)), str(transaction.get("contact", "Contact")), int(transaction.get("day", 1))])
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
 func _build_jobs() -> void:
@@ -355,11 +345,14 @@ func _build_social() -> void:
 	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
 		var affinity := int(GameState.relationships.get(person.id, 0))
 		var status := str(GameState.relationship_status.get(person.id, "Acquaintance"))
-		_action("%s  •  %s  •  Trust %d" % [person.name, status, affinity], GameState.request_date.bind(str(person.id)))
+		var memory_summary := GameState.get_social_memory_summary(str(person.id))
+		_action("%s  •  %s  •  Trust %d\n%s" % [person.name, status, affinity, memory_summary], GameState.request_date.bind(str(person.id)))
 	_note("Meet people in the city and build trust through real conversations before asking for a date.")
 	_section("ASK SOMEONE FOR MONEY")
 	_note("Choose a contact and amount. Trust matters: close friends may help, while others may ask you to complete a task first.")
 	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		if str(person.id) == GameState.active_protagonist_id:
+			continue
 		var trust := int(GameState.relationships.get(person.id, 0))
 		var trust_label := "Trust %d" % trust
 		var contact_card := _card()
@@ -394,6 +387,72 @@ func _build_social() -> void:
 		_action("DECLINE OFFER", GameState.decline_money_favour)
 	elif GameState.money_favour_active:
 		_note("FAVOUR ACTIVE: Reach the marked destination. Time remaining: %d seconds. Payment: $%s." % [int(GameState.money_favour_time_remaining), _money(GameState.money_favour_amount)])
+	_section("DIRECT MESSAGES  •  CONTACTS")
+	_note("Send a message from your phone. Replies are part of the city's in-game contact system and remain in your chat history.")
+	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		var contact_id := str(person.id)
+		if contact_id == GameState.active_protagonist_id:
+			continue
+		var chat_card := _card()
+		var chat_body := VBoxContainer.new()
+		chat_card.add_child(chat_body)
+		_kicker(chat_body, str(person.name).to_upper() + "  •  CHAT")
+		var thread: Array = GameState.message_threads.get(contact_id, [])
+		for message in thread.slice(maxi(0, thread.size() - 4), thread.size()):
+			var message_label := Label.new()
+			message_label.text = "%s: %s" % [str(message.get("sender", "")), str(message.get("body", ""))]
+			message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			message_label.add_theme_color_override("font_color", WHITE if str(message.get("sender", "")) == "You" else MUTED)
+			chat_body.add_child(message_label)
+		var message_row := HBoxContainer.new()
+		chat_body.add_child(message_row)
+		var message_input := LineEdit.new()
+		message_input.placeholder_text = "Write a message..."
+		message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		message_row.add_child(message_input)
+		var send_button := Button.new()
+		send_button.text = "SEND"
+		send_button.custom_minimum_size.x = 68
+		send_button.pressed.connect(func(): GameState.send_message_to_contact(contact_id, message_input.text))
+		_style_button(send_button, CARD_ALT, ACCENT)
+		message_row.add_child(send_button)
+		var account_balance := int(GameState.brad_profile.get("bank", 0)) if contact_id == "brad" else int(GameState.contact_account_balances.get(contact_id, 0))
+		var account_label := Label.new()
+		account_label.text = "YOUR BANK  $%s   •   RECIPIENT ACCOUNT  $%s" % [_money(GameState.bank_balance), _money(account_balance)]
+		account_label.add_theme_color_override("font_color", MUTED)
+		chat_body.add_child(account_label)
+		var transfer_amount_row := HBoxContainer.new()
+		chat_body.add_child(transfer_amount_row)
+		var transfer_amount := SpinBox.new()
+		transfer_amount.min_value = 1
+		transfer_amount.max_value = maxf(1.0, float(GameState.bank_balance))
+		transfer_amount.step = 50
+		transfer_amount.value = minf(250.0, maxf(1.0, float(GameState.bank_balance)))
+		transfer_amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		transfer_amount_row.add_child(transfer_amount)
+		var transfer_now := Button.new()
+		transfer_now.text = "SEND FROM BANK"
+		transfer_now.disabled = GameState.bank_balance <= 0
+		transfer_now.pressed.connect(func(): GameState.send_money_to_contact(contact_id, int(transfer_amount.value)))
+		_style_button(transfer_now, CARD_ALT, GOLD)
+		transfer_amount_row.add_child(transfer_now)
+		var transfer_row := HBoxContainer.new()
+		chat_body.add_child(transfer_row)
+		for amount in [100, 250, 500, 1000]:
+			var transfer_button := Button.new()
+			transfer_button.text = "$%d" % amount
+			transfer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			transfer_button.custom_minimum_size.y = 36
+			transfer_button.disabled = GameState.bank_balance < amount
+			transfer_button.pressed.connect(GameState.send_money_to_contact.bind(contact_id, amount))
+			_style_button(transfer_button, CARD_ALT, GOLD)
+			transfer_row.add_child(transfer_button)
+	_section("BANK TRANSFER HISTORY")
+	if GameState.bank_transaction_history.is_empty():
+		_note("No outgoing payments recorded.")
+	else:
+		for transaction in GameState.bank_transaction_history.slice(0, 8):
+			_note("SENT  $%s  •  %s  •  DAY %d\nREF  %s" % [_money(transaction.get("amount", 0)), str(transaction.get("contact", "Contact")), int(transaction.get("day", 1)), str(transaction.get("reference", "—"))])
 	_section("HOUSEHOLD")
 	_note("Household members: " + (", ".join(GameState.family_members) if not GameState.family_members.is_empty() else "No household members yet."))
 
@@ -435,8 +494,8 @@ func _build_garage() -> void:
 	_section("WEAPON STORAGE")
 	for weapon_id in GameState.WEAPON_CATALOG:
 		var weapon: Dictionary = GameState.WEAPON_CATALOG[weapon_id]
-		var owned := int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
-		var selected: bool = GameState.equipped_weapon_id == weapon_id
+		var owned: bool = int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
+		var selected: bool = str(GameState.equipped_weapon_id) == str(weapon_id)
 		_action("%s  •  %s" % [weapon.name, "EQUIPPED" if selected else ("OWNED" if owned else "$"+_money(weapon.price))], GameState.equip_weapon.bind(str(weapon_id)) if owned else GameState.purchase_weapon.bind(str(weapon_id)), selected)
 
 func _build_lifestyle() -> void:
@@ -456,6 +515,22 @@ func _build_lifestyle() -> void:
 	_section("DAILY LIFE")
 	_note("World day %d  •  Player level %d\nYour lifestyle actions depend on being at the correct location." % [GameState.world_day, GameState.player_level])
 
+func _build_transport() -> void:
+	page_title.text = "City Transport"
+	_section("ON-DEMAND TAXI")
+	_note("Request the closest available city taxi. The driver will follow the road network to your current pickup point. Walk close to the vehicle and use INTERACT to board, then choose your destination on the map.")
+	_action("REQUEST NEAREST AVAILABLE TAXI", func():
+		if is_instance_valid(city_node) and city_node.has_method("request_taxi_pickup"):
+			city_node.call("request_taxi_pickup")
+		else:
+			GameState.set_notice("Taxi dispatch is not available from this location.")
+	)
+	_section("TAXI RANKS")
+	_note("Central Taxi Rank • West Market Taxi Rank • Financial Quarter Taxi Rank")
+	_action("OPEN CITY MAP & FIND TAXI RANKS", func(): map_requested.emit())
+	_section("FARE POLICY")
+	_note("Taxi fare is calculated from the road route. You see the fare and confirm payment before a passenger trip begins. Pickup requests do not charge until you board and choose a destination.")
+
 func _build_justice() -> void:
 	page_title.text = "Justice & Safety"
 	var card := _card()
@@ -464,7 +539,7 @@ func _build_justice() -> void:
 	_kicker(body, "CURRENT STATUS")
 	var status := Label.new()
 	if GameState.is_in_prison:
-		status.text = "IN CUSTODY  •  %d DAYS LEFT" % GameState.prison_days_remaining
+		status.text = "IN CUSTODY  •  %d DAYS  •  %02d:%02d" % [GameState.prison_days_remaining, GameState.game_hour, GameState.game_minute]
 	elif GameState.wanted_level > 0:
 		status.text = "WANTED  •  %d / 5 STARS" % GameState.wanted_level
 	else:
@@ -472,7 +547,25 @@ func _build_justice() -> void:
 	status.add_theme_font_size_override("font_size", 19)
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
-	_action("COMPLETE TODAY'S INMATE ROUTINE", GameState.serve_prison_day)
+	if GameState.is_in_prison:
+		_note("Sentence time advances automatically: 1 real minute = 1 game hour. One full prison day takes 24 real minutes. Keep to the prison schedule; the phone cannot skip time.")
+	_section("BAIL & RECRUIT")
+	_note("Visit City Correctional Facility in person. Pay an inmate's bail and, if they agree, they will be released and join your crew. Recruits follow you through the city. Crew limit: 3.")
+	if GameState.npc_prisoners.is_empty():
+		_note("No arrested residents are currently being held here. Wanted people may be arrested as city events occur.")
+	else:
+		for prisoner in GameState.npc_prisoners:
+			var prisoner_id := str(prisoner.get("id", ""))
+			var prisoner_name := str(prisoner.get("name", "Former resident"))
+			var bail_fee := int(prisoner.get("bail_fee", 750))
+			var days_left := int(prisoner.get("days", 7))
+			_action("BAIL & RECRUIT %s  •  $%d\n%d day(s) remaining" % [prisoner_name, bail_fee, days_left], GameState.bail_and_recruit_prisoner.bind(prisoner_id), GameState.npc_crew.size() >= 3 or GameState.wallet < bail_fee)
+	_section("YOUR CREW  •  %d / 3" % GameState.npc_crew.size())
+	if GameState.npc_crew.is_empty():
+		_note("You have not recruited anyone yet.")
+	else:
+		for recruit in GameState.npc_crew:
+			_note("%s  •  CREW MEMBER\nRole: Personal backup • Status: Follows you around the city." % str(recruit.get("name", "Crew member")))
 	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
@@ -518,6 +611,8 @@ func refresh() -> void:
 		_open_page("lifestyle")
 	elif current_page == "justice":
 		_open_page("justice")
+	elif current_page == "transport":
+		_open_page("transport")
 
 func _card() -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -543,21 +638,21 @@ func _note(text_value: String) -> void:
 func _action(text_value: String, callback: Callable, disabled: bool = false) -> void:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size = Vector2(0, 48)
-	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 56)
+	button.add_theme_constant_override("h_separation", 8)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.disabled = disabled
 	button.pressed.connect(callback)
 	_style_button(button, CARD_ALT, WHITE)
 	page_root.add_child(button)
 
-func _app_tile(parent: GridContainer, page: String, glyph: String, title: String, tint: Color) -> void:
+func _app_tile(parent: VBoxContainer, page: String, glyph: String, title: String, description: String, tint: Color) -> void:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(88, 82)
+	button.custom_minimum_size = Vector2(0, 68)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.focus_mode = Control.FOCUS_NONE
-	button.text = glyph + "\n" + title
-	button.add_theme_font_size_override("font_size", 13)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.text = "%s  %s\n     %s" % [glyph, title, description]
+	button.add_theme_font_size_override("font_size", 14)
 	button.add_theme_color_override("font_color", WHITE)
 	button.pressed.connect(_open_page.bind(page))
 	_style_button(button, tint, WHITE)

@@ -1,77 +1,86 @@
 extends CanvasLayer
 
-const JOYSTICK_RADIUS := 76.0
-const DEAD_ZONE := 0.10
+const JOYSTICK_RADIUS := 68.0
+const DEAD_ZONE := 0.07
 
-class JoystickDisplay extends Control:
-	var stick_center: Vector2 = Vector2.ZERO
-	var stick_vector: Vector2 = Vector2.ZERO
-	var active: bool = false
-
-	func _draw() -> void:
-		if not active:
-			stick_center = Vector2(112.0, size.y - 118.0)
-		var base_color := Color(0.06, 0.10, 0.15, 0.48)
-		var rim_color := Color(0.78, 0.84, 0.9, 0.72)
-		var knob_color := Color(0.93, 0.72, 0.32, 0.94)
-		draw_circle(stick_center, 76.0, base_color)
-		draw_arc(stick_center, 76.0, 0.0, TAU, 64, rim_color, 3.0, true)
-		draw_circle(stick_center + stick_vector * 76.0, 31.0, knob_color)
-		draw_arc(stick_center + stick_vector * 76.0, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
-
+var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
 var _touch_index := -1
 var _mouse_active := false
 var _active := false
-var _display: JoystickDisplay
-var _touch_buttons: Array[Button] = []
-var _touch_anchors: Array[float] = []
-var _last_viewport_size := Vector2.ZERO
+var horn_button: Button
+var combat_button: Button
+var jump_button: Button
+var vehicle_accelerate_button: Button
+var vehicle_brake_button: Button
+var joystick_label: Label
+var _driving_mode: bool = false
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
-	var control_layer := JoystickDisplay.new()
-	_display = control_layer
-	control_layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
-	control_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	control_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(control_layer)
-	control_layer.stick_center = _get_default_center()
-	_make_button(control_layer, "JUMP", "jump", 0.86, 0.82, Vector2(96, 52))
-	_make_button(control_layer, "TALK", "interact", 0.86, 0.65, Vector2(96, 52))
-	_make_button(control_layer, "SHOOT", "shoot", 0.86, 0.48, Vector2(96, 52))
-	control_layer.queue_redraw()
+	var overlay := Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.draw.connect(_draw_joystick.bind(overlay))
+	add_child(overlay)
+	_stick_center = _get_default_center()
+	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(108, 62))
+	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(112, 60))
+	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(96, 52))
+	horn_button.visible = false
+	vehicle_accelerate_button = _make_right_button(overlay, "GAS", "move_forward", 0.68, Vector2(116, 68))
+	vehicle_brake_button = _make_right_button(overlay, "BRAKE", "move_back", 0.82, Vector2(116, 68))
+	vehicle_accelerate_button.visible = false
+	vehicle_brake_button.visible = false
+	joystick_label = Label.new()
+	joystick_label.position = Vector2(54, get_viewport().get_visible_rect().size.y - 226.0)
+	joystick_label.size = Vector2(116, 28)
+	joystick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	joystick_label.text = "MOVE"
+	joystick_label.add_theme_font_size_override("font_size", 15)
+	joystick_label.modulate = Color(0.92, 0.95, 0.98, 0.86)
+	overlay.add_child(joystick_label)
+	vehicle_accelerate_button.modulate = Color(0.74, 1.0, 0.78, 0.96)
+	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
+	overlay.queue_redraw()
 
 func _process(_delta: float) -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	if viewport_size != _last_viewport_size:
-		_last_viewport_size = viewport_size
-		for i in range(_touch_buttons.size()):
-			var button := _touch_buttons[i]
-			var anchor := _touch_anchors[i]
-			button.position = Vector2(viewport_size.x - button.custom_minimum_size.x - 18.0, clampf(viewport_size.y * anchor, 12.0, viewport_size.y - button.custom_minimum_size.y - 12.0))
-		if is_instance_valid(_display):
-			_display.queue_redraw()
-	var modal_open := false
-	for modal_node in get_tree().get_nodes_in_group("game_ui_modal"):
-		var modal_control := modal_node as CanvasItem
-		if is_instance_valid(modal_control) and modal_control.visible:
-			modal_open = true
-			break
-	if is_instance_valid(_display):
-		_display.visible = not modal_open
+	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
+	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	_driving_mode = driving
+	joystick_label.text = "STEER" if driving else "MOVE"
+	horn_button.visible = driving
+	vehicle_accelerate_button.visible = driving
+	vehicle_brake_button.visible = driving
+	jump_button.visible = not driving
+	var has_weapon := not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
+	if is_instance_valid(combat_button):
+		combat_button.visible = not driving
+		combat_button.text = "SHOOT" if has_weapon else "MELEE"
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
-	return Vector2(112.0, size.y - 118.0)
+	return Vector2(92.0, size.y - 104.0)
 
+func _draw_joystick(draw_layer: Control) -> void:
+	if not _active:
+		_stick_center = _get_default_center()
+	var base_color := Color(0.06, 0.10, 0.15, 0.48)
+	var rim_color := Color(0.78, 0.84, 0.9, 0.72)
+	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
+	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
+	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
+	if _driving_mode:
+		draw_layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
-	if is_instance_valid(_display) and not _display.visible:
-		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
@@ -100,55 +109,45 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_stick(position: Vector2) -> void:
-	var joystick_offset := position - _get_default_center()
-	var distance := joystick_offset.length()
+	var stick_offset := position - _get_default_center()
+	var distance := stick_offset.length()
 	if distance > JOYSTICK_RADIUS:
-		joystick_offset = joystick_offset.normalized() * JOYSTICK_RADIUS
-	var raw_vector := joystick_offset / JOYSTICK_RADIUS
+		stick_offset = stick_offset.normalized() * JOYSTICK_RADIUS
+	var raw_vector := stick_offset / JOYSTICK_RADIUS
+	if _driving_mode:
+		raw_vector.y = 0.0
 	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
-	if is_instance_valid(_display):
-		_display.stick_vector = _stick_vector
-		_display.active = _active
-		_display.queue_redraw()
+	var overlay_control := get_child(0) as Control
+	if is_instance_valid(overlay_control):
+		overlay_control.queue_redraw()
 
 func _release_stick() -> void:
 	_touch_index = -1
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	if is_instance_valid(_display):
-		_display.stick_vector = Vector2.ZERO
-		_display.active = false
-		_display.queue_redraw()
+	var overlay_control := get_child(0) as Control
+	if is_instance_valid(overlay_control):
+		overlay_control.queue_redraw()
 
-func _make_button(parent: Control, caption: String, action: String, _x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
+func _make_right_button(parent: Control, caption: String, action: String, y_anchor: float, custom_size: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = custom_size
-	button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	var viewport_size := get_viewport().get_visible_rect().size
-	button.position = Vector2(viewport_size.x - custom_size.x - 18.0, clampf(viewport_size.y * y_anchor, 12.0, viewport_size.y - custom_size.y - 12.0))
-	_touch_buttons.append(button)
-	_touch_anchors.append(y_anchor)
+	# Anchor to the right edge so the controls remain on-screen on narrow phones.
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = y_anchor
+	button.anchor_bottom = y_anchor
+	button.offset_left = -custom_size.x - 14.0
+	button.offset_right = -14.0
+	button.offset_top = 0.0
+	button.offset_bottom = custom_size.y
 	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", Color(0.94, 0.97, 0.99))
-	button.add_theme_color_override("font_hover_color", Color(0.22, 0.82, 0.74))
-	button.add_theme_stylebox_override("normal", _touch_style(Color(0.025, 0.055, 0.08, 0.78), Color(0.25, 0.58, 0.62, 0.8)))
-	button.add_theme_stylebox_override("hover", _touch_style(Color(0.06, 0.16, 0.18, 0.9), Color(0.22, 0.82, 0.74, 1.0)))
-	button.add_theme_stylebox_override("pressed", _touch_style(Color(0.08, 0.25, 0.27, 0.96), Color(0.96, 0.72, 0.32, 1.0)))
+	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 60.0)
+	button.modulate = Color(1, 1, 1, 0.9)
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
-
-func _touch_style(fill: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(18)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
+	return button

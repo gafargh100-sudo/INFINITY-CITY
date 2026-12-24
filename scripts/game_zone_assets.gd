@@ -81,11 +81,7 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
 	_total = MODEL_URLS.size()
-	if CharacterAssets.get_status() != "Character models ready":
-		download_status_changed.emit("Waiting for character models before city asset downloads…")
-		CharacterAssets.assets_updated.connect(_on_character_assets_updated)
-	else:
-		_start_download_queue()
+	call_deferred("_start_download_queue")
 
 func _on_character_assets_updated() -> void:
 	if CharacterAssets.get_status() == "Character models ready":

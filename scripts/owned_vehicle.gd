@@ -1,10 +1,9 @@
 extends CharacterBody3D
 
 @export var max_speed: float = 22.0
-@export var acceleration: float = 10.0
-@export var braking: float = 18.0
-@export var steering_rate: float = 1.65
-@export var model_index: int = 2
+@export var acceleration: float = 8.0
+@export var braking: float = 16.0
+@export var steering_rate: float = 1.25
 
 var vehicle_id: String = ""
 var display_name: String = "Owned Car"
@@ -14,80 +13,119 @@ var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
-var _imported_model: Node3D
-var _wheel_nodes: Array[Node3D] = []
-var _backfire_effect: AnimatedSprite3D
-var _backfire_cooldown: float = 0.0
-var _engine_audio: AudioStreamPlayer3D
-var _engine_idle_stream: AudioStreamOggVorbis
-var _engine_cruise_stream: AudioStreamOggVorbis
-var _engine_is_cruising: bool = false
+var vehicle_marker: Label3D
+var visual_root: Node3D
+var _last_steer: float = 0.0
+var _vehicle_asset_id := "saloon"
+var _using_imported_vehicle := false
+var impact_cooldowns: Dictionary = {}
 
 func _ready() -> void:
 	_build_vehicle()
 	add_to_group("owned_player_vehicle")
-	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
-	_refresh_vehicle_model()
-	_create_backfire_effect()
-	_create_engine_audio()
+	_vehicle_asset_id = _select_vehicle_asset()
+	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
+	VehicleAssets.request_vehicle(_vehicle_asset_id)
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
-		if is_instance_valid(_engine_audio) and _engine_audio.playing:
-			_engine_audio.stop()
-		_engine_is_cruising = false
+		if _using_imported_vehicle and is_instance_valid(visual_root):
+			VehicleAssets.update_wheel_motion(visual_root, 0.0)
+		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
-	if is_instance_valid(_engine_audio):
-		var cruising := absf(current_speed) > 5.0
-		if cruising != _engine_is_cruising:
-			_engine_audio.stream = _engine_cruise_stream if cruising and is_instance_valid(_engine_cruise_stream) else _engine_idle_stream
-			_engine_audio.play()
-			_engine_is_cruising = cruising
-		elif not _engine_audio.playing:
-			_engine_audio.play()
-		_engine_audio.pitch_scale = clampf(0.9 + absf(current_speed) / 38.0, 0.9, 1.45)
-	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# Driving controls are deliberately separated: left/right steers, GAS accelerates,
+	# BRAKE slows the car and only selects reverse once the car has stopped.
+	var steer := Input.get_axis("move_left", "move_right")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
 		var analog: Vector2 = joystick.get_move_vector()
-		if analog.length() > 0.01:
-			input_vector = analog
-	var throttle := clampf(-input_vector.y, -1.0, 1.0)
-	_backfire_cooldown = maxf(0.0, _backfire_cooldown - delta)
-	if throttle > 0.92 and current_speed > 10.0 and _backfire_cooldown <= 0.0:
-		_play_backfire()
-		_backfire_cooldown = 3.0
-	var steer := clampf(input_vector.x, -1.0, 1.0)
-	if throttle > 0.0:
-		current_speed = move_toward(current_speed, throttle * max_speed, acceleration * delta)
-	elif throttle < 0.0:
-		current_speed = move_toward(current_speed, throttle * max_speed * 0.38, braking * delta)
+		steer = clampf(steer + analog.x, -1.0, 1.0)
+	var gas := Input.get_action_strength("move_forward")
+	var brake := Input.get_action_strength("move_back")
+	if gas > 0.05 and brake <= 0.05:
+		current_speed = move_toward(current_speed, max_speed, acceleration * gas * delta)
+	elif brake > 0.05:
+		if current_speed > 0.35:
+			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
+		elif current_speed < -0.35:
+			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
+		else:
+			current_speed = move_toward(current_speed, -max_speed * 0.34, acceleration * 0.48 * brake * delta)
 	else:
-		current_speed = move_toward(current_speed, 0.0, 2.4 * delta)
+		var rolling_resistance := 1.8 + absf(current_speed) * 0.10
+		current_speed = move_toward(current_speed, 0.0, rolling_resistance * delta)
+	var speed_ratio := clampf(absf(current_speed) / 8.0, 0.0, 1.0)
 	if absf(current_speed) > 0.25:
-		rotation.y -= steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
-	var forward := -global_transform.basis.z
+		rotation.y += steer * steering_rate * delta * signf(current_speed) * lerpf(0.18, 1.0, speed_ratio)
+	_last_steer = steer
+	# The front lamps and hood are on the positive-Z end of this vehicle model.
+	var forward := global_transform.basis.z
 	velocity.x = forward.x * current_speed
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
-	for wheel in _wheel_nodes:
-		if is_instance_valid(wheel):
-			wheel.rotate_object_local(Vector3.RIGHT, current_speed * delta / 0.34)
+	if is_on_wall() and absf(current_speed) > 0.5:
+		current_speed *= 0.32
+	_process_pedestrian_impacts(delta)
+	AudioManager.update_vehicle_engine(self, current_speed, true)
+	if is_instance_valid(visual_root):
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, -gas * 0.025 + brake * 0.018, minf(1.0, delta * 4.0))
+		if _using_imported_vehicle:
+			VehicleAssets.update_wheel_motion(visual_root, current_speed, 5.5)
+			var front_left := visual_root.find_child("wheel-front-left", true, false) as Node3D
+			var front_right := visual_root.find_child("wheel-front-right", true, false) as Node3D
+			if is_instance_valid(front_left):
+				front_left.rotation.y = _last_steer * 0.34
+			if is_instance_valid(front_right):
+				front_right.rotation.y = _last_steer * 0.34
+		else:
+			for visual in visual_root.get_children():
+				if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
+					visual.rotation.x += current_speed * delta / 0.43
+				if str(visual.name).begins_with("FrontTyre_"):
+					visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
-		driver.global_position = global_position + Vector3(0, 0.95, 0)
+		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+		if is_instance_valid(camera):
+			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
+		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
+		if not is_instance_valid(steering_wheel):
+			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
+		if is_instance_valid(steering_wheel):
+			steering_wheel.rotation.z = -_last_steer * 0.52
+
+func _process_pedestrian_impacts(delta: float) -> void:
+	for key in impact_cooldowns.keys():
+		impact_cooldowns[key] = maxf(0.0, float(impact_cooldowns[key]) - delta)
+	for collision_index in range(get_slide_collision_count()):
+		var collision := get_slide_collision(collision_index)
+		var pedestrian := collision.get_collider() as Node3D
+		if not is_instance_valid(pedestrian) or not pedestrian.is_in_group("talkable_npcs"):
+			continue
+		var instance_key := str(pedestrian.get_instance_id())
+		if float(impact_cooldowns.get(instance_key, 0.0)) > 0.0:
+			continue
+		if pedestrian.has_method("take_vehicle_hit"):
+			pedestrian.call("take_vehicle_hit", absf(current_speed), self)
+			impact_cooldowns[instance_key] = 1.0
 
 func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
+	if not is_instance_valid(player) or player.global_position.distance_to(global_position) > 4.5:
+		GameState.set_notice("Move closer to the driver's door to enter your car.")
+		return false
 	if locked:
 		GameState.set_notice("Your car is locked. Unlock it on your phone first.")
 		return false
 	if is_instance_valid(driver):
 		return false
-	_play_vehicle_sound("car_door_open")
-	_play_vehicle_sound("engine_start")
 	driver = player
 	city_root = world
+	AudioManager.play_door()
+	_play_vehicle_clip("door-open")
+	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
+	AudioManager.update_vehicle_engine(self, 0.0, true)
 	parked = false
 	GameState.car_is_parked = false
 	GameState.car_is_locked = false
@@ -99,26 +137,35 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	player.collision_layer = 0
 	player.collision_mask = 0
 	player.reparent(self, true)
-	player.position = Vector3(0, 0.9, -0.15)
+	player.position = Vector3(0.42, 0.42, -0.45) if _using_imported_vehicle else Vector3(-0.45, 0.42, -0.45)
 	player.rotation = Vector3.ZERO
 	var player_visual := player.get_node_or_null("HumanVisual") as Node3D
 	if player_visual:
 		player_visual.visible = false
+	if player.has_method("set_vehicle_camera_mode"):
+		player.call("set_vehicle_camera_mode", true)
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(true)
-	GameState.set_notice("Driving %s. Push the joystick forward to accelerate and left or right to steer. Tap EXIT CAR to leave." % display_name)
+	GameState.set_notice("Driving %s. LEFT JOYSTICK = STEER • GAS = ACCELERATE • BRAKE = SLOW / REVERSE AFTER STOP. Stop before exiting." % display_name)
 	return true
 
 func exit_vehicle() -> void:
 	if not is_instance_valid(driver):
 		return
+	if absf(current_speed) > 0.8:
+		GameState.set_notice("Bring the car to a complete stop before getting out.")
+		return
 	var player := driver
-	_play_vehicle_sound("car_door_close")
-	_play_vehicle_sound("engine_turn_off")
-	if is_instance_valid(_engine_audio):
-		_engine_audio.stop()
 	driver = null
-	var exit_position := global_position + global_transform.basis.x * 2.1
+	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if player.has_method("set_vehicle_camera_mode"):
+		player.call("set_vehicle_camera_mode", false)
+	if is_instance_valid(camera):
+		camera.fov = 70.0
+	AudioManager.play_door()
+	_play_vehicle_clip("door-open")
+	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
+	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
 	player.global_position = exit_position
 	player.rotation.y = rotation.y
@@ -134,6 +181,7 @@ func exit_vehicle() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
+	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
 	GameState.car_is_parked = true
 	GameState.car_is_locked = locked
@@ -156,24 +204,24 @@ func _build_vehicle() -> void:
 	paint.roughness = 0.26
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.035, 0.12, 0.17)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.16
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.018, 0.02, 0.025)
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.05, 0.7, 4.25)
-	body.mesh = body_mesh
-	body.material_override = paint
-	body.position.y = 0.78
-	add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.65, 0.78, 2.0)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0, 1.48, -0.18)
-	add_child(cabin)
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisualRoot"
+	add_child(visual_root)
+	var style := "sedan"
+	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
+		style = "suv" if vehicle_id != "offroad_4x4" else "offroad"
+	elif vehicle_id in ["sport_coupe", "performance_coupe", "grand_tourer", "hypercar", "ultra_luxury_gt"]:
+		style = "coupe"
+	elif vehicle_id == "delivery_van":
+		style = "van"
+	elif vehicle_id == "city_micro":
+		style = "micro"
+	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.05, 4.25, style)
 	for side in [-1.0, 1.0]:
 		for axle in [-1.35, 1.35]:
 			var wheel := MeshInstance3D.new()
@@ -181,11 +229,12 @@ func _build_vehicle() -> void:
 			wheel_mesh.top_radius = 0.4
 			wheel_mesh.bottom_radius = 0.4
 			wheel_mesh.height = 0.24
+			wheel.name = ("FrontTyre_" if axle > 0.0 else "RearTyre_") + ("Left" if side < 0.0 else "Right")
 			wheel.mesh = wheel_mesh
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
 			wheel.position = Vector3(side * 1.04, 0.43, axle)
-			add_child(wheel)
+			visual_root.add_child(wheel)
 	var lights := StandardMaterial3D.new()
 	lights.albedo_color = Color(0.95, 0.92, 0.72)
 	lights.emission_enabled = true
@@ -197,110 +246,46 @@ func _build_vehicle() -> void:
 		lamp.mesh = lamp_mesh
 		lamp.material_override = lights
 		lamp.position = Vector3(side, 0.88, 2.16)
-		add_child(lamp)
+		visual_root.add_child(lamp)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 1.45, 4.1)
+	shape.size = Vector3(2.05, 1.55, 4.95)
 	collision.shape = shape
-	collision.position.y = 0.82
+	collision.position.y = 0.78
 	add_child(collision)
+	VehicleVisuals.add_exterior_details(visual_root, 2.05, 4.25)
+	vehicle_marker = Label3D.new()
+	vehicle_marker.name = "VehicleMarker"
+	vehicle_marker.text = "YOUR CAR"
+	vehicle_marker.position = Vector3(0, 2.55, 0)
+	vehicle_marker.font_size = 30
+	vehicle_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vehicle_marker.modulate = Color(1.0, 0.78, 0.28)
+	add_child(vehicle_marker)
 
 
-func _refresh_vehicle_model() -> void:
-	if is_instance_valid(_imported_model):
+func _select_vehicle_asset() -> String:
+	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
+		return "suv"
+	return "saloon"
+
+
+func _on_vehicle_asset_ready(asset_id: String) -> void:
+	if asset_id != _vehicle_asset_id or _using_imported_vehicle or not is_instance_valid(visual_root):
 		return
-	var model := GameZoneAssets.get_traffic_model(model_index)
+	var model := VehicleAssets.instantiate_vehicle(asset_id)
 	if model == null:
 		return
-	_imported_model = model
-	_imported_model.name = "VinishOwnedVehicleModel"
-	# Vinish low-poly cars face +Z; the player car drives along -Z.
-	_imported_model.rotation.y = PI
-	add_child(_imported_model)
-	_collect_vehicle_wheels(_imported_model)
-	for child in get_children():
-		if child is MeshInstance3D:
-			child.queue_free()
-
-func _collect_vehicle_wheels(node: Node) -> void:
-	for child in node.get_children():
-		if child is Node3D and str(child.name).to_lower().begins_with("wheel"):
-			_wheel_nodes.append(child as Node3D)
-		_collect_vehicle_wheels(child)
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "ImportedVehicleModel"
+	visual_root.add_child(model)
+	_using_imported_vehicle = true
+	if is_instance_valid(driver):
+		driver.position = Vector3(0.42, 0.42, -0.45)
 
 
-func _create_backfire_effect() -> void:
-	var texture_path := "res://assets/vfx/exhaust_backfire_sheet_512.png"
-	if not ResourceLoader.exists(texture_path):
-		return
-	var sheet := load(texture_path) as Texture2D
-	if sheet == null:
-		return
-	var frames := SpriteFrames.new()
-	frames.add_animation("backfire")
-	frames.set_animation_speed("backfire", 30.0)
-	frames.set_animation_loop("backfire", false)
-	for frame_index in range(64):
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2(Vector2((frame_index % 8) * 64, int(frame_index / 8) * 64), Vector2(64, 64))
-		frames.add_frame("backfire", atlas)
-	_backfire_effect = AnimatedSprite3D.new()
-	_backfire_effect.name = "VinishExhaustBackfire"
-	_backfire_effect.sprite_frames = frames
-	_backfire_effect.animation = "backfire"
-	_backfire_effect.position = Vector3(0.0, 0.72, 2.12)
-	_backfire_effect.scale = Vector3.ONE * 0.7
-	_backfire_effect.visible = false
-	_backfire_effect.animation_finished.connect(_on_backfire_finished)
-	add_child(_backfire_effect)
-
-func _play_backfire() -> void:
-	if not is_instance_valid(_backfire_effect):
-		return
-	_backfire_effect.visible = true
-	_backfire_effect.frame = 0
-	_backfire_effect.play("backfire")
-
-func _on_backfire_finished() -> void:
-	if is_instance_valid(_backfire_effect):
-		_backfire_effect.visible = false
-
-
-func _create_engine_audio() -> void:
-	var idle_path := "res://assets/audio/engine_idle_loop.ogg"
-	var cruise_path := "res://assets/audio/engine_cruise_loop.ogg"
-	if ResourceLoader.exists(idle_path):
-		_engine_idle_stream = load(idle_path) as AudioStreamOggVorbis
-	if ResourceLoader.exists(cruise_path):
-		_engine_cruise_stream = load(cruise_path) as AudioStreamOggVorbis
-	if _engine_idle_stream == null:
-		return
-	_engine_idle_stream.loop = true
-	if is_instance_valid(_engine_cruise_stream):
-		_engine_cruise_stream.loop = true
-	_engine_audio = AudioStreamPlayer3D.new()
-	_engine_audio.name = "VehicleEngineLoop"
-	_engine_audio.stream = _engine_idle_stream
-	_engine_audio.volume_db = -17.0
-	_engine_audio.max_distance = 42.0
-	add_child(_engine_audio)
-
-func play_horn() -> void:
-	_play_vehicle_sound("car_horn")
-
-func _play_vehicle_sound(sound_id: String) -> void:
-	var sound_path := "res://assets/audio/" + sound_id + ".ogg"
-	if not ResourceLoader.exists(sound_path):
-		return
-	var stream := load(sound_path) as AudioStream
-	if stream == null:
-		return
-	var player := AudioStreamPlayer3D.new()
-	player.name = "VehicleSound_" + sound_id
-	player.stream = stream
-	player.volume_db = -7.0
-	player.max_distance = 48.0
-	add_child(player)
-	player.finished.connect(player.queue_free)
-	player.play()
+func _play_vehicle_clip(clip_name: String) -> void:
+	if _using_imported_vehicle and is_instance_valid(visual_root):
+		VehicleAssets.play_clip(visual_root, clip_name)

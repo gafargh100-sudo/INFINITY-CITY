@@ -2,9 +2,10 @@ name: Godot Validation
 
 on:
   push:
-    branches: [main, feature/vinish-game-zone-assets-ui]
+    branches: [main, 'integration/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   validate:
@@ -82,6 +83,12 @@ jobs:
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tests/validate_assets.gd 2>&1 | tee godot-assets.log
 
+      - name: Run gameplay regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --scene res://tests/core_validation.tscn --quit-after 180 2>&1 | tee godot-core-tests.log
+
       - name: Smoke test main scene startup
         shell: bash
         run: |
@@ -113,5 +120,6 @@ jobs:
             godot-import.log
             godot-assets.log
             godot-smoke.log
+            godot-core-tests.log
           if-no-files-found: warn
           retention-days: 14

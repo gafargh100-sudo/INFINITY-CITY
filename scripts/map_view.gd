@@ -9,8 +9,9 @@ const LOCATIONS := [
 	{"id":"maya_home","name":"Maya's Street","district":"Central District","category":"People","position":Vector2(70, -75),"building_position":Vector2(75,-75),"building_type":"home"},
 	{"id":"player_home","name":"Your Home","district":"Residential District","category":"Home","position":Vector2(63.5, 75),"building_position":Vector2(75,75),"building_type":"player_home"},
 	{"id":"city_bank","name":"Infinity City Bank","district":"Financial Quarter","category":"Bank","position":Vector2(70, -45),"building_position":Vector2(75,-45),"building_type":"bank"},
-	{"id":"city_atm","name":"Infinity ATM","district":"Financial Quarter","category":"ATM","position":Vector2(58, -27),"building_position":Vector2(58,-30),"building_type":"atm"},
-	{"id":"taxi_rank","name":"Central Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(65, -20),"building_position":Vector2(65,-20),"building_type":"taxi_rank"},
+	{"id":"city_atm","name":"Infinity Bank ATM","district":"Financial Quarter","category":"ATM","position":Vector2(84, -45),"building_position":Vector2(84,-45),"building_type":"atm"},
+	{"id":"hospital_atm","name":"Old Town Hospital ATM","district":"Old Town","category":"ATM","position":Vector2(-84, -45),"building_position":Vector2(-84,-45),"building_type":"atm"},
+	{"id":"market_atm","name":"Riverside Market ATM","district":"Riverside District","category":"ATM","position":Vector2(84, 45),"building_position":Vector2(84,45),"building_type":"atm"},
 	{"id":"metro_office","name":"Metro Careers Office","district":"Financial Quarter","category":"Jobs","position":Vector2(70, 15),"building_position":Vector2(75,15),"building_type":"office"},
 	{"id":"university","name":"City University","district":"University District","category":"Education","position":Vector2(-70, 45),"building_position":Vector2(-75,45),"building_type":"university"},
 	{"id":"student_square","name":"Student Square","district":"University District","category":"Landmark","position":Vector2(-45, 64),"building_position":Vector2(-45,75),"building_type":"plaza"},
@@ -20,7 +21,16 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 75),"building_position":Vector2(0,75),"building_type":"prison"}
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"},
+	{"id":"home_west_market","name":"West Market Apartments","district":"West Market District","category":"Resident Home","position":Vector2(-78, 17),"building_position":Vector2(-78,12),"building_type":"home"},
+	{"id":"home_financial_quarter","name":"Financial Quarter Flats","district":"Financial Quarter","category":"Resident Home","position":Vector2(78, -7),"building_position":Vector2(78,-12),"building_type":"home"},
+	{"id":"home_riverside","name":"Riverside Family House","district":"Riverside District","category":"Resident Home","position":Vector2(48, 83),"building_position":Vector2(48,78),"building_type":"home"},
+	{"id":"home_old_town","name":"Old Town Terrace","district":"Old Town","category":"Resident Home","position":Vector2(-12, -73),"building_position":Vector2(-12,-78),"building_type":"home"},
+	{"id":"home_central","name":"Central District Apartments","district":"Central District","category":"Resident Home","position":Vector2(78, 47),"building_position":Vector2(78,42),"building_type":"home"},
+	{"id":"home_university","name":"University Staff Housing","district":"University District","category":"Resident Home","position":Vector2(-78, 47),"building_position":Vector2(-78,42),"building_type":"home"},
+	{"id":"taxi_rank_central","name":"Central Taxi Rank","district":"Central District","category":"Transport","position":Vector2(3, 14),"building_position":Vector2(3,14),"building_type":"taxi"},
+	{"id":"taxi_rank_west","name":"West Market Taxi Rank","district":"West Market District","category":"Transport","position":Vector2(-58, 9),"building_position":Vector2(-58,9),"building_type":"taxi"},
+	{"id":"taxi_rank_financial","name":"Financial Quarter Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(58, -9),"building_position":Vector2(58,-9),"building_type":"taxi"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -29,8 +39,8 @@ var zoom: float = 2.6
 var pan := Vector2.ZERO
 var dragging := false
 var last_pointer := Vector2.ZERO
-var pointer_origin := Vector2.ZERO
 var destination: Dictionary = {}
+var mini_mode: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -47,18 +57,24 @@ func _draw() -> void:
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var world_center := player_pos - pan / zoom
-	_draw_districts(world_center, center)
+	if not mini_mode:
+		_draw_districts(world_center, center)
 
+	# Match the actual 3D road widths: the central avenues are 12 m,
+	# while the four parallel streets in each direction are 7 m wide.
 	for road_x in ROAD_GRID:
-		_draw_world_rect(Vector2(road_x, 0), Vector2(5.5, 180), world_center, center, Color(0.17,0.23,0.27))
+		var road_width := 12.0 if is_zero_approx(road_x) else 7.0
+		_draw_world_rect(Vector2(road_x, 0), Vector2(road_width, 180), world_center, center, Color(0.17,0.23,0.27))
 	for road_z in ROAD_GRID:
-		_draw_world_rect(Vector2(0, road_z), Vector2(180, 5.5), world_center, center, Color(0.17,0.23,0.27))
-	for x in range(-90, 91, 15):
-		var p := _world_to_map(Vector2(x, -90), world_center, center)
-		draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
-	for z in range(-90, 91, 15):
-		var p := _world_to_map(Vector2(-90, z), world_center, center)
-		draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
+		var road_width := 12.0 if is_zero_approx(road_z) else 7.0
+		_draw_world_rect(Vector2(0, road_z), Vector2(180, road_width), world_center, center, Color(0.17,0.23,0.27))
+	if not mini_mode:
+		for x in range(-90, 91, 15):
+			var p := _world_to_map(Vector2(x, -90), world_center, center)
+			draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
+		for z in range(-90, 91, 15):
+			var p := _world_to_map(Vector2(-90, z), world_center, center)
+			draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
 
 	# Existing generic building footprints.
 	for lot in [Vector2(-22,-22),Vector2(22,-22),Vector2(-22,22),Vector2(22,22),Vector2(-48,-18),Vector2(48,-18),Vector2(-48,18),Vector2(48,18),Vector2(-18,-48),Vector2(18,-48),Vector2(-18,48),Vector2(18,48)]:
@@ -73,8 +89,10 @@ func _draw() -> void:
 		var building_position: Vector2 = location.building_position
 		var footprint_center := _world_to_map(building_position, world_center, center)
 		var footprint_size := Vector2(14.0,12.0)
-		if kind == "atm":
+		if kind == "atm" or kind == "taxi":
 			footprint_size = Vector2(4.0,3.0)
+		elif kind == "home":
+			footprint_size = Vector2(9.0,7.5)
 		elif kind == "weapons":
 			footprint_size = Vector2(17.0,14.0)
 		elif kind == "dealership":
@@ -90,24 +108,42 @@ func _draw() -> void:
 			var b := _world_to_map(route_points[i + 1], world_center, center)
 			draw_line(a, b, Color(0.035,0.045,0.05), 8.0, true)
 			draw_line(a, b, Color(1.0,0.68,0.16), 4.0, true)
+		if route_points.size() > 1:
+			var first_a := _world_to_map(route_points[0], world_center, center)
+			var first_b := _world_to_map(route_points[1], world_center, center)
+			var route_direction := (first_b - first_a).normalized()
+			var arrow_tip := first_a + route_direction * 24.0
+			draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip - route_direction.rotated(0.58) * 13.0, arrow_tip - route_direction.rotated(-0.58) * 13.0]), Color(1.0,0.82,0.28))
 		var target_map := _world_to_map(target, world_center, center)
 		draw_circle(target_map, 8.0, Color(1.0,0.68,0.16))
 		draw_circle(target_map, 3.0, Color(0.06,0.08,0.09))
+		if not mini_mode:
+			draw_string(ThemeDB.fallback_font, target_map + Vector2(10, 16), str(destination.get("name", "Dropped Pin")), HORIZONTAL_ALIGNMENT_LEFT, 190, 13, Color(1.0,0.82,0.35))
 
 	for location in LOCATIONS:
 		var p := _world_to_map(location.position, world_center, center)
 		var is_target: bool = not destination.is_empty() and str(location.get("id", "")) == str(destination.get("id", ""))
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
-		if zoom >= 2.0:
+		if not mini_mode and zoom >= 2.0:
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
 
-	for npc in get_tree().get_nodes_in_group("talkable_npcs"):
-		if is_instance_valid(npc):
-			draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
+	if not mini_mode:
+		for npc in get_tree().get_nodes_in_group("talkable_npcs"):
+			if is_instance_valid(npc):
+				draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
 	draw_circle(center, 8.0, Color(0.18,0.65,1.0))
-	draw_line(center, center + Vector2(0,-16), Color.WHITE, 3.0)
-	draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
-	draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
+	if is_instance_valid(GameState.player):
+		# The CharacterBody stays world-aligned; HumanVisual is what actually
+		# turns as the player changes facing direction.
+		var facing_root := GameState.player.get_node_or_null("HumanVisual") as Node3D
+		var facing_basis := facing_root.global_transform.basis if is_instance_valid(facing_root) else GameState.player.global_transform.basis
+		var forward := -facing_basis.z
+		var heading := Vector2(forward.x, forward.z).normalized()
+		if heading.length_squared() > 0.001:
+			draw_colored_polygon(PackedVector2Array([center + heading * 15.0, center + heading.rotated(2.45) * 10.0, center + heading.rotated(-2.45) * 10.0]), Color.WHITE)
+	if not mini_mode:
+		draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
+		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
 
 func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	var start_road := Vector2(_nearest_road(start.x), _nearest_road(start.y))
@@ -162,52 +198,51 @@ func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vec
 func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return map_center + (world_pos - world_center) * zoom
 
-
-func _select_location_at(screen_position: Vector2) -> void:
+func _gui_input(event: InputEvent) -> void:
+	if mini_mode:
+		return
+	var tapped := false
+	var tap_position := Vector2.ZERO
+	if event is InputEventScreenTouch and event.pressed:
+		tapped = true
+		var local_touch := make_input_local(event) as InputEventScreenTouch
+		tap_position = local_touch.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tapped = true
+		var local_mouse := make_input_local(event) as InputEventMouseButton
+		tap_position = local_mouse.position
+	if not tapped or size.x <= 0.0 or size.y <= 0.0:
+		return
+	# Convert the tapped map pixel into the same world X/Z coordinates used by
+	# the city. Clamp to the playable city bounds, then retain the exact pin.
 	var player_pos := Vector2.ZERO
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var map_center := size * 0.5 + pan
+	var center := size * 0.5 + pan
 	var world_center := player_pos - pan / zoom
-	var nearest_location: Dictionary = {}
-	var nearest_distance := 22.0
+	var world_target := _map_to_world(tap_position, world_center, center)
+	world_target.x = clampf(world_target.x, -88.0, 88.0)
+	world_target.y = clampf(world_target.y, -88.0, 88.0)
+	var matched_location: Dictionary = {}
+	var nearest_pin_distance := 7.0 / maxf(zoom, 0.1)
 	for location in LOCATIONS:
-		var marker_position := _world_to_map(location.position, world_center, map_center)
-		var marker_distance := marker_position.distance_to(screen_position)
-		if marker_distance < nearest_distance:
-			nearest_distance = marker_distance
-			nearest_location = location
-	if not nearest_location.is_empty():
-		destination_selected.emit(nearest_location)
+		var pin_position: Vector2 = location.position
+		var pin_distance := pin_position.distance_to(world_target)
+		if pin_distance <= nearest_pin_distance:
+			nearest_pin_distance = pin_distance
+			matched_location = location
+	if matched_location.is_empty():
+		matched_location = {
+			"id": "custom_pin",
+			"name": "Dropped Pin",
+			"district": "Custom Destination",
+			"category": "Waypoint",
+			"position": world_target,
+			"building_position": world_target,
+			"building_type": "custom"
+		}
+	destination_selected.emit(matched_location)
+	accept_event()
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				dragging = true
-				last_pointer = event.position
-				pointer_origin = event.position
-			elif dragging:
-				dragging = false
-				if event.position.distance_to(pointer_origin) <= 12.0:
-					_select_location_at(event.position)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = minf(zoom * 1.15, 5.5)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = maxf(zoom / 1.15, 0.8)
-	elif event is InputEventMouseMotion and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
-	elif event is InputEventScreenTouch:
-		if event.pressed:
-			dragging = true
-			last_pointer = event.position
-			pointer_origin = event.position
-		elif dragging:
-			dragging = false
-			if event.position.distance_to(pointer_origin) <= 12.0:
-				_select_location_at(event.position)
-	elif event is InputEventScreenDrag and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
-	queue_redraw()
+func _map_to_world(map_position: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
+	return world_center + (map_position - map_center) / zoom
