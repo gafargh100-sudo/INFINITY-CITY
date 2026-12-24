@@ -352,7 +352,7 @@ func _build_social() -> void:
 	else:
 		_note("Brad's lifetime contract earnings: $%s." % _money(GameState.brad_earnings))
 	_section("YOUR SOCIAL CIRCLE")
-	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"},{"id":"stranger_6","name":"Grace"}]:
 		var affinity := int(GameState.relationships.get(person.id, 0))
 		var status := str(GameState.relationship_status.get(person.id, "Acquaintance"))
 		var memory_summary := GameState.get_social_memory_summary(str(person.id))
@@ -360,7 +360,7 @@ func _build_social() -> void:
 	_note("Meet people in the city and build trust through real conversations before asking for a date.")
 	_section("ASK SOMEONE FOR MONEY")
 	_note("Choose a contact and amount. Trust matters: close friends may help, while others may ask you to complete a task first.")
-	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"},{"id":"stranger_6","name":"Grace"}]:
 		if str(person.id) == GameState.active_protagonist_id:
 			continue
 		var trust := int(GameState.relationships.get(person.id, 0))
