@@ -14,6 +14,8 @@ var siren_phase: bool = false
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
 	_build_car()
+	AudioManager.attach_vehicle_engine(self, -11.0)
+	AudioManager.attach_police_siren(self)
 
 func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
@@ -60,6 +62,9 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
 	move_and_slide()
+	AudioManager.update_vehicle_engine(self, move_speed, true)
+	var siren_active := GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
+	AudioManager.set_police_siren(self, siren_active)
 	siren_timer += delta
 	if siren_timer >= 0.3:
 		siren_timer = 0.0
