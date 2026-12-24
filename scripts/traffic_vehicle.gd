@@ -14,8 +14,12 @@ var route: Array[Vector3] = [
 	Vector3(-60.0, 0.0, -60.0)
 ]
 var waypoint_index: int = 0
+var horn_timer: float = 0.0
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	rng.randomize()
+	horn_timer = rng.randf_range(12.0, 28.0)
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
 	AudioManager.attach_vehicle_engine(self, -12.0)
@@ -33,6 +37,11 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, cruise_speed, true)
+	horn_timer -= get_physics_process_delta_time()
+	if horn_timer <= 0.0:
+		horn_timer = rng.randf_range(18.0, 36.0)
+		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 22.0 and rng.randf() < 0.38:
+			AudioManager.play_horn_at(self)
 	if direction.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * get_physics_process_delta_time())
 
