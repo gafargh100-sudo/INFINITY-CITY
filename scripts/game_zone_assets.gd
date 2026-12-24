@@ -65,7 +65,7 @@ var _total := 0
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
 	_http = HTTPRequest.new()
-	_http.timeout = 60.0
+	_http.timeout = 30.0
 	_http.download_file = ""
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
@@ -79,7 +79,7 @@ func _ready() -> void:
 	if _finished:
 		assets_updated.emit()
 	else:
-		download_status_changed.emit("Preparing city vehicles (%d/%d cached)…" % [_downloaded, _total])
+		download_status_changed.emit("Preparing city assets (%d/%d cached)…" % [_downloaded, _total])
 		_download_next()
 
 func _cache_path(model_id: String) -> String:
@@ -88,11 +88,11 @@ func _cache_path(model_id: String) -> String:
 func _download_next() -> void:
 	if _queue.is_empty():
 		_finished = true
-		download_status_changed.emit("City vehicle models ready (%d/%d)." % [_downloaded, _total])
+		download_status_changed.emit("City assets ready (%d/%d)." % [_downloaded, _total])
 		assets_updated.emit()
 		return
 	_active_id = _queue.pop_front()
-	download_status_changed.emit("Downloading city vehicles (%d/%d)…" % [_downloaded, _total])
+	download_status_changed.emit("Downloading city assets (%d/%d)…" % [_downloaded, _total])
 	var error := _http.request(str(MODEL_URLS[_active_id]))
 	if error != OK:
 		push_warning("Could not start model download: " + _active_id)
@@ -146,5 +146,5 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 
 func get_status() -> String:
 	if _finished:
-		return "Vehicle models ready (%d/%d)" % [_downloaded, _total]
-	return "Downloading city vehicles (%d/%d)" % [_downloaded, _total]
+		return "City assets ready (%d/%d)" % [_downloaded, _total]
+	return "Downloading city assets (%d/%d)" % [_downloaded, _total]
