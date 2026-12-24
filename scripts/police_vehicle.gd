@@ -12,6 +12,9 @@ var siren_timer: float = 0.0
 var siren_phase: bool = false
 var visual_root: Node3D
 var police_model_id: String = "low-police"
+var wheel_nodes: Array[Node3D] = []
+var wheel_base_rotations: Array[Vector3] = []
+var wheel_roll: float = 0.0
 
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
@@ -30,6 +33,12 @@ func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
 		return
+	wheel_roll += velocity.length() * delta / 0.34
+	for index in range(wheel_nodes.size()):
+		var wheel := wheel_nodes[index]
+		if is_instance_valid(wheel):
+			var base_rotation: Vector3 = wheel_base_rotations[index]
+			wheel.rotation = Vector3(wheel_roll * (1.0 if index % 2 == 0 else -1.0), base_rotation.y, base_rotation.z)
 	var npc_target: Node3D = null
 	var npc_distance: float = 999999.0
 	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
@@ -141,3 +150,11 @@ func _load_police_model(model_id: String) -> void:
 	model.rotation.y = PI
 	visual_root.rotation.y = 0.0
 	visual_root.add_child(model)
+	wheel_nodes.clear()
+	wheel_base_rotations.clear()
+	for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+		var wheel := model.find_child(wheel_name, true, false) as Node3D
+		if is_instance_valid(wheel):
+			wheel.rotation_order = Node3D.EULER_ORDER_YXZ
+			wheel_nodes.append(wheel)
+			wheel_base_rotations.append(wheel.rotation)
