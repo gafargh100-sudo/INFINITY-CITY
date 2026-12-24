@@ -67,13 +67,15 @@ func sync_resident_state() -> void:
 			continue
 		if commute_active:
 			resident.visible = false
+			resident.remove_from_group("talkable_npcs")
 			resident.set_physics_process(false)
 			resident.set_process(false)
 			if is_instance_valid(driver_model):
 				driver_model.visible = true
 		else:
-			resident.global_position = commute_destination
+			resident.global_position = commute_destination + global_transform.basis.x * 2.5
 			resident.visible = true
+			resident.add_to_group("talkable_npcs")
 			resident.set_physics_process(true)
 			resident.set_process(true)
 			if is_instance_valid(driver_model):
