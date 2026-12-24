@@ -80,7 +80,24 @@ func get_character_model(character_id: String) -> Node3D:
 	if error != OK:
 		push_warning("Could not import cached human model %s (error %d)." % [character_id, error])
 		return null
-	return document.generate_scene(state)
+	var scene := document.generate_scene(state) as Node3D
+	if scene == null:
+		return null
+	_configure_character_animation_loops(scene)
+	return scene
+
+
+func _configure_character_animation_loops(root: Node) -> void:
+	if root is AnimationPlayer:
+		var player := root as AnimationPlayer
+		for animation_name in player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if lower.contains("idle") or lower.contains("stand") or lower.contains("walk") or lower.contains("run") or lower.contains("jog"):
+				var animation := player.get_animation(str(animation_name))
+				animation.loop_mode = Animation.LOOP_LINEAR
+	for child in root.get_children():
+		_configure_character_animation_loops(child)
+
 
 func get_status() -> String:
 	if _finished:
