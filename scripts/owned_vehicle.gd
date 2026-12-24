@@ -16,12 +16,15 @@ var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
 var _imported_model: Node3D
 var _wheel_nodes: Array[Node3D] = []
+var _backfire_effect: AnimatedSprite3D
+var _backfire_cooldown: float = 0.0
 
 func _ready() -> void:
 	_build_vehicle()
 	add_to_group("owned_player_vehicle")
 	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
 	_refresh_vehicle_model()
+	_create_backfire_effect()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
@@ -34,6 +37,10 @@ func _physics_process(delta: float) -> void:
 		if analog.length() > 0.01:
 			input_vector = analog
 	var throttle := clampf(-input_vector.y, -1.0, 1.0)
+	_backfire_cooldown = maxf(0.0, _backfire_cooldown - delta)
+	if throttle > 0.92 and current_speed > 10.0 and _backfire_cooldown <= 0.0:
+		_play_backfire()
+		_backfire_cooldown = 3.0
 	var steer := clampf(input_vector.x, -1.0, 1.0)
 	if throttle > 0.0:
 		current_speed = move_toward(current_speed, throttle * max_speed, acceleration * delta)
@@ -197,3 +204,41 @@ func _collect_vehicle_wheels(node: Node) -> void:
 		if child is Node3D and str(child.name).to_lower().begins_with("wheel"):
 			_wheel_nodes.append(child as Node3D)
 		_collect_vehicle_wheels(child)
+
+
+func _create_backfire_effect() -> void:
+	var texture_path := "res://assets/vfx/exhaust_backfire_sheet_512.png"
+	if not ResourceLoader.exists(texture_path):
+		return
+	var sheet := load(texture_path) as Texture2D
+	if sheet == null:
+		return
+	var frames := SpriteFrames.new()
+	frames.add_animation("backfire")
+	frames.set_animation_speed("backfire", 30.0)
+	frames.set_animation_loop("backfire", false)
+	for frame_index in range(64):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(Vector2((frame_index % 8) * 64, int(frame_index / 8) * 64), Vector2(64, 64))
+		frames.add_frame("backfire", atlas)
+	_backfire_effect = AnimatedSprite3D.new()
+	_backfire_effect.name = "VinishExhaustBackfire"
+	_backfire_effect.sprite_frames = frames
+	_backfire_effect.animation = "backfire"
+	_backfire_effect.position = Vector3(0.0, 0.72, 2.12)
+	_backfire_effect.scale = Vector3.ONE * 0.7
+	_backfire_effect.visible = false
+	_backfire_effect.animation_finished.connect(_on_backfire_finished)
+	add_child(_backfire_effect)
+
+func _play_backfire() -> void:
+	if not is_instance_valid(_backfire_effect):
+		return
+	_backfire_effect.visible = true
+	_backfire_effect.frame = 0
+	_backfire_effect.play("backfire")
+
+func _on_backfire_finished() -> void:
+	if is_instance_valid(_backfire_effect):
+		_backfire_effect.visible = false
