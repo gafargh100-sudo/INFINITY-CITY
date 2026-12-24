@@ -629,10 +629,23 @@ func _add_prison_block(parent: Node3D, block_name: String, origin: Vector3, dime
 	_add_destination_piece(block, Vector3(dimensions.x,0.45,dimensions.z), Vector3(0,dimensions.y,0), floor_material, false)
 	for side in [-1.0,1.0]:
 		_add_destination_piece(block, Vector3(0.45,dimensions.y,dimensions.z), Vector3(side*dimensions.x*0.5,dimensions.y*0.5,0), wall, true)
+	var mattress := StandardMaterial3D.new()
+	mattress.albedo_color = Color(0.31,0.36,0.38)
+	mattress.roughness = 0.96
+	var pillow := StandardMaterial3D.new()
+	pillow.albedo_color = Color(0.68,0.69,0.64)
+	var porcelain := StandardMaterial3D.new()
+	porcelain.albedo_color = Color(0.72,0.74,0.71)
+	for partition_x in [-6.0, 0.0, 6.0]:
+		_add_destination_piece(block, Vector3(0.12,2.6,7.0), Vector3(partition_x,1.3,-5.0), wall, true)
 	for cell_index in range(4):
 		var cell_x := -9.0 + float(cell_index)*6.0
-		_add_destination_piece(block, Vector3(4.0,0.3,3.2), Vector3(cell_x,0.9,-5.0), floor_material, false)
-		_add_destination_piece(block, Vector3(4.0,0.18,0.22), Vector3(cell_x,1.2,-6.6), bars, false)
+		# Raised bunk, mattress and pillow, plus a compact toilet and wash basin.
+		_add_destination_piece(block, Vector3(2.3,0.35,0.95), Vector3(cell_x-0.35,0.55,-5.5), floor_material, false)
+		_add_destination_piece(block, Vector3(2.2,0.2,0.88), Vector3(cell_x-0.35,0.82,-5.5), mattress, false)
+		_add_destination_piece(block, Vector3(0.55,0.12,0.34), Vector3(cell_x-0.35,0.98,-5.82), pillow, false)
+		_add_destination_piece(block, Vector3(0.55,0.62,0.55), Vector3(cell_x+1.15,0.5,-2.65), porcelain, false)
+		_add_destination_piece(block, Vector3(0.62,0.18,0.42), Vector3(cell_x-1.2,1.0,-2.65), porcelain, false)
 		for bar_index in range(5):
 			_add_destination_piece(block, Vector3(0.08,2.2,0.08), Vector3(cell_x-1.7+float(bar_index)*0.85,1.3,-3.1), bars, false)
 	_add_destination_piece(block, Vector3(4.0,0.25,2.4), Vector3(0,0.8,5.0), floor_material, false)
