@@ -995,7 +995,7 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 			for shelf_x in [-5.0, -1.7, 1.7, 5.0]:
 				for shelf_y in [0.75, 1.55]:
 					for product_z in [-3.2, -2.0, -0.8]:
-						var product := _add_destination_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
+						_add_destination_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
 				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(shelf_x, floor_y + 0.45, 2.5), wood, false)
 			_add_interior_monitor(building, Vector3(0, floor_y + 1.0, -3.8), screen, metal)
 			_add_interior_label(building, "RIVERSIDE FRESH MARKET", Vector3(0, 2.1, -depth * 0.5 + 0.55), Color(0.95, 0.8, 0.45))
