@@ -55,3 +55,15 @@ Selected models from https://vinish.dev/free-3d-models/street-props/
 - Bicycle, Kick Scooter, Vending Machine, Food Cart
 - Utility Pole, Billboard, Manhole Cover
 Credit: "Street Prop 3D Models" by vinish.dev (https://vinish.dev/free-3d-models/street-props/), CC BY 4.0.
+
+## Game UI line icons
+Selected native-interface icons: Home, Coin, Calendar, Chat and Map.
+Source: https://vinish.dev/free-2d-game-assets/line-icons
+Credit: "Game UI Line Icons" by vinish.dev (https://vinish.dev/free-2d-game-assets/line-icons), CC BY 4.0.
+
+## Vehicle VFX
+Selected exhaust backfire sprite sheet (8 × 8, 64 frames, 512 px).
+Source: https://vinish.dev/free-vfx/vehicle-fx
+Credit: "Vehicle FX" by vinish.dev (https://vinish.dev/free-vfx/vehicle-fx), CC BY 4.0.
+
+The ZIP build bundles the selected source files so first launch does not depend on a successful asset download. Any assets not included in this curated list are not represented as imported.
