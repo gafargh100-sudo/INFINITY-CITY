@@ -79,6 +79,16 @@ func _run_validation() -> void:
 	if failures.is_empty():
 		print("PASS Godot import: all city kit and street prop models")
 
+	for sound_id in [
+		"city_traffic_loop", "engine_idle_loop", "engine_cruise_loop",
+		"car_horn", "car_door_open", "car_door_close",
+		"engine_start", "engine_turn_off"
+	]:
+		var sound_path := "res://assets/audio/" + sound_id + ".ogg"
+		if not ResourceLoader.exists(sound_path) or not (load(sound_path) is AudioStreamOggVorbis):
+			_fail("Could not import OGG audio " + sound_id)
+	if failures.is_empty():
+		print("PASS Godot import: all city and vehicle OGG sounds")
 	if failures.is_empty():
 		print("ALL GODOT ASSET IMPORT TESTS PASSED")
 		quit(0)
