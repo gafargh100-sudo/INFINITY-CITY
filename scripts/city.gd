@@ -70,8 +70,11 @@ func _ready() -> void:
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	VehicleAssets.assets_updated.connect(_refresh_showroom_vehicle_assets)
 	VehicleAssets.download_status_changed.connect(_on_vehicle_asset_status)
+	FurnitureAssets.assets_updated.connect(_refresh_interior_furniture)
+	FurnitureAssets.download_status_changed.connect(_on_furniture_asset_status)
 	_refresh_hud()
 	_refresh_showroom_vehicle_assets()
+	_refresh_interior_furniture()
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
@@ -656,6 +659,8 @@ func _create_destination_buildings() -> void:
 		building.name = "Destination_" + str(location.id)
 		building.position = Vector3(centre.x, 4.5, centre.y)
 		building.add_to_group("city_locations")
+		building.add_to_group("destination_buildings")
+		building.set_meta("destination_kind", kind)
 		add_child(building)
 
 		var width := 14.0
@@ -777,10 +782,118 @@ func _create_destination_buildings() -> void:
 
 		if kind == "weapons" or kind == "dealership":
 			_add_premium_storefront(building, kind, width, height, depth)
+		building.set_meta("interior_floor_y", -height * 0.5 + 0.35)
 		_create_destination_interior(building, kind, width, depth, height)
+		_populate_high_detail_furniture(building, kind, -height * 0.5 + 0.35)
 		_add_destination_architecture(building, kind, width, depth, height)
 		_create_location_entrance(location)
 	_create_prison_yard()
+
+
+func _populate_high_detail_furniture(building: Node3D, kind: String, floor_y: float) -> void:
+	if bool(building.get_meta("high_detail_furniture_loaded", false)):
+		return
+	var required: Array[String] = []
+	match kind:
+		"player_home":
+			required = ["bookshelf", "wardrobe", "floor_lamp", "armchair"]
+		"home":
+			required = ["sofa", "armchair", "coffee_table", "floor_lamp", "bookshelf"]
+		"dealership":
+			required = ["sofa", "armchair", "coffee_table", "floor_lamp", "bookshelf", "office_desk", "office_chair"]
+		"bank":
+			required = ["armchair", "coffee_table", "floor_lamp"]
+		"office":
+			required = ["bookshelf", "floor_lamp"]
+		"hospital":
+			required = ["armchair", "floor_lamp"]
+		"cafe":
+			required = ["dining_table", "dining_chair"]
+		"university":
+			required = ["bookshelf", "floor_lamp"]
+		_:
+			return
+	for asset_id in required:
+		if not FurnitureAssets.has_furniture(asset_id):
+			return
+	var root := Node3D.new()
+	root.name = "HighDetailFurniture"
+	building.add_child(root)
+	match kind:
+		"player_home":
+			_add_high_detail_furniture(root, "bookshelf", Vector3(-6.5, floor_y, -4.0), 0.0, Vector3(0.82, 1.8, 0.28))
+			_add_high_detail_furniture(root, "wardrobe", Vector3(6.5, floor_y, -4.2), PI, Vector3(0.98, 1.9, 0.58))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(6.4, floor_y, 3.5), 0.0, Vector3(0.4, 1.55, 0.4))
+			_add_high_detail_furniture(root, "armchair", Vector3(-0.8, floor_y, 5.0), PI, Vector3(0.72, 0.72, 0.72))
+		"home":
+			_add_high_detail_furniture(root, "sofa", Vector3(-2.0, floor_y, 2.7), PI, Vector3(2.0, 0.75, 0.82))
+			_add_high_detail_furniture(root, "armchair", Vector3(2.2, floor_y, 2.6), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 1.0), 0.0, Vector3(1.05, 0.42, 0.55))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(4.0, floor_y, -3.5), 0.0, Vector3(0.4, 1.55, 0.4))
+			_add_high_detail_furniture(root, "bookshelf", Vector3(-4.0, floor_y, -3.5), 0.0, Vector3(0.8, 1.8, 0.28))
+		"dealership":
+			_add_high_detail_furniture(root, "sofa", Vector3(0.0, floor_y, 6.2), PI, Vector3(2.1, 0.75, 0.82))
+			_add_high_detail_furniture(root, "armchair", Vector3(-4.0, floor_y, 5.7), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "armchair", Vector3(4.0, floor_y, 5.7), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 4.1), 0.0, Vector3(1.05, 0.42, 0.55))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(-9.5, floor_y, 5.4), 0.0, Vector3(0.4, 1.55, 0.4))
+			_add_high_detail_furniture(root, "bookshelf", Vector3(9.5, floor_y, -6.5), PI, Vector3(0.8, 1.8, 0.28))
+			_add_high_detail_furniture(root, "office_desk", Vector3(0.0, floor_y, -6.8), 0.0, Vector3(1.3, 0.7, 0.62))
+			_add_high_detail_furniture(root, "office_chair", Vector3(0.0, floor_y, -5.4), PI, Vector3(0.6, 0.85, 0.6))
+		"bank":
+			_add_high_detail_furniture(root, "armchair", Vector3(-5.0, floor_y, 3.5), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "armchair", Vector3(5.0, floor_y, 3.5), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 3.4), 0.0, Vector3(1.05, 0.42, 0.55))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(-5.5, floor_y, -4.4), 0.0, Vector3(0.4, 1.55, 0.4))
+		"office":
+			_add_high_detail_furniture(root, "bookshelf", Vector3(-5.2, floor_y, 3.7), 0.0, Vector3(0.8, 1.8, 0.28))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(5.2, floor_y, 3.7), 0.0, Vector3(0.4, 1.55, 0.4))
+		"hospital":
+			_add_high_detail_furniture(root, "armchair", Vector3(-5.0, floor_y, 3.7), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "armchair", Vector3(5.0, floor_y, 3.7), PI, Vector3(0.72, 0.72, 0.72))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(0.0, floor_y, 4.4), 0.0, Vector3(0.4, 1.55, 0.4))
+		"cafe":
+			_add_high_detail_furniture(root, "dining_table", Vector3(0.0, floor_y, -1.2), 0.0, Vector3(1.7, 0.7, 0.82))
+			_add_high_detail_furniture(root, "dining_chair", Vector3(-1.35, floor_y, -1.2), PI * 0.5, Vector3(0.4, 0.78, 0.45))
+			_add_high_detail_furniture(root, "dining_chair", Vector3(1.35, floor_y, -1.2), -PI * 0.5, Vector3(0.4, 0.78, 0.45))
+			_add_high_detail_furniture(root, "dining_chair", Vector3(0.0, floor_y, -2.05), 0.0, Vector3(0.4, 0.78, 0.45))
+			_add_high_detail_furniture(root, "dining_chair", Vector3(0.0, floor_y, -0.35), PI, Vector3(0.4, 0.78, 0.45))
+		"university":
+			_add_high_detail_furniture(root, "bookshelf", Vector3(-7.0, floor_y, -5.2), 0.0, Vector3(0.8, 1.8, 0.28))
+			_add_high_detail_furniture(root, "bookshelf", Vector3(7.0, floor_y, -5.2), 0.0, Vector3(0.8, 1.8, 0.28))
+			_add_high_detail_furniture(root, "floor_lamp", Vector3(-7.0, floor_y, 5.0), 0.0, Vector3(0.4, 1.55, 0.4))
+	building.set_meta("high_detail_furniture_loaded", true)
+
+
+func _add_high_detail_furniture(parent: Node3D, asset_id: String, at: Vector3, rotation_y: float, collision_size: Vector3) -> void:
+	var model := FurnitureAssets.get_furniture_model(asset_id)
+	if not is_instance_valid(model):
+		return
+	var furniture_body := StaticBody3D.new()
+	furniture_body.name = "Furniture_" + asset_id
+	furniture_body.position = at
+	furniture_body.rotation.y = rotation_y
+	parent.add_child(furniture_body)
+	model.name = "Detailed_" + asset_id
+	furniture_body.add_child(model)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = collision_size
+	collision.shape = shape
+	collision.position.y = collision_size.y * 0.5
+	furniture_body.add_child(collision)
+
+
+func _refresh_interior_furniture() -> void:
+	for building in get_tree().get_nodes_in_group("destination_buildings"):
+		if not building is Node3D or bool(building.get_meta("high_detail_furniture_loaded", false)):
+			continue
+		_populate_high_detail_furniture(building, str(building.get_meta("destination_kind", "")), float(building.get_meta("interior_floor_y", 0.0)))
+
+
+func _on_furniture_asset_status(message: String) -> void:
+	if message.contains("Downloading"):
+		GameState.set_notice(message)
 
 
 func _create_prison_yard() -> void:
