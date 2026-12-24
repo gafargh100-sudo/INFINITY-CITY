@@ -83,7 +83,7 @@ static func _add_loft(root: Node3D, label: String, sections: Array, material: Ma
 	root.add_child(shell)
 
 
-static func add_exterior_details(root: Node3D, width: float = 2.0, length: float = 4.2) -> void:
+static func add_exterior_details(root: Node3D, width: float = 2.0, length: float = 4.2, add_tires: bool = false) -> void:
 	var dark := _material(Color(0.025, 0.035, 0.045), 0.35, 0.42)
 	var chrome := _material(Color(0.48, 0.53, 0.57), 0.72, 0.24)
 	var headlamp := _material(Color(0.92, 0.96, 1.0), 0.12, 0.18, Color(0.65, 0.72, 0.85))
@@ -128,6 +128,18 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 		_add_box(root, "TailLamp", Vector3(0.36, 0.16, 0.055), Vector3(side * width * 0.34, 0.84, -rear - 0.08), tail_lamp)
 		_add_box(root, "SideMirror", Vector3(0.17, 0.13, 0.22), Vector3(side * (half + 0.09), 1.34, 0.78), dark)
 		for axle in [-length * 0.32, length * 0.32]:
+			if add_tires:
+				var tyre := MeshInstance3D.new()
+				tyre.name = ("FrontTyre_" if axle > 0.0 else "RearTyre_") + ("Left" if side < 0.0 else "Right")
+				var tyre_mesh := CylinderMesh.new()
+				tyre_mesh.top_radius = 0.40
+				tyre_mesh.bottom_radius = 0.40
+				tyre_mesh.height = 0.24
+				tyre.mesh = tyre_mesh
+				tyre.material_override = rubber
+				tyre.rotation.z = PI * 0.5
+				tyre.position = Vector3(side * (half + 0.012), 0.43, axle)
+				root.add_child(tyre)
 			var wheel_rim := MeshInstance3D.new()
 			wheel_rim.name = "AlloyWheel"
 			var rim_mesh := CylinderMesh.new()
