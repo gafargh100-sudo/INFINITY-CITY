@@ -1044,7 +1044,10 @@ func _create_hud() -> void:
 	interaction_button.offset_right = 175
 	interaction_button.offset_bottom = 58
 	interaction_button.add_theme_font_size_override("font_size", 20)
-	interaction_button.pressed.connect(_interact_with_nearest_npc)
+	interaction_button.custom_minimum_size = Vector2(350, 64)
+	interaction_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	interaction_button.z_index = 100
+	interaction_button.gui_input.connect(_on_interaction_button_gui_input)
 	layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
@@ -1200,6 +1203,16 @@ func _update_interaction_prompt() -> void:
 		_set_interaction_prompt(prompt)
 	else:
 		_set_interaction_prompt("")
+
+func _on_interaction_button_gui_input(event: InputEvent) -> void:
+	# Handle touch-down directly on the contextual button. This avoids Android
+	# touch events being swallowed by the virtual joystick/control overlay.
+	if event is InputEventScreenTouch and event.pressed:
+		interaction_button.accept_event()
+		_interact_with_nearest_npc()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		interaction_button.accept_event()
+		_interact_with_nearest_npc()
 
 func _interact_with_nearest_npc() -> void:
 	if not current_building_id.is_empty():
