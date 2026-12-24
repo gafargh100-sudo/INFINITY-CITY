@@ -87,6 +87,11 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(GameState.dialogue_player_text == "I'll help you find it.", "the selected player response is displayed in the conversation", failures)
 	_expect(GameState.dialogue_text.contains("eastern plaza"), "the NPC replies to the selected response with a useful clue", failures)
 	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
+	GameState.mission_stage = 0
+	GameState.mission_time_remaining = 0.0
+	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.mission_stage == 0 and is_zero_approx(GameState.mission_time_remaining), "declining a request does not silently start its mission timer", failures)
 	GameState.dialogue_active = previous_active
 	GameState.dialogue_player_text = previous_player_text
 	GameState.dialogue_text = previous_dialogue_text
