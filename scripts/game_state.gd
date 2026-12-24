@@ -154,6 +154,11 @@ var side_mission_contact: Node3D
 var side_mission_penalty: bool = false
 var is_in_prison: bool = false
 var prison_days_remaining: int = 0
+# Clock scale: one real second advances one in-game minute.
+# Therefore one in-game hour takes 60 real seconds and one day takes 24 minutes.
+var game_hour: int = 8
+var game_minute: int = 0
+var game_minute_accumulator: float = 0.0
 var world_day: int = 1
 var wanted_level: int = 0
 var police_response_timer: float = 0.0
@@ -164,12 +169,53 @@ var npc_prisoners: Array[Dictionary] = []
 var npc_release_queue: Array[Dictionary] = []
 var npc_crew: Array[Dictionary] = []
 
+func _update_game_clock(delta: float) -> void:
+	game_minute_accumulator += delta
+	var changed := false
+	while game_minute_accumulator >= 1.0:
+		game_minute_accumulator -= 1.0
+		game_minute += 1
+		changed = true
+		if game_minute >= 60:
+			game_minute = 0
+			game_hour += 1
+			if game_hour >= 24:
+				game_hour = 0
+				advance_world_day()
+			elif is_in_prison:
+				_update_prison_hour_routine()
+	if changed:
+		hud_updated.emit()
+		if game_minute == 0:
+			save_game()
+
+func _update_prison_hour_routine() -> void:
+	if not is_in_prison:
+		return
+	# Automatic needs/routine simulation; no phone action can skip sentence time.
+	if game_hour == 7:
+		hunger = 100
+		energy = maxi(energy, 70)
+		notice = "PRISON: Breakfast is being served. Follow the morning routine."
+	elif game_hour == 12:
+		hunger = 100
+		notice = "PRISON: Lunch break. Inmates are gathering in the dining hall."
+	elif game_hour == 16:
+		notice = "PRISON: Yard period is open. Take exercise and speak with other inmates."
+	elif game_hour == 20:
+		notice = "PRISON: Evening count. Return to your cell block."
+	elif game_hour == 22:
+		energy = maxi(energy, 85)
+		notice = "PRISON: Lights out. The night routine has begun."
+	hud_updated.emit()
+
 func _ready() -> void:
 	load_game()
 	_ensure_protagonist_profiles()
 	_apply_active_protagonist_profile()
 
 func _process(delta: float) -> void:
+	_update_game_clock(delta)
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
 		_update_wanted_escape(delta)
@@ -775,7 +821,6 @@ func home_action(action: String) -> void:
 		return
 	match action:
 		"sleep":
-			advance_world_day()
 			energy = 100
 			if hunger >= 50:
 				health = mini(100, health + 5)
@@ -1271,6 +1316,18 @@ func _update_brad_independent_life() -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
+	if is_in_prison:
+		prison_days_remaining = maxi(0, prison_days_remaining - 1)
+		days_without_food = 0
+		hunger = 100
+		energy = 100
+		mood = maxi(0, mood - 3)
+		health = mini(100, health + 2)
+		if prison_days_remaining <= 0:
+			release_from_prison()
+		else:
+			notice = "INMATE DAY COMPLETE: Your sentence has %d game day(s) remaining." % prison_days_remaining
+		hud_updated.emit()
 	if active_protagonist_id == "franklin":
 		_update_brad_independent_life()
 	if not is_in_prison:
@@ -1487,25 +1544,11 @@ func _finish_hospital_recovery() -> void:
 		hud_updated.emit()
 
 func serve_prison_day() -> void:
-	if not is_in_prison:
-		notice = "You are not serving a prison sentence."
-		hud_updated.emit()
-		return
-	if prison_days_remaining <= 0:
-		release_from_prison()
-		return
-	advance_world_day()
-	days_without_food = 0
-	hunger = 100
-	prison_days_remaining -= 1
-	energy = 100
-	mood = maxi(0, mood - 3)
-	health = mini(100, health + 2)
-	if prison_days_remaining > 0:
-		notice = "INMATE DAY COMPLETE: Meals, yard time and lock-up finished. %d prison day(s) remaining." % prison_days_remaining
+	# Kept for compatibility with older UI references; never advances time instantly.
+	if is_in_prison:
+		notice = "Prison time advances naturally. One real minute equals one game hour."
 	else:
-		release_from_prison()
-	save_game()
+		notice = "You are not serving a prison sentence."
 	hud_updated.emit()
 
 func release_from_prison() -> void:
@@ -1619,6 +1662,8 @@ func save_game() -> void:
 	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
+	config.set_value("justice", "game_hour", game_hour)
+	config.set_value("justice", "game_minute", game_minute)
 	config.set_value("justice", "world_day", world_day)
 	config.set_value("justice", "wanted_level", wanted_level)
 	config.set_value("justice", "police_response_timer", police_response_timer)
@@ -1707,6 +1752,8 @@ func load_game() -> void:
 	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
+	game_hour = int(config.get_value("justice", "game_hour", game_hour))
+	game_minute = int(config.get_value("justice", "game_minute", game_minute))
 	world_day = int(config.get_value("justice", "world_day", world_day))
 	wanted_level = int(config.get_value("justice", "wanted_level", wanted_level))
 	police_response_timer = float(config.get_value("justice", "police_response_timer", police_response_timer))
