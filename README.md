@@ -91,6 +91,15 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Taxis follow the city's road route to the marked entrance for named destinations. Custom pins that may be inside buildings use the nearest road junction as the drop-off. The passenger can exit after arrival.
 - This is the first daily-life and taxi simulation pass. Private home interiors, deeper family/needs simulation, more individual resident schedules, additional resident-owned vehicle models, traffic signals, congestion-aware routing and taxi dispatch remain future improvements.
 
+## Deeper city-life systems
+
+- Residents display job-specific work tasks while on shift, including customer service, patient care, parcel handling, security checks and shop/café work. Their home, work and leisure schedules remain tied to the in-game clock.
+- Home and resident-home destinations now open a separate furnished interior space with a living area, bedroom, kitchen counter and dining table. Interiors are kept outside the main navigation area so they do not interfere with the street navigation bake.
+- A Riverside Park community gathering is announced each evening. Visiting the event improves the protagonist's mood and builds trust with a nearby resident; social memories are saved and shown in the phone contacts app.
+- Four timed traffic signals are placed at major intersections. Commuter vehicles and taxis pause for red phases and proceed on green phases.
+- The phone includes a City Taxi app. Request the nearest available taxi to your current position; it drives to a road-side pickup point, then you can board and choose a destination as before.
+- These are foundational simulation systems, not a finished traffic AI or full household simulation. Lane-changing, congestion-aware route planning, indoor NPC family schedules, detailed workplace interactions and richer event activities still need further iteration and device testing.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
