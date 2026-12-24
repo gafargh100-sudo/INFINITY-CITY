@@ -1705,6 +1705,7 @@ func _enter_destination_building(location: Dictionary) -> void:
 	if is_zero_approx(centre.x):
 		inside_x = 2.5
 	current_building_id = str(location.id)
+	GameState.player_inside_home = kind == "player_home"
 	current_building_exit = Vector3(location.position.x, 0.2, location.position.y)
 	if kind in ["home", "player_home"]:
 		var interior_spawn := _create_home_interior(str(location.get("name", "Home")))
@@ -1728,6 +1729,7 @@ func _exit_destination_building() -> void:
 			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	var exited_id := current_building_id
 	current_building_id = ""
+	GameState.player_inside_home = false
 	if is_instance_valid(current_home_interior):
 		current_home_interior.queue_free()
 		current_home_interior = null
