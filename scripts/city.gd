@@ -562,7 +562,7 @@ func _create_traffic() -> void:
 		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"start_hour":8,"end_hour":17},
 		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"start_hour":7,"end_hour":16},
 		{"driver":"TUNDE","resident_id":"resident_03","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"start_hour":9,"end_hour":18},
-		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"older-man-cardigan","home":traffic_positions[3],"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"start_hour":8,"end_hour":17}
+		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"business-man","home":traffic_positions[3],"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"start_hour":8,"end_hour":17}
 	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
