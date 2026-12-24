@@ -37,8 +37,19 @@ func _ready() -> void:
 	if _finished:
 		assets_updated.emit()
 	else:
-		download_status_changed.emit("Preparing detailed interior furniture…")
-		_download_next()
+		download_status_changed.emit("Waiting for vehicle models before furniture downloads…")
+		if VehicleAssets.is_ready():
+			_begin_downloads()
+		else:
+			VehicleAssets.downloads_finished.connect(_begin_downloads, CONNECT_ONE_SHOT)
+
+
+func _begin_downloads() -> void:
+	if _finished:
+		assets_updated.emit()
+		return
+	download_status_changed.emit("Preparing detailed interior furniture…")
+	_download_next()
 
 func _cache_path(asset_id: String) -> String:
 	return CACHE_DIR + "/" + asset_id + ".glb"
