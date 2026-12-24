@@ -138,7 +138,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	wheel_hub_mesh.height = 0.10
 	wheel_hub.mesh = wheel_hub_mesh
 	wheel_hub.material_override = chrome
-	wheel_hub.rotation.x = PI * 0.5
+	wheel_hub.rotation.x = -PI * 0.5
 	wheel_hub.position.z = -0.015
 	steering.add_child(wheel_hub)
 	for spoke_angle in [0.0, TAU / 3.0, TAU * 2.0 / 3.0]:
