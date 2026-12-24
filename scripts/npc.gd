@@ -260,12 +260,15 @@ func _physics_process(delta: float) -> void:
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
 	if is_inmate and not prison_yard_mode:
 		if prison_returning_to_cell:
-			if navigation_agent.is_navigation_finished() and global_position.distance_to(prison_cell_position) <= 1.25:
-				prison_returning_to_cell = false
-				_stop_and_slide(delta)
-				_play_animation(false)
-				return
-			_follow_navigation_path(1.35, delta, next_path_position)
+			if navigation_agent.is_navigation_finished():
+				if global_position.distance_to(prison_cell_position) <= 1.25:
+					prison_returning_to_cell = false
+					_stop_and_slide(delta)
+					_play_animation(false)
+					return
+				_set_navigation_target(prison_cell_position)
+				next_path_position = navigation_agent.get_next_path_position()
+			_follow_navigation_path(2.0, delta, next_path_position)
 		else:
 			_stop_and_slide(delta)
 			_play_animation(false)
