@@ -801,7 +801,7 @@ func _create_prison_yard() -> void:
 	_add_destination_piece(yard, Vector3(0.55, 4.8, 22.0), Vector3(12.0, 2.4, 0.0), concrete, true)
 	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, -7.25), concrete, true)
 	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, 7.25), concrete, true)
-	for wall_z in [-13.0, 13.0]:
+	for wall_z in [-11.0, 11.0]:
 		for x in range(-10, 11, 2):
 			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
 		_add_destination_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
