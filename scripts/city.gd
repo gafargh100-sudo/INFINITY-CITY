@@ -1835,6 +1835,22 @@ func _create_npcs() -> void:
 	}
 	for profile_id in resident_personal_lives:
 		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
+	var resident_shifts := {
+		"resident_01":{"work_start":8,"work_end":16},
+		"resident_02":{"work_start":8,"work_end":17},
+		"resident_03":{"work_start":9,"work_end":18},
+		"resident_04":{"work_start":7,"work_end":16},
+		"resident_05":{"work_start":6,"work_end":15},
+		"resident_06":{"work_start":9,"work_end":18},
+		"resident_07":{"work_start":8,"work_end":16},
+		"resident_08":{"work_start":7,"work_end":17},
+		"resident_09":{"work_start":8,"work_end":16},
+		"resident_10":{"work_start":9,"work_end":18},
+		"resident_11":{"work_start":7,"work_end":16},
+		"resident_12":{"work_start":8,"work_end":17}
+	}
+	for profile_id in resident_shifts:
+		resident_profiles[profile_id].merge(resident_shifts[profile_id], true)
 	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
 		var resident_id := str(resident.get("npc_id"))
 		if resident_profiles.has(resident_id):
