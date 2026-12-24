@@ -950,11 +950,14 @@ func _create_objective_marker() -> void:
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "GameHUD"
-	layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	add_child(layer)
+	var ui_root := Control.new()
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
+	layer.add_child(ui_root)
 	hud_top_panel = PanelContainer.new()
 	hud_top_panel.custom_minimum_size = Vector2(250, 104)
-	layer.add_child(hud_top_panel)
+	ui_root.add_child(hud_top_panel)
 	var top := hud_top_panel
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
@@ -970,49 +973,49 @@ func _create_hud() -> void:
 	notice_label.position = Vector2(16, 132)
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(notice_label)
+	ui_root.add_child(notice_label)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
 	navigation_label.custom_minimum_size = Vector2(340, 44)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(navigation_label)
+	ui_root.add_child(navigation_label)
 	performance_label = Label.new()
 	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
 	performance_label.add_theme_font_size_override("font_size", 13)
-	layer.add_child(performance_label)
+	ui_root.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
-	layer.add_child(combat_status_label)
+	ui_root.add_child(combat_status_label)
 	hud_phone_button = Button.new()
 	hud_phone_button.text = "▣  PHONE"
 	hud_phone_button.custom_minimum_size = Vector2(132, 48)
 	hud_phone_button.pressed.connect(_toggle_phone)
-	layer.add_child(hud_phone_button)
+	ui_root.add_child(hud_phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
 	drive_button.custom_minimum_size = Vector2(132, 46)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
-	layer.add_child(drive_button)
+	ui_root.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
 	exit_vehicle_button.custom_minimum_size = Vector2(132, 46)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
-	layer.add_child(exit_vehicle_button)
+	ui_root.add_child(exit_vehicle_button)
 	hud_map_button = Button.new()
 	hud_map_button.text = "⌖  MAP"
 	hud_map_button.custom_minimum_size = Vector2(132, 46)
 	hud_map_button.pressed.connect(_toggle_map)
-	layer.add_child(hud_map_button)
+	ui_root.add_child(hud_map_button)
 	map_panel = PanelContainer.new()
 	map_panel.add_to_group("game_ui_modal")
 	map_panel.custom_minimum_size = Vector2(280, 220)
 	map_panel.visible = false
-	layer.add_child(map_panel)
+	ui_root.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
@@ -1057,7 +1060,7 @@ func _create_hud() -> void:
 	phone_panel.add_to_group("game_ui_modal")
 	phone_panel.custom_minimum_size = Vector2(320, 300)
 	phone_panel.visible = false
-	layer.add_child(phone_panel)
+	ui_root.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
 	_layout_hud()
 
