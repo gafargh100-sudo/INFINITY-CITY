@@ -346,7 +346,8 @@ func _build_social() -> void:
 	for person in [{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
 		var affinity := int(GameState.relationships.get(person.id, 0))
 		var status := str(GameState.relationship_status.get(person.id, "Acquaintance"))
-		_action("%s  •  %s  •  Trust %d" % [person.name, status, affinity], GameState.request_date.bind(str(person.id)))
+		var memory_summary := GameState.get_social_memory_summary(str(person.id))
+		_action("%s  •  %s  •  Trust %d\n%s" % [person.name, status, affinity, memory_summary], GameState.request_date.bind(str(person.id)))
 	_note("Meet people in the city and build trust through real conversations before asking for a date.")
 	_section("ASK SOMEONE FOR MONEY")
 	_note("Choose a contact and amount. Trust matters: close friends may help, while others may ask you to complete a task first.")
