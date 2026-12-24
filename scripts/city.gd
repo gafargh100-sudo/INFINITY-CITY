@@ -18,6 +18,7 @@ var map_panel: PanelContainer
 var map_view: Control
 var minimap_view: Control
 var minimap_refresh_timer: float = 0.0
+var places_scroll_touch_index: int = -1
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
 var performance_label: Label
@@ -514,7 +515,7 @@ func _create_destination_buildings() -> void:
 
 
 func _create_prison_complex(location: Dictionary, centre: Vector2) -> void:
-	var campus := Node3D.new()
+	var campus := StaticBody3D.new()
 	campus.name = "City_Correctional_Campus"
 	campus.position = Vector3(centre.x, 0.0, centre.y)
 	campus.add_to_group("city_locations")
@@ -540,6 +541,7 @@ func _create_prison_complex(location: Dictionary, centre: Vector2) -> void:
 	_add_destination_piece(campus, Vector3(1.2, 5.5, 90.0), Vector3(39.0, 2.75, 0), concrete, true)
 	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(-24.5, 2.75, 45.0), concrete, true)
 	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(24.5, 2.75, 45.0), concrete, true)
+	_add_destination_piece(campus, Vector3(12.0, 5.0, 0.7), Vector3(0, 2.5, 45.0), steel, true)
 	_add_destination_piece(campus, Vector3(18.0, 0.5, 1.4), Vector3(0, 4.8, 45.0), steel, false)
 	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(-8.5, 4.8, 45.0), steel, false)
 	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(8.5, 4.8, 45.0), steel, false)
@@ -980,6 +982,22 @@ func _create_npcs() -> void:
 	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, "casual-woman")
 	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, "business-man")
 
+	# Prison residents and officers populate the separate correctional campus.
+	_add_npc("guard_01", "Officer Bello", Vector3(-25, 0, 132), Color.WHITE, "soldier")
+	_add_npc("guard_02", "Officer Nwosu", Vector3(25, 0, 132), Color.WHITE, "soldier")
+	_add_npc("guard_03", "Officer Okafor", Vector3(0, 0, 165), Color.WHITE, "business-man")
+	_add_npc("inmate_01", "Chinedu", Vector3(-12, 0, 116), Color.WHITE, "casual-man")
+	_add_npc("inmate_02", "Binta", Vector3(12, 0, 116), Color.WHITE, "casual-woman")
+	_add_npc("inmate_03", "Musa", Vector3(-8, 0, 145), Color.WHITE, "construction-worker")
+	_add_npc("inmate_04", "Grace", Vector3(8, 0, 145), Color.WHITE, "casual-woman")
+	for prison_npc_id in ["guard_01", "guard_02", "guard_03", "inmate_01", "inmate_02", "inmate_03", "inmate_04"]:
+		for prison_npc in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(prison_npc.get("npc_id")) == prison_npc_id:
+				prison_npc.set("wander_radius", 3.5 if prison_npc_id.begins_with("guard") else 5.5)
+				prison_npc.set("wander_speed", 1.0 if prison_npc_id.begins_with("guard") else 1.2)
+				prison_npc.set("crime_event_timer", 99999.0)
+				break
+
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, character_asset_override: String = "") -> void:
 	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
@@ -1165,6 +1183,7 @@ func _create_hud() -> void:
 	places_scroll.custom_minimum_size = Vector2(220, 430)
 	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	places_scroll.gui_input.connect(_on_places_scroll_input.bind(places_scroll))
 	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
 	places_column.custom_minimum_size.x = 210
@@ -1203,9 +1222,6 @@ func _refresh_hud() -> void:
 		phone_panel.call("refresh")
 
 func _interact_with_nearest_npc() -> void:
-	if GameState.is_in_prison:
-		GameState.set_notice("INMATE ROUTINE: Use PHONE → PRISON to complete today's meals, yard time and lock-up.")
-		return
 	if not is_instance_valid(GameState.player):
 		return
 	var nearest_npc: Node3D
@@ -1503,3 +1519,13 @@ func _exit_owned_vehicle() -> void:
 	if is_instance_valid(owned_vehicle):
 		owned_vehicle.call("exit_vehicle")
 	_sync_owned_vehicle()
+
+func _on_places_scroll_input(event: InputEvent, scroll: ScrollContainer) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			places_scroll_touch_index = event.index
+		elif event.index == places_scroll_touch_index:
+			places_scroll_touch_index = -1
+	elif event is InputEventScreenDrag and event.index == places_scroll_touch_index:
+		scroll.scroll_vertical = clampi(scroll.scroll_vertical - roundi(event.relative.y), 0, int(scroll.get_v_scroll_bar().max_value))
+		get_viewport().set_input_as_handled()
