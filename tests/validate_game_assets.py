@@ -66,6 +66,22 @@ def validate_folder(folder: Path, names: list[str], category: str) -> list[dict]
     print(f"PASS {category}: {len(names)} valid GLB files")
     return documents
 
+def triangle_count(document: dict) -> int:
+    total = 0
+    accessors = document.get("accessors", [])
+    for mesh in document.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            accessor_index = primitive.get("indices")
+            if accessor_index is None or accessor_index >= len(accessors):
+                continue
+            index_count = int(accessors[accessor_index].get("count", 0))
+            mode = int(primitive.get("mode", 4))
+            if mode == 4:
+                total += index_count // 3
+            elif mode in (5, 6):
+                total += max(0, index_count - 2)
+    return total
+
 def count_wheels(document: dict) -> int:
     return sum(
         1 for node in document.get("nodes", [])
@@ -117,6 +133,15 @@ def main() -> None:
         if not audio_path.is_file() or audio_path.read_bytes()[:4] != b"OggS":
             fail(f"missing or invalid OGG audio file: {sound}")
     print("PASS vehicle/city audio: 8 OGG streams; no footstep audio included")
+
+    model_paths = list((ROOT / "assets/characters").glob("*.glb")) + list((ROOT / "assets/game_zone").glob("*.glb"))
+    model_bytes = sum(path.stat().st_size for path in model_paths)
+    triangle_total = sum(triangle_count(read_glb(path)) for path in model_paths)
+    if model_bytes > 40 * 1024 * 1024:
+        fail(f"bundled GLB size exceeds 40 MiB ({model_bytes} bytes)")
+    if triangle_total > 2_000_000:
+        fail(f"curated GLB triangle budget exceeds 2 million ({triangle_total})")
+    print(f"PASS mobile asset budget: {len(model_paths)} GLBs, {model_bytes / 1024 / 1024:.1f} MiB, {triangle_total:,} triangles")
     print("ALL CURATED ASSET CHECKS PASSED")
 
 if __name__ == "__main__":
