@@ -9,6 +9,7 @@ static func apply(model: Node3D, identity_id: String, asset_id: String) -> void:
 
 static func _palette(identity_id: String, asset_id: String) -> Color:
 	var palettes := {
+		"franklin": Color(0.78, 0.84, 0.96),
 		"maya": Color(0.88, 0.72, 0.82),
 		"brad": Color(0.82, 0.88, 0.98),
 		"stranger_1": Color(0.78, 0.84, 0.92),
