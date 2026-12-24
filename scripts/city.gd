@@ -116,18 +116,32 @@ func _add_key_action(action_name: String, key: Key) -> void:
 func _create_lighting() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	sun.light_energy = 1.15
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 95.0
+	sun.shadow_bias = 0.035
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.30, 0.52)
+	sky_material.sky_horizon_color = Color(0.66, 0.72, 0.78)
+	sky_material.ground_bottom_color = Color(0.12, 0.15, 0.18)
+	sky_material.ground_horizon_color = Color(0.42, 0.45, 0.43)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.12
+	env.sky.sky_material = sky_material
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.56, 0.72)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.52, 0.59, 0.68)
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.58, 0.65, 0.72)
+	env.fog_density = 0.0012
+	env.fog_sun_scatter = 0.08
 	environment.environment = env
 	add_child(environment)
 
@@ -547,8 +561,8 @@ func _create_prison_complex(location: Dictionary, centre: Vector2) -> void:
 	_add_destination_piece(campus, Vector3(1.2, 5.5, 90.0), Vector3(39.0, 2.75, 0), concrete, true)
 	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(-24.5, 2.75, 45.0), concrete, true)
 	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(24.5, 2.75, 45.0), concrete, true)
-	_add_destination_piece(campus, Vector3(12.0, 5.0, 0.7), Vector3(0, 2.5, 45.0), steel, true)
-	_add_destination_piece(campus, Vector3(18.0, 0.5, 1.4), Vector3(0, 4.8, 45.0), steel, false)
+	_add_destination_piece(campus, Vector3(20.5, 5.0, 0.7), Vector3(0, 2.5, 45.0), steel, true)
+	_add_destination_piece(campus, Vector3(20.5, 0.5, 1.4), Vector3(0, 4.8, 45.0), steel, false)
 	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(-8.5, 4.8, 45.0), steel, false)
 	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(8.5, 4.8, 45.0), steel, false)
 
