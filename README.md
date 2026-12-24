@@ -24,6 +24,7 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Persistent save data for money, bank balance, health, energy, mood, career, education, inventory, relationships, vehicle ownership/security and mission progress.
 - Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
 - Basic looping road traffic, sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
+- Lightweight procedural exhaust-puff particles on traffic vehicles; no footstep sounds have been reintroduced.
 
 ## Rigged human characters (Android-friendly setup)
 
@@ -50,7 +51,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - The main HUD, map, smartphone and mobile touch buttons share a native Godot Theme and StyleBoxFlat visual system: dark glass panels, teal focus states, warm-gold highlights, active navigation states and responsive screen placement. No web UI is embedded.
 - The map now includes Central Taxi Rank. Vinish.dev attribution is recorded in `assets/CREDITS_VINISH_DEV.md`.
 
-**Still outstanding:** integrating sound, VFX and icon packs; full boardable taxi calling with destination selection and fares; and Godot parser/runtime plus Android performance testing. This is a first integration milestone, not a claim that the entire Vinish.dev library has been imported or the game is release-ready.
+**Still outstanding:** integrating selected city ambience/vehicle audio, imported sprite-sheet VFX and icon packs; full boardable taxi calling with destination selection and fares; and Godot parser/runtime plus Android performance testing. This is a first integration milestone, not a claim that the entire Vinish.dev library has been imported or the game is release-ready.
 
 ## Run in Godot 4
 
