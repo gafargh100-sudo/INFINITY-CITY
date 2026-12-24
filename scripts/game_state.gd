@@ -506,7 +506,7 @@ func interact_with_location(location_id: String) -> void:
 				_career_service("bank")
 			else:
 				_bank_service()
-		"city_atm":
+		"city_atm", "hospital_atm", "market_atm":
 			notice = "INFINITY ATM: Open PHONE → WALLET to withdraw cash. Keep your PIN private."
 		"metro_office":
 			_career_service("metro")
