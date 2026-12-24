@@ -76,4 +76,4 @@ func _build_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
-	VehicleVisuals.add_exterior_details(self, 2.0, 4.0)
+	VehicleVisuals.add_exterior_details(self, 2.0, 4.0, true)
