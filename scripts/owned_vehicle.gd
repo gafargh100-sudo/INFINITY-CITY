@@ -223,9 +223,24 @@ func _build_vehicle() -> void:
 		style = "van"
 	elif vehicle_id == "city_micro":
 		style = "micro"
-	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.05, 4.25, style)
+	var body_width := 2.05
+	var body_length := 4.25
+	match style:
+		"micro":
+			body_width = 1.78
+			body_length = 3.35
+		"suv", "offroad":
+			body_width = 2.22
+			body_length = 4.62
+		"van":
+			body_width = 2.18
+			body_length = 4.72
+		"coupe":
+			body_width = 1.96
+			body_length = 4.48
+	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, body_width, body_length, style)
 	for side in [-1.0, 1.0]:
-		for axle in [-1.35, 1.35]:
+		for axle in [-body_length * 0.32, body_length * 0.32]:
 			var wheel := MeshInstance3D.new()
 			var wheel_mesh := CylinderMesh.new()
 			wheel_mesh.top_radius = 0.4
@@ -235,27 +250,27 @@ func _build_vehicle() -> void:
 			wheel.mesh = wheel_mesh
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
-			wheel.position = Vector3(side * 1.04, 0.43, axle)
+			wheel.position = Vector3(side * body_width * 0.51, 0.43, axle)
 			visual_root.add_child(wheel)
 	var lights := StandardMaterial3D.new()
 	lights.albedo_color = Color(0.95, 0.92, 0.72)
 	lights.emission_enabled = true
 	lights.emission = Color(0.55, 0.48, 0.28)
-	for side in [-0.68, 0.68]:
+	for side in [-body_width * 0.33, body_width * 0.33]:
 		var lamp := MeshInstance3D.new()
 		var lamp_mesh := BoxMesh.new()
 		lamp_mesh.size = Vector3(0.42, 0.18, 0.08)
 		lamp.mesh = lamp_mesh
 		lamp.material_override = lights
-		lamp.position = Vector3(side, 0.88, 2.16)
+		lamp.position = Vector3(side, 0.88, body_length * 0.51)
 		visual_root.add_child(lamp)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.05, 1.55, 4.95)
+	shape.size = Vector3(body_width + 0.12, 1.55, body_length + 0.70)
 	collision.shape = shape
 	collision.position.y = 0.78
 	add_child(collision)
-	VehicleVisuals.add_exterior_details(visual_root, 2.05, 4.25)
+	VehicleVisuals.add_exterior_details(visual_root, body_width, body_length)
 	vehicle_marker = Label3D.new()
 	vehicle_marker.name = "VehicleMarker"
 	vehicle_marker.text = "YOUR CAR"
