@@ -555,13 +555,20 @@ func _create_traffic() -> void:
 		Vector3(60.0, 0.0, 3.0),
 		Vector3(-60.0, 0.0, 60.0)
 	]
+	var commuter_profiles := [
+		{"driver":"YUSUF","job":"BANK ACCOUNTANT","home":traffic_positions[0],"work":Vector3(48,0,-48),"start_hour":8,"end_hour":17},
+		{"driver":"CHIKA","job":"HOSPITAL NURSE","home":traffic_positions[1],"work":Vector3(-70,0,-45),"start_hour":7,"end_hour":16},
+		{"driver":"TUNDE","job":"DELIVERY DRIVER","home":traffic_positions[2],"work":Vector3(72,0,42),"start_hour":9,"end_hour":18},
+		{"driver":"KUNLE","job":"SECURITY OFFICER","home":traffic_positions[3],"work":Vector3(-60,0,3),"start_hour":8,"end_hour":17}
+	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
-		vehicle.name = "CityTraffic_%02d" % i
+		vehicle.name = "CommuterVehicle_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
+		vehicle.call_deferred("configure_commuter", commuter_profiles[i])
 
 func _create_taxis() -> void:
 	var taxi_positions := [Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0), Vector3(9.0, 0.0, 58.0)]
