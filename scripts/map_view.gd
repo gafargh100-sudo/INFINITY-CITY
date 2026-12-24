@@ -19,7 +19,7 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 75),"building_position":Vector2(0,75),"building_type":"prison"}
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(8, 135),"building_position":Vector2(0,135),"building_type":"prison"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -48,6 +48,7 @@ func _draw() -> void:
 		_draw_world_rect(Vector2(road_x, 0), Vector2(5.5, 180), world_center, center, Color(0.17,0.23,0.27))
 	for road_z in ROAD_GRID:
 		_draw_world_rect(Vector2(0, road_z), Vector2(180, 5.5), world_center, center, Color(0.17,0.23,0.27))
+	_draw_world_rect(Vector2(0, 135), Vector2(12, 120), world_center, center, Color(0.17,0.23,0.27))
 	for x in range(-90, 91, 15):
 		var p := _world_to_map(Vector2(x, -90), world_center, center)
 		draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
@@ -145,7 +146,8 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		{"name":"RIVERSIDE DISTRICT","pos":Vector2(42,32)},
 		{"name":"RESIDENTIAL DISTRICT","pos":Vector2(58,82)},
 		{"name":"UNIVERSITY DISTRICT","pos":Vector2(-35,70)},
-		{"name":"CIVIC DISTRICT","pos":Vector2(-12,82)}
+		{"name":"CIVIC DISTRICT","pos":Vector2(-12,82)},
+		{"name":"CORRECTIONAL CAMPUS","pos":Vector2(-28,150)}
 	]
 	for district in districts:
 		draw_string(ThemeDB.fallback_font, _world_to_map(district.pos,world_center,map_center), district.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 13, Color(0.45,0.7,0.72,0.9))
