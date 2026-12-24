@@ -632,9 +632,26 @@ func respond_to_dialogue(choice_index: int) -> void:
 			else:
 				reply = "%s: I'll show you the place if I get a chance." % dialogue_npc_name
 		"ask_services":
-			reply = "%s: You can use the services listed on your phone. Have a look there and I can guide you if you need help." % dialogue_npc_name
+			match dialogue_npc_role:
+				"bank":
+					reply = "%s: Use the Banking app to deposit or withdraw cash and review your account." % dialogue_npc_name
+				"hospital":
+					reply = "%s: The Hospital app explains treatment and available care. If you're hurt, I can help you check in." % dialogue_npc_name
+				"market":
+					reply = "%s: Open the Market app to browse food and daily essentials." % dialogue_npc_name
+				"cafe":
+					reply = "%s: You can order coffee through the Café app. Take a moment to relax." % dialogue_npc_name
+				"dealership":
+					reply = "%s: Browse the Vehicles app for the showroom catalogue and your owned cars." % dialogue_npc_name
+				"university":
+					reply = "%s: The Education app has course information, tuition and enrolment." % dialogue_npc_name
+				_:
+					reply = "%s: Check the services on your phone. I can guide you if you need help." % dialogue_npc_name
 		"ask_work":
-			reply = "%s: There are opportunities around the city. Check the careers section on your phone and speak to people at local businesses." % dialogue_npc_name
+			if not dialogue_npc_role.is_empty():
+				reply = "%s: I work here. For vacancies, check the Careers app or speak to the careers office." % dialogue_npc_name
+			else:
+				reply = "%s: There are opportunities around the city. Check the Careers app and speak to people at local businesses." % dialogue_npc_name
 		"ask_story":
 			reply = "%s: Everyone has a story. Mine is complicated, but I'm trying to make better choices from here." % dialogue_npc_name
 		"encourage":
