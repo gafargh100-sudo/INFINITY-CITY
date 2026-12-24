@@ -16,6 +16,7 @@ var route: Array[Vector3] = [
 var waypoint_index: int = 0
 var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
+var wheel_base_rotations: Array[Vector3] = []
 var wheel_roll: float = 0.0
 var traffic_model_id: String = ""
 
@@ -45,9 +46,11 @@ func _physics_process(delta: float) -> void:
 	direction = direction.normalized()
 	velocity = direction * cruise_speed
 	wheel_roll += cruise_speed * delta / 0.34
-	for wheel in wheel_nodes:
+	for index in range(wheel_nodes.size()):
+		var wheel := wheel_nodes[index]
 		if is_instance_valid(wheel):
-			wheel.rotation.x += cruise_speed * delta / 0.34
+			var base_rotation: Vector3 = wheel_base_rotations[index]
+			wheel.rotation = Vector3(wheel_roll * (1.0 if index % 2 == 0 else -1.0), base_rotation.y, base_rotation.z)
 	move_and_slide()
 	if direction.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * get_physics_process_delta_time())
@@ -113,7 +116,10 @@ func _load_traffic_model(model_id: String) -> void:
 	visual_root.rotation.y = 0.0
 	visual_root.add_child(model)
 	wheel_nodes.clear()
+	wheel_base_rotations.clear()
 	for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
 		var wheel := model.find_child(wheel_name, true, false) as Node3D
 		if is_instance_valid(wheel):
+			wheel.rotation_order = Node3D.EULER_ORDER_YXZ
 			wheel_nodes.append(wheel)
+			wheel_base_rotations.append(wheel.rotation)
