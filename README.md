@@ -65,6 +65,13 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Improve visual fidelity through higher-quality unique character assets, facial and hair variation, consistent rigs, better vehicle models/interiors, richer building interiors, and carefully tuned lighting/materials.
 - Profile Android frame time, memory use and asset loading after each visual upgrade. Do not trade stable mobile performance for unmeasured visual effects.
 
+## Mobile usability, audio and vehicle presentation update
+
+- Removed player and civilian footstep sound generation and playback. City ambience, voices, interaction cues, doors, engines, horns and police sirens remain.
+- The phone home screen now presents its main features as a single vertical, full-width app list. Scroll through the list and tap a clearly labelled feature to open it; the existing bottom shortcuts remain available for frequent destinations.
+- Procedural fallback vehicles now use multi-spoke alloy wheel faces, brake discs, hub caps and visible lug details. The project continues to prefer its imported detailed GLB vehicle assets when they are available, while retaining the procedural models as offline/failure fallbacks.
+- The phone and vehicle presentation changes still require Godot import/runtime checks and an Android touchscreen playtest. Vehicle realism must be judged in-game, not from code changes alone.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
