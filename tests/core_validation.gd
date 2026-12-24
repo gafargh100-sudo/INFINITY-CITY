@@ -186,9 +186,9 @@ func _test_deeper_city_life(failures: Array[String]) -> void:
 	_expect(CITY_LIFE_SCRIPT.work_action_for("Courier driver").contains("parcels"), "delivery residents receive a parcel-handling work activity", failures)
 	var signal_node := Node3D.new()
 	signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
-	signal_node.cycle_seconds = 18.0
-	signal_node.elapsed = 0.0
-	signal_node.horizontal_green = true
-	_expect(signal_node.is_green_for(Vector3.RIGHT), "traffic signals allow the active horizontal phase", failures)
-	_expect(not signal_node.is_green_for(Vector3.FORWARD), "traffic signals stop crossing traffic during the red phase", failures)
+	signal_node.set("cycle_seconds", 18.0)
+	signal_node.set("elapsed", 0.0)
+	signal_node.set("horizontal_green", true)
+	_expect(bool(signal_node.call("is_green_for", Vector3.RIGHT)), "traffic signals allow the active horizontal phase", failures)
+	_expect(not bool(signal_node.call("is_green_for", Vector3.FORWARD)), "traffic signals stop crossing traffic during the red phase", failures)
 	signal_node.free()
