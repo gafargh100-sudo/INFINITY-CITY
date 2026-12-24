@@ -41,6 +41,14 @@ The installer retrieves individual GLB files from the model author’s official 
 These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
 "Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
 
+## Civilian population and shared humanoid animation
+
+- The central city population now includes 12 additional named residents, bringing the authored starting population to 21 named characters including Maya, Daniel, Amina, David, Sarah, Ibrahim, Grace, Leo and Brad.
+- Residents select from the eight licensed, downloadable character assets already supported by the first-launch installer. The additional population reuses those distinct character/outfit models; it does not claim 21 unique meshes.
+- Player and pedestrian locomotion now use one shared animation mapper. It discovers each model's embedded Idle/Stand, Walk, and Run/Jog/Sprint clips and maps them to a common playback interface. NPCs can select run clips when moving quickly, such as when meeting or following the player.
+- The model collection currently consists of stylized textured characters, not photorealistic scans. Per-character facial customization, additional hairstyle variants, a larger unique civilian asset library, and a verified common skeleton/retargeting pipeline remain future art and animation work. The current shared mapper standardizes clip selection/playback; it does not itself retarget incompatible skeletons.
+- The expanded population and animation changes are on the feature branch and require Godot validation plus an Android playtest before they should be treated as verified in-game.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
@@ -121,3 +129,29 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - Wanted escape is available at up to three stars through safehouse shelter or sustained fast travel while police are no longer close. Higher wanted levels increase police pursuit speed and do not receive the easy escape decay.
 - Franklin and Brad are both designed with 100 health and 5 damage received per hit (20 hits to deplete full health). Brad follows Franklin after the player requests backup.
 - These additions are committed but have not yet received a new GitHub Actions validation run or Android playtest.
+
+## Vehicle visual pipeline
+
+Player-owned vehicle classes now map to matching detailed CC BY 4.0 GLB models (with the delivery van using its low-poly van asset) with full cabins, dashboards, seats, glass and named wheel nodes. Traffic and police use separate low-poly GLB models (roughly 2,500–3,100 triangles each) so the city can show varied vehicles without rendering hero-car geometry on every distant vehicle. Models are fetched on demand, cached locally, and reused; the procedural car remains a fallback if a download is unavailable. The player camera moves to a driver eye point behind the dashboard and looks through the windscreen. Vehicle wheels rotate from actual travel distance.
+
+## Phone controls and world time
+
+The navigation display now includes a fixed minimap frame that cannot be dragged away, plus a larger map with a scrollable destination list. Phone and map lists support touch-drag scrolling, and the movement joystick/buttons have larger touch targets. The game clock advances at one real minute per in-game hour, so a full in-game day takes 24 real minutes. Prison sentence days now advance with the game clock rather than a tap-to-skip action. Sitting, sleeping and relaxing activities are available; dedicated animation clips are used when the loaded character rig provides them, with a temporary fallback pose otherwise.
+
+## Correctional campus
+
+The prison destination has been moved into an expanded correctional district with a secured perimeter, entrance gate, guard towers, separate accommodation blocks, administration/mess buildings and an exercise yard. This is an initial campus blockout; detailed prison interiors, staff/inmate routines, security systems and more character-specific prison activities remain in development.
+
+## Android performance policy
+
+High-detail vehicles are used only for the player-owned close-up car. Low-poly traffic and police assets are used for the surrounding simulation. Vehicle GLBs are downloaded only when required and cached in `user://vehicles/`; a download failure leaves a working fallback model. Actual device profiling and visual validation on the target Samsung phone are still required.
+
+
+## Expanded civilian asset collection
+
+The original eight rigged character assets are now supplemented by twelve everyday civilian models with different faces, hairstyles, clothing and body proportions. The added models range from about 13,900 to 18,100 triangles, carry textured clothing, and share the same 17-bone humanoid skeleton with Idle, Walk and Run clips. This gives the city a broader set of actual character meshes rather than just additional names assigned to repeated models. NPC visibility and simulation are distance-culled to help Android performance. These are detailed game-ready stylized-realistic assets, not photogrammetry scans or a claim of photorealism.
+
+
+## Android asset streaming and regression tests
+
+Civilian GLB models are requested on demand: the player loads the active protagonist model, while distant NPCs defer their character model until they enter the visibility radius. Downloads are serialized, cached locally, and retain the local fallback model if a request fails. This avoids downloading the entire character library at game startup. The Godot Validation workflow now imports project resources, launches the main scene, runs a core gameplay regression scene (clock rate, prison sentence day boundary, and Franklin/Brad switching), and uploads diagnostic logs when a runner is available.

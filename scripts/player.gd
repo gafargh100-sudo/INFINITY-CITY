@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
+const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
@@ -34,7 +35,7 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
 	if enabled:
 		# Driver eye point: look forward through the windscreen, not over the roof.
-		camera_pivot.position = Vector3(0.0, 0.86, 0.58)
+		camera_pivot.position = Vector3(0.0, 0.76, 0.58)
 		camera_pivot.rotation = Vector3.ZERO
 		if is_instance_valid(spring):
 			spring.spring_length = 0.0
@@ -75,7 +76,10 @@ func refresh_character_model() -> void:
 	walk_animation = ""
 	run_animation = ""
 	var asset_id := GameState.get_active_character_asset_id()
-	var model: Node3D = CharacterAssets.get_character_model(asset_id)
+	# Brad uses a higher-detail, fully rigged CC0 character when its cached GLB
+	# is available. Until the first download completes, retain the existing model.
+	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" and CharacterAssets.has_character("brad") else asset_id
+	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
@@ -193,15 +197,7 @@ func _find_model_animations(node: Node) -> void:
 		_find_model_animations(child)
 
 func _update_model_animation(speed_ratio: float) -> void:
-	if not is_instance_valid(animation_player):
-		return
-	var clip := idle_animation
-	if speed_ratio > 0.08:
-		clip = walk_animation if walk_animation != "" else idle_animation
-	if speed_ratio > 0.72 and run_animation != "":
-		clip = run_animation
-	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip, 0.18)
+	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio, 0.72, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:

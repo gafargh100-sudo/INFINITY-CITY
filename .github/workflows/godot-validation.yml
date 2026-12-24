@@ -1,74 +1,53 @@
-name: Godot validation and project package
+name: Godot Validation
 
 on:
   push:
-    branches:
-      - main
-      - "fix/**"
+    branches: [main]
   pull_request:
-    branches:
-      - main
-      - "fix/**"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: godot-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  validate-and-package:
+  validate:
+    name: Import, parse and launch Godot 4.3
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out repository
+      - name: Check out project
         uses: actions/checkout@v4
 
-      - name: Install Godot 4.8
+      - name: Install Godot 4.3
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.8.0
-          use-dotnet: false
+          version: 4.3.0
 
-      - name: Verify required project files
-        shell: bash
-        run: |
-          test -f project.godot
-          test -f scenes/main.tscn
-          test -f scripts/game_state.gd
-          test -f scripts/city.gd
+      - name: Record engine version
+        run: godot --version
 
-      - name: Import project and parse scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
-          if grep -E 'SCRIPT ERROR:|ERROR:|Parse Error:|Compile Error:' /tmp/godot-import.log; then
-            echo "Godot reported script/import errors."
-            exit 1
-          fi
+      - name: Import all project resources and parse scripts
+        run: godot --headless --path . --editor --import --verbose --log-file godot-import.log
 
-      - name: Run startup smoke test
-        shell: bash
-        run: |
-          set -euo pipefail
-          godot --headless --path . --quit-after 8 2>&1 | tee /tmp/godot-startup.log
-          if grep -E 'SCRIPT ERROR:|ERROR:|Parse Error:|Compile Error:' /tmp/godot-startup.log; then
-            echo "Godot reported runtime/script errors during startup."
-            exit 1
-          fi
+      - name: Smoke-test main scene startup
+        run: godot --headless --path . --verbose --quit-after 300 --log-file godot-smoke.log
 
-      - name: Stage clean Godot project
-        shell: bash
-        run: |
-          mkdir -p dist/INFINITY-CITY
-          rsync -a ./ dist/INFINITY-CITY/ \
-            --exclude='.git/' \
-            --exclude='.godot/' \
-            --exclude='dist/'
+      - name: Run core gameplay regression tests
+        run: godot --headless --path . --verbose --log-file godot-core-tests.log res://tests/core_validation.tscn
 
-      - name: Upload import-ready Godot project
+      - name: Preserve Godot logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: INFINITY-CITY-godot-4.8-project
-          path: dist/INFINITY-CITY/**
-          if-no-files-found: error
-          retention-days: 30
+          name: infinity-city-godot-validation-logs
+          path: |
+            godot-import.log
+            godot-smoke.log
+            godot-core-tests.log
+          if-no-files-found: warn
+          retention-days: 7

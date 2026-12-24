@@ -27,10 +27,27 @@ The visual language should be believable modern West African urban life: locally
 
 ## Current implementation status
 
-The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering.
+The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering. The latest city pass adds a warmer physically motivated sun/sky balance, softer directional shadows, subtle distance haze, controlled bloom, roughness variation on facade/asphalt/ground surfaces, darker asphalt, transparent architectural glazing, and three window bays per building elevation instead of one central placeholder window. Anisotropic texture filtering is raised to 8x for oblique road and facade surfaces. These are still procedural improvements; they do not replace authored high-resolution PBR asset sets or a complete environment art pass.
+
+### Current environment and vehicle-detail pass
+
+The latest procedural art pass adds ground-floor commercial frontage to the generic city blocks: tinted shop glazing, framed mullions, a distinct entrance, a projecting canopy, individual fascia colours and readable shop signs. Street trees now use several overlapping foliage masses with varied green values rather than one spherical crown. These additions use shared low-cost primitive meshes and standard materials so the existing GL Compatibility mobile renderer remains in place.
+
+The shared vehicle cockpit now has additional driver-facing instrument dials, metallic gauge rings, small vent slats, a glovebox, rear-view mirror and sun visors. These details are positioned around the existing first-person windscreen camera and are intended to make the cabin more legible while driving. They are still procedural geometry; they are not a substitute for scanned or artist-authored vehicle interiors.
+
+The latest vehicle refinement adds a sloped front and rear windscreen, subtle hood character lines, a layered grille with narrow metallic bars, lower rocker panels and restrained door shoulder/contour creases. These details improve the vehicle's silhouette and highlight control without introducing real-time lights or expensive post-processing. The glazing angle and driver sightline still need in-engine visual review across vehicle classes.
+
+**Mobile budget:** keep the Compatibility renderer, avoid per-object real-time lights, favour shared materials and static geometry, keep texture sizes modest, and profile frame time, memory and thermal behaviour on the Samsung target before increasing scene density. Any future higher-quality renderer profile must be optional and benchmarked rather than replacing the mobile-safe default.
 
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
 
+
+## Mobile-first interface and world clock
+
+- The full map is a fixed HUD panel and its drawing surface does not pan when touched or dragged. The always-visible minimap remains anchored to the bottom-right screen region and tracks the player.
+- Phone and map panels use viewport-relative anchors so they remain on-screen on narrow Android displays. Scrollable lists use vertical touch scrolling, with larger tap targets and reduced scroll dead-zone.
+- World time runs at one real second per in-game minute: one game hour per real minute and one game day per 24 real minutes. Prison sentences use this same clock and cannot be skipped from the phone.
+- Prison routines are scheduled against game hours rather than rapid real-time toggles.
 
 ## Character identity and wardrobe implementation
 
@@ -62,18 +79,16 @@ The audio manager now has layered city music/ambience, interior room tones, pool
 - These changes improve first-playable realism but do not make the city production-complete. The next realism passes still need a wider pedestrian population with schedules, traffic rules and collision response, more authored vehicle models/animations, richer prison routines and cell access, and device-side visual/performance testing.
 
 
-## 2026-12-24: realistic vehicle, interior and prison pass
+### Cockpit visibility and cabin openings
 
-- The project now targets Godot's Mobile renderer instead of GL Compatibility so the PBR car and furniture materials can use the mobile Vulkan renderer on supported Android hardware.
-- Five licensed hero vehicle GLBs are cached on the device: executive sedan, luxury SUV, boxy off-roader, rear-engine sports coupe and retro city car. The hero models include a complete cockpit, glazing, separate wheels and steering wheel. Owned cars and dealership display cars use these models; traffic and police switch to detailed models only near the player and use lighter fallback geometry at distance.
-- The owned-car camera is positioned at the driver's seat and looks through the front windscreen. Steering wheel and front wheels respond to steering; wheel rotation follows vehicle speed. Separate GAS and BRAKE pedals remain on the right, with a horizontal-only steering joystick on the left.
-- Eleven CC BY 4.0 furniture models are cached after the vehicle downloads. Selected residential, dealership, bank, office, hospital, cafe and university interiors receive real-scale sofa, armchair, desk, chair, dining set, bookshelf, wardrobe, floor lamp and coffee-table models with collision bodies. Procedural interior props remain as fallback.
-- Prison now has two enclosed inmate cells, barred sliding gates, bunks, toilets, an officer station and a separate fenced exercise yard with benches and exercise bars. Inmates return to cells at lock-up; gates remain open while they walk back.
-- The city uses textured concrete and noise-varied asphalt/facade materials, updated sky lighting, shadows, filmic tone mapping and subtle atmospheric fog.
-- Phone contacts support message threads and custom-value transfers from the player's bank account. Transfer history and recipient balances persist.
+The procedural cabin uses a solid roof with open side and front/rear window apertures. Glazing and structural pillars are layered into those openings; an opaque closed cabin loft must not sit behind the glass, because it blocks the driver's view. The first-person camera remains inside the cabin, looking through the front windshield. Verify visibility in Godot at driver eye height and check the view at steering extremes before treating the cockpit as complete.
 
-### Remaining work and validation limits
 
-- This is not yet a complete photorealistic HD world. Bespoke facial/body assets and richer character animation, authored building exteriors, proper asphalt/concrete PBR texture sets, traffic-rule/collision polish, richer interiors for every destination and the full city-map/entrance audit remain.
-- High-detail car and furniture files are downloaded once at runtime and cached under `user://`; if a download fails, the procedural fallback remains. The first download pass uses mobile data.
-- The latest GitHub Actions jobs were created but no runner was assigned (`runner_id=0`, no steps). Therefore the latest changes have not been parsed, smoke-tested or packaged by CI. Android visual, touch and performance testing is still required.
+### Reflective glazing and ground-floor entrances
+
+Procedural facade glazing uses opaque, dark reflective materials over the solid facade mesh. This avoids transparent sorting and wall-through-pane artifacts in the GL Compatibility mobile renderer. Window bays now include shallow projecting concrete brows for shade and stronger facade depth. Ground-floor shopfronts use the same reflective glazing language, with a separately framed glazed entrance leaf and metal pull handle. These details improve readability at street level without introducing per-object dynamic lighting or high-resolution texture dependencies. They remain a procedural art pass; verify reflections, contrast and readability on the target Android device.
+
+
+### Imported character and vehicle asset foundation
+
+The current player car, traffic cars and police car now prefer imported, animated GLB assets loaded by the cached `VehicleAssets` manager. Brad can use a rigged 74-joint character with idle, walk, run and grasp clips through `CharacterAssets`. Asset sources, CC0 licensing, file sizes, animation clips, cache behaviour and the remaining human-quality limitations are recorded in [3D_ASSET_PIPELINE.md](3D_ASSET_PIPELINE.md). The procedural vehicle geometry remains only as an offline/download-failure fallback. Android profiling is still required before increasing the number of visible vehicles or NPCs.

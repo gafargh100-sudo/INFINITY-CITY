@@ -47,6 +47,7 @@ var prison_schedule_timer: float = 9.0
 var prison_yard_active: bool = false
 var prison_schedule_started: bool = false
 var prison_gate_close_timer: float = 0.0
+var last_prison_schedule_hour: int = -1
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -68,13 +69,7 @@ func _ready() -> void:
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
-	VehicleAssets.assets_updated.connect(_refresh_showroom_vehicle_assets)
-	VehicleAssets.download_status_changed.connect(_on_vehicle_asset_status)
-	FurnitureAssets.assets_updated.connect(_refresh_interior_furniture)
-	FurnitureAssets.download_status_changed.connect(_on_furniture_asset_status)
 	_refresh_hud()
-	_refresh_showroom_vehicle_assets()
-	_refresh_interior_furniture()
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
@@ -146,37 +141,46 @@ func _add_key_action(action_name: String, key: Key) -> void:
 	InputMap.action_add_event(action_name, event)
 
 func _create_lighting() -> void:
+	# A warmer, more natural daylight rig with softer shadows and a controlled distance haze.
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
-	sun.shadow_bias = 0.028
-	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_max_distance = 92.0
+	sun.shadow_bias = 0.045
+	sun.shadow_blur = 1.25
+	sun.light_angular_distance = 0.38
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.16, 0.29, 0.49)
-	sky_material.sky_horizon_color = Color(0.62, 0.72, 0.82)
-	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.15)
-	sky_material.ground_horizon_color = Color(0.42, 0.44, 0.43)
+	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
+	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.13)
+	sky_material.ground_horizon_color = Color(0.48, 0.52, 0.48)
+	sky_material.sun_angle_max = 18.0
+	sky_material.energy_multiplier = 1.05
+	env.sky = Sky.new()
 	env.sky.sky_material = sky_material
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.82
+	env.ambient_light_color = Color(0.72, 0.78, 0.86)
+	env.ambient_light_energy = 0.72
+	env.ambient_light_sky_contribution = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.24
-	env.glow_bloom = 0.045
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.64, 0.72, 0.80)
-	env.fog_density = 0.0007
-	env.fog_sun_scatter = 0.12
+	env.fog_light_color = Color(0.62, 0.70, 0.76)
+	env.fog_density = 0.00075
+	env.fog_sun_scatter = 0.10
+	env.fog_aerial_perspective = 0.08
+	env.fog_sky_affect = 0.18
+	env.glow_enabled = true
+	env.glow_intensity = 0.16
+	env.glow_bloom = 0.025
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.04
 	environment.environment = env
 	add_child(environment)
@@ -200,7 +204,8 @@ func _create_materials() -> void:
 		material.albedo_texture = facade_noise_texture
 		material.uv1_triplanar_enabled = true
 		material.uv1_scale = Vector3(3.2, 3.2, 3.2)
-		material.roughness = 0.88
+		material.roughness = 0.91
+		material.roughness_texture = facade_noise_texture
 		building_materials.append(material)
 	var asphalt_noise := FastNoiseLite.new()
 	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -212,11 +217,12 @@ func _create_materials() -> void:
 	asphalt_texture.seamless = true
 	asphalt_texture.noise = asphalt_noise
 	road_surface_material = StandardMaterial3D.new()
-	road_surface_material.albedo_color = Color(0.34, 0.36, 0.39)
+	road_surface_material.albedo_color = Color(0.22, 0.24, 0.26)
 	road_surface_material.albedo_texture = asphalt_texture
 	road_surface_material.uv1_triplanar_enabled = true
 	road_surface_material.uv1_scale = Vector3(12.0, 12.0, 12.0)
-	road_surface_material.roughness = 0.96
+	road_surface_material.roughness = 0.94
+	road_surface_material.roughness_texture = asphalt_texture
 	var ground_noise := FastNoiseLite.new()
 	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	ground_noise.frequency = 0.055
@@ -232,6 +238,7 @@ func _create_materials() -> void:
 	ground_surface_material.uv1_triplanar_enabled = true
 	ground_surface_material.uv1_scale = Vector3(22.0, 22.0, 22.0)
 	ground_surface_material.roughness = 1.0
+	ground_surface_material.roughness_texture = ground_texture
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -384,16 +391,22 @@ func _create_city_furniture() -> void:
 		trunk.material_override = bark
 		trunk.position.y = 1.5
 		tree.add_child(trunk)
-		var crown := MeshInstance3D.new()
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = 2.1
-		crown_mesh.height = 3.8
-		crown.mesh = crown_mesh
-		var foliage := StandardMaterial3D.new()
-		foliage.albedo_color = Color(0.12,0.32,0.18)
-		crown.material_override = foliage
-		crown.position.y = 4.0
-		tree.add_child(crown)
+		# Overlapping canopy masses create a fuller, less geometric tropical street tree.
+		var foliage_colors := [Color(0.075, 0.24, 0.12), Color(0.11, 0.31, 0.16), Color(0.16, 0.36, 0.18), Color(0.09, 0.27, 0.19)]
+		var canopy_offsets := [Vector3(0.0, 4.0, 0.0), Vector3(1.05, 3.75, 0.35), Vector3(-0.95, 3.82, -0.25), Vector3(0.25, 4.45, -0.85), Vector3(-0.25, 3.65, 0.95)]
+		for canopy_index in range(canopy_offsets.size()):
+			var crown := MeshInstance3D.new()
+			crown.name = "CanopyCluster_%02d" % canopy_index
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 1.42 if canopy_index == 0 else 1.18
+			crown_mesh.height = 2.45 if canopy_index == 0 else 2.05
+			crown.mesh = crown_mesh
+			var foliage := StandardMaterial3D.new()
+			foliage.albedo_color = foliage_colors[canopy_index % foliage_colors.size()]
+			foliage.roughness = 0.92
+			crown.material_override = foliage
+			crown.position = canopy_offsets[canopy_index]
+			tree.add_child(crown)
 
 
 func _create_street_objects() -> void:
@@ -575,6 +588,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	collision.shape = shape
 	building.add_child(collision)
 	_add_windows(building, size)
+	_add_building_storefront(building, size, index)
 	_add_rooftop_architecture(building, size, index)
 	var roof := MeshInstance3D.new()
 	var roof_box := BoxMesh.new()
@@ -605,11 +619,111 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 		trim.position = Vector3(trim_x,0,size.z * 0.5 + 0.08)
 		building.add_child(trim)
 
-func _add_windows(parent: Node3D, size: Vector3) -> void:
+func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> void:
+	# Ground-floor shopfronts give otherwise generic blocks a believable street-level use.
+	# Opaque reflective glazing sits over the solid wall mesh. Alpha blending made
+	# the wall show through and flattened the storefront windows on mobile.
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.16, 0.34, 0.43, 0.92)
+	glass.albedo_color = Color(0.025, 0.075, 0.095)
+	glass.metallic = 0.38
+	glass.roughness = 0.19
+	var dark_frame := StandardMaterial3D.new()
+	dark_frame.albedo_color = Color(0.055, 0.07, 0.075)
+	dark_frame.metallic = 0.42
+	dark_frame.roughness = 0.38
+	var sign_material := StandardMaterial3D.new()
+	var sign_colors := [Color(0.10, 0.25, 0.31), Color(0.42, 0.18, 0.10), Color(0.12, 0.30, 0.20), Color(0.32, 0.25, 0.12)]
+	sign_material.albedo_color = sign_colors[index % sign_colors.size()]
+	sign_material.roughness = 0.64
+	var frontage_z := size.z * 0.5 + 0.08
+	var ground_y := -size.y * 0.5
+	var panel_width := size.x * 0.66
+	var panel := MeshInstance3D.new()
+	panel.name = "GroundFloorShopfrontGlass"
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(panel_width, 1.75, 0.075)
+	panel.mesh = panel_mesh
+	panel.material_override = glass
+	panel.position = Vector3(0.0, ground_y + 1.28, frontage_z)
+	building.add_child(panel)
+	# Strong mullions and a separate entrance read clearly from street level.
+	for x in [-panel_width * 0.5, 0.0, panel_width * 0.5]:
+		var mullion := MeshInstance3D.new()
+		var mullion_mesh := BoxMesh.new()
+		mullion_mesh.size = Vector3(0.09, 1.95, 0.12)
+		mullion.mesh = mullion_mesh
+		mullion.material_override = dark_frame
+		mullion.position = Vector3(x, ground_y + 1.28, frontage_z + 0.025)
+		building.add_child(mullion)
+	var door := MeshInstance3D.new()
+	door.name = "ShopEntranceDoor"
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(0.82, 1.92, 0.10)
+	door.mesh = door_mesh
+	door.material_override = dark_frame
+	door.position = Vector3(-panel_width * 0.32, ground_y + 1.28, frontage_z + 0.07)
+	building.add_child(door)
+	# A glazed door leaf and a small metal pull handle make the entrance legible.
+	var door_glass := MeshInstance3D.new()
+	var door_glass_mesh := BoxMesh.new()
+	door_glass_mesh.size = Vector3(0.56, 1.30, 0.035)
+	door_glass.mesh = door_glass_mesh
+	door_glass.material_override = glass
+	door_glass.position = Vector3(-panel_width * 0.32, ground_y + 1.48, frontage_z + 0.13)
+	building.add_child(door_glass)
+	var handle_material := StandardMaterial3D.new()
+	handle_material.albedo_color = Color(0.62, 0.66, 0.68)
+	handle_material.metallic = 0.78
+	handle_material.roughness = 0.24
+	var door_handle := MeshInstance3D.new()
+	var handle_mesh := BoxMesh.new()
+	handle_mesh.size = Vector3(0.035, 0.16, 0.045)
+	door_handle.mesh = handle_mesh
+	door_handle.material_override = handle_material
+	door_handle.position = Vector3(-panel_width * 0.32 + 0.20, ground_y + 1.22, frontage_z + 0.17)
+	building.add_child(door_handle)
+	var canopy := MeshInstance3D.new()
+	canopy.name = "ShopAwning"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(panel_width + 0.55, 0.16, 0.82)
+	canopy.mesh = canopy_mesh
+	canopy.material_override = sign_material
+	canopy.position = Vector3(0.0, ground_y + 2.48, frontage_z + 0.34)
+	building.add_child(canopy)
+	var fascia := MeshInstance3D.new()
+	fascia.name = "BusinessSignFascia"
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(panel_width + 0.28, 0.62, 0.16)
+	fascia.mesh = fascia_mesh
+	fascia.material_override = sign_material
+	fascia.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.08)
+	building.add_child(fascia)
+	var sign := Label3D.new()
+	var names := ["CORNER STORE", "CITY SERVICES", "FAMILY MART", "LOCAL MARKET", "BUSINESS HUB", "FOOD & DRINK"]
+	sign.text = names[index % names.size()]
+	sign.font_size = 20
+	sign.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.18)
+	sign.modulate = Color(0.96, 0.91, 0.78)
+	sign.no_depth_test = false
+	building.add_child(sign)
+	# Short metal awning brackets add depth without expensive dynamic geometry.
+	for x in [-panel_width * 0.42, panel_width * 0.42]:
+		var bracket := MeshInstance3D.new()
+		var bracket_mesh := BoxMesh.new()
+		bracket_mesh.size = Vector3(0.07, 0.52, 0.07)
+		bracket.mesh = bracket_mesh
+		bracket.material_override = dark_frame
+		bracket.position = Vector3(x, ground_y + 2.18, frontage_z + 0.35)
+		building.add_child(bracket)
+
+
+func _add_windows(parent: Node3D, size: Vector3) -> void:
+	# Opaque dark reflective panes avoid alpha sorting and wall-through-glass
+	# artifacts because the procedural facade remains solid behind each pane.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.095, 0.135)
 	glass.metallic = 0.42
-	glass.roughness = 0.16
+	glass.roughness = 0.2
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color(0.075, 0.095, 0.12)
 	frame.metallic = 0.48
@@ -617,18 +731,27 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var sill := StandardMaterial3D.new()
 	sill.albedo_color = Color(0.38, 0.42, 0.45)
 	sill.roughness = 0.68
+	var lintel := StandardMaterial3D.new()
+	lintel.albedo_color = Color(0.25, 0.29, 0.32)
+	lintel.roughness = 0.82
 	for floor_index in range(1, int(size.y / 3.0)):
 		var window_y := float(floor_index) * 3.0 - size.y * 0.5
-		for side_index in range(1):
-			var window_x := 0.0
+		# Three properly spaced window bays per elevation replace the single-window placeholder.
+		for window_column in range(3):
+			var window_offset := (float(window_column) - 1.0) * 2.8
 			for face in [-1.0, 1.0]:
-				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_x, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
-			for face in [-1.0, 1.0]:
-				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_x), glass, frame, sill)
-		# A continuous slab edge breaks up the tall blank wall between floors.
+				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
+				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
+				# A projecting concrete brow gives each bay depth and shade.
+				_add_destination_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
+				_add_destination_piece(parent, Vector3(0.24, 0.12, 1.62), Vector3(face * (size.x * 0.5 + 0.12), window_y + 0.72, window_offset), lintel, false)
+		# Continuous floor bands and subtle vertical piers give the facade real depth.
 		for face in [-1.0, 1.0]:
 			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
 			_add_destination_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
+	for pier_x in [-size.x * 0.38, 0.0, size.x * 0.38]:
+		_add_destination_piece(parent, Vector3(0.14, size.y - 0.6, 0.12), Vector3(pier_x, 0.0, size.z * 0.5 + 0.12), frame, false)
+		_add_destination_piece(parent, Vector3(0.12, size.y - 0.6, 0.14), Vector3(size.x * 0.5 + 0.12, 0.0, pier_x), frame, false)
 
 
 func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
@@ -669,8 +792,6 @@ func _create_destination_buildings() -> void:
 		building.name = "Destination_" + str(location.id)
 		building.position = Vector3(centre.x, 4.5, centre.y)
 		building.add_to_group("city_locations")
-		building.add_to_group("destination_buildings")
-		building.set_meta("destination_kind", kind)
 		add_child(building)
 
 		var width := 14.0
@@ -792,118 +913,10 @@ func _create_destination_buildings() -> void:
 
 		if kind == "weapons" or kind == "dealership":
 			_add_premium_storefront(building, kind, width, height, depth)
-		building.set_meta("interior_floor_y", -height * 0.5 + 0.35)
 		_create_destination_interior(building, kind, width, depth, height)
-		_populate_high_detail_furniture(building, kind, -height * 0.5 + 0.35)
 		_add_destination_architecture(building, kind, width, depth, height)
 		_create_location_entrance(location)
 	_create_prison_yard()
-
-
-func _populate_high_detail_furniture(building: Node3D, kind: String, floor_y: float) -> void:
-	if bool(building.get_meta("high_detail_furniture_loaded", false)):
-		return
-	var required: Array[String] = []
-	match kind:
-		"player_home":
-			required = ["bookshelf", "wardrobe", "floor_lamp", "armchair"]
-		"home":
-			required = ["sofa", "armchair", "coffee_table", "floor_lamp", "bookshelf"]
-		"dealership":
-			required = ["sofa", "armchair", "coffee_table", "floor_lamp", "bookshelf", "office_desk", "office_chair"]
-		"bank":
-			required = ["armchair", "coffee_table", "floor_lamp"]
-		"office":
-			required = ["bookshelf", "floor_lamp"]
-		"hospital":
-			required = ["armchair", "floor_lamp"]
-		"cafe":
-			required = ["dining_table", "dining_chair"]
-		"university":
-			required = ["bookshelf", "floor_lamp"]
-		_:
-			return
-	for asset_id in required:
-		if not FurnitureAssets.has_furniture(asset_id):
-			return
-	var root := Node3D.new()
-	root.name = "HighDetailFurniture"
-	building.add_child(root)
-	match kind:
-		"player_home":
-			_add_high_detail_furniture(root, "bookshelf", Vector3(-6.5, floor_y, 4.5), 0.0, Vector3(0.82, 1.8, 0.28))
-			_add_high_detail_furniture(root, "wardrobe", Vector3(6.5, floor_y, 0.7), PI, Vector3(0.98, 1.9, 0.58))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(6.4, floor_y, 3.5), 0.0, Vector3(0.4, 1.55, 0.4))
-			_add_high_detail_furniture(root, "armchair", Vector3(-0.8, floor_y, 5.0), PI, Vector3(0.72, 0.72, 0.72))
-		"home":
-			_add_high_detail_furniture(root, "sofa", Vector3(-2.0, floor_y, 2.7), PI, Vector3(2.0, 0.75, 0.82))
-			_add_high_detail_furniture(root, "armchair", Vector3(2.2, floor_y, 2.6), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 1.0), 0.0, Vector3(1.05, 0.42, 0.55))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(4.0, floor_y, -3.5), 0.0, Vector3(0.4, 1.55, 0.4))
-			_add_high_detail_furniture(root, "bookshelf", Vector3(-4.0, floor_y, -3.5), 0.0, Vector3(0.8, 1.8, 0.28))
-		"dealership":
-			_add_high_detail_furniture(root, "sofa", Vector3(0.0, floor_y, 6.2), PI, Vector3(2.1, 0.75, 0.82))
-			_add_high_detail_furniture(root, "armchair", Vector3(-4.0, floor_y, 5.7), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "armchair", Vector3(4.0, floor_y, 5.7), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 4.1), 0.0, Vector3(1.05, 0.42, 0.55))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(-9.5, floor_y, 5.4), 0.0, Vector3(0.4, 1.55, 0.4))
-			_add_high_detail_furniture(root, "bookshelf", Vector3(9.5, floor_y, -6.5), PI, Vector3(0.8, 1.8, 0.28))
-			_add_high_detail_furniture(root, "office_desk", Vector3(0.0, floor_y, -6.8), 0.0, Vector3(1.3, 0.7, 0.62))
-			_add_high_detail_furniture(root, "office_chair", Vector3(0.0, floor_y, -5.4), PI, Vector3(0.6, 0.85, 0.6))
-		"bank":
-			_add_high_detail_furniture(root, "armchair", Vector3(-5.0, floor_y, 3.5), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "armchair", Vector3(5.0, floor_y, 3.5), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "coffee_table", Vector3(0.0, floor_y, 3.4), 0.0, Vector3(1.05, 0.42, 0.55))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(-5.5, floor_y, -4.4), 0.0, Vector3(0.4, 1.55, 0.4))
-		"office":
-			_add_high_detail_furniture(root, "bookshelf", Vector3(-5.2, floor_y, 3.7), 0.0, Vector3(0.8, 1.8, 0.28))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(5.2, floor_y, 3.7), 0.0, Vector3(0.4, 1.55, 0.4))
-		"hospital":
-			_add_high_detail_furniture(root, "armchair", Vector3(-5.0, floor_y, 3.7), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "armchair", Vector3(5.0, floor_y, 3.7), PI, Vector3(0.72, 0.72, 0.72))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(0.0, floor_y, 4.4), 0.0, Vector3(0.4, 1.55, 0.4))
-		"cafe":
-			_add_high_detail_furniture(root, "dining_table", Vector3(0.0, floor_y, -1.2), 0.0, Vector3(1.7, 0.7, 0.82))
-			_add_high_detail_furniture(root, "dining_chair", Vector3(-1.35, floor_y, -1.2), PI * 0.5, Vector3(0.4, 0.78, 0.45))
-			_add_high_detail_furniture(root, "dining_chair", Vector3(1.35, floor_y, -1.2), -PI * 0.5, Vector3(0.4, 0.78, 0.45))
-			_add_high_detail_furniture(root, "dining_chair", Vector3(0.0, floor_y, -2.05), 0.0, Vector3(0.4, 0.78, 0.45))
-			_add_high_detail_furniture(root, "dining_chair", Vector3(0.0, floor_y, -0.35), PI, Vector3(0.4, 0.78, 0.45))
-		"university":
-			_add_high_detail_furniture(root, "bookshelf", Vector3(-7.0, floor_y, -5.2), 0.0, Vector3(0.8, 1.8, 0.28))
-			_add_high_detail_furniture(root, "bookshelf", Vector3(7.0, floor_y, -5.2), 0.0, Vector3(0.8, 1.8, 0.28))
-			_add_high_detail_furniture(root, "floor_lamp", Vector3(-7.0, floor_y, 5.0), 0.0, Vector3(0.4, 1.55, 0.4))
-	building.set_meta("high_detail_furniture_loaded", true)
-
-
-func _add_high_detail_furniture(parent: Node3D, asset_id: String, at: Vector3, rotation_y: float, collision_size: Vector3) -> void:
-	var model := FurnitureAssets.get_furniture_model(asset_id)
-	if not is_instance_valid(model):
-		return
-	var furniture_body := StaticBody3D.new()
-	furniture_body.name = "Furniture_" + asset_id
-	furniture_body.position = at
-	furniture_body.rotation.y = rotation_y
-	parent.add_child(furniture_body)
-	model.name = "Detailed_" + asset_id
-	furniture_body.add_child(model)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = collision_size
-	collision.shape = shape
-	collision.position.y = collision_size.y * 0.5
-	furniture_body.add_child(collision)
-
-
-func _refresh_interior_furniture() -> void:
-	for building in get_tree().get_nodes_in_group("destination_buildings"):
-		if not building is Node3D or bool(building.get_meta("high_detail_furniture_loaded", false)):
-			continue
-		_populate_high_detail_furniture(building, str(building.get_meta("destination_kind", "")), float(building.get_meta("interior_floor_y", 0.0)))
-
-
-func _on_furniture_asset_status(message: String) -> void:
-	if message.contains("Downloading"):
-		GameState.set_notice(message)
 
 
 func _create_prison_yard() -> void:
@@ -978,35 +991,30 @@ func _set_prison_gates_open(open: bool) -> void:
 		gate_tween.tween_property(cell_gate, "position", target, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-func _update_prison_schedule(delta: float) -> void:
+func _update_prison_schedule(_delta: float) -> void:
 	if not navigation_ready:
 		return
+	var hour := GameState.game_hour
 	if not prison_schedule_started:
 		prison_schedule_started = true
 		_set_prison_gates_open(false)
 		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 			if bool(inmate.get("is_inmate")):
 				inmate.call("set_prison_yard_mode", false)
-	if prison_gate_close_timer > 0.0:
-		prison_gate_close_timer -= delta
-		if prison_gate_close_timer <= 0.0:
-			_set_prison_gates_open(false)
-	prison_schedule_timer -= delta
-	if prison_schedule_timer > 0.0:
+	if last_prison_schedule_hour == hour:
 		return
-	prison_yard_active = not prison_yard_active
-	prison_schedule_timer = 65.0 if prison_yard_active else 45.0
-	if prison_yard_active:
-		_set_prison_gates_open(true)
-	else:
-		# Keep cell gates open while inmates walk back from recreation.
-		prison_gate_close_timer = 18.0
+	last_prison_schedule_hour = hour
+	var yard_should_be_open := hour >= 16 and hour < 19
+	if yard_should_be_open == prison_yard_active:
+		return
+	prison_yard_active = yard_should_be_open
+	_set_prison_gates_open(prison_yard_active)
 	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 		if not bool(inmate.get("is_inmate")):
 			continue
 		var yard_position: Vector3 = inmate.get("prison_yard_position")
 		inmate.call("set_prison_yard_mode", prison_yard_active, yard_position)
-	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL LOCK-UP", "Inmates are moving to the exercise yard." if prison_yard_active else "Inmates are returning to their assigned cells."])
+	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL / INDOOR ROUTINE", "The exercise yard is open until 19:00." if prison_yard_active else "Inmates are following their scheduled indoor routine."])
 
 
 func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
@@ -1188,9 +1196,9 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			var showroom_floor := StandardMaterial3D.new()
 			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
 			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
-			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09), "rear_engine_sports_coupe")
-			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72), "executive_sedan")
-			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42), "luxury_suv")
+			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
+			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72))
+			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
 	_add_interior_finishings(building, kind, width, depth, height, floor_y)
@@ -1433,15 +1441,11 @@ func _add_premium_storefront(building: StaticBody3D, kind: String, width: float,
 		planter.position = Vector3(side*(width*0.5+1.1),-height*0.5+0.38,depth*0.5+0.8)
 		building.add_child(planter)
 
-func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color, asset_id: String = "executive_sedan") -> void:
+func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -> void:
 	var vehicle := Node3D.new()
 	vehicle.name = "ShowroomVehicle"
 	vehicle.position = origin
-	vehicle.add_to_group("showroom_vehicle")
-	vehicle.set_meta("vehicle_asset_id", asset_id)
 	parent.add_child(vehicle)
-	if _install_showroom_glb(vehicle, asset_id, body_color):
-		return
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = body_color
 	paint.metallic = 0.55
@@ -1450,51 +1454,34 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color, a
 	glass.albedo_color = Color(0.055,0.12,0.16)
 	glass.metallic = 0.25
 	glass.roughness = 0.12
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color(0.025,0.03,0.035)
 	VehicleVisuals.add_vehicle_shell(vehicle, paint, glass, 2.15, 4.25, "sedan")
-	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25, true)
-
-
-func _install_showroom_glb(vehicle: Node3D, asset_id: String, body_color: Color) -> bool:
-	if not VehicleAssets.has_vehicle(asset_id):
-		return false
-	var model := VehicleAssets.get_vehicle_model(asset_id)
-	if not is_instance_valid(model):
-		return false
-	model.name = "HighDetailShowroomCar"
-	match asset_id:
-		"executive_sedan", "luxury_suv":
-			model.scale = Vector3.ONE * 0.85
-		"rear_engine_sports_coupe":
-			model.scale = Vector3.ONE * 0.98
-		"retro_city_car":
-			model.scale = Vector3.ONE * 1.05
-	VehicleAssets.apply_vehicle_paint(model, body_color)
-	vehicle.add_child(model)
-	vehicle.set_meta("high_detail_loaded", true)
-	return true
-
-
-func _refresh_showroom_vehicle_assets() -> void:
-	for vehicle in get_tree().get_nodes_in_group("showroom_vehicle"):
-		if not vehicle is Node3D or bool(vehicle.get_meta("high_detail_loaded", false)):
-			continue
-		var asset_id := str(vehicle.get_meta("vehicle_asset_id", "executive_sedan"))
-		if not VehicleAssets.has_vehicle(asset_id):
-			continue
-		var body_color := Color(0.12, 0.3, 0.65)
-		if asset_id == "rear_engine_sports_coupe":
-			body_color = Color(0.72, 0.12, 0.09)
-		elif asset_id == "luxury_suv":
-			body_color = Color(0.76, 0.68, 0.42)
-		for child in vehicle.get_children():
-			vehicle.remove_child(child)
-			child.queue_free()
-		_install_showroom_glb(vehicle, asset_id, body_color)
-
-
-func _on_vehicle_asset_status(message: String) -> void:
-	if message.contains("Downloading"):
-		GameState.set_notice(message)
+	for x in [-1.12,1.12]:
+		for z in [-1.35,1.35]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.42
+			wheel_mesh.bottom_radius = 0.42
+			wheel_mesh.height = 0.28
+			wheel.mesh = wheel_mesh
+			wheel.material_override = rubber
+			wheel.rotation.z = PI*0.5
+			wheel.position = Vector3(x,0.48,z)
+			vehicle.add_child(wheel)
+	var headlamp := StandardMaterial3D.new()
+	headlamp.albedo_color = Color(0.92,0.95,0.88)
+	headlamp.emission_enabled = true
+	headlamp.emission = Color(0.7,0.75,0.65)
+	for x in [-0.72,0.72]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42,0.18,0.08)
+		lamp.mesh = lamp_mesh
+		lamp.material_override = headlamp
+		lamp.position = Vector3(x,0.88,2.16)
+		vehicle.add_child(lamp)
+	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
@@ -1709,6 +1696,18 @@ func _create_npcs() -> void:
 	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
 	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
+	_add_npc("resident_01", "Chika", Vector3(-35, 0, 12), Color.WHITE, false, "woman-summer-dress")
+	_add_npc("resident_02", "Yusuf", Vector3(35, 0, -12), Color.WHITE, false, "man-hoodie")
+	_add_npc("resident_03", "Tunde", Vector3(12, 0, 35), Color.WHITE, false, "man-flannel-shirt")
+	_add_npc("resident_04", "Zara", Vector3(-12, 0, -35), Color.WHITE, false, "woman-denim-jacket")
+	_add_npc("resident_05", "Samuel", Vector3(-55, 0, 10), Color.WHITE, false, "man-with-backpack")
+	_add_npc("resident_06", "Fatima", Vector3(55, 0, -10), Color.WHITE, false, "woman-puffer-jacket")
+	_add_npc("resident_07", "Kemi", Vector3(10, 0, 55), Color.WHITE, false, "woman-tracksuit")
+	_add_npc("resident_08", "Emeka", Vector3(-10, 0, -55), Color.WHITE, false, "man-shorts-cap")
+	_add_npc("resident_09", "Aisha", Vector3(30, 0, 35), Color.WHITE, false, "woman-dungarees")
+	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, false, "man-polo-shirt")
+	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, false, "woman-oversized-sweater")
+	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, false, "older-man-cardigan")
 	_create_building_attendants()
 	_create_prison_population()
 
@@ -1803,7 +1802,7 @@ func _update_brad_building_routine(delta: float) -> void:
 		brad.call("start_building_visit", entrance, interior)
 		return
 
-func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, _prison_population: bool = false) -> void:
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, _prison_population: bool = false, character_asset_override: String = "") -> void:
 	for prisoner in GameState.npc_prisoners:
 		if str(prisoner.get("id", "")) == npc_id:
 			return
@@ -1846,6 +1845,8 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 			character_id = "business-man"
 		"inmate_04":
 			character_id = "soldier"
+	if not character_asset_override.is_empty():
+		character_id = character_asset_override
 	npc.set("character_asset_id", character_id)
 	if npc_id == "brad":
 		npc.set("is_companion", GameState.brad_is_companion)
@@ -2000,27 +2001,47 @@ func _create_hud() -> void:
 	layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
-	phone_button.position = Vector2(1080, 18)
-	phone_button.custom_minimum_size = Vector2(170, 54)
+	phone_button.anchor_left = 1.0
+	phone_button.anchor_right = 1.0
+	phone_button.offset_left = -142
+	phone_button.offset_right = -12
+	phone_button.offset_top = 12
+	phone_button.offset_bottom = 64
+	phone_button.custom_minimum_size = Vector2(130, 52)
 	phone_button.pressed.connect(_toggle_phone)
 	layer.add_child(phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
-	drive_button.position = Vector2(1080, 146)
-	drive_button.custom_minimum_size = Vector2(170, 54)
+	drive_button.anchor_left = 1.0
+	drive_button.anchor_right = 1.0
+	drive_button.offset_left = -142
+	drive_button.offset_right = -12
+	drive_button.offset_top = 126
+	drive_button.offset_bottom = 178
+	drive_button.custom_minimum_size = Vector2(130, 52)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
 	layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
-	exit_vehicle_button.position = Vector2(1080, 146)
-	exit_vehicle_button.custom_minimum_size = Vector2(170, 54)
+	exit_vehicle_button.anchor_left = 1.0
+	exit_vehicle_button.anchor_right = 1.0
+	exit_vehicle_button.offset_left = -142
+	exit_vehicle_button.offset_right = -12
+	exit_vehicle_button.offset_top = 126
+	exit_vehicle_button.offset_bottom = 178
+	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	layer.add_child(exit_vehicle_button)
 	vehicle_speed_label = Label.new()
-	vehicle_speed_label.position = Vector2(1060, 208)
-	vehicle_speed_label.custom_minimum_size = Vector2(190, 34)
+	vehicle_speed_label.anchor_left = 1.0
+	vehicle_speed_label.anchor_right = 1.0
+	vehicle_speed_label.offset_left = -170
+	vehicle_speed_label.offset_right = -8
+	vehicle_speed_label.offset_top = 184
+	vehicle_speed_label.offset_bottom = 220
+	vehicle_speed_label.custom_minimum_size = Vector2(162, 36)
 	vehicle_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
 	vehicle_speed_label.text = "D  •  0 km/h"
@@ -2028,8 +2049,13 @@ func _create_hud() -> void:
 	layer.add_child(vehicle_speed_label)
 	var map_button := Button.new()
 	map_button.text = "MAP"
-	map_button.position = Vector2(1080, 82)
-	map_button.custom_minimum_size = Vector2(170, 54)
+	map_button.anchor_left = 1.0
+	map_button.anchor_right = 1.0
+	map_button.offset_left = -142
+	map_button.offset_right = -12
+	map_button.offset_top = 70
+	map_button.offset_bottom = 122
+	map_button.custom_minimum_size = Vector2(130, 52)
 	map_button.pressed.connect(_toggle_map)
 	layer.add_child(map_button)
 	mini_map_view = Control.new()
@@ -2037,14 +2063,26 @@ func _create_hud() -> void:
 	mini_map_view.set_script(load("res://scripts/map_view.gd"))
 	mini_map_view.set("mini_mode", true)
 	mini_map_view.set("zoom", 1.25)
-	mini_map_view.position = Vector2(930, 430)
-	mini_map_view.custom_minimum_size = Vector2(320, 250)
-	mini_map_view.size = Vector2(320, 250)
+	mini_map_view.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mini_map_view.offset_left = -236
+	mini_map_view.offset_top = -186
+	mini_map_view.offset_right = -12
+	mini_map_view.offset_bottom = -12
+	mini_map_view.custom_minimum_size = Vector2(224, 174)
+	mini_map_view.size = Vector2(224, 174)
 	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
-	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(720, 540)
+	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.anchor_left = 0.025
+	map_panel.anchor_top = 0.04
+	map_panel.anchor_right = 0.975
+	map_panel.anchor_bottom = 0.96
+	map_panel.offset_left = 0
+	map_panel.offset_top = 0
+	map_panel.offset_right = 0
+	map_panel.offset_bottom = 0
+	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
 	layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
@@ -2059,17 +2097,24 @@ func _create_hud() -> void:
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(430, 430)
+	map_view.custom_minimum_size = Vector2(0, 0)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
 	var places_scroll := ScrollContainer.new()
 	places_scroll.name = "DiscoverPlacesScroll"
-	places_scroll.custom_minimum_size = Vector2(220, 430)
+	places_scroll.custom_minimum_size = Vector2(150, 0)
+	places_scroll.size_flags_horizontal = Control.SIZE_FILL
 	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	places_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	places_scroll.scroll_deadzone = 8
+	places_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size.x = 220
+	places_column.custom_minimum_size.x = 150
 	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	places_scroll.add_child(places_column)
 	var places_heading := Label.new()
@@ -2088,11 +2133,17 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
-	phone_panel.position = Vector2(870, 58)
-	phone_panel.custom_minimum_size = Vector2(370, 590)
-	phone_panel.size = Vector2(370, 590)
+	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	phone_panel.offset_left = -390
+	phone_panel.offset_right = -12
+	phone_panel.offset_top = -160
+	phone_panel.offset_bottom = 160
+	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
+	phone_panel.custom_minimum_size = Vector2(0, 0)
+	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
+	phone_panel.position.y = 0
 	phone_panel.connect("map_requested", _toggle_map)
 
 func _on_character_download_status(message: String) -> void:

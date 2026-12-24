@@ -15,26 +15,18 @@ static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, wi
 		[rear, half * 0.82, 0.52, 0.92]
 	]
 	_add_loft(root, "PaintedBodyShell", body_sections, paint)
-	var cabin_bottom := 1.08
-	var cabin_top := 1.86
 	var cabin_half := half * 0.75
 	if style == "suv" or style == "offroad" or style == "van":
-		cabin_top = 2.02
 		cabin_half = half * 0.79
 	if style == "coupe":
-		cabin_top = 1.68
 		cabin_half = half * 0.70
 	if style == "micro":
-		cabin_top = 1.72
 		cabin_half = half * 0.74
-	var cabin_sections: Array = [
-		[-rear * 0.31, cabin_half * 0.94, cabin_bottom, cabin_top - 0.22],
-		[-rear * 0.18, cabin_half, cabin_bottom + 0.04, cabin_top],
-		[rear * 0.22, cabin_half, cabin_bottom + 0.04, cabin_top],
-		[rear * 0.43, cabin_half * 0.88, cabin_bottom, cabin_top - 0.28]
-	]
-	# The cabin roof and pillars are painted bodywork; only the window apertures use glass.
-	_add_loft(root, "PaintedCabinFrame", cabin_sections, paint)
+	# Keep the roof as solid painted bodywork, but leave the cabin sides and ends
+	# open. The window panes and A/B/C pillars are added by add_exterior_details().
+	# A closed loft here would put opaque triangles directly behind the glass and
+	# block the driver's view from the cockpit camera.
+	_add_box(root, "PaintedCabinRoof", Vector3(cabin_half * 1.96, 0.12, rear * 0.76), Vector3(0.0, 1.82, 0.12), paint)
 
 
 static func _add_loft(root: Node3D, label: String, sections: Array, material: Material) -> void:
@@ -103,15 +95,53 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	_add_box(root, "FrontBumper", Vector3(width + 0.10, 0.16, 0.15), Vector3(0, 0.49, rear), chrome)
 	_add_box(root, "RearBumper", Vector3(width + 0.10, 0.16, 0.15), Vector3(0, 0.49, -rear), chrome)
 	_add_box(root, "FrontGrille", Vector3(width * 0.34, 0.22, 0.035), Vector3(0, 0.76, rear + 0.075), dark)
+	# Three narrow grille bars give the front fascia depth without adding lights or shaders.
+	for grille_index in range(3):
+		_add_box(root, "GrilleBar", Vector3(width * 0.30, 0.018, 0.025), Vector3(0, 0.70 + float(grille_index) * 0.055, rear + 0.098), chrome)
 	_add_box(root, "LowerAirIntake", Vector3(width * 0.55, 0.08, 0.035), Vector3(0, 0.59, rear + 0.08), dark)
 	_add_box(root, "HoodHighlight", Vector3(width * 0.68, 0.025, length * 0.20), Vector3(0, 1.125, length * 0.30), chrome)
+	_add_box(root, "HoodCharacterLineLeft", Vector3(0.018, 0.012, length * 0.25), Vector3(-width * 0.31, 1.14, length * 0.30), chrome)
+	_add_box(root, "HoodCharacterLineRight", Vector3(0.018, 0.012, length * 0.25), Vector3(width * 0.31, 1.14, length * 0.30), chrome)
 	_add_box(root, "RoofTrim", Vector3(width * 0.68, 0.035, length * 0.23), Vector3(0, 1.90, -0.03), trim)
+	_add_box(root, "LeftRockerPanel", Vector3(0.10, 0.16, length * 0.48), Vector3(-half - 0.015, 0.55, 0), trim)
+	_add_box(root, "RightRockerPanel", Vector3(0.10, 0.16, length * 0.48), Vector3(half + 0.015, 0.55, 0), trim)
 	_add_box(root, "Dashboard", Vector3(width * 0.82, 0.18, 0.42), Vector3(0, 1.27, 0.62), upholstery)
 	var display_material := _material(Color(0.025, 0.12, 0.16), 0.22, 0.18, Color(0.02, 0.20, 0.24))
 	_add_box(root, "InstrumentCluster", Vector3(0.66, 0.27, 0.055), Vector3(-width * 0.22, 1.43, 0.79), display_material)
 	_add_box(root, "InfotainmentScreen", Vector3(0.56, 0.38, 0.06), Vector3(0.0, 1.43, 0.80), display_material)
+	# Small illuminated analogue-style dials make the driver's cockpit read through the glass.
+	var dial_material := _material(Color(0.018, 0.045, 0.052), 0.12, 0.28, Color(0.04, 0.32, 0.38))
+	var dial_ring_material := _material(Color(0.42, 0.48, 0.48), 0.72, 0.25)
+	for dial_x in [-width * 0.34, -width * 0.12]:
+		var dial := MeshInstance3D.new()
+		var dial_mesh := CylinderMesh.new()
+		dial_mesh.top_radius = 0.082
+		dial_mesh.bottom_radius = 0.082
+		dial_mesh.height = 0.018
+		dial.mesh = dial_mesh
+		dial.material_override = dial_material
+		dial.rotation.x = PI * 0.5
+		dial.position = Vector3(dial_x, 1.44, 0.835)
+		root.add_child(dial)
+		var dial_ring := MeshInstance3D.new()
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.078
+		ring_mesh.outer_radius = 0.092
+		dial_ring.mesh = ring_mesh
+		dial_ring.material_override = dial_ring_material
+		dial_ring.rotation.x = PI * 0.5
+		dial_ring.position = Vector3(dial_x, 1.44, 0.85)
+		root.add_child(dial_ring)
+		_add_box(root, "GaugeNeedle", Vector3(0.012, 0.052, 0.012), Vector3(dial_x + 0.012, 1.45, 0.862), chrome)
 	for vent_x in [-0.62, 0.62]:
 		_add_box(root, "AirVent", Vector3(0.30, 0.10, 0.045), Vector3(vent_x, 1.31, 0.83), chrome)
+		for vent_slit in range(3):
+			_add_box(root, "VentSlat", Vector3(0.22, 0.012, 0.018), Vector3(vent_x, 1.31 + (float(vent_slit) - 1.0) * 0.026, 0.858), dark)
+	_add_box(root, "Glovebox", Vector3(0.68, 0.16, 0.035), Vector3(width * 0.25, 1.12, 0.83), upholstery)
+	_add_box(root, "RearViewMirrorStem", Vector3(0.045, 0.20, 0.045), Vector3(0.0, 1.78, 0.76), trim)
+	_add_box(root, "RearViewMirror", Vector3(0.32, 0.10, 0.07), Vector3(0.0, 1.88, 0.76), dark)
+	for visor_x in [-0.58, 0.58]:
+		_add_box(root, "SunVisor", Vector3(0.42, 0.07, 0.18), Vector3(visor_x, 1.82, 0.68), upholstery)
 	_add_box(root, "CentreConsole", Vector3(0.48, 0.22, 0.92), Vector3(0.0, 0.82, 0.03), dark)
 	_add_box(root, "GearSelector", Vector3(0.12, 0.28, 0.12), Vector3(0.0, 1.02, 0.28), chrome)
 	for seat_x in [-width * 0.22, width * 0.22]:
@@ -152,13 +182,17 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 		steering.add_child(spoke)
 	for side in [-1.0, 1.0]:
 		_add_box(root, "SideWindow", Vector3(0.045, 0.66, length * 0.24), Vector3(side * (half * 0.76), 1.48, -0.08), glass)
+		# A restrained shoulder crease and lower sill break up the otherwise flat door slab.
+		_add_box(root, "DoorShoulderCrease", Vector3(0.035, 0.035, length * 0.40), Vector3(side * (half + 0.018), 0.91, -0.04), chrome)
+		_add_box(root, "DoorLowerContour", Vector3(0.025, 0.025, length * 0.34), Vector3(side * (half + 0.018), 0.69, -0.05), trim)
 		_add_box(root, "A_Pillar", Vector3(0.12, 0.82, 0.14), Vector3(side * (half * 0.73), 1.50, 0.72), dark)
 		_add_box(root, "B_Pillar", Vector3(0.12, 0.78, 0.14), Vector3(side * (half * 0.73), 1.48, -0.22), dark)
 		_add_box(root, "C_Pillar", Vector3(0.12, 0.76, 0.14), Vector3(side * (half * 0.73), 1.46, -0.82), dark)
 		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
 		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
-	_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.78, 0.045), Vector3(0, 1.47, length * 0.22), glass)
-	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.62, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
+	# Sloped glazing reads more like a real vehicle and keeps the driver's sightline clear.
+	_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.78, 0.045), Vector3(0, 1.47, length * 0.22), glass, Vector3(-0.28, 0.0, 0.0))
+	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.62, 0.045), Vector3(0, 1.47, -length * 0.34), glass, Vector3(0.24, 0.0, 0.0))
 	_add_box(root, "DriverBrakePedal", Vector3(0.14, 0.20, 0.08), Vector3(-width * 0.22, 0.63, 0.92), chrome)
 	_add_box(root, "DriverAcceleratorPedal", Vector3(0.12, 0.20, 0.08), Vector3(-width * 0.08, 0.63, 0.92), chrome)
 	for side in [-1.0, 1.0]:
@@ -215,7 +249,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	_add_box(root, "ExhaustTipRight", Vector3(0.10, 0.08, 0.18), Vector3(width * 0.28, 0.40, -rear - 0.06), chrome)
 
 
-static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
+static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> void:
 	var item := MeshInstance3D.new()
 	item.name = label
 	var mesh := BoxMesh.new()
@@ -223,6 +257,7 @@ static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vecto
 	item.mesh = mesh
 	item.material_override = material
 	item.position = at
+	item.rotation = rotation
 	root.add_child(item)
 
 

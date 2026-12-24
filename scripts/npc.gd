@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
+const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -54,6 +55,9 @@ var building_visit_exit: Vector3 = Vector3.ZERO
 var building_visit_interior: Vector3 = Vector3.ZERO
 var building_visit_timer: float = 0.0
 var footstep_timer: float = 0.0
+@export var max_visible_distance: float = 72.0
+var model_load_attempted: bool = false
+var loaded_character_asset_id: String = ""
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -75,8 +79,9 @@ func _ready() -> void:
 	navigation_agent.velocity_computed.connect(_on_velocity_computed)
 	add_child(navigation_agent)
 	_find_animations(self)
-	CharacterAssets.assets_updated.connect(_load_character_model)
-	_load_character_model()
+	CharacterAssets.asset_ready.connect(_on_character_asset_ready)
+	if not is_instance_valid(GameState.player) or global_position.distance_to(GameState.player.global_position) <= max_visible_distance:
+		_load_character_model()
 
 func set_navigation_ready() -> void:
 	if navigation_ready or not is_instance_valid(navigation_agent):
@@ -97,12 +102,21 @@ func _on_velocity_computed(safe_velocity: Vector3) -> void:
 	avoidance_velocity = safe_velocity
 	avoidance_velocity_ready = true
 
+func _on_character_asset_ready(asset_id: String) -> void:
+	if asset_id == character_asset_id:
+		_load_character_model()
+
 func _load_character_model() -> void:
-	if get_node_or_null("HumanCharacter") != null:
+	model_load_attempted = true
+	CharacterAssets.request_character_model(character_asset_id)
+	var existing_character := get_node_or_null("HumanCharacter")
+	if is_instance_valid(existing_character) and loaded_character_asset_id == character_asset_id and not CharacterAssets.has_character(character_asset_id):
 		return
 	var character: Node3D = CharacterAssets.get_character_model(character_asset_id)
 	if character == null:
-		var fallback_id := "young_black_man" if character_asset_id in ["casual-man", "business-man", "construction-worker", "soldier"] else "young_black_woman"
+		if is_instance_valid(existing_character):
+			return
+		var fallback_id := "young_black_man" if character_asset_id in ["casual-man", "business-man", "construction-worker", "soldier", "man-hoodie", "man-shorts-cap", "man-flannel-shirt", "older-man-cardigan", "man-with-backpack", "man-polo-shirt"] else "young_black_woman"
 		var fallback := "res://assets/characters/" + character_asset_id + ".glb"
 		if not ResourceLoader.exists(fallback):
 			fallback = "res://assets/characters/" + fallback_id + ".glb"
@@ -112,6 +126,9 @@ func _load_character_model() -> void:
 				character = packed.instantiate()
 	if character == null:
 		return
+	if is_instance_valid(existing_character):
+		existing_character.queue_free()
+	loaded_character_asset_id = character_asset_id
 	character.name = "HumanCharacter"
 	character_model = character
 	character.scale = Vector3.ONE * 0.94
@@ -209,6 +226,12 @@ func _restore_hit_pose(delta: float) -> void:
 		character_model.rotation = character_model.rotation.lerp(character_rest_rotation, minf(1.0, delta * 8.0))
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(GameState.player):
+		var player_distance := global_position.distance_to(GameState.player.global_position)
+		if is_instance_valid(character_model):
+			character_model.visible = player_distance <= max_visible_distance
+		if player_distance <= max_visible_distance and not model_load_attempted:
+			_load_character_model()
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
@@ -471,14 +494,8 @@ func _face_position(target: Vector3, delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 7.0 * delta)
 
 func _play_animation(walking: bool) -> void:
-	if not is_instance_valid(animation_player):
-		return
-	var speed := Vector2(velocity.x, velocity.z).length()
-	var clip := idle_animation
-	if walking:
-		clip = run_animation if speed > 3.0 and run_animation != "" else walk_animation
-	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip, 0.18)
+	var speed_ratio := Vector2(velocity.x, velocity.z).length() / 5.0 if walking else 0.0
+	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio, 0.72, 0.18)
 
 
 func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:

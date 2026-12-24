@@ -1,118 +1,158 @@
 extends Node
 
-signal assets_updated
-signal downloads_finished
-signal download_status_changed(message: String)
+signal asset_ready(asset_id: String)
+signal asset_failed(asset_id: String, reason: String)
 
-const CACHE_DIR := "user://vehicles"
-const VEHICLES := {
-	"executive_sedan": "https://models.vinish.dev/realistic-cars/executive-sedan.glb",
-	"luxury_suv": "https://models.vinish.dev/realistic-cars/luxury-suv.glb",
-	"boxy_off_roader": "https://models.vinish.dev/realistic-cars/boxy-off-roader.glb",
-	"rear_engine_sports_coupe": "https://models.vinish.dev/realistic-cars/rear-engine-sports-coupe.glb",
-	"retro_city_car": "https://models.vinish.dev/realistic-cars/retro-city-car.glb"
+const CACHE_DIR := "user://vehicle_models"
+const ASSETS := {
+	"city-car": "https://cdn.3dassets.dev/assets/32487/v1/model.glb",
+	"saloon": "https://cdn.3dassets.dev/assets/32490/v1/model.glb",
+	"suv": "https://cdn.3dassets.dev/assets/32500/v1/model.glb",
+	"police": "https://cdn.3dassets.dev/assets/32523/v1/model.glb"
 }
 
-var _http: HTTPRequest
-var _queue: Array[String] = []
-var _active_id := ""
-var _finished := false
+var _requests: Dictionary = {}
+var _templates: Dictionary = {}
+var _failed: Dictionary = {}
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
-	_http = HTTPRequest.new()
-	_http.timeout = 60.0
-	_http.body_size_limit = 8 * 1024 * 1024
-	add_child(_http)
-	_http.request_completed.connect(_on_download_completed)
-	for asset_id in VEHICLES:
-		if not FileAccess.file_exists(_cache_path(asset_id)):
-			_queue.append(asset_id)
-	_finished = _queue.is_empty()
-	if _finished:
-		assets_updated.emit()
-		downloads_finished.emit()
-	else:
-		download_status_changed.emit("Preparing high-detail vehicle models…")
-		_download_next()
+
+
+func request_vehicle(asset_id: String) -> void:
+	if not ASSETS.has(asset_id):
+		asset_failed.emit(asset_id, "Unknown vehicle asset.")
+		return
+	if _templates.has(asset_id):
+		asset_ready.emit(asset_id)
+		return
+	var path := _cache_path(asset_id)
+	if FileAccess.file_exists(path):
+		if _load_template(asset_id):
+			asset_ready.emit(asset_id)
+		else:
+			asset_failed.emit(asset_id, "Cached vehicle model could not be imported.")
+		return
+	if _requests.has(asset_id):
+		return
+	var request := HTTPRequest.new()
+	request.timeout = 60.0
+	add_child(request)
+	_requests[asset_id] = request
+	request.request_completed.connect(_on_request_completed.bind(asset_id))
+	var error := request.request(str(ASSETS[asset_id]))
+	if error != OK:
+		_requests.erase(asset_id)
+		request.queue_free()
+		_failed[asset_id] = true
+		asset_failed.emit(asset_id, "Could not start vehicle asset download (error %d)." % error)
+
+
+func instantiate_vehicle(asset_id: String) -> Node3D:
+	if not _templates.has(asset_id):
+		if FileAccess.file_exists(_cache_path(asset_id)):
+			_load_template(asset_id)
+	if not _templates.has(asset_id):
+		return null
+	var template := _templates[asset_id] as Node3D
+	return template.duplicate() as Node3D
+
 
 func _cache_path(asset_id: String) -> String:
 	return CACHE_DIR + "/" + asset_id + ".glb"
 
-func _download_next() -> void:
-	if _queue.is_empty():
-		_finished = true
-		download_status_changed.emit("High-detail vehicle models ready.")
-		assets_updated.emit()
-		downloads_finished.emit()
+
+func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, asset_id: String) -> void:
+	var request := _requests.get(asset_id) as HTTPRequest
+	_requests.erase(asset_id)
+	if is_instance_valid(request):
+		request.queue_free()
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or body.size() < 10000:
+		_failed[asset_id] = true
+		asset_failed.emit(asset_id, "Vehicle model download failed (result %d, HTTP %d)." % [result, response_code])
 		return
-	_active_id = _queue.pop_front()
-	download_status_changed.emit("Downloading realistic vehicle models…")
-	var error := _http.request(str(VEHICLES[_active_id]))
-	if error != OK:
-		push_warning("Could not start vehicle model download: " + _active_id)
-		call_deferred("_download_next")
-
-func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and body.size() > 100000:
-		var file := FileAccess.open(_cache_path(_active_id), FileAccess.WRITE)
-		if file != null:
-			file.store_buffer(body)
-			file.close()
-			assets_updated.emit()
-		else:
-			push_warning("Could not cache vehicle model: " + _active_id)
+	var file := FileAccess.open(_cache_path(asset_id), FileAccess.WRITE)
+	if file == null:
+		_failed[asset_id] = true
+		asset_failed.emit(asset_id, "Could not cache vehicle model.")
+		return
+	file.store_buffer(body)
+	file.close()
+	if _load_template(asset_id):
+		asset_ready.emit(asset_id)
 	else:
-		push_warning("Vehicle model download failed (%s): result=%d, HTTP=%d" % [_active_id, result, response_code])
-	_download_next()
+		asset_failed.emit(asset_id, "Downloaded vehicle model could not be imported.")
 
-func has_vehicle(asset_id: String) -> bool:
-	return VEHICLES.has(asset_id) and FileAccess.file_exists(_cache_path(asset_id))
 
-func get_vehicle_model(asset_id: String) -> Node3D:
-	if not has_vehicle(asset_id):
-		return null
+func _load_template(asset_id: String) -> bool:
+	if _templates.has(asset_id):
+		return true
+	var path := _cache_path(asset_id)
+	if not FileAccess.file_exists(path):
+		return false
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
-	var error := document.append_from_file(ProjectSettings.globalize_path(_cache_path(asset_id)), state)
+	var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
 	if error != OK:
-		push_warning("Could not import cached vehicle model %s (error %d)." % [asset_id, error])
-		return null
-	return document.generate_scene(state)
-
-func is_ready() -> bool:
-	return _finished
-
-
-func get_status() -> String:
-	if _finished:
-		return "High-detail vehicle models ready"
-	return "Downloading realistic vehicle models"
-
-
-func collect_vehicle_wheels(root: Node) -> Array[Node3D]:
-	var result: Array[Node3D] = []
-	_collect_vehicle_wheels_recursive(root, result)
-	return result
+		push_warning("Vehicle GLB import failed for %s (error %d)." % [asset_id, error])
+		return false
+	var scene := document.generate_scene(state) as Node3D
+	if scene == null:
+		return false
+	var animation_player := find_animation_player(scene)
+	if is_instance_valid(animation_player):
+		for animation_name in animation_player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if lower == "wheel-roll" or lower == "beacon-spin":
+				var animation := animation_player.get_animation(str(animation_name))
+				animation.loop_mode = Animation.LOOP_LINEAR
+	_templates[asset_id] = scene
+	return true
 
 
-func _collect_vehicle_wheels_recursive(node: Node, result: Array[Node3D]) -> void:
-	if node is Node3D and str(node.name).begins_with("Wheel_"):
-		result.append(node as Node3D)
-	for child in node.get_children():
-		_collect_vehicle_wheels_recursive(child, result)
-
-
-func apply_vehicle_paint(root: Node, tint: Color) -> void:
-	if root is MeshInstance3D:
-		var mesh_instance := root as MeshInstance3D
-		if mesh_instance.mesh != null:
-			for surface_index in range(mesh_instance.mesh.get_surface_count()):
-				var source_material := mesh_instance.get_active_material(surface_index)
-				if source_material != null and source_material.resource_name.to_lower().contains("paint"):
-					var paint_material := source_material.duplicate() as StandardMaterial3D
-					if paint_material != null:
-						paint_material.albedo_color = tint
-						mesh_instance.set_surface_override_material(surface_index, paint_material)
+static func find_animation_player(root: Node) -> AnimationPlayer:
+	if root is AnimationPlayer:
+		return root as AnimationPlayer
 	for child in root.get_children():
-		apply_vehicle_paint(child, tint)
+		var found := find_animation_player(child)
+		if is_instance_valid(found):
+			return found
+	return null
+
+
+static func play_clip(root: Node, clip_name: String, speed_scale: float = 1.0) -> void:
+	var player := find_animation_player(root)
+	if not is_instance_valid(player):
+		return
+	for animation_name in player.get_animation_list():
+		if str(animation_name).to_lower() == clip_name.to_lower():
+			player.speed_scale = speed_scale
+			if player.current_animation != str(animation_name):
+				player.play(str(animation_name), 0.12)
+			return
+
+
+static func stop_clip(root: Node, clip_name: String) -> void:
+	var player := find_animation_player(root)
+	if not is_instance_valid(player):
+		return
+	for animation_name in player.get_animation_list():
+		if str(animation_name).to_lower() == clip_name.to_lower() and player.current_animation == str(animation_name):
+			player.stop()
+			return
+
+
+static func update_wheel_motion(root: Node, speed: float, reference_speed: float = 5.5) -> void:
+	var player := find_animation_player(root)
+	if not is_instance_valid(player):
+		return
+	for animation_name in player.get_animation_list():
+		if str(animation_name).to_lower() == "wheel-roll":
+			if absf(speed) < 0.15:
+				if player.current_animation == str(animation_name):
+					player.stop()
+			else:
+				player.speed_scale = clampf(absf(speed) / maxf(reference_speed, 0.1), 0.1, 5.0)
+				if player.current_animation != str(animation_name):
+					player.play(str(animation_name), 0.08)
+			return

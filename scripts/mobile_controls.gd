@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-const JOYSTICK_RADIUS := 76.0
-const DEAD_ZONE := 0.10
+const JOYSTICK_RADIUS := 68.0
+const DEAD_ZONE := 0.07
 
 var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
@@ -60,7 +60,7 @@ func _process(_delta: float) -> void:
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
-	return Vector2(112.0, size.y - 118.0)
+	return Vector2(92.0, size.y - 104.0)
 
 func _draw_joystick(layer: Control) -> void:
 	if not _active:
@@ -144,7 +144,8 @@ func _make_right_button(parent: Control, caption: String, action: String, y_anch
 	button.offset_right = -14.0
 	button.offset_top = 0.0
 	button.offset_bottom = custom_size.y
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", 16)
+	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 60.0)
 	button.modulate = Color(1, 1, 1, 0.9)
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
