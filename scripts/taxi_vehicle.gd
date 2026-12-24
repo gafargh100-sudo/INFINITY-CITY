@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+const VEHICLE_ASSETS_SCRIPT = preload("res://scripts/vehicle_assets.gd")
 
 @export var cruise_speed: float = 7.0
 @export var taxi_id: int = 0
@@ -78,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if _using_imported_vehicle and is_instance_valid(visual_root):
-		VehicleAssets.update_wheel_motion(visual_root, current_speed, 5.5)
+		VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, current_speed, 5.5)
 	if is_instance_valid(passenger):
 		var camera := passenger.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
@@ -275,7 +276,7 @@ func dispatch_pickup(target: Vector3) -> bool:
 		return false
 	var road_target := Vector2(target.x, target.z)
 	var start := Vector2(global_position.x, global_position.z)
-	var route := _router._build_road_route(start, road_target)
+	var route: PackedVector2Array = _router._build_road_route(start, road_target)
 	route_points = PackedVector3Array()
 	for point in route:
 		route_points.append(Vector3(point.x, 0.0, point.y))
