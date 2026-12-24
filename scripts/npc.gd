@@ -134,6 +134,9 @@ func _physics_process(delta: float) -> void:
 		_play_animation(false)
 		return
 
+	# The agent must advance its internal path state once on every physics frame,
+	# including frames where this pedestrian is waiting or facing the player.
+	var next_path_position := navigation_agent.get_next_path_position()
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
 	if is_meeting:
 		if target_refresh_timer <= 0.0:
@@ -145,7 +148,7 @@ func _physics_process(delta: float) -> void:
 			is_meeting = false
 			GameState.brad_arrived_at_meeting()
 			return
-		_follow_navigation_path(4.4, delta)
+		_follow_navigation_path(4.4, delta, next_path_position)
 		return
 
 	if is_companion and is_instance_valid(GameState.player):
@@ -155,7 +158,7 @@ func _physics_process(delta: float) -> void:
 			if target_refresh_timer <= 0.0 or last_requested_target.distance_to(GameState.player.global_position) > 2.5:
 				_set_navigation_target(GameState.player.global_position)
 				target_refresh_timer = 0.8
-			_follow_navigation_path(4.2, delta)
+			_follow_navigation_path(4.2, delta, next_path_position)
 		else:
 			_stop_and_slide(delta)
 			_face_position(GameState.player.global_position, delta)
@@ -181,7 +184,7 @@ func _physics_process(delta: float) -> void:
 		wait_time = rng.randf_range(1.0, 4.0)
 		return
 
-	_follow_navigation_path(wander_speed, delta)
+	_follow_navigation_path(wander_speed, delta, next_path_position)
 
 func _set_navigation_target(raw_target: Vector3) -> void:
 	if not is_instance_valid(navigation_agent):
@@ -213,10 +216,8 @@ func _choose_wander_destination() -> void:
 		if safe_candidate.distance_to(candidate) <= 1.75 and safe_candidate.distance_to(global_position) >= 2.0:
 			_set_navigation_target(safe_candidate)
 			return
-	_stop_and_slide(0.016)
 
-func _follow_navigation_path(speed: float, delta: float) -> void:
-	var next_position := navigation_agent.get_next_path_position()
+func _follow_navigation_path(speed: float, delta: float, next_position: Vector3) -> void:
 	var offset := next_position - global_position
 	offset.y = 0.0
 	if offset.length() <= 0.12:
