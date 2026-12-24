@@ -541,13 +541,15 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 	building_visit_active = true
 	return true
 
-static func activity_for_hour(hour: int) -> String:
+static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17) -> String:
 	var normalized_hour := posmod(hour, 24)
-	if normalized_hour >= 7 and normalized_hour < 17:
+	var shift_start := clampi(work_start, 6, 12)
+	var shift_end := clampi(work_end, shift_start + 1, 22)
+	if normalized_hour >= shift_start and normalized_hour < shift_end:
 		return "working"
-	if normalized_hour >= 17 and normalized_hour < 21:
+	if normalized_hour >= shift_end and normalized_hour < 21:
 		return "leisure"
-	if normalized_hour >= 6 and normalized_hour < 7:
+	if normalized_hour >= 6 and normalized_hour < shift_start:
 		return "morning errands"
 	return "home"
 
@@ -569,7 +571,7 @@ func _update_life_schedule(force: bool = false) -> void:
 	if not force and hour == life_last_hour:
 		return
 	life_last_hour = hour
-	var activity := activity_for_hour(hour)
+	var activity := activity_for_hour(hour, int(life_profile.get("work_start", 7)), int(life_profile.get("work_end", 17)))
 	var target: Vector3 = life_profile.get("home", home_position)
 	if activity == "working":
 		target = life_profile.get("work", home_position)
