@@ -111,6 +111,7 @@ var dialogue_npc_life: Dictionary = {}
 var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
 var social_memories: Dictionary = {}
+var npc_promises: Dictionary = {}
 var social_event_completed_day: int = -1
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
@@ -427,6 +428,17 @@ func switch_protagonist(character_id: String) -> void:
 		notice = "Character switching is unavailable during imprisonment or hospital recovery."
 		hud_updated.emit()
 		return
+	# Do not switch while the player node is still parented to a vehicle.
+	if is_instance_valid(player):
+		var occupied_vehicle := player.get_parent()
+		if is_instance_valid(occupied_vehicle) and occupied_vehicle.is_in_group("owned_player_vehicle"):
+			var vehicle_speed := absf(float(occupied_vehicle.get("current_speed")))
+			if vehicle_speed > 0.8:
+				notice = "Stop the vehicle completely before switching characters."
+				hud_updated.emit()
+				return
+			if occupied_vehicle.has_method("exit_vehicle"):
+				occupied_vehicle.call("exit_vehicle")
 	_capture_active_protagonist_profile()
 	active_protagonist_id = character_id
 	_apply_active_protagonist_profile()
@@ -488,6 +500,9 @@ func talk_to_npc(npc: Node3D) -> void:
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	record_social_memory(npc_id, "conversation")
 	var affinity := int(relationships[npc_id])
+	var pending_promise: Dictionary = npc_promises.get(npc_id, {})
+	if not pending_promise.is_empty() and str(pending_promise.get("status", "")) == "open":
+		notice += "\nYou remember telling %s you would help. They are still waiting." % npc_name
 	if bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
 		match role:
@@ -729,8 +744,14 @@ func respond_to_dialogue(choice_index: int) -> void:
 				reply = "%s: Thank you. I'm trying to %s. It helps to know people around here look out for each other." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "make a better life"))]
 			else:
 				reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
+		"ask_memory":
+			reply = "%s: I remember. %s" % [dialogue_npc_name, get_social_memory_summary(dialogue_npc_id)]
 		"goodbye":
 			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
+	if choice_id == "offer_help":
+		npc_promises[dialogue_npc_id] = {"status":"open","type":"help","day":world_day,"detail":"You offered to help when they need it."}
+	if choice_id == "accept_help":
+		npc_promises[dialogue_npc_id] = {"status":"active","type":"mission","day":world_day,"detail":"You agreed to help with their request."}
 	if choice_id in ["accept_help", "encourage", "offer_help"]:
 		relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
 		var affinity := int(relationships[dialogue_npc_id])
@@ -738,9 +759,14 @@ func respond_to_dialogue(choice_index: int) -> void:
 			relationship_status[dialogue_npc_id] = "Friend"
 			reply += " I'm glad we're becoming friends."
 	dialogue_text = reply
-	# Remember the subject of this exchange for the NPCs next conversation.
-	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id)
-	dialogue_choices.clear()
+	# Persist the subject and the player's actual words for future encounters.
+	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id + ": " + dialogue_player_text)
+	# Keep the conversation open and offer natural follow-up turns.
+	dialogue_choices = [
+		{"id":"ask_memory","label":"WHAT DO YOU REMEMBER?","player_line":"What do you remember about our previous conversations?"},
+		{"id":"ask_wellbeing","label":"HOW HAVE YOU BEEN?","player_line":"How have you been since we last spoke?"},
+		{"id":"goodbye","label":"END CONVERSATION","player_line":"It was good talking to you. See you around."}
+	]
 	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
@@ -1824,6 +1850,7 @@ func save_game() -> void:
 	config.set_value("education", "college_credits", college_credits)
 	config.set_value("social", "relationships", relationships)
 	config.set_value("social", "memories", social_memories)
+	config.set_value("social", "npc_promises", npc_promises)
 	config.set_value("social", "event_completed_day", social_event_completed_day)
 	config.set_value("social", "relationship_status", relationship_status)
 	config.set_value("social", "family_members", family_members)
@@ -1918,6 +1945,7 @@ func load_game() -> void:
 	college_credits = int(config.get_value("education", "college_credits", college_credits))
 	relationships = config.get_value("social", "relationships", relationships)
 	social_memories = config.get_value("social", "memories", social_memories)
+	npc_promises = config.get_value("social", "npc_promises", npc_promises)
 	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
 	family_members = config.get_value("social", "family_members", family_members)
@@ -1977,8 +2005,8 @@ func record_social_memory(npc_id: String, interaction: String) -> void:
 	if npc_id.is_empty():
 		return
 	var memories: Array = social_memories.get(npc_id, [])
-	memories.append({"day":world_day,"hour":game_hour,"type":interaction})
-	while memories.size() > 12:
+	memories.append({"day":world_day,"hour":game_hour,"type":interaction,"mission":mission_stage,"relationship":int(relationships.get(npc_id, 0)),"status":str(relationship_status.get(npc_id, ""))})
+	while memories.size() > 24:
 		memories.pop_front()
 	social_memories[npc_id] = memories
 	save_game()
@@ -1986,9 +2014,14 @@ func record_social_memory(npc_id: String, interaction: String) -> void:
 func get_social_memory_summary(npc_id: String) -> String:
 	var memories: Array = social_memories.get(npc_id, [])
 	if memories.is_empty():
-		return "You have not built a history with this person yet."
+		return "We have only just met, so there is not much history between us yet."
 	var latest: Dictionary = memories.back()
-	return "%d shared moment(s). Last interaction: %s on day %d." % [memories.size(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day))]
+	var friendship := str(relationship_status.get(npc_id, "acquaintance"))
+	var promise: Dictionary = npc_promises.get(npc_id, {})
+	var promise_text := ""
+	if not promise.is_empty() and str(promise.get("status", "")) in ["open", "active"]:
+		promise_text = " You also have an unfinished promise: %s." % str(promise.get("detail", "you said you would help"))
+	return "%d shared moment(s) so far. We are %s. Our last conversation was about %s on day %d.%s" % [memories.size(), friendship.to_lower(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day)), promise_text]
 
 func attend_social_event() -> void:
 	if social_event_completed_day == world_day:
