@@ -859,7 +859,7 @@ func _create_player() -> void:
 func _spawn_released_npcs() -> void:
 	for record in GameState.take_released_npcs():
 		_spawn_released_npc_record(record)
-	# Rebuild recruited companions from the save file after a game restart.
+	# Rebuild recruited companions from the save file after a game restart; keep their saved release position.
 	for recruit in GameState.npc_crew:
 		var recruit_id := str(recruit.get("id", ""))
 		var already_spawned := false
