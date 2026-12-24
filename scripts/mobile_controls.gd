@@ -11,6 +11,7 @@ var _active := false
 var horn_button: Button
 var combat_button: Button
 var jump_button: Button
+var sprint_button: Button
 var vehicle_accelerate_button: Button
 var vehicle_brake_button: Button
 var joystick_label: Label
@@ -24,7 +25,8 @@ func _ready() -> void:
 	overlay.draw.connect(_draw_joystick.bind(overlay))
 	add_child(overlay)
 	_stick_center = _get_default_center()
-	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(108, 62))
+	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(112, 62))
+	sprint_button = _make_right_button(overlay, "RUN", "sprint", 0.68, Vector2(112, 62))
 	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(112, 60))
 	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(96, 52))
 	horn_button.visible = false
@@ -42,6 +44,7 @@ func _ready() -> void:
 	overlay.add_child(joystick_label)
 	vehicle_accelerate_button.modulate = Color(0.74, 1.0, 0.78, 0.96)
 	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
+	sprint_button.modulate = Color(0.86, 0.91, 1.0, 0.96)
 	overlay.queue_redraw()
 
 func _process(_delta: float) -> void:
@@ -53,6 +56,7 @@ func _process(_delta: float) -> void:
 	vehicle_accelerate_button.visible = driving
 	vehicle_brake_button.visible = driving
 	jump_button.visible = not driving
+	sprint_button.visible = not driving
 	var has_weapon := not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
 	if is_instance_valid(combat_button):
 		combat_button.visible = not driving
