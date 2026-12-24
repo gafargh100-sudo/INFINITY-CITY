@@ -100,6 +100,5 @@ func get_character_model(character_id: String) -> Node3D:
 	return document.generate_scene(state)
 
 func get_status() -> String:
-	if _finished:
-		return "Character models ready"
-	return "Downloading character models"
+	var cached_count := DirAccess.get_files_at(ProjectSettings.globalize_path(CACHE_DIR)).size()
+	return "Character models cached: %d/%d" % [cached_count, PEOPLE.size()]
