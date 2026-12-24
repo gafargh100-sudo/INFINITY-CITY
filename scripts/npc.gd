@@ -588,6 +588,10 @@ func _update_life_schedule(force: bool = false) -> void:
 	# non-drivers use the morning errands window on foot.
 	if activity == "morning errands" and bool(life_profile.get("owns_vehicle", false)):
 		activity = "home"
+	var family_context := str(life_profile.get("family", "")).to_lower()
+	var has_family := family_context.contains("spouse") or family_context.contains("children")
+	if hour >= 19 and hour < 21 and has_family:
+		activity = "family time"
 	var target: Vector3 = life_profile.get("home", home_position)
 	if activity == "working":
 		target = life_profile.get("work", home_position)
@@ -595,11 +599,13 @@ func _update_life_schedule(force: bool = false) -> void:
 		target = life_profile.get("leisure", life_profile.get("home", home_position))
 	life_activity = activity
 	if is_instance_valid(life_activity_label):
-		life_activity_label.visible = activity == "working" or activity == "leisure"
+		life_activity_label.visible = activity == "working" or activity == "leisure" or activity == "family time"
 		if activity == "working":
 			life_activity_label.text = str(life_profile.get("work_action", "Working")).to_upper()
 		elif activity == "leisure":
 			life_activity_label.text = "PERSONAL TIME"
+		elif activity == "family time":
+			life_activity_label.text = "FAMILY TIME"
 	life_target = target
 	life_arrived = false
 	if not _set_navigation_target(target):
