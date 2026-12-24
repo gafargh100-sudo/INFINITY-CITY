@@ -857,9 +857,14 @@ func _update_prison_schedule(_delta: float) -> void:
 	if not navigation_ready:
 		return
 	var hour := GameState.game_hour
-	if prison_schedule_started and last_prison_schedule_hour == hour:
+	if not prison_schedule_started:
+		prison_schedule_started = true
+		_set_prison_gates_open(false)
+		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if bool(inmate.get("is_inmate")):
+				inmate.call("set_prison_yard_mode", false)
+	if last_prison_schedule_hour == hour:
 		return
-	prison_schedule_started = true
 	last_prison_schedule_hour = hour
 	var yard_should_be_open := hour >= 16 and hour < 19
 	if yard_should_be_open == prison_yard_active:
