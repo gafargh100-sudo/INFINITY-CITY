@@ -7,6 +7,7 @@ const TAXI_RANK_POSITION := Vector3(60.0, 0.0, -15.0)
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
 
 var _model: Node3D
+var _taxi_driver: Node3D
 var _taxi_meter: Node3D
 var _fallback: Node3D
 var _wheel_nodes: Array[Node3D] = []
@@ -22,7 +23,9 @@ func _ready() -> void:
 	_build_fallback()
 	global_position = TAXI_RANK_POSITION
 	GameZoneAssets.assets_updated.connect(_refresh_taxi_model)
+	CharacterAssets.assets_updated.connect(_refresh_taxi_driver)
 	_refresh_taxi_model()
+	_refresh_taxi_driver()
 	_create_engine_audio()
 
 func is_available() -> bool:
@@ -203,6 +206,34 @@ func _refresh_taxi_model() -> void:
 			_taxi_meter.position = Vector3(0.0, 1.08, 0.52)
 			_taxi_meter.scale = Vector3.ONE * 0.72
 			_model.add_child(_taxi_meter)
+
+func _refresh_taxi_driver() -> void:
+	if is_instance_valid(_taxi_driver):
+		return
+	_taxi_driver = CharacterAssets.get_character_model("business-man")
+	if _taxi_driver == null:
+		return
+	_taxi_driver.name = "InfinityTaxiDriver"
+	_taxi_driver.scale = Vector3.ONE * 0.68
+	_taxi_driver.position = Vector3(-0.48, 0.12, 0.22)
+	_taxi_driver.rotation.y = 0.0
+	add_child(_taxi_driver)
+	var animation_player := _find_animation_player(_taxi_driver)
+	if animation_player != null:
+		for animation_name in animation_player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if lower.contains("idle") or lower.contains("stand"):
+				animation_player.play(str(animation_name))
+				break
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
 
 func _collect_wheels(node: Node) -> void:
 	for child in node.get_children():
