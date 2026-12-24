@@ -99,6 +99,10 @@ var notice: String = "Explore Central District. Meet people and discover opportu
 var dialogue_speaker: String = ""
 var dialogue_text: String = ""
 var dialogue_active: bool = false
+var active_dialogue_npc: Node3D
+var dialogue_turn_count: Dictionary = {}
+var dialogue_last_topic: Dictionary = {}
+var dialogue_history: Dictionary = {}
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
@@ -407,6 +411,8 @@ func decline_brad_call() -> void:
 func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
 		return
+	active_dialogue_npc = npc
+	dialogue_active = true
 	var npc_id := str(npc.get("npc_id"))
 	var npc_name := str(npc.get("npc_name"))
 	var maya_first_meeting := npc_id == "maya" and mission_stage == 0
@@ -505,6 +511,88 @@ func talk_to_npc(npc: Node3D) -> void:
 	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
 	dialogue_active = true
 	save_game()
+	hud_updated.emit()
+
+
+func reply_to_npc(reply_id: String) -> void:
+	if not dialogue_active or not is_instance_valid(active_dialogue_npc):
+		return
+	var npc_id := str(active_dialogue_npc.get("npc_id"))
+	var npc_name := str(active_dialogue_npc.get("npc_name"))
+	var affinity := int(relationships.get(npc_id, 0))
+	var turn := int(dialogue_turn_count.get(npc_id, 0)) + 1
+	var previous_topic := str(dialogue_last_topic.get(npc_id, ""))
+	dialogue_turn_count[npc_id] = turn
+	var player_line := ""
+	var npc_line := ""
+	match reply_id:
+		"ask_day":
+			player_line = "How has your day been going?"
+			if npc_id == "maya" and mission_stage == 1:
+				npc_line = "I have been a little distracted thinking about that missing parcel. I hope it turns up soon."
+			elif npc_id == "stranger_1" and side_mission_stage == 1:
+				npc_line = "A bit stressful, actually. I still need to find my phone before I can get on with my day."
+			elif turn > 1 and previous_topic == "share":
+				npc_line = "I was thinking about what you just told me. It is good to meet someone who makes an effort to connect."
+			elif affinity >= 3:
+				npc_line = "Honestly, better now that we've had a chance to talk. What have you been up to?"
+			elif turn > 1:
+				npc_line = "Not bad. It is nice that you actually take an interest. How about you?"
+			else:
+				npc_line = "Busy, to be honest, but I cannot complain. And how is your day going?"
+			relationships[npc_id] = affinity + 1
+		"share":
+			player_line = "I am trying to get to know people around this city. It is good to have someone to talk to."
+			if bool(active_dialogue_npc.get("is_attendant")):
+				npc_line = "That is kind of you. I meet people all day through this job, but it is still nice when someone takes time for a proper conversation."
+			elif bool(active_dialogue_npc.get("is_inmate")):
+				npc_line = "You do not get many honest conversations in here. I appreciate you taking the time to talk."
+			elif npc_id == "maya" and mission_stage >= 2:
+				npc_line = "After you helped me, I know I can count on you. We should catch up again sometime."
+			elif turn > 1:
+				npc_line = "You said you wanted to meet people, and you are doing exactly that. Keep showing up and people will remember you."
+			elif affinity >= 2:
+				npc_line = "I like that. It is easier to trust someone who is open about what they want."
+			else:
+				npc_line = "That is a good way to look at it. The city feels smaller when you start recognising familiar faces."
+			relationships[npc_id] = affinity + 1
+		"joke":
+			player_line = "I was going to tell you a joke, but I think I will save it for someone with a better sense of humour."
+			if bool(active_dialogue_npc.get("is_inmate")):
+				npc_line = "Ha! We need a laugh in here. That was not your best work, though."
+			elif npc_id == "brad":
+				npc_line = "Still trying to become a comedian, Franklin? Stick to business. I am only joking!"
+			elif npc_id == "maya":
+				npc_line = "That was awful! I needed that laugh, though. Thank you."
+			elif affinity >= 2:
+				npc_line = "You are getting brave with those jokes. I will give you points for trying."
+			else:
+				npc_line = "That was terrible! At least you made me smile."
+			relationships[npc_id] = affinity + 1
+		_:
+			return
+	dialogue_last_topic[npc_id] = reply_id
+	var history: Array = dialogue_history.get(npc_id, [])
+	history.append("You: " + player_line)
+	history.append(npc_name + ": " + npc_line)
+	while history.size() > 8:
+		history.pop_front()
+	dialogue_history[npc_id] = history
+	var updated_affinity := int(relationships.get(npc_id, 0))
+	if updated_affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
+		relationship_status[npc_id] = "Friend"
+		npc_line += " I think we can call each other friends now."
+		history[history.size() - 1] = npc_name + ": " + npc_line
+		dialogue_history[npc_id] = history
+	dialogue_speaker = "YOU  →  " + npc_name
+	dialogue_text = player_line + "\n\n" + npc_name + ": " + npc_line
+	AudioManager.play_dialogue(npc_id, "greeting")
+	save_game()
+	hud_updated.emit()
+
+func end_dialogue() -> void:
+	dialogue_active = false
+	active_dialogue_npc = null
 	hud_updated.emit()
 
 func interact_with_location(location_id: String) -> void:
