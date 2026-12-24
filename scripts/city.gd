@@ -959,7 +959,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	kiosk.add_child(label)
 
 func _create_destination_interior(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
-	var floor_y := -height * 0.5 + 0.65
+	var floor_y := -height * 0.5 + 0.35
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.32,0.2,0.13)
 	var fabric := StandardMaterial3D.new()
@@ -1008,7 +1008,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				_add_destination_piece(building, Vector3(4.8, 3.3, 0.28), Vector3(cell_x, floor_y + 1.65, -7.75), concrete, true)
 				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x - 2.4, floor_y + 1.65, -5.0), concrete, true)
 				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x + 2.4, floor_y + 1.65, -5.0), concrete, true)
-				_add_destination_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.28, -6.1), mattress, true)
+				_add_destination_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.17, -6.1), mattress, true)
 				_add_destination_piece(building, Vector3(3.25, 0.16, 0.22), Vector3(cell_x - 0.65, floor_y + 0.53, -7.9), steel, false)
 				_add_destination_piece(building, Vector3(0.72, 0.62, 0.72), Vector3(cell_x + 1.45, floor_y + 0.31, -4.9), concrete, true)
 				var gate := Node3D.new()
@@ -1079,7 +1079,7 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 	var rug_material := StandardMaterial3D.new()
 	rug_material.albedo_color = Color(0.12, 0.25, 0.28) if kind in ["bank", "office", "hospital", "university"] else Color(0.34, 0.18, 0.12)
 	rug_material.roughness = 0.94
-	_add_destination_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y - 0.28, 1.0), rug_material, false)
+	_add_destination_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y + 0.02, 1.0), rug_material, false)
 	_add_destination_piece(building, Vector3(width - 0.8, 0.12, 0.12), Vector3(0, -height * 0.5 + 0.52, -depth * 0.5 + 0.28), floor_trim, false)
 
 	var brass := StandardMaterial3D.new()
@@ -1115,7 +1115,7 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 		var pot_material := StandardMaterial3D.new()
 		pot_material.albedo_color = Color(0.22, 0.16, 0.12)
 		pot.material_override = pot_material
-		pot.position = Vector3(plant_x, floor_y + 0.02, -depth * 0.5 + 1.35)
+		pot.position = Vector3(plant_x, floor_y + 0.31, -depth * 0.5 + 1.35)
 		building.add_child(pot)
 		var leaves := MeshInstance3D.new()
 		var leaves_mesh := SphereMesh.new()
