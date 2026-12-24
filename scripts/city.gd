@@ -867,6 +867,7 @@ func _spawn_released_npcs() -> void:
 		if not residents.is_empty():
 			var restored: Node = residents.back()
 			restored.set("character_asset_id", asset_id)
+			restored.set("is_companion", bool(record.get("companion", false)))
 			if restored.has_method("_load_character_model"):
 				restored.call("_load_character_model")
 		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
