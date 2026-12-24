@@ -136,6 +136,17 @@ func take_bullet_hit(damage: int = 25, attacker: Node3D = null) -> void:
 	_apply_damage(hit_damage_received if npc_id == "brad" else damage, false, attacker)
 
 
+func take_vehicle_hit(vehicle_speed: float, attacker: Node3D = null) -> void:
+	if defeated or vehicle_speed < 2.5:
+		return
+	var impact_damage := 8
+	if vehicle_speed >= 7.0:
+		impact_damage = 18
+	if vehicle_speed >= 13.0:
+		impact_damage = 35
+	_apply_damage(impact_damage, false, attacker, clampf(vehicle_speed * 0.48, 2.5, 8.5))
+
+
 func take_melee_hit(bullet_damage: int = 25, attacker: Node3D = null) -> void:
 	if defeated:
 		return
@@ -145,7 +156,7 @@ func take_melee_hit(bullet_damage: int = 25, attacker: Node3D = null) -> void:
 	_apply_damage(melee_damage, true, attacker)
 
 
-func _apply_damage(damage: int, melee: bool, attacker: Node3D = null) -> void:
+func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_force: float = -1.0) -> void:
 	health = maxi(0, health - damage)
 	hit_reaction_timer = 0.38 if melee else 0.30
 	var away := -global_transform.basis.z
@@ -154,7 +165,8 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null) -> void:
 	away.y = 0.0
 	if away.length_squared() < 0.01:
 		away = -global_transform.basis.z
-	knockback_velocity = away.normalized() * (4.2 if melee else 2.1)
+	var force := impact_force if impact_force >= 0.0 else (4.2 if melee else 2.1)
+	knockback_velocity = away.normalized() * force
 	if is_instance_valid(navigation_agent):
 		navigation_agent.velocity = Vector3.ZERO
 	if is_instance_valid(animation_player) and hit_animation != "":
