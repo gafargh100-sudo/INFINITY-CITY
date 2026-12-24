@@ -38,3 +38,12 @@ Source pack: [Car Park and Road Vehicle Fleet](https://3dassets.dev/packs/car-pa
 The vehicle assets are approximately 30–31k triangles each and are shared through duplicated scene instances rather than downloading a new copy per traffic car. Only the models actually used are downloaded. Brad's current rig is about 98.5k triangles; keep it for the player only until on-device profiling confirms the cost. The project remains on GL Compatibility.
 
 This is an imported-asset foundation, not a claim that every NPC is now photorealistic or that Android performance has been measured. The next human pass should supply several civilian body/face/hair/outfit variants on a common rig, with LOD meshes and the complete walk/run/talk/gesture/interaction/death animation set. The current scout is not the final civilian look.
+
+
+## Existing NPC character asset credit
+
+The eight existing NPC GLBs are still sourced from the Vinish.Dev character library and remain in use for the current NPC roster. The library's character asset page states CC BY 4.0. Preserve its attribution in the game's credits:
+
+> Character models and animation source by vinish.dev — CC BY 4.0 — https://vinish.dev/free-3d-models/
+
+Do not remove embedded copyright metadata from those files. The new Brad scout and the vehicle pack above are CC0 and do not require attribution.
