@@ -800,7 +800,8 @@ func _set_prison_gates_open(open: bool) -> void:
 		var closed_position: Vector3 = cell_gate.get_meta("closed_position", cell_gate.position)
 		var direction := -1.0 if cell_gate.name.ends_with("Left") else 1.0
 		var target := closed_position + Vector3(direction * 3.2, 0.0, 0.0) if open else closed_position
-		cell_gate.position = cell_gate.position.lerp(target, 0.35)
+		var gate_tween := create_tween()
+		gate_tween.tween_property(cell_gate, "position", target, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _update_prison_schedule(delta: float) -> void:
