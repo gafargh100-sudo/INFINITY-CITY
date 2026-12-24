@@ -544,7 +544,10 @@ func talk_to_npc(npc: Node3D) -> void:
 			var home_name := str(profile.get("home_name", "a home nearby"))
 			var family := str(profile.get("family", "keeps personal life private"))
 			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
-			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text]
+			var activity := str(npc.get("life_activity", "living my day"))
+			var task_text := str(profile.get("work_action", "handling my daily responsibilities"))
+			var current_routine := "Right now I'm %s." % task_text if activity == "working" else "Right now I'm %s." % activity
+			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text, current_routine]
 		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
