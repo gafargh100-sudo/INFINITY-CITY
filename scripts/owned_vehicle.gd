@@ -282,7 +282,9 @@ func _build_vehicle_visuals() -> void:
 
 
 func _vehicle_asset_id() -> String:
-	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
+	if vehicle_id == "offroad_4x4":
+		return "boxy_off_roader"
+	if vehicle_id in ["premium_suv", "luxury_suv"]:
 		return "luxury_suv"
 	if vehicle_id in ["sport_coupe", "performance_coupe", "grand_tourer", "hypercar", "ultra_luxury_gt"]:
 		return "rear_engine_sports_coupe"
@@ -295,7 +297,7 @@ func _vehicle_asset_id() -> String:
 
 func _vehicle_asset_scale(asset_id: String) -> float:
 	match asset_id:
-		"executive_sedan", "luxury_suv":
+		"executive_sedan", "luxury_suv", "boxy_off_roader":
 			return 0.85
 		"rear_engine_sports_coupe":
 			return 0.98
