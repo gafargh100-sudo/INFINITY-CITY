@@ -1147,10 +1147,10 @@ func _create_building_attendants() -> void:
 	var staff := [
 		{"id":"attendant_bank","name":"Nadia","asset":"business-woman","location":"city_bank","role":"bank"},
 		{"id":"attendant_hospital","name":"Nurse Amara","asset":"doctor","location":"old_town_hospital","role":"hospital"},
-		{"id":"attendant_market","name":"Samuel","asset":"business-man","location":"riverside_market","role":"market"},
-		{"id":"attendant_cafe","name":"Zara","asset":"casual-woman","location":"old_town_cafe","role":"cafe"},
+		{"id":"attendant_market","name":"Samuel","asset":"casual-man","location":"riverside_market","role":"market"},
+		{"id":"attendant_cafe","name":"Zara","asset":"runner-woman","location":"old_town_cafe","role":"cafe"},
 		{"id":"attendant_dealership","name":"Michael","asset":"business-man","location":"car_dealership","role":"dealership"},
-		{"id":"attendant_university","name":"Dr. Bello","asset":"business-man","location":"university","role":"university"}
+		{"id":"attendant_university","name":"Dr. Bello","asset":"doctor","location":"university","role":"university"}
 	]
 	for record in staff:
 		var location: Dictionary = {}
@@ -1227,7 +1227,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set("is_companion", recruited_companion)
 	var character_id := "casual-woman"
 	if npc_id == "brad":
-		character_id = "casual-man"
+		character_id = "business-man"
 	match npc_id:
 		"stranger_1":
 			character_id = "casual-man"
