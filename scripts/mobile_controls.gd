@@ -73,9 +73,9 @@ func _draw_joystick(draw_layer: Control) -> void:
 	if _driving_mode:
 		draw_layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
 		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-		layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-	layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
-	layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
@@ -126,9 +126,9 @@ func _release_stick() -> void:
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	var layer := get_child(0) as Control
-	if is_instance_valid(layer):
-		layer.queue_redraw()
+	var overlay_control := get_child(0) as Control
+	if is_instance_valid(overlay_control):
+		overlay_control.queue_redraw()
 
 func _make_right_button(parent: Control, caption: String, action: String, y_anchor: float, custom_size: Vector2) -> Button:
 	var button := Button.new()
