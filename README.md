@@ -91,16 +91,6 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Taxis follow the city's road route to the marked entrance for named destinations. Custom pins that may be inside buildings use the nearest road junction as the drop-off. The passenger can exit after arrival.
 - This is the first daily-life and taxi simulation pass. Private home interiors, deeper family/needs simulation, more individual resident schedules, additional resident-owned vehicle models, traffic signals, congestion-aware routing and taxi dispatch remain future improvements.
 
-## Resident daily life, commuter vehicles and taxi service
-
-- Twelve named residents now have assigned home locations, occupations, shift routines, relationship/family context, personal goals, evening leisure activities and a vehicle-ownership profile.
-- Residents follow a simple in-game daily schedule: home overnight, morning errands, work during the day, leisure after work, then return home. They travel between their assigned locations using the pedestrian navigation mesh and stop at their destination rather than wandering endlessly.
-- Resident conversations can reveal their occupation, home, relationship/family situation, personal goal, transport choice and current daily activity.
-- Four named commuter cars are linked to resident drivers. They leave their home areas for their assigned workplaces at shift start, remain parked during work, and return home after their shift. The driver characters are seated in the vehicles.
-- Three marked yellow taxis are placed around the city with visible drivers and roof signs. Walk close and use the interaction control to board. The city map opens so the passenger can select a named location or drop a custom GPS pin.
-- The taxi quotes a distance-based fare before payment. The player must confirm the quoted amount; the fare is deducted from cash, and the taxi follows the city road grid to the nearest road junction for the selected destination. The passenger can exit after arrival.
-- These are the first simulation schedules and taxi routes. Full individual household interiors, richer family schedules, needs simulation, resident-owned vehicle variety, traffic signals, congestion-aware rerouting, and broader taxi dispatch remain future work.
-
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
