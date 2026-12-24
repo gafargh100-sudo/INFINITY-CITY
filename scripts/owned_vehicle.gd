@@ -15,6 +15,7 @@ var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
 var visual_root: Node3D
+var vehicle_collision_shape: CollisionShape3D
 var _last_steer: float = 0.0
 var _vehicle_asset_id := "saloon"
 var _using_imported_vehicle := false
@@ -76,7 +77,13 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
 	if is_on_wall() and absf(current_speed) > 0.5:
-		current_speed *= 0.32
+		current_speed *= 0.28
+		var impact := get_last_slide_collision()
+		if impact != null:
+			var impact_normal := impact.get_normal()
+			var planar_after_impact := Vector3(velocity.x, 0.0, velocity.z).slide(impact_normal)
+			velocity.x = planar_after_impact.x
+			velocity.z = planar_after_impact.z
 	_process_pedestrian_impacts(delta)
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if is_instance_valid(visual_root):
@@ -275,12 +282,13 @@ func _build_vehicle() -> void:
 		lamp.material_override = lights
 		lamp.position = Vector3(side, 0.88, body_length * 0.51)
 		visual_root.add_child(lamp)
-	var collision := CollisionShape3D.new()
+	vehicle_collision_shape = CollisionShape3D.new()
+	vehicle_collision_shape.name = "VehicleCollisionShape"
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(body_width + 0.12, 1.55, body_length + 0.70)
-	collision.shape = shape
-	collision.position.y = 0.78
-	add_child(collision)
+	vehicle_collision_shape.shape = shape
+	vehicle_collision_shape.position.y = 0.78
+	add_child(vehicle_collision_shape)
 	VehicleVisuals.add_exterior_details(visual_root, body_width, body_length)
 	vehicle_marker = Label3D.new()
 	vehicle_marker.name = "VehicleMarker"
@@ -314,9 +322,35 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 		child.queue_free()
 	model.name = "ImportedVehicleModel"
 	visual_root.add_child(model)
+	_fit_imported_vehicle_collision(model)
 	_using_imported_vehicle = true
 	if is_instance_valid(driver):
 		driver.position = Vector3(0.42, 0.42, -0.45)
+
+
+func _fit_imported_vehicle_collision(model: Node3D) -> void:
+	if not is_instance_valid(vehicle_collision_shape):
+		return
+	var bounds := AABB()
+	var has_bounds := false
+	for item in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := item as MeshInstance3D
+		if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
+			continue
+		var mesh_bounds := mesh_instance.get_aabb()
+		for corner_index in range(8):
+			var point := to_local(mesh_instance.to_global(mesh_bounds.get_endpoint(corner_index)))
+			if not has_bounds:
+				bounds = AABB(point, Vector3.ZERO)
+				has_bounds = true
+			else:
+				bounds = bounds.expand(point)
+	if not has_bounds:
+		return
+	var fitted_shape := BoxShape3D.new()
+	fitted_shape.size = Vector3(clampf(bounds.size.x + 0.18, 1.7, 2.65), clampf(bounds.size.y + 0.12, 1.0, 2.2), clampf(bounds.size.z + 0.30, 3.2, 5.8))
+	vehicle_collision_shape.shape = fitted_shape
+	vehicle_collision_shape.position = Vector3(bounds.position.x + bounds.size.x * 0.5, maxf(bounds.position.y + bounds.size.y * 0.5, 0.68), bounds.position.z + bounds.size.z * 0.5)
 
 
 func _play_vehicle_clip(clip_name: String) -> void:
