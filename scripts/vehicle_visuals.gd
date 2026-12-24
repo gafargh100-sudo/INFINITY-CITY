@@ -1,6 +1,88 @@
 extends RefCounted
 class_name VehicleVisuals
 
+# Shared mobile-friendly procedural vehicle kit. The shell uses tapered, bevelled
+# loft sections instead of the old pair of rectangular boxes.
+static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, width: float = 2.05, length: float = 4.25, style: String = "sedan") -> void:
+	var half := width * 0.5
+	var rear := length * 0.5
+	var body_sections: Array = [
+		[-rear, half * 0.84, 0.48, 0.96],
+		[-rear * 0.72, half, 0.43, 1.12],
+		[rear * 0.60, half, 0.43, 1.12],
+		[rear, half * 0.84, 0.50, 0.94]
+	]
+	_add_loft(root, "PaintedBodyShell", body_sections, paint)
+	var cabin_bottom := 1.08
+	var cabin_top := 1.86
+	var cabin_half := half * 0.75
+	if style == "suv" or style == "offroad" or style == "van":
+		cabin_top = 2.02
+		cabin_half = half * 0.79
+	if style == "coupe":
+		cabin_top = 1.68
+		cabin_half = half * 0.70
+	if style == "micro":
+		cabin_top = 1.72
+		cabin_half = half * 0.74
+	var cabin_sections: Array = [
+		[-rear * 0.31, cabin_half * 0.94, cabin_bottom, cabin_top - 0.22],
+		[-rear * 0.18, cabin_half, cabin_bottom + 0.04, cabin_top],
+		[rear * 0.22, cabin_half, cabin_bottom + 0.04, cabin_top],
+		[rear * 0.43, cabin_half * 0.88, cabin_bottom, cabin_top - 0.28]
+	]
+	_add_loft(root, "GlazedCabinShell", cabin_sections, glass)
+
+
+static func _add_loft(root: Node3D, label: String, sections: Array, material: Material) -> void:
+	var rings: Array = []
+	for section in sections:
+		var z := float(section[0])
+		var half_width := float(section[1])
+		var low := float(section[2])
+		var high := float(section[3])
+		rings.append([
+			Vector3(-half_width, low, z),
+			Vector3(-half_width, high, z),
+			Vector3(half_width, high, z),
+			Vector3(half_width, low, z)
+		])
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	for ring_index in range(rings.size() - 1):
+		var a: Array = rings[ring_index]
+		var b: Array = rings[ring_index + 1]
+		for edge in range(4):
+			var next_edge := (edge + 1) % 4
+			surface.add_vertex(a[edge])
+			surface.add_vertex(a[next_edge])
+			surface.add_vertex(b[next_edge])
+			surface.add_vertex(a[edge])
+			surface.add_vertex(b[next_edge])
+			surface.add_vertex(b[edge])
+	var first: Array = rings[0]
+	var last: Array = rings[rings.size() - 1]
+	surface.add_vertex(first[0])
+	surface.add_vertex(first[2])
+	surface.add_vertex(first[1])
+	surface.add_vertex(first[0])
+	surface.add_vertex(first[3])
+	surface.add_vertex(first[2])
+	surface.add_vertex(last[0])
+	surface.add_vertex(last[1])
+	surface.add_vertex(last[2])
+	surface.add_vertex(last[0])
+	surface.add_vertex(last[2])
+	surface.add_vertex(last[3])
+	surface.generate_normals()
+	var mesh := surface.commit()
+	var shell := MeshInstance3D.new()
+	shell.name = label
+	shell.mesh = mesh
+	root.add_child(shell)
+
+
 static func add_exterior_details(root: Node3D, width: float = 2.0, length: float = 4.2) -> void:
 	var dark := _material(Color(0.025, 0.035, 0.045), 0.35, 0.42)
 	var chrome := _material(Color(0.48, 0.53, 0.57), 0.72, 0.24)
@@ -12,47 +94,51 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var trim := _material(Color(0.035, 0.045, 0.055), 0.5, 0.32)
 	var upholstery := _material(Color(0.055, 0.065, 0.075), 0.0, 0.84)
-	_add_box(root, "FrontBumper", Vector3(width + 0.12, 0.18, 0.16), Vector3(0, 0.48, length * 0.5), chrome)
-	_add_box(root, "RearBumper", Vector3(width + 0.12, 0.18, 0.16), Vector3(0, 0.48, -length * 0.5), chrome)
-	_add_box(root, "FrontGrille", Vector3(width * 0.34, 0.22, 0.035), Vector3(0, 0.76, length * 0.5 + 0.085), dark)
-	_add_box(root, "LowerAirIntake", Vector3(width * 0.55, 0.09, 0.035), Vector3(0, 0.59, length * 0.5 + 0.09), dark)
-	_add_box(root, "HoodPanel", Vector3(width * 0.86, 0.10, length * 0.27), Vector3(0, 1.08, length * 0.30), dark)
-	_add_box(root, "RoofPanel", Vector3(width * 0.72, 0.10, length * 0.32), Vector3(0, 1.82, -0.05), dark)
-	_add_box(root, "Dashboard", Vector3(width * 0.82, 0.18, 0.34), Vector3(0, 1.28, 0.62), upholstery)
-	for seat_x in [-width * 0.23, width * 0.23]:
-		_add_box(root, "SeatBase", Vector3(0.55, 0.16, 0.58), Vector3(seat_x, 0.94, -0.12), upholstery)
-		_add_box(root, "SeatBack", Vector3(0.55, 0.62, 0.16), Vector3(seat_x, 1.28, -0.42), upholstery)
-	var wheel_ring := TorusMesh.new()
-	wheel_ring.inner_radius = 0.16
-	wheel_ring.outer_radius = 0.21
+	var half := width * 0.5
+	var rear := length * 0.5
+
+	_add_box(root, "FrontBumper", Vector3(width + 0.10, 0.16, 0.15), Vector3(0, 0.49, rear), chrome)
+	_add_box(root, "RearBumper", Vector3(width + 0.10, 0.16, 0.15), Vector3(0, 0.49, -rear), chrome)
+	_add_box(root, "FrontGrille", Vector3(width * 0.34, 0.22, 0.035), Vector3(0, 0.76, rear + 0.075), dark)
+	_add_box(root, "LowerAirIntake", Vector3(width * 0.55, 0.08, 0.035), Vector3(0, 0.59, rear + 0.08), dark)
+	_add_box(root, "HoodHighlight", Vector3(width * 0.68, 0.025, length * 0.20), Vector3(0, 1.125, length * 0.30), chrome)
+	_add_box(root, "RoofTrim", Vector3(width * 0.68, 0.035, length * 0.23), Vector3(0, 1.90, -0.03), trim)
+	_add_box(root, "Dashboard", Vector3(width * 0.78, 0.16, 0.32), Vector3(0, 1.27, 0.62), upholstery)
+	for seat_x in [-width * 0.22, width * 0.22]:
+		_add_box(root, "SeatBase", Vector3(0.52, 0.14, 0.55), Vector3(seat_x, 0.96, -0.12), upholstery)
+		_add_box(root, "SeatBack", Vector3(0.52, 0.58, 0.15), Vector3(seat_x, 1.27, -0.42), upholstery)
 	var steering := MeshInstance3D.new()
+	var wheel_ring := TorusMesh.new()
+	wheel_ring.inner_radius = 0.14
+	wheel_ring.outer_radius = 0.18
 	steering.name = "SteeringWheel"
 	steering.mesh = wheel_ring
 	steering.material_override = dark
-	steering.position = Vector3(-width * 0.24, 1.31, 0.68)
+	steering.position = Vector3(-width * 0.22, 1.31, 0.66)
 	steering.rotation.x = 0.18
 	root.add_child(steering)
+
 	for side in [-1.0, 1.0]:
-		_add_box(root, "SideWindow", Vector3(0.055, 0.48, length * 0.28), Vector3(side * (width * 0.5 - 0.08), 1.48, -0.10), glass)
-		_add_box(root, "FrontWindshield", Vector3(width * 0.74, 0.52, 0.06), Vector3(0, 1.50, length * 0.22), glass)
-		_add_box(root, "RearWindshield", Vector3(width * 0.68, 0.45, 0.06), Vector3(0, 1.49, -length * 0.35), glass)
-		_add_box(root, "DoorHandle", Vector3(0.18, 0.045, 0.035), Vector3(side * (width * 0.5 + 0.015), 1.02, -0.18), chrome)
-		_add_box(root, "SideSkirt", Vector3(0.10, 0.16, length * 0.48), Vector3(side * (width * 0.5 + 0.015), 0.52, 0), trim)
-		_add_box(root, "Headlamp", Vector3(0.42, 0.16, 0.055), Vector3(side * width * 0.34, 0.88, length * 0.5 + 0.09), headlamp)
-		_add_box(root, "TailLamp", Vector3(0.38, 0.17, 0.055), Vector3(side * width * 0.35, 0.86, -length * 0.5 - 0.08), tail_lamp)
-		_add_box(root, "SideMirror", Vector3(0.18, 0.14, 0.24), Vector3(side * (width * 0.5 + 0.08), 1.35, 0.78), dark)
+		_add_box(root, "SideWindow", Vector3(0.045, 0.43, length * 0.24), Vector3(side * (half * 0.76), 1.48, -0.08), glass)
+		_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.48, 0.045), Vector3(0, 1.49, length * 0.22), glass)
+		_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.42, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
+		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
+		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
+		_add_box(root, "Headlamp", Vector3(0.40, 0.15, 0.055), Vector3(side * width * 0.33, 0.87, rear + 0.085), headlamp)
+		_add_box(root, "TailLamp", Vector3(0.36, 0.16, 0.055), Vector3(side * width * 0.34, 0.84, -rear - 0.08), tail_lamp)
+		_add_box(root, "SideMirror", Vector3(0.17, 0.13, 0.22), Vector3(side * (half + 0.09), 1.34, 0.78), dark)
 		for axle in [-length * 0.32, length * 0.32]:
-			var rim := MeshInstance3D.new()
-			rim.name = "AlloyWheel"
+			var wheel_rim := MeshInstance3D.new()
+			wheel_rim.name = "AlloyWheel"
 			var rim_mesh := CylinderMesh.new()
 			rim_mesh.top_radius = 0.22
 			rim_mesh.bottom_radius = 0.22
 			rim_mesh.height = 0.045
-			rim.mesh = rim_mesh
-			rim.material_override = wheel_metal
-			rim.rotation.z = PI * 0.5
-			rim.position = Vector3(side * (width * 0.5 + 0.012), 0.43, axle)
-			root.add_child(rim)
+			wheel_rim.mesh = rim_mesh
+			wheel_rim.material_override = wheel_metal
+			wheel_rim.rotation.z = PI * 0.5
+			wheel_rim.position = Vector3(side * (half + 0.012), 0.43, axle)
+			root.add_child(wheel_rim)
 			var hub := MeshInstance3D.new()
 			var hub_mesh := CylinderMesh.new()
 			hub_mesh.top_radius = 0.075
@@ -61,10 +147,23 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 			hub.mesh = hub_mesh
 			hub.material_override = chrome
 			hub.rotation.z = PI * 0.5
-			hub.position = Vector3(side * (width * 0.5 + 0.04), 0.43, axle)
+			hub.position = Vector3(side * (half + 0.04), 0.43, axle)
 			root.add_child(hub)
-	_add_box(root, "RearRegistrationPlate", Vector3(0.48, 0.14, 0.035), Vector3(0, 0.67, -length * 0.5 - 0.09), chrome)
-	_add_box(root, "FrontRegistrationPlate", Vector3(0.48, 0.14, 0.035), Vector3(0, 0.67, length * 0.5 + 0.1), chrome)
+			var arch := MeshInstance3D.new()
+			var arch_mesh := TorusMesh.new()
+			arch_mesh.inner_radius = 0.44
+			arch_mesh.outer_radius = 0.52
+			arch.mesh = arch_mesh
+			arch.material_override = trim
+			arch.rotation.z = PI * 0.5
+			arch.position = Vector3(side * (half - 0.06), 0.44, axle)
+			root.add_child(arch)
+	_add_box(root, "RearRegistrationPlate", Vector3(0.46, 0.13, 0.035), Vector3(0, 0.66, -rear - 0.085), chrome)
+	_add_box(root, "FrontRegistrationPlate", Vector3(0.46, 0.13, 0.035), Vector3(0, 0.66, rear + 0.09), chrome)
+	_add_box(root, "RearDiffuser", Vector3(width * 0.62, 0.12, 0.22), Vector3(0, 0.43, -rear + 0.06), dark)
+	_add_box(root, "ExhaustTipLeft", Vector3(0.10, 0.08, 0.18), Vector3(-width * 0.28, 0.40, -rear - 0.06), chrome)
+	_add_box(root, "ExhaustTipRight", Vector3(0.10, 0.08, 0.18), Vector3(width * 0.28, 0.40, -rear - 0.06), chrome)
+
 
 static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var item := MeshInstance3D.new()
@@ -75,6 +174,7 @@ static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vecto
 	item.material_override = material
 	item.position = at
 	root.add_child(item)
+
 
 static func _material(color: Color, metallic: float, roughness: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
