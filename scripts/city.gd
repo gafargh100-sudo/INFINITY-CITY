@@ -47,6 +47,7 @@ var prison_schedule_timer: float = 9.0
 var prison_yard_active: bool = false
 var prison_schedule_started: bool = false
 var prison_gate_close_timer: float = 0.0
+var last_prison_schedule_hour: int = -1
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -852,35 +853,25 @@ func _set_prison_gates_open(open: bool) -> void:
 		gate_tween.tween_property(cell_gate, "position", target, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-func _update_prison_schedule(delta: float) -> void:
+func _update_prison_schedule(_delta: float) -> void:
 	if not navigation_ready:
 		return
-	if not prison_schedule_started:
-		prison_schedule_started = true
-		_set_prison_gates_open(false)
-		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
-			if bool(inmate.get("is_inmate")):
-				inmate.call("set_prison_yard_mode", false)
-	if prison_gate_close_timer > 0.0:
-		prison_gate_close_timer -= delta
-		if prison_gate_close_timer <= 0.0:
-			_set_prison_gates_open(false)
-	prison_schedule_timer -= delta
-	if prison_schedule_timer > 0.0:
+	var hour := GameState.game_hour
+	if prison_schedule_started and last_prison_schedule_hour == hour:
 		return
-	prison_yard_active = not prison_yard_active
-	prison_schedule_timer = 65.0 if prison_yard_active else 45.0
-	if prison_yard_active:
-		_set_prison_gates_open(true)
-	else:
-		# Keep cell gates open while inmates walk back from recreation.
-		prison_gate_close_timer = 18.0
+	prison_schedule_started = true
+	last_prison_schedule_hour = hour
+	var yard_should_be_open := hour >= 16 and hour < 19
+	if yard_should_be_open == prison_yard_active:
+		return
+	prison_yard_active = yard_should_be_open
+	_set_prison_gates_open(prison_yard_active)
 	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 		if not bool(inmate.get("is_inmate")):
 			continue
 		var yard_position: Vector3 = inmate.get("prison_yard_position")
 		inmate.call("set_prison_yard_mode", prison_yard_active, yard_position)
-	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL LOCK-UP", "Inmates are moving to the exercise yard." if prison_yard_active else "Inmates are returning to their assigned cells."])
+	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL / INDOOR ROUTINE", "The exercise yard is open until 19:00." if prison_yard_active else "Inmates are following their scheduled indoor routine."])
 
 
 func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
@@ -1853,27 +1844,47 @@ func _create_hud() -> void:
 	layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
-	phone_button.position = Vector2(1080, 18)
-	phone_button.custom_minimum_size = Vector2(170, 54)
+	phone_button.anchor_left = 1.0
+	phone_button.anchor_right = 1.0
+	phone_button.offset_left = -142
+	phone_button.offset_right = -12
+	phone_button.offset_top = 12
+	phone_button.offset_bottom = 64
+	phone_button.custom_minimum_size = Vector2(130, 52)
 	phone_button.pressed.connect(_toggle_phone)
 	layer.add_child(phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
-	drive_button.position = Vector2(1080, 146)
-	drive_button.custom_minimum_size = Vector2(170, 54)
+	drive_button.anchor_left = 1.0
+	drive_button.anchor_right = 1.0
+	drive_button.offset_left = -142
+	drive_button.offset_right = -12
+	drive_button.offset_top = 126
+	drive_button.offset_bottom = 178
+	drive_button.custom_minimum_size = Vector2(130, 52)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
 	layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
-	exit_vehicle_button.position = Vector2(1080, 146)
-	exit_vehicle_button.custom_minimum_size = Vector2(170, 54)
+	exit_vehicle_button.anchor_left = 1.0
+	exit_vehicle_button.anchor_right = 1.0
+	exit_vehicle_button.offset_left = -142
+	exit_vehicle_button.offset_right = -12
+	exit_vehicle_button.offset_top = 126
+	exit_vehicle_button.offset_bottom = 178
+	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	layer.add_child(exit_vehicle_button)
 	vehicle_speed_label = Label.new()
-	vehicle_speed_label.position = Vector2(1060, 208)
-	vehicle_speed_label.custom_minimum_size = Vector2(190, 34)
+	vehicle_speed_label.anchor_left = 1.0
+	vehicle_speed_label.anchor_right = 1.0
+	vehicle_speed_label.offset_left = -170
+	vehicle_speed_label.offset_right = -8
+	vehicle_speed_label.offset_top = 184
+	vehicle_speed_label.offset_bottom = 220
+	vehicle_speed_label.custom_minimum_size = Vector2(162, 36)
 	vehicle_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
 	vehicle_speed_label.text = "D  •  0 km/h"
@@ -1881,8 +1892,13 @@ func _create_hud() -> void:
 	layer.add_child(vehicle_speed_label)
 	var map_button := Button.new()
 	map_button.text = "MAP"
-	map_button.position = Vector2(1080, 82)
-	map_button.custom_minimum_size = Vector2(170, 54)
+	map_button.anchor_left = 1.0
+	map_button.anchor_right = 1.0
+	map_button.offset_left = -142
+	map_button.offset_right = -12
+	map_button.offset_top = 70
+	map_button.offset_bottom = 122
+	map_button.custom_minimum_size = Vector2(130, 52)
 	map_button.pressed.connect(_toggle_map)
 	layer.add_child(map_button)
 	mini_map_view = Control.new()
