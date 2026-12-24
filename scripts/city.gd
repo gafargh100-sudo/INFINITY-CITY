@@ -1789,12 +1789,12 @@ func _on_navigation_bake_finished() -> void:
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
 	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
-	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
-	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
-	_add_npc("stranger_4", "Sarah", Vector3(16, 0, 12), Color(0.76, 0.42, 0.64))
-	_add_npc("stranger_5", "Ibrahim", Vector3(-18, 0, 14), Color(0.34, 0.58, 0.74))
-	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
-	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
+	_add_npc("stranger_2", "Amina", Vector3(-80, 0, 49), Color(0.72, 0.62, 0.28))
+	_add_npc("stranger_3", "David", Vector3(-80, 0, 21), Color(0.36, 0.72, 0.48))
+	_add_npc("stranger_4", "Sarah", Vector3(82, 0, -7), Color(0.76, 0.42, 0.64))
+	_add_npc("stranger_5", "Ibrahim", Vector3(82, 0, 49), Color(0.34, 0.58, 0.74))
+	_add_npc("stranger_6", "Grace", Vector3(52, 0, 83), Color(0.68, 0.54, 0.3))
+	_add_npc("stranger_7", "Leo", Vector3(-8, 0, -73), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 	_add_npc("resident_01", "Chika", Vector3(-78, 0, 17), Color.WHITE, false, "woman-summer-dress")
 	_add_npc("resident_02", "Yusuf", Vector3(78, 0, -7), Color.WHITE, false, "man-hoodie")
@@ -1809,6 +1809,12 @@ func _create_npcs() -> void:
 	_add_npc("resident_11", "Hauwa", Vector3(80, 0, 45), Color.WHITE, false, "woman-oversized-sweater")
 	_add_npc("resident_12", "Kunle", Vector3(-80, 0, 47), Color.WHITE, false, "older-man-cardigan")
 	var resident_profiles := {
+		"stranger_2": {"home":Vector3(-78,0,47),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,60),"job":"Hospital doctor","owns_vehicle":false,"relationship":"Single","goal":"Become a senior consultant"},
+		"stranger_3": {"home":Vector3(-78,0,17),"work":Vector3(30,0,30),"leisure":Vector3(0,0,0),"job":"Construction worker","owns_vehicle":false,"relationship":"Married","goal":"Build a family home"},
+		"stranger_4": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank teller","owns_vehicle":false,"relationship":"Single","goal":"Save for a postgraduate course"},
+		"stranger_5": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Logistics planner","owns_vehicle":false,"relationship":"Married","goal":"Start a family business"},
+		"stranger_6": {"home":Vector3(48,0,83),"work":Vector3(0,0,0),"leisure":Vector3(45,0,64),"job":"Cafe barista","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a coffee shop"},
+		"stranger_7": {"home":Vector3(-12,0,-73),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":false,"relationship":"Single","goal":"Buy a home of his own"},
 		"resident_01": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
 		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
 		"resident_03": {"home":Vector3(48,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
@@ -1823,6 +1829,12 @@ func _create_npcs() -> void:
 		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
 	}
 	var resident_personal_lives := {
+		"stranger_2":{"home_name":"University Staff Housing","family":"single and regularly checks on her grandmother","leisure_activity":"walking through the riverside park"},
+		"stranger_3":{"home_name":"West Market Apartments","family":"married and raising a young son","leisure_activity":"watching football with neighbours"},
+		"stranger_4":{"home_name":"Financial Quarter Flats","family":"single and close to her older brother","leisure_activity":"reading at a quiet cafe"},
+		"stranger_5":{"home_name":"Central District Apartments","family":"married and supporting his parents","leisure_activity":"playing basketball with friends"},
+		"stranger_6":{"home_name":"Riverside Family House","family":"lives with her partner","leisure_activity":"trying new food places"},
+		"stranger_7":{"home_name":"Old Town Terrace","family":"single and saving to move closer to work","leisure_activity":"playing chess at the community centre"},
 		"resident_01":{"home_name":"West Market Apartments","family":"lives with her husband and young daughter","leisure_activity":"taking her daughter to the park"},
 		"resident_02":{"home_name":"Financial Quarter Flats","family":"single and saving for his own place","leisure_activity":"meeting friends at the cafe"},
 		"resident_03":{"home_name":"Riverside Family House","family":"engaged and helping to support his parents","leisure_activity":"playing football with friends"},
@@ -1839,6 +1851,12 @@ func _create_npcs() -> void:
 	for profile_id in resident_personal_lives:
 		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
 	var resident_shifts := {
+		"stranger_2":{"work_start":7,"work_end":16},
+		"stranger_3":{"work_start":7,"work_end":17},
+		"stranger_4":{"work_start":8,"work_end":17},
+		"stranger_5":{"work_start":8,"work_end":18},
+		"stranger_6":{"work_start":10,"work_end":18},
+		"stranger_7":{"work_start":9,"work_end":17},
 		"resident_01":{"work_start":8,"work_end":16},
 		"resident_02":{"work_start":8,"work_end":17},
 		"resident_03":{"work_start":9,"work_end":18},
