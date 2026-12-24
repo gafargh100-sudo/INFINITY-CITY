@@ -31,7 +31,10 @@ var defeated: bool = false
 var is_companion: bool = false
 var is_meeting: bool = false
 var meeting_target: Vector3 = Vector3.ZERO
+var meeting_entrance: Vector3 = Vector3.ZERO
+var meeting_inside: bool = false
 var hit_damage_received: int = 25
+var assault_reported: bool = false
 var crime_event_timer: float = 120.0
 var building_visit_active: bool = false
 var building_visit_inside: bool = false
@@ -68,7 +71,7 @@ func set_navigation_ready() -> void:
 		return
 	navigation_ready = true
 	if is_meeting:
-		_set_navigation_target(meeting_target)
+		_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
 	else:
 		_choose_wander_destination()
 
@@ -116,8 +119,21 @@ func _find_animations(node: Node) -> void:
 func take_bullet_hit(damage: int = 25) -> void:
 	if defeated:
 		return
-	health = maxi(0, health - (hit_damage_received if npc_id == "brad" else damage))
-	GameState.set_notice("%s hit. Health: %d%%" % [npc_name, health])
+	_apply_damage(hit_damage_received if npc_id == "brad" else damage, false)
+
+
+func take_melee_hit(damage: int = 20) -> void:
+	if defeated:
+		return
+	_apply_damage(8 if npc_id == "brad" else damage, true)
+
+
+func _apply_damage(damage: int, melee: bool) -> void:
+	health = maxi(0, health - damage)
+	if melee and not assault_reported:
+		assault_reported = true
+		GameState.report_crime("assault against %s" % npc_name)
+	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if health <= 0:
 		defeated = true
 		GameState.set_notice("%s has been defeated." % npc_name)
@@ -185,14 +201,23 @@ func _physics_process(delta: float) -> void:
 		if navigation_agent.is_navigation_finished():
 			_stop_and_slide(delta)
 			_play_animation(false)
-			if navigation_agent.is_target_reachable() and global_position.distance_to(destination) <= 1.5:
+			if navigation_agent.is_target_reachable() and global_position.distance_to(destination) <= 2.2:
+				if not meeting_inside:
+					# Brad reaches the real street entrance first, then enters the
+					# agreed venue instead of stopping against its exterior wall.
+					global_position = meeting_target
+					velocity = Vector3.ZERO
+					meeting_inside = true
 				is_meeting = false
 				GameState.brad_arrived_at_meeting()
 			elif target_refresh_timer <= 0.0:
-				_set_navigation_target(meeting_target)
-				target_refresh_timer = 1.5
+				_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
+				target_refresh_timer = 1.0
 			return
-		_follow_navigation_path(4.4, delta, next_path_position)
+		if target_refresh_timer <= 0.0 and not navigation_agent.is_target_reachable():
+			_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
+			target_refresh_timer = 1.0
+		_follow_navigation_path(5.0, delta, next_path_position)
 		return
 
 	if is_companion and is_instance_valid(GameState.player):
@@ -230,19 +255,34 @@ func _physics_process(delta: float) -> void:
 
 	_follow_navigation_path(wander_speed, delta, next_path_position)
 
-func _set_navigation_target(raw_target: Vector3) -> void:
+func set_meeting_route(entrance: Vector3, final_target: Vector3) -> bool:
+	is_meeting = true
+	is_companion = false
+	meeting_entrance = entrance
+	meeting_target = final_target
+	meeting_inside = entrance.distance_to(final_target) <= 0.25
+	target_refresh_timer = 0.0
+	if not navigation_ready:
+		return true
+	return _set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
+
+
+func _set_navigation_target(raw_target: Vector3) -> bool:
 	if not is_instance_valid(navigation_agent):
-		return
+		return false
 	var map := navigation_agent.get_navigation_map()
 	if not map.is_valid():
-		return
+		return false
 	var safe_target := NavigationServer3D.map_get_closest_point(map, raw_target)
-	if safe_target.distance_to(raw_target) > 8.0:
-		return
+	# Reject a snapped point deep inside another structure; callers can retry
+	# the entrance waypoint rather than silently retaining an old wander target.
+	if safe_target.distance_to(raw_target) > 3.5:
+		return false
 	destination = safe_target
 	last_requested_target = raw_target
 	navigation_agent.target_position = safe_target
 	avoidance_velocity_ready = false
+	return true
 
 func _choose_wander_destination() -> void:
 	if not navigation_ready:
