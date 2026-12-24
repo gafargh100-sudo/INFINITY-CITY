@@ -272,7 +272,7 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 func dispatch_pickup(target: Vector3) -> bool:
 	if not available or trip_active or pickup_active or is_instance_valid(passenger):
 		return false
-	var road_target := Vector2(_router._nearest_road(target.x), _router._nearest_road(target.z))
+	var road_target := Vector2(target.x, target.z)
 	var start := Vector2(global_position.x, global_position.z)
 	var route := _router._build_road_route(start, road_target)
 	route_points = PackedVector3Array()
