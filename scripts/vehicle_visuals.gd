@@ -7,10 +7,12 @@ static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, wi
 	var half := width * 0.5
 	var rear := length * 0.5
 	var body_sections: Array = [
-		[-rear, half * 0.84, 0.48, 0.96],
-		[-rear * 0.72, half, 0.43, 1.12],
-		[rear * 0.60, half, 0.43, 1.12],
-		[rear, half * 0.84, 0.50, 0.94]
+		[-rear, half * 0.82, 0.50, 0.91],
+		[-rear * 0.88, half * 0.94, 0.43, 1.02],
+		[-rear * 0.58, half, 0.43, 1.13],
+		[rear * 0.34, half, 0.43, 1.13],
+		[rear * 0.72, half * 0.94, 0.46, 1.04],
+		[rear, half * 0.82, 0.52, 0.92]
 	]
 	_add_loft(root, "PaintedBodyShell", body_sections, paint)
 	var cabin_bottom := 1.08
@@ -31,7 +33,8 @@ static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, wi
 		[rear * 0.22, cabin_half, cabin_bottom + 0.04, cabin_top],
 		[rear * 0.43, cabin_half * 0.88, cabin_bottom, cabin_top - 0.28]
 	]
-	_add_loft(root, "GlazedCabinShell", cabin_sections, glass)
+	# The cabin roof and pillars are painted bodywork; only the window apertures use glass.
+	_add_loft(root, "PaintedCabinFrame", cabin_sections, paint)
 
 
 static func _add_loft(root: Node3D, label: String, sections: Array, material: Material) -> void:
@@ -103,25 +106,60 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	_add_box(root, "LowerAirIntake", Vector3(width * 0.55, 0.08, 0.035), Vector3(0, 0.59, rear + 0.08), dark)
 	_add_box(root, "HoodHighlight", Vector3(width * 0.68, 0.025, length * 0.20), Vector3(0, 1.125, length * 0.30), chrome)
 	_add_box(root, "RoofTrim", Vector3(width * 0.68, 0.035, length * 0.23), Vector3(0, 1.90, -0.03), trim)
-	_add_box(root, "Dashboard", Vector3(width * 0.78, 0.16, 0.32), Vector3(0, 1.27, 0.62), upholstery)
+	_add_box(root, "Dashboard", Vector3(width * 0.82, 0.18, 0.42), Vector3(0, 1.27, 0.62), upholstery)
+	var display_material := _material(Color(0.025, 0.12, 0.16), 0.22, 0.18, Color(0.02, 0.20, 0.24))
+	_add_box(root, "InstrumentCluster", Vector3(0.66, 0.27, 0.055), Vector3(-width * 0.22, 1.43, 0.79), display_material)
+	_add_box(root, "InfotainmentScreen", Vector3(0.56, 0.38, 0.06), Vector3(0.0, 1.43, 0.80), display_material)
+	for vent_x in [-0.62, 0.62]:
+		_add_box(root, "AirVent", Vector3(0.30, 0.10, 0.045), Vector3(vent_x, 1.31, 0.83), chrome)
+	_add_box(root, "CentreConsole", Vector3(0.48, 0.22, 0.92), Vector3(0.0, 0.82, 0.03), dark)
+	_add_box(root, "GearSelector", Vector3(0.12, 0.28, 0.12), Vector3(0.0, 1.02, 0.28), chrome)
 	for seat_x in [-width * 0.22, width * 0.22]:
-		_add_box(root, "SeatBase", Vector3(0.52, 0.14, 0.55), Vector3(seat_x, 0.96, -0.12), upholstery)
-		_add_box(root, "SeatBack", Vector3(0.52, 0.58, 0.15), Vector3(seat_x, 1.27, -0.42), upholstery)
-	var steering := MeshInstance3D.new()
-	var wheel_ring := TorusMesh.new()
-	wheel_ring.inner_radius = 0.14
-	wheel_ring.outer_radius = 0.18
+		_add_box(root, "SeatBase", Vector3(0.55, 0.16, 0.62), Vector3(seat_x, 0.96, -0.12), upholstery)
+		_add_box(root, "SeatBack", Vector3(0.55, 0.62, 0.17), Vector3(seat_x, 1.29, -0.42), upholstery)
+		_add_box(root, "SeatHeadrest", Vector3(0.34, 0.26, 0.20), Vector3(seat_x, 1.72, -0.40), upholstery)
+		_add_box(root, "DoorInteriorTrim", Vector3(0.10, 0.46, length * 0.38), Vector3(seat_x * 2.0, 1.08, -0.05), upholstery)
+	var steering := Node3D.new()
 	steering.name = "SteeringWheel"
-	steering.mesh = wheel_ring
-	steering.material_override = dark
 	steering.position = Vector3(-width * 0.22, 1.31, 0.66)
 	steering.rotation.x = 0.18
 	root.add_child(steering)
-
+	var wheel_ring := MeshInstance3D.new()
+	var wheel_ring_mesh := TorusMesh.new()
+	wheel_ring_mesh.inner_radius = 0.14
+	wheel_ring_mesh.outer_radius = 0.18
+	wheel_ring.mesh = wheel_ring_mesh
+	wheel_ring.material_override = dark
+	steering.add_child(wheel_ring)
+	var wheel_hub := MeshInstance3D.new()
+	var wheel_hub_mesh := CylinderMesh.new()
+	wheel_hub_mesh.top_radius = 0.085
+	wheel_hub_mesh.bottom_radius = 0.085
+	wheel_hub_mesh.height = 0.10
+	wheel_hub.mesh = wheel_hub_mesh
+	wheel_hub.material_override = chrome
+	wheel_hub.position.z = -0.015
+	steering.add_child(wheel_hub)
+	for spoke_angle in [0.0, TAU / 3.0, TAU * 2.0 / 3.0]:
+		var spoke := MeshInstance3D.new()
+		var spoke_mesh := BoxMesh.new()
+		spoke_mesh.size = Vector3(0.055, 0.19, 0.045)
+		spoke.mesh = spoke_mesh
+		spoke.material_override = dark
+		spoke.position = Vector3(0.0, 0.0, 0.0)
+		spoke.rotation.z = spoke_angle
+		steering.add_child(spoke)
 	for side in [-1.0, 1.0]:
 		_add_box(root, "SideWindow", Vector3(0.045, 0.43, length * 0.24), Vector3(side * (half * 0.76), 1.48, -0.08), glass)
-		_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.48, 0.045), Vector3(0, 1.49, length * 0.22), glass)
-		_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.42, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
+		_add_box(root, "A_Pillar", Vector3(0.12, 0.82, 0.14), Vector3(side * (half * 0.73), 1.50, 0.72), dark)
+		_add_box(root, "B_Pillar", Vector3(0.12, 0.78, 0.14), Vector3(side * (half * 0.73), 1.48, -0.22), dark)
+		_add_box(root, "C_Pillar", Vector3(0.12, 0.76, 0.14), Vector3(side * (half * 0.73), 1.46, -0.82), dark)
+		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
+		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
+	_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.48, 0.045), Vector3(0, 1.49, length * 0.22), glass)
+	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.42, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
+	_add_box(root, "DriverBrakePedal", Vector3(0.14, 0.20, 0.08), Vector3(-width * 0.22, 0.63, 0.92), chrome)
+	_add_box(root, "DriverAcceleratorPedal", Vector3(0.12, 0.20, 0.08), Vector3(-width * 0.08, 0.63, 0.92), chrome)
 		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
 		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
 		_add_box(root, "Headlamp", Vector3(0.40, 0.15, 0.055), Vector3(side * width * 0.33, 0.87, rear + 0.085), headlamp)
