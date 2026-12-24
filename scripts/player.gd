@@ -49,6 +49,7 @@ func refresh_character_model() -> void:
 	# The downloaded rig faces +Z; Godot character movement faces -Z.
 	# Turn the rig around so its chest and feet point in the travel direction.
 	model.rotation.y = PI
+	_apply_character_material_quality(model)
 	visual_root.add_child(model)
 	_find_model_animations(model)
 func _find_model_animations(node: Node) -> void:
@@ -125,3 +126,17 @@ func _physics_process(delta: float) -> void:
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
 	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+
+func _apply_character_material_quality(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface_index)
+				if source is StandardMaterial3D:
+					var material := source.duplicate() as StandardMaterial3D
+					material.roughness = clampf(material.roughness, 0.42, 0.88)
+					material.metallic = minf(material.metallic, 0.22)
+					mesh_instance.set_surface_override_material(surface_index, material)
+	for child in node.get_children():
+		_apply_character_material_quality(child)
