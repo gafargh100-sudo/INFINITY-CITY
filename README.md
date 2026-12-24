@@ -44,13 +44,13 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 ## Vinish.dev Game Zone asset integration
 
 - The existing character installer downloads eight selected rigged character GLBs into the Android-writable `user://characters/` cache.
-- The first-launch installer downloads six taxi GLBs, the complete taxi-rank scene, and twelve lightweight general traffic vehicles into the Android-writable `user://game_zone/` cache. Two traffic actors use the detailed taxi models; other traffic uses low-poly sedan/SUV/van models to protect mobile performance.
+- The first-launch installer downloads six taxi GLBs, the complete taxi-rank scene, twelve lightweight traffic vehicles, five city-kit models and twenty street props into the Android-writable `user://game_zone/` cache. Two traffic actors use detailed taxi models; other traffic uses low-poly vehicles to protect mobile performance.
 - Models are loaded from cache at runtime and are not committed as large binary files. An internet connection is needed for the first download; failed downloads are skipped and missing assets can be retried on a later launch.
-- The existing eight rigged people models remain integrated with their Idle, Walk and Run animation clips.
+- The existing eight rigged people models remain integrated with their Idle, Walk and Run animation clips. Selected city-kit apartment blocks replace two generic buildings; street lights, a traffic signal, hydrants, bus stop, signs, bins, vending machine, food cart, bicycle, scooter, utility pole, billboard and other street details are instantiated from cached GLBs.
 - The main HUD, map, smartphone and mobile touch buttons share a native Godot Theme and StyleBoxFlat visual system: dark glass panels, teal focus states, warm-gold highlights, active navigation states and responsive screen placement. No web UI is embedded.
 - The map now includes Central Taxi Rank. Vinish.dev attribution is recorded in `assets/CREDITS_VINISH_DEV.md`.
 
-**Still outstanding:** integrating the broader city/building/street-prop, sound, VFX and icon packs; full boardable taxi calling with destination selection and fares; and Godot parser/runtime plus Android performance testing. This is a first integration milestone, not a claim that the entire Vinish.dev library has been imported or the game is release-ready.
+**Still outstanding:** integrating sound, VFX and icon packs; full boardable taxi calling with destination selection and fares; and Godot parser/runtime plus Android performance testing. This is a first integration milestone, not a claim that the entire Vinish.dev library has been imported or the game is release-ready.
 
 ## Run in Godot 4
 
