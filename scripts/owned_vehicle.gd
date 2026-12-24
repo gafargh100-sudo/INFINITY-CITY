@@ -13,10 +13,25 @@ var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
+var visual_root: Node3D
+var wheel_nodes: Array[Node3D] = []
+var front_wheel_nodes: Array[Node3D] = []
+var wheel_roll: float = 0.0
+var active_detail_model_id: String = ""
 
 func _ready() -> void:
-	_build_vehicle()
 	add_to_group("owned_player_vehicle")
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisual"
+	visual_root.rotation.y = PI
+	add_child(visual_root)
+	_build_vehicle()
+	active_detail_model_id = _detail_model_for_vehicle()
+	if VehicleAssets.has_vehicle_model(active_detail_model_id):
+		_load_detail_vehicle_model(active_detail_model_id)
+	else:
+		VehicleAssets.model_ready.connect(_on_vehicle_model_ready)
+		VehicleAssets.request_vehicle_model(active_detail_model_id)
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
@@ -38,6 +53,7 @@ func _physics_process(delta: float) -> void:
 		current_speed = move_toward(current_speed, 0.0, 2.4 * delta)
 	if absf(current_speed) > 0.25:
 		rotation.y -= steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
+	_animate_wheels(delta, steer)
 	var forward := -global_transform.basis.z
 	velocity.x = forward.x * current_speed
 	velocity.z = forward.z * current_speed
@@ -128,14 +144,14 @@ func _build_vehicle() -> void:
 	body.mesh = body_mesh
 	body.material_override = paint
 	body.position.y = 0.78
-	add_child(body)
+	visual_root.add_child(body)
 	var cabin := MeshInstance3D.new()
 	var cabin_mesh := BoxMesh.new()
 	cabin_mesh.size = Vector3(1.65, 0.78, 2.0)
 	cabin.mesh = cabin_mesh
 	cabin.material_override = glass
 	cabin.position = Vector3(0, 1.48, -0.18)
-	add_child(cabin)
+	visual_root.add_child(cabin)
 	for side in [-1.0, 1.0]:
 		for axle in [-1.35, 1.35]:
 			var wheel := MeshInstance3D.new()
@@ -147,7 +163,7 @@ func _build_vehicle() -> void:
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
 			wheel.position = Vector3(side * 1.04, 0.43, axle)
-			add_child(wheel)
+			visual_root.add_child(wheel)
 	var lights := StandardMaterial3D.new()
 	lights.albedo_color = Color(0.95, 0.92, 0.72)
 	lights.emission_enabled = true
@@ -159,10 +175,65 @@ func _build_vehicle() -> void:
 		lamp.mesh = lamp_mesh
 		lamp.material_override = lights
 		lamp.position = Vector3(side, 0.88, 2.16)
-		add_child(lamp)
+		visual_root.add_child(lamp)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0, 1.45, 4.1)
 	collision.shape = shape
 	collision.position.y = 0.82
 	add_child(collision)
+
+func _detail_model_for_vehicle() -> String:
+	if vehicle_id in ["city_micro", "economy_hatch", "used_sedan", "compact_sedan", "family_sedan", "city_wagon"]:
+		return "retro-city-car"
+	if vehicle_id in ["urban_crossover", "premium_suv", "luxury_suv", "offroad_4x4"]:
+		return "luxury-suv"
+	if vehicle_id in ["sport_coupe", "performance_coupe"]:
+		return "sport-sedan"
+	if vehicle_id in ["grand_tourer", "ultra_luxury_gt"]:
+		return "grand-tourer"
+	if vehicle_id in ["supercar", "hypercar"]:
+		return "mid-engine-supercar"
+	if vehicle_id == "executive_sedan":
+		return "executive-sedan"
+	if vehicle_id == "electric_luxury":
+		return "sport-sedan"
+	return "executive-sedan"
+
+func _on_vehicle_model_ready(model_id: String) -> void:
+	if model_id == active_detail_model_id and is_inside_tree():
+		_load_detail_vehicle_model(model_id)
+
+func _load_detail_vehicle_model(model_id: String) -> void:
+	var model := VehicleAssets.get_vehicle_model(model_id)
+	if model == null:
+		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "DetailedVehicleModel"
+	model.scale = Vector3.ONE * 0.92
+	model.rotation.y = PI
+	visual_root.rotation.y = 0.0
+	visual_root.add_child(model)
+	wheel_nodes.clear()
+	front_wheel_nodes.clear()
+	for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+		var wheel := model.find_child(wheel_name, true, false) as Node3D
+		if is_instance_valid(wheel):
+			wheel_nodes.append(wheel)
+			if wheel_name in ["Wheel_FL", "Wheel_FR"]:
+				front_wheel_nodes.append(wheel)
+
+func _animate_wheels(delta: float, steer: float) -> void:
+	if wheel_nodes.is_empty():
+		return
+	wheel_roll += current_speed * delta / 0.34
+	for index in range(wheel_nodes.size()):
+		var wheel := wheel_nodes[index]
+		if not is_instance_valid(wheel):
+			continue
+		wheel.rotation.x += wheel_roll * (1.0 if index % 2 == 0 else -1.0)
+	for wheel in front_wheel_nodes:
+		if is_instance_valid(wheel):
+			wheel.rotation.y = steer * 0.34
