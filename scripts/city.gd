@@ -1890,14 +1890,26 @@ func _create_hud() -> void:
 	mini_map_view.set_script(load("res://scripts/map_view.gd"))
 	mini_map_view.set("mini_mode", true)
 	mini_map_view.set("zoom", 1.25)
-	mini_map_view.position = Vector2(930, 430)
-	mini_map_view.custom_minimum_size = Vector2(320, 250)
-	mini_map_view.size = Vector2(320, 250)
+	mini_map_view.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mini_map_view.offset_left = -236
+	mini_map_view.offset_top = -186
+	mini_map_view.offset_right = -12
+	mini_map_view.offset_bottom = -12
+	mini_map_view.custom_minimum_size = Vector2(224, 174)
+	mini_map_view.size = Vector2(224, 174)
 	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
-	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(720, 540)
+	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.anchor_left = 0.025
+	map_panel.anchor_top = 0.04
+	map_panel.anchor_right = 0.975
+	map_panel.anchor_bottom = 0.96
+	map_panel.offset_left = 0
+	map_panel.offset_top = 0
+	map_panel.offset_right = 0
+	map_panel.offset_bottom = 0
+	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
 	layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
@@ -1912,17 +1924,24 @@ func _create_hud() -> void:
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(430, 430)
+	map_view.custom_minimum_size = Vector2(0, 0)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
 	var places_scroll := ScrollContainer.new()
 	places_scroll.name = "DiscoverPlacesScroll"
-	places_scroll.custom_minimum_size = Vector2(220, 430)
+	places_scroll.custom_minimum_size = Vector2(150, 0)
+	places_scroll.size_flags_horizontal = Control.SIZE_FILL
 	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	places_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	places_scroll.scroll_deadzone = 8
+	places_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size.x = 220
+	places_column.custom_minimum_size.x = 150
 	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	places_scroll.add_child(places_column)
 	var places_heading := Label.new()
@@ -1941,11 +1960,17 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
-	phone_panel.position = Vector2(870, 58)
-	phone_panel.custom_minimum_size = Vector2(370, 590)
-	phone_panel.size = Vector2(370, 590)
+	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	phone_panel.offset_left = -390
+	phone_panel.offset_right = -12
+	phone_panel.offset_top = -160
+	phone_panel.offset_bottom = 160
+	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
 	layer.add_child(phone_panel)
+	phone_panel.custom_minimum_size = Vector2(0, 0)
+	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
+	phone_panel.position.y = 0
 	phone_panel.connect("map_requested", _toggle_map)
 
 func _on_character_download_status(message: String) -> void:
