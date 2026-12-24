@@ -306,6 +306,8 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 	building_visit_exit = entrance
 	building_visit_interior = interior
 	building_visit_inside = false
-	building_visit_active = true
 	_set_navigation_target(entrance)
-	return navigation_agent.target_position.distance_to(entrance) <= 8.0
+	if navigation_agent.target_position.distance_to(entrance) > 8.0:
+		return false
+	building_visit_active = true
+	return true
