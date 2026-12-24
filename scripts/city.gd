@@ -391,16 +391,22 @@ func _create_city_furniture() -> void:
 		trunk.material_override = bark
 		trunk.position.y = 1.5
 		tree.add_child(trunk)
-		var crown := MeshInstance3D.new()
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = 2.1
-		crown_mesh.height = 3.8
-		crown.mesh = crown_mesh
-		var foliage := StandardMaterial3D.new()
-		foliage.albedo_color = Color(0.12,0.32,0.18)
-		crown.material_override = foliage
-		crown.position.y = 4.0
-		tree.add_child(crown)
+		# Overlapping canopy masses create a fuller, less geometric tropical street tree.
+		var foliage_colors := [Color(0.075, 0.24, 0.12), Color(0.11, 0.31, 0.16), Color(0.16, 0.36, 0.18), Color(0.09, 0.27, 0.19)]
+		var canopy_offsets := [Vector3(0.0, 4.0, 0.0), Vector3(1.05, 3.75, 0.35), Vector3(-0.95, 3.82, -0.25), Vector3(0.25, 4.45, -0.85), Vector3(-0.25, 3.65, 0.95)]
+		for canopy_index in range(canopy_offsets.size()):
+			var crown := MeshInstance3D.new()
+			crown.name = "CanopyCluster_%02d" % canopy_index
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 1.42 if canopy_index == 0 else 1.18
+			crown_mesh.height = 2.45 if canopy_index == 0 else 2.05
+			crown.mesh = crown_mesh
+			var foliage := StandardMaterial3D.new()
+			foliage.albedo_color = foliage_colors[canopy_index % foliage_colors.size()]
+			foliage.roughness = 0.92
+			crown.material_override = foliage
+			crown.position = canopy_offsets[canopy_index]
+			tree.add_child(crown)
 
 
 func _create_street_objects() -> void:
