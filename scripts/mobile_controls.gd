@@ -24,6 +24,9 @@ var _touch_index := -1
 var _mouse_active := false
 var _active := false
 var _display: JoystickDisplay
+var _touch_buttons: Array[Button] = []
+var _touch_anchors: Array[float] = []
+var _last_viewport_size := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -40,6 +43,15 @@ func _ready() -> void:
 	control_layer.queue_redraw()
 
 func _process(_delta: float) -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size != _last_viewport_size:
+		_last_viewport_size = viewport_size
+		for i in range(_touch_buttons.size()):
+			var button := _touch_buttons[i]
+			var anchor := _touch_anchors[i]
+			button.position = Vector2(viewport_size.x - button.custom_minimum_size.x - 18.0, clampf(viewport_size.y * anchor, 12.0, viewport_size.y - button.custom_minimum_size.y - 12.0))
+		if is_instance_valid(_display):
+			_display.queue_redraw()
 	var modal_open := false
 	for modal in get_tree().get_nodes_in_group("game_ui_modal"):
 		if is_instance_valid(modal) and modal.visible:
@@ -114,6 +126,8 @@ func _make_button(parent: Control, caption: String, action: String, x_anchor: fl
 	button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	var viewport_size := get_viewport().get_visible_rect().size
 	button.position = Vector2(viewport_size.x - custom_size.x - 18.0, clampf(viewport_size.y * y_anchor, 12.0, viewport_size.y - custom_size.y - 12.0))
+	_touch_buttons.append(button)
+	_touch_anchors.append(y_anchor)
 	button.add_theme_font_size_override("font_size", 16)
 	button.add_theme_color_override("font_color", Color(0.94, 0.97, 0.99))
 	button.add_theme_color_override("font_hover_color", Color(0.22, 0.82, 0.74))
