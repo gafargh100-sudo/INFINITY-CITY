@@ -113,7 +113,8 @@ func _open_page(page: String) -> void:
 		"properties": _build_properties()
 		"garage": _build_garage()
 		"lifestyle": _build_lifestyle()
-		"justice": _build_justice()
+		"justice": _build_justice(),
+		"transport": _build_transport()
 
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
@@ -154,6 +155,7 @@ func _build_home() -> void:
 		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
 		{"id":"wallet","icon":"$","name":"MONEY & BANKING","detail":"Cash, bank balance and transfers","color":Color(0.13,0.40,0.32)},
 		{"id":"garage","icon":"▰","name":"GARAGE & VEHICLES","detail":"Owned cars, showroom and vehicle security","color":Color(0.20,0.34,0.52)},
+		{"id":"transport","icon":"TAXI","name":"CITY TAXI","detail":"Request a nearby taxi to your current location","color":Color(0.48,0.36,0.12)},
 		{"id":"properties","icon":"⌂","name":"PROPERTIES","detail":"Homes and property ownership","color":Color(0.40,0.32,0.18)},
 		{"id":"lifestyle","icon":"♡","name":"LIFESTYLE","detail":"Personal needs and everyday services","color":Color(0.48,0.22,0.32)},
 		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)}
@@ -512,6 +514,22 @@ func _build_lifestyle() -> void:
 	_section("DAILY LIFE")
 	_note("World day %d  •  Player level %d\nYour lifestyle actions depend on being at the correct location." % [GameState.world_day, GameState.player_level])
 
+func _build_transport() -> void:
+	page_title.text = "City Transport"
+	_section("ON-DEMAND TAXI")
+	_note("Request the closest available city taxi. The driver will follow the road network to your current pickup point. Walk close to the vehicle and use INTERACT to board, then choose your destination on the map.")
+	_action("REQUEST NEAREST AVAILABLE TAXI", func():
+		if is_instance_valid(city_node) and city_node.has_method("request_taxi_pickup"):
+			city_node.call("request_taxi_pickup")
+		else:
+			GameState.set_notice("Taxi dispatch is not available from this location.")
+	)
+	_section("TAXI RANKS")
+	_note("Central Taxi Rank • West Market Taxi Rank • Financial Quarter Taxi Rank")
+	_action("OPEN CITY MAP & FIND TAXI RANKS", func(): map_requested.emit())
+	_section("FARE POLICY")
+	_note("Taxi fare is calculated from the road route. You see the fare and confirm payment before a passenger trip begins. Pickup requests do not charge until you board and choose a destination.")
+
 func _build_justice() -> void:
 	page_title.text = "Justice & Safety"
 	var card := _card()
@@ -592,6 +610,8 @@ func refresh() -> void:
 		_open_page("lifestyle")
 	elif current_page == "justice":
 		_open_page("justice")
+	elif current_page == "transport":
+		_open_page("transport")
 
 func _card() -> PanelContainer:
 	var panel := PanelContainer.new()
