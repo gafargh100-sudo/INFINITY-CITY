@@ -17,3 +17,9 @@ The detailed player-owned car models and lightweight traffic/police models are p
 - "Sedan 01", "Hatchback 01", "SUV 01", "Taxi 01", "Police Car 01" and "Delivery Van 01" by vinish.dev, https://vinish.dev/free-3d-models/low-poly-cars, CC BY 4.0.
 
 The low-poly models are used for distant traffic and patrols to keep the Android rendering budget under control. The detailed models are reserved for the player's close-up vehicle.
+
+## Everyday civilian character models
+
+The additional civilian clothing and hairstyle collection is by vinish.dev under CC BY 4.0. The twelve models share the existing 17-bone humanoid rig and include Idle, Walk and Run clips. Models are downloaded and cached by the CharacterAssets service.
+
+"Man in Hoodie", "Woman in Summer Dress", "Man in Shorts and Cap", "Woman in Denim Jacket", "Man in Flannel Shirt", "Woman in Oversized Sweater", "Older Man in Cardigan", "Woman in Puffer Jacket", "Man with Backpack", "Woman in Dungarees", "Man in Polo Shirt" and "Woman in Tracksuit" by vinish.dev, https://vinish.dev/free-3d-models/casual-people, CC BY 4.0.
