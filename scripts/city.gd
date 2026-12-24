@@ -2129,6 +2129,10 @@ func _sync_owned_vehicle() -> void:
 			owned_vehicle.queue_free()
 		owned_vehicle = null
 		spawned_vehicle_id = ""
+		if is_instance_valid(drive_button):
+			drive_button.visible = false
+		if is_instance_valid(exit_vehicle_button):
+			exit_vehicle_button.visible = false
 		if is_instance_valid(vehicle_speed_label):
 			vehicle_speed_label.visible = false
 		return
@@ -2152,8 +2156,13 @@ func _sync_owned_vehicle() -> void:
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
 		var driving := is_instance_valid(owned_vehicle.get("driver"))
-		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 4.5 if is_instance_valid(GameState.player) else false
+		var car_distance := GameState.player.global_position.distance_to(owned_vehicle.global_position) if is_instance_valid(GameState.player) else INF
+		var close_to_car := car_distance <= 4.5
 		drive_button.visible = close_to_car and not driving
+		var marker := owned_vehicle.get_node_or_null("VehicleMarker") as Label3D
+		if is_instance_valid(marker):
+			marker.visible = not driving and car_distance <= 40.0
+			marker.text = "LOCKED CAR" if GameState.car_is_locked else "YOUR CAR"
 		drive_button.text = "UNLOCK & DRIVE" if GameState.car_is_locked else "DRIVE CAR"
 		exit_vehicle_button.visible = driving
 		vehicle_speed_label.visible = driving
