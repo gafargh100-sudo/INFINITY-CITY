@@ -92,6 +92,13 @@ func _process(delta: float) -> void:
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
 	_update_aim_marker()
+	if is_instance_valid(GameState.player) and GameState.player.has_method("set_combat_stance"):
+		var stance := ""
+		if is_instance_valid(aimed_target):
+			stance = "shoot" if _has_equipped_weapon() else "melee"
+		elif Input.is_action_pressed("shoot") and _has_equipped_weapon():
+			stance = "shoot"
+		GameState.player.call("set_combat_stance", stance, aimed_target)
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
 	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
 		_fire_at_aimed_target()
@@ -2003,7 +2010,7 @@ func _perform_melee_attack() -> void:
 			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(aimed_target.get("npc_name")).to_upper()
 		return
 	if aimed_target.has_method("take_melee_hit"):
-		aimed_target.call("take_melee_hit", 20)
+		aimed_target.call("take_melee_hit", 25)
 		AudioManager.play_melee_impact()
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
 			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(aimed_target.get("npc_name")).to_upper(), int(aimed_target.get("health"))]
