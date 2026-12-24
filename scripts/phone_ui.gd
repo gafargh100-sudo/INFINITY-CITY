@@ -260,6 +260,12 @@ func _build_wallet() -> void:
 			payment_reason.add_theme_color_override("font_color", MUTED)
 			payment_reason.add_theme_font_size_override("font_size", 10)
 			payment_body.add_child(payment_reason)
+	_section("OUTGOING TRANSFERS")
+	if GameState.bank_transaction_history.is_empty():
+		_note("No outgoing payments recorded.")
+	else:
+		for transaction in GameState.bank_transaction_history.slice(0, 8):
+			_note("-$%s  •  %s  •  DAY %d" % [_money(transaction.get("amount", 0)), str(transaction.get("contact", "Contact")), int(transaction.get("day", 1))])
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
 func _build_jobs() -> void:
@@ -372,6 +378,55 @@ func _build_social() -> void:
 		_action("DECLINE OFFER", GameState.decline_money_favour)
 	elif GameState.money_favour_active:
 		_note("FAVOUR ACTIVE: Reach the marked destination. Time remaining: %d seconds. Payment: $%s." % [int(GameState.money_favour_time_remaining), _money(GameState.money_favour_amount)])
+	_section("DIRECT MESSAGES  •  CONTACTS")
+	_note("Send a message from your phone. Replies are part of the city's in-game contact system and remain in your chat history.")
+	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		var contact_id := str(person.id)
+		var chat_card := _card()
+		var chat_body := VBoxContainer.new()
+		chat_card.add_child(chat_body)
+		_kicker(chat_body, str(person.name).to_upper() + "  •  CHAT")
+		var thread: Array = GameState.message_threads.get(contact_id, [])
+		for message in thread.slice(maxi(0, thread.size() - 4), thread.size()):
+			var message_label := Label.new()
+			message_label.text = "%s: %s" % [str(message.get("sender", "")), str(message.get("body", ""))]
+			message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			message_label.add_theme_color_override("font_color", WHITE if str(message.get("sender", "")) == "You" else MUTED)
+			chat_body.add_child(message_label)
+		var message_row := HBoxContainer.new()
+		chat_body.add_child(message_row)
+		var message_input := LineEdit.new()
+		message_input.placeholder_text = "Write a message..."
+		message_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		message_row.add_child(message_input)
+		var send_button := Button.new()
+		send_button.text = "SEND"
+		send_button.custom_minimum_size.x = 68
+		send_button.pressed.connect(func(): GameState.send_message_to_contact(contact_id, message_input.text))
+		_style_button(send_button, CARD_ALT, ACCENT)
+		message_row.add_child(send_button)
+		var account_balance := int(GameState.brad_profile.get("bank", 0)) if contact_id == "brad" else int(GameState.contact_account_balances.get(contact_id, 0))
+		var account_label := Label.new()
+		account_label.text = "RECIPIENT ACCOUNT  $%s" % _money(account_balance)
+		account_label.add_theme_color_override("font_color", MUTED)
+		chat_body.add_child(account_label)
+		var transfer_row := HBoxContainer.new()
+		chat_body.add_child(transfer_row)
+		for amount in [100, 250, 500, 1000]:
+			var transfer_button := Button.new()
+			transfer_button.text = "$%d" % amount
+			transfer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			transfer_button.custom_minimum_size.y = 36
+			transfer_button.disabled = GameState.bank_balance < amount
+			transfer_button.pressed.connect(GameState.send_money_to_contact.bind(contact_id, amount))
+			_style_button(transfer_button, CARD_ALT, GOLD)
+			transfer_row.add_child(transfer_button)
+	_section("BANK TRANSFER HISTORY")
+	if GameState.bank_transaction_history.is_empty():
+		_note("No outgoing payments recorded.")
+	else:
+		for transaction in GameState.bank_transaction_history.slice(0, 8):
+			_note("SENT  $%s  •  %s  •  DAY %d\nREF  %s" % [_money(transaction.get("amount", 0)), str(transaction.get("contact", "Contact")), int(transaction.get("day", 1)), str(transaction.get("reference", "—"))])
 	_section("HOUSEHOLD")
 	_note("Household members: " + (", ".join(GameState.family_members) if not GameState.family_members.is_empty() else "No household members yet."))
 
