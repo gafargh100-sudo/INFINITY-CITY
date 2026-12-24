@@ -2338,6 +2338,18 @@ func load_game() -> void:
 	brad_call_cooldown_days = int(config.get_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days))
 	if active_protagonist_id not in ["franklin","brad"]:
 		active_protagonist_id = "franklin"
+	_restore_interrupted_patient_transport()
+
+
+func _restore_interrupted_patient_transport() -> void:
+	if patient_transport_stage != 3:
+		return
+	# Passenger nodes are scene objects and cannot survive a save/load cycle.
+	# Resume at Grace's pickup instead of charging the player for an interrupted trip.
+	patient_transport_stage = 2
+	patient_transport_time_remaining = 0.0
+	patient_passenger_npc = null
+	notice = "Your hospital trip was interrupted. Grace is waiting at her last pickup point; meet her again to continue."
 
 
 func record_social_memory(npc_id: String, interaction: String, player_line: String = "", npc_reply: String = "", life_snapshot: Dictionary = {}) -> void:
