@@ -165,6 +165,8 @@ var side_mission_time_remaining: float = 0.0
 var side_mission_target: Vector3 = Vector3(-30.0,0.0,20.0)
 var side_mission_contact: Node3D
 var side_mission_penalty: bool = false
+var friend_mission_stage: int = 0
+var friend_mission_target: Vector3 = Vector3(54.0, 0.0, -28.0)
 var is_in_prison: bool = false
 var prison_days_remaining: int = 0
 # Clock scale: one real second advances one in-game minute.
@@ -270,6 +272,11 @@ func _process(delta: float) -> void:
 			notice = "You missed the favour deadline. The contact cancelled the promised transfer."
 			save_game()
 			hud_updated.emit()
+	if friend_mission_stage == 1 and is_instance_valid(player) and player.global_position.distance_to(friend_mission_target) < 3.5:
+		friend_mission_stage = 2
+		notice = "DELIVERY: You reached Amina's workplace. Speak with her and hand over Daniel's documents."
+		save_game()
+		hud_updated.emit()
 	if side_mission_stage == 1:
 		side_mission_time_remaining -= delta
 		if is_instance_valid(player) and player.global_position.distance_to(side_mission_target) < 3.0:
@@ -279,13 +286,16 @@ func _process(delta: float) -> void:
 		elif side_mission_time_remaining <= 0.0:
 			side_mission_stage = 3
 			side_mission_penalty = true
-			notice = "Daniel left before you found his phone. Speak to him to try again for a smaller reward."
+			npc_promises["stranger_1"] = {"status":"broken","type":"mission","day":world_day,"detail":"You promised to find Daniel's missing phone but missed the deadline."}
+			relationships["stranger_1"] = maxi(0, int(relationships.get("stranger_1", 0)) - 1)
+			notice = "Daniel waited, then had to leave. He remembers the broken promise; rebuilding trust will take more than an apology."
 			save_game()
 			hud_updated.emit()
 	if mission_stage == 1 and mission_time_remaining > 0.0:
 		mission_time_remaining -= delta
 		if mission_time_remaining <= 0.0:
 			mission_stage = 4
+			npc_promises["maya"] = {"status":"broken","type":"mission","day":world_day,"detail":"You promised to return Maya's parcel but missed the deadline."}
 			mission_deadlines_missed += 1
 			mission_penalty = true
 			relationships["maya"] = maxi(0, int(relationships.get("maya", 0)) - 1)
@@ -705,6 +715,24 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
 			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
 		]
+	elif dialogue_npc_id == "stranger_1" and friend_mission_stage == 0 and side_mission_stage == 4 and int(relationships.get("stranger_1", 0)) >= 2:
+		dialogue_choices = [
+			{"id":"friend_delivery_offer","label":"HELP WITH THE DELIVERY","player_line":"You helped me before. What is going on with the documents?"},
+			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How have things been since I returned your phone?"},
+			{"id":"goodbye","label":"SEE YOU LATER","player_line":"I will catch up with you later."}
+		]
+	elif dialogue_npc_id == "stranger_1" and friend_mission_stage == 3:
+		dialogue_choices = [
+			{"id":"friend_delivery_report","label":"REPORT BACK TO DANIEL","player_line":"Amina has the documents. She said the delivery could lead to regular work."},
+			{"id":"ask_memory","label":"OUR LAST CHAT","player_line":"Do you remember what we arranged?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I will come back later."}
+		]
+	elif dialogue_npc_id == "stranger_2" and friend_mission_stage == 2:
+		dialogue_choices = [
+			{"id":"friend_delivery_receive","label":"HAND OVER DOCUMENTS","player_line":"Daniel sent these documents for you. He said the work is important."},
+			{"id":"ask_work","label":"ASK ABOUT THE WORK","player_line":"What kind of work are you organising here?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I will come back later."}
+		]
 	elif dialogue_npc_id == "stranger_1" and mission_stage == 3 and side_mission_stage in [0, 1, 3]:
 		dialogue_choices = [
 			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
@@ -745,6 +773,26 @@ func respond_to_dialogue(choice_index: int) -> void:
 		"story_meet_brad":
 			call_brad_to_meeting("plaza")
 			reply = "Brad: Good. I will head over now. Do not keep me waiting, Franklin. We have a lot to discuss."
+		"friend_delivery_offer":
+			friend_mission_stage = 1
+			friend_mission_target = Vector3(54.0, 0.0, -28.0)
+			npc_promises["stranger_1"] = {"status":"active","type":"friend_mission","day":world_day,"detail":"You promised Daniel to deliver his work documents to Amina."}
+			reply = "Daniel: I appreciate you coming through for me again. I do vehicle sourcing for a small transport operator, and Amina handles their bookings. These documents need to reach her before the afternoon planning meeting. She works near the north business block. If this goes well, she may have regular work for us. Please do not leave her waiting like I was left waiting for my phone."
+		"friend_delivery_receive":
+			friend_mission_stage = 3
+			relationships["stranger_2"] = int(relationships.get("stranger_2", 0)) + 1
+			record_social_memory("stranger_2", "received_daniel_documents", dialogue_player_text, "Amina: These are exactly what I needed. Daniel told me you were reliable after you helped him. I organise local vehicle bookings and can put your name forward for paid runs if this delivery is completed properly.", dialogue_npc_life)
+			reply = "Amina: These are exactly what I needed. Daniel told me you were reliable after you helped him. I organise local vehicle bookings and can put your name forward for paid runs if this delivery is completed properly. Tell Daniel I will contact him about the next schedule."
+		"friend_delivery_report":
+			friend_mission_stage = 4
+			npc_promises["stranger_1"] = {"status":"completed","type":"friend_mission","day":world_day,"detail":"You delivered Daniel's documents to Amina and secured a new work contact."}
+			relationships["stranger_1"] = int(relationships.get("stranger_1", 0)) + 2
+			relationship_status["stranger_1"] = "Friend"
+			wallet += 450
+			experience += 35
+			_check_level_up()
+			reply = "Daniel: You actually got it there. Thank you. Amina has already messaged me; she says she wants to put us on the local booking list. Here is $450 for the run. I remember you came back for my phone, and now you have helped me build something useful. I will call when the first paid booking is ready."
+			notice = "FRIEND NETWORK OPPORTUNITY UNLOCKED: Amina added you to the local vehicle booking contact list. Daniel paid you $450."
 		"accept_help":
 			if dialogue_npc_id == "maya":
 				if mission_stage == 0 or mission_stage == 4:
@@ -832,7 +880,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 		"check_promise":
 			var current_promise: Dictionary = npc_promises.get(dialogue_npc_id, {})
 			var promise_detail := str(current_promise.get("detail", "the help you offered"))
-			if dialogue_npc_id == "maya" and mission_stage in [1, 2]:
+			if str(current_promise.get("status", "")) == "broken":
+				reply = "%s: I remember what you promised. You did not come through, and that changed how much I can rely on you. I need to see consistency before I trust another promise." % dialogue_npc_name
+			elif dialogue_npc_id == "maya" and mission_stage in [1, 2]:
 				reply = "Maya: I remember you offered to help me find my parcel. " + ("I am still waiting for you to bring it back." if mission_stage == 1 else "You found it. Please come and see me so we can finish this properly.")
 			elif dialogue_npc_id == "stranger_1" and side_mission_stage in [1, 2]:
 				reply = "Daniel: I have not forgotten your promise about my phone. " + ("I am still waiting near the footbridge." if side_mission_stage == 1 else "You found it! Bring it back and I will make it right.")
@@ -862,7 +912,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 		npc_promises[dialogue_npc_id] = {"status":"open","type":"help","day":world_day,"detail":"You offered to help when they need it."}
 	if choice_id == "accept_help":
 		npc_promises[dialogue_npc_id] = {"status":"active","type":"mission","day":world_day,"detail":"You agreed to help with their request."}
-	if choice_id in ["accept_help", "encourage", "offer_help"]:
+	if choice_id in ["accept_help", "encourage", "offer_help", "friend_delivery_offer"]:
 		relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
 		var affinity := int(relationships[dialogue_npc_id])
 		if affinity >= 3 and str(relationship_status.get(dialogue_npc_id, "")) == "":
@@ -1359,6 +1409,14 @@ func get_mission_text() -> String:
 		return "WORK: Complete delivery — %ds remaining" % maxi(0, roundi(job_deadline_remaining))
 	if shift_active and job_delivery_stage == 2:
 		return "WORK: Return to your employer to collect $%d" % daily_salary
+	if friend_mission_stage == 1:
+		return "FRIEND OPPORTUNITY: Deliver Daniel's documents to Amina"
+	if friend_mission_stage == 2:
+		return "FRIEND OPPORTUNITY: Hand the documents to Amina"
+	if friend_mission_stage == 3:
+		return "FRIEND OPPORTUNITY: Return to Daniel and report back"
+	if friend_mission_stage == 4:
+		return "FRIEND OPPORTUNITY COMPLETE: Amina's booking work unlocked"
 	if side_mission_stage == 1:
 		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
 	if side_mission_stage == 2:
@@ -2012,6 +2070,8 @@ func save_game() -> void:
 	config.set_value("progress", "side_mission_stage", side_mission_stage)
 	config.set_value("progress", "side_mission_time_remaining", side_mission_time_remaining)
 	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
+	config.set_value("progress", "friend_mission_stage", friend_mission_stage)
+	config.set_value("progress", "friend_mission_target", friend_mission_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
 	config.set_value("justice", "game_hour", game_hour)
@@ -2107,6 +2167,8 @@ func load_game() -> void:
 	side_mission_stage = int(config.get_value("progress", "side_mission_stage", side_mission_stage))
 	side_mission_time_remaining = float(config.get_value("progress", "side_mission_time_remaining", side_mission_time_remaining))
 	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
+	friend_mission_stage = int(config.get_value("progress", "friend_mission_stage", friend_mission_stage))
+	friend_mission_target = config.get_value("progress", "friend_mission_target", friend_mission_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
