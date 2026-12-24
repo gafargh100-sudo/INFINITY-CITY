@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 			velocity.z = meeting_direction.z * 4.4
 			rotation.y = lerp_angle(rotation.y, atan2(-meeting_direction.x, -meeting_direction.z), 5.0 * delta)
 			move_and_slide()
-			_play_animation(true)
+			_play_animation(true, true)
 		return
 	if is_companion and is_instance_valid(GameState.player):
 
