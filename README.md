@@ -41,6 +41,14 @@ The installer retrieves individual GLB files from the model author’s official 
 These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
 "Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
 
+## Civilian population and shared humanoid animation
+
+- The central city population now includes 12 additional named residents, bringing the authored starting population to 21 named characters including Maya, Daniel, Amina, David, Sarah, Ibrahim, Grace, Leo and Brad.
+- Residents select from the eight licensed, downloadable character assets already supported by the first-launch installer. The additional population reuses those distinct character/outfit models; it does not claim 21 unique meshes.
+- Player and pedestrian locomotion now use one shared animation mapper. It discovers each model's embedded Idle/Stand, Walk, and Run/Jog/Sprint clips and maps them to a common playback interface. NPCs can select run clips when moving quickly, such as when meeting or following the player.
+- The model collection currently consists of stylized textured characters, not photorealistic scans. Per-character facial customization, additional hairstyle variants, a larger unique civilian asset library, and a verified common skeleton/retargeting pipeline remain future art and animation work. The current shared mapper standardizes clip selection/playback; it does not itself retarget incompatible skeletons.
+- The expanded population and animation changes are on the feature branch and require Godot validation plus an Android playtest before they should be treated as verified in-game.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
