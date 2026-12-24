@@ -15,6 +15,7 @@ var wait_time: float = 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
+var loaded_character_asset_id: String = ""
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
@@ -39,7 +40,8 @@ func _ready() -> void:
 	_load_character_model()
 
 func _load_character_model() -> void:
-	if get_node_or_null("HumanCharacter") != null:
+	var existing_character := get_node_or_null("HumanCharacter")
+	if is_instance_valid(existing_character) and loaded_character_asset_id == character_asset_id and CharacterAssets.has_character(character_asset_id):
 		return
 	var character: Node3D = CharacterAssets.get_character_model(character_asset_id)
 	if character == null:
@@ -53,6 +55,9 @@ func _load_character_model() -> void:
 				character = packed.instantiate()
 	if character == null:
 		return
+	if is_instance_valid(existing_character):
+		existing_character.queue_free()
+	loaded_character_asset_id = character_asset_id
 	character.name = "HumanCharacter"
 	character.scale = Vector3.ONE * 0.94
 	# Match the player rig orientation so NPCs face the direction they walk.
