@@ -33,6 +33,7 @@ var hud_phone_button: Button
 var hud_map_button: Button
 var hud_viewport_size := Vector2.ZERO
 var map_places_scroll: ScrollContainer
+var taxi_rank_model: Node3D
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -54,6 +55,8 @@ func _ready() -> void:
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	GameZoneAssets.download_status_changed.connect(_on_character_download_status)
+	GameZoneAssets.assets_updated.connect(_refresh_taxi_rank)
+	_refresh_taxi_rank()
 	_refresh_hud()
 	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
@@ -381,6 +384,8 @@ func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
+		if kind == "taxi_rank":
+			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
 			continue
@@ -1055,6 +1060,17 @@ func _create_hud() -> void:
 	layer.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
 	_layout_hud()
+
+func _refresh_taxi_rank() -> void:
+	if is_instance_valid(taxi_rank_model):
+		return
+	var model := GameZoneAssets.get_taxi_prop_model("taxi-rank")
+	if model == null:
+		return
+	taxi_rank_model = model
+	taxi_rank_model.name = "VinishCentralTaxiRank"
+	taxi_rank_model.position = Vector3(65.0, 0.0, -20.0)
+	add_child(taxi_rank_model)
 
 func _layout_hud() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
