@@ -151,14 +151,14 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 		spoke.rotation.z = spoke_angle
 		steering.add_child(spoke)
 	for side in [-1.0, 1.0]:
-		_add_box(root, "SideWindow", Vector3(0.045, 0.43, length * 0.24), Vector3(side * (half * 0.76), 1.48, -0.08), glass)
+		_add_box(root, "SideWindow", Vector3(0.045, 0.66, length * 0.24), Vector3(side * (half * 0.76), 1.48, -0.08), glass)
 		_add_box(root, "A_Pillar", Vector3(0.12, 0.82, 0.14), Vector3(side * (half * 0.73), 1.50, 0.72), dark)
 		_add_box(root, "B_Pillar", Vector3(0.12, 0.78, 0.14), Vector3(side * (half * 0.73), 1.48, -0.22), dark)
 		_add_box(root, "C_Pillar", Vector3(0.12, 0.76, 0.14), Vector3(side * (half * 0.73), 1.46, -0.82), dark)
 		_add_box(root, "DoorHandle", Vector3(0.17, 0.035, 0.035), Vector3(side * (half + 0.012), 0.99, -0.18), chrome)
 		_add_box(root, "DoorSill", Vector3(0.09, 0.14, length * 0.45), Vector3(side * (half + 0.012), 0.54, 0), trim)
-	_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.48, 0.045), Vector3(0, 1.49, length * 0.22), glass)
-	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.42, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
+	_add_box(root, "FrontWindshield", Vector3(width * 0.69, 0.78, 0.045), Vector3(0, 1.47, length * 0.22), glass)
+	_add_box(root, "RearWindshield", Vector3(width * 0.63, 0.62, 0.045), Vector3(0, 1.47, -length * 0.34), glass)
 	_add_box(root, "DriverBrakePedal", Vector3(0.14, 0.20, 0.08), Vector3(-width * 0.22, 0.63, 0.92), chrome)
 	_add_box(root, "DriverAcceleratorPedal", Vector3(0.12, 0.20, 0.08), Vector3(-width * 0.08, 0.63, 0.92), chrome)
 	for side in [-1.0, 1.0]:
