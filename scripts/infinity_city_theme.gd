@@ -28,6 +28,13 @@ static func create_theme() -> Theme:
 	result.set_stylebox("focus", "Button", _button_style(PANEL_HOVER, TEAL))
 	result.set_stylebox("panel", "PanelContainer", _panel_style())
 	result.set_stylebox("background", "ProgressBar", _panel_style())
+	result.set_color("font_color", "LineEdit", TEXT)
+	result.set_color("caret_color", "LineEdit", TEAL)
+	result.set_stylebox("normal", "LineEdit", _panel_style())
+	result.set_stylebox("focus", "LineEdit", _button_style(PANEL, TEAL))
+	result.set_stylebox("read_only", "LineEdit", _button_style(INK, MUTED))
+	result.set_constant("separation", "VBoxContainer", 8)
+	result.set_constant("separation", "HBoxContainer", 8)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = TEAL
 	fill.corner_radius_top_left = 5
