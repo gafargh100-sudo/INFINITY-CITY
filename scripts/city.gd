@@ -549,17 +549,18 @@ func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: 
 	parent.add_child(mesh)
 
 func _create_traffic() -> void:
+	# These cars belong to named residents and leave their home areas for real shifts.
 	var traffic_positions := [
-		Vector3(-60.0, 0.0, -3.0),
-		Vector3(60.0, 0.0, -60.0),
-		Vector3(60.0, 0.0, 3.0),
-		Vector3(-60.0, 0.0, 60.0)
+		Vector3(38.0, 0.0, -12.0),
+		Vector3(-15.0, 0.0, -35.0),
+		Vector3(15.0, 0.0, 35.0),
+		Vector3(-38.0, 0.0, 30.0)
 	]
 	var commuter_profiles := [
-		{"driver":"YUSUF","job":"BANK ACCOUNTANT","home":traffic_positions[0],"work":Vector3(48,0,-48),"start_hour":8,"end_hour":17},
-		{"driver":"CHIKA","job":"HOSPITAL NURSE","home":traffic_positions[1],"work":Vector3(-70,0,-45),"start_hour":7,"end_hour":16},
-		{"driver":"TUNDE","job":"DELIVERY DRIVER","home":traffic_positions[2],"work":Vector3(72,0,42),"start_hour":9,"end_hour":18},
-		{"driver":"KUNLE","job":"SECURITY OFFICER","home":traffic_positions[3],"work":Vector3(-60,0,3),"start_hour":8,"end_hour":17}
+		{"driver":"YUSUF","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"start_hour":8,"end_hour":17},
+		{"driver":"ZARA","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"start_hour":7,"end_hour":16},
+		{"driver":"TUNDE","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"start_hour":9,"end_hour":18},
+		{"driver":"KUNLE","job":"SECURITY OFFICER","asset":"older-man-cardigan","home":traffic_positions[3],"work":Vector3(-60,0,3),"start_hour":8,"end_hour":17}
 	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
@@ -1736,7 +1737,7 @@ func _create_npcs() -> void:
 		"resident_01": {"home":Vector3(-35,0,12),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
 		"resident_02": {"home":Vector3(35,0,-12),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
 		"resident_03": {"home":Vector3(12,0,35),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
-		"resident_04": {"home":Vector3(-12,0,-35),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":false,"relationship":"Single","goal":"Finish professional training"},
+		"resident_04": {"home":Vector3(-12,0,-35),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
 		"resident_05": {"home":Vector3(-55,0,10),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
 		"resident_06": {"home":Vector3(55,0,-10),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
 		"resident_07": {"home":Vector3(10,0,55),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
