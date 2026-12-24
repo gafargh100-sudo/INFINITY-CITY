@@ -538,8 +538,10 @@ func talk_to_npc(npc: Node3D) -> void:
 			var profile: Dictionary = npc.get("life_profile")
 			var relationship := str(profile.get("relationship", "Private"))
 			var goal := str(profile.get("goal", "Make a better life"))
+			var home_name := str(profile.get("home_name", "a home nearby"))
+			var family := str(profile.get("family", "keeps personal life private"))
 			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
-			notice = "%s: I work as a %s. I live in this part of the city, I'm %s, and I'm trying to %s. %s" % [npc_name, str(profile.get("job", "city resident")), relationship.to_lower(), goal, vehicle_text]
+			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text]
 		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
@@ -670,7 +672,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "%s: Thanks for saying that. It's good to hear someone speak to me like a person." % dialogue_npc_name
 		"ask_wellbeing":
 			if not dialogue_npc_life.is_empty():
-				reply = "%s: I'm doing alright. I'm currently %s. Outside work, I'm focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("goal", "my family and future"))]
+				reply = "%s: I'm doing alright. I'm currently %s. In my free time I enjoy %s. I'm also focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("leisure_activity", "spending time with friends")), str(dialogue_npc_life.get("goal", "my family and future"))]
 			else:
 				reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
 		"offer_help":
