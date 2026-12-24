@@ -56,7 +56,9 @@ func _ready() -> void:
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	GameZoneAssets.download_status_changed.connect(_on_character_download_status)
 	GameZoneAssets.assets_updated.connect(_refresh_taxi_rank)
+	GameZoneAssets.assets_updated.connect(_refresh_city_environment)
 	_refresh_taxi_rank()
+	_refresh_city_environment()
 	_refresh_hud()
 	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
@@ -1063,6 +1065,69 @@ func _create_hud() -> void:
 	ui_root.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
 	_layout_hud()
+
+func _refresh_city_environment() -> void:
+	_replace_placeholder_building("Building_00", "VinishApartmentBlock01", "apartment-block-01", Vector3(-22.0, 0.0, -22.0), Vector3(14.72, 23.18, 13.61))
+	_replace_placeholder_building("Building_01", "VinishApartmentBlock02", "apartment-block-02", Vector3(22.0, 0.0, -22.0), Vector3(11.22, 19.98, 12.61))
+	var placements := [
+		{"id":"street-light","position":Vector3(-30,0,-8),"rotation":0.0},
+		{"id":"traffic-signal","position":Vector3(7,0,7),"rotation":PI},
+		{"id":"fire-hydrant","position":Vector3(-5,0,10),"rotation":0.0},
+		{"id":"fire-hydrant","position":Vector3(5,0,-10),"rotation":PI},
+		{"id":"bus-stop","position":Vector3(24,0,10),"rotation":PI * 0.5},
+		{"id":"wheelie-bin","position":Vector3(-20,0,15),"rotation":0.0},
+		{"id":"dumpster","position":Vector3(-24,0,-18),"rotation":0.0},
+		{"id":"litter-bin","position":Vector3(10,0,15),"rotation":0.0},
+		{"id":"parking-meter","position":Vector3(62,0,-30),"rotation":0.0},
+		{"id":"stop-sign","position":Vector3(8,0,5),"rotation":0.0},
+		{"id":"yield-sign","position":Vector3(-8,0,-5),"rotation":PI},
+		{"id":"speed-limit-sign","position":Vector3(42,0,8),"rotation":PI * 0.5},
+		{"id":"street-name-sign","position":Vector3(8,0,-8),"rotation":0.0},
+		{"id":"road-works-sign","position":Vector3(-38,0,8),"rotation":PI * 0.5},
+		{"id":"road-barrier","position":Vector3(-36,0,8),"rotation":PI * 0.5},
+		{"id":"street-bollard","position":Vector3(58,0,-24),"rotation":0.0},
+		{"id":"bike-rack","position":Vector3(-45,0,10),"rotation":0.0},
+		{"id":"bicycle","position":Vector3(-44,0,10),"rotation":PI * 0.5},
+		{"id":"kick-scooter","position":Vector3(-46,0,10),"rotation":PI * 0.5},
+		{"id":"vending-machine","position":Vector3(-12,0,18),"rotation":0.0},
+		{"id":"food-cart","position":Vector3(14,0,14),"rotation":PI * 0.5},
+		{"id":"utility-pole","position":Vector3(-75,0,-25),"rotation":0.0},
+		{"id":"billboard","position":Vector3(35,0,-75),"rotation":0.0},
+		{"id":"manhole-cover","position":Vector3(0,0,4),"rotation":0.0}
+	]
+	for item in placements:
+		var model_id := str(item.id)
+		var node_name := "VinishProp_" + model_id.replace("-", "_") + "_" + str(item.position)
+		if get_node_or_null(node_name) != null:
+			continue
+		var model := GameZoneAssets.get_environment_model(model_id)
+		if model == null:
+			continue
+		model.name = node_name
+		model.position = item.position
+		model.rotation.y = float(item.rotation)
+		add_child(model)
+
+func _replace_placeholder_building(placeholder_name: String, imported_name: String, model_id: String, ground_position: Vector3, dimensions: Vector3) -> void:
+	if get_node_or_null(imported_name) != null:
+		return
+	var model := GameZoneAssets.get_environment_model(model_id)
+	if model == null:
+		return
+	var placeholder := get_node_or_null(placeholder_name)
+	if is_instance_valid(placeholder):
+		placeholder.queue_free()
+	var building := StaticBody3D.new()
+	building.name = imported_name
+	building.position = ground_position + Vector3(0.0, dimensions.y * 0.5, 0.0)
+	add_child(building)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	building.add_child(collision)
+	model.position = Vector3(0.0, -dimensions.y * 0.5, 0.0)
+	building.add_child(model)
 
 func _refresh_taxi_rank() -> void:
 	if is_instance_valid(taxi_rank_model):
