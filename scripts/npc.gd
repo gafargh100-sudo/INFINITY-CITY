@@ -592,6 +592,8 @@ func _update_life_schedule(force: bool = false) -> void:
 	var has_family := family_context.contains("spouse") or family_context.contains("children")
 	if hour >= 19 and hour < 21 and has_family:
 		activity = "family time"
+	elif hour >= 19 and hour < 21 and bool(life_profile.get("owns_vehicle", false)):
+		activity = "home"
 	var target: Vector3 = life_profile.get("home", home_position)
 	if activity == "working":
 		target = life_profile.get("work", home_position)
