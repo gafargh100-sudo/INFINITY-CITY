@@ -142,6 +142,8 @@ func _test_resident_life_and_taxi(failures: Array[String]) -> void:
 	_expect(NPC_SCRIPT.activity_for_hour(8) == "working", "residents commute to work during the day", failures)
 	_expect(NPC_SCRIPT.activity_for_hour(18) == "leisure", "residents have evening personal time", failures)
 	_expect(NPC_SCRIPT.activity_for_hour(22) == "home", "residents return home at night", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(6, 8, 16) == "morning errands", "later-shift residents have time for morning errands", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(17, 8, 16) == "leisure", "residents with earlier shifts get evening leisure time", failures)
 	var resident = NPC_SCRIPT.new()
 	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"home_name":"West Market Apartments","job":"Shop assistant","owns_vehicle":true})
 	_expect(resident.life_enabled and resident.home_position == Vector3(-20,0,10), "resident profiles store a home and enable daily life", failures)
