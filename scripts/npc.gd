@@ -572,6 +572,10 @@ func _update_life_schedule(force: bool = false) -> void:
 		return
 	life_last_hour = hour
 	var activity := activity_for_hour(hour, int(life_profile.get("work_start", 7)), int(life_profile.get("work_end", 17)))
+	# Residents with a car stay home until their vehicle's shift departure;
+	# non-drivers use the morning errands window on foot.
+	if activity == "morning errands" and bool(life_profile.get("owns_vehicle", false)):
+		activity = "home"
 	var target: Vector3 = life_profile.get("home", home_position)
 	if activity == "working":
 		target = life_profile.get("work", home_position)
