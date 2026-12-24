@@ -1372,7 +1372,9 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		npc.add_to_group("brad")
 		if GameState.brad_meeting_active:
 			npc.set("is_meeting", true)
+			npc.set("meeting_entrance", GameState.brad_meeting_entrance)
 			npc.set("meeting_target", GameState.brad_meeting_target)
+			npc.set("meeting_inside", false)
 	npc.position = spawn_position
 	if npc_id == "brad" and GameState.brad_meeting_arrived:
 		npc.position = GameState.brad_meeting_target
@@ -1669,7 +1671,10 @@ func _update_interaction_prompt() -> void:
 			return
 	var nearest_npc := _find_nearest_talkable_npc(4.5)
 	if is_instance_valid(nearest_npc):
-		_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper(), true)
+		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
+			_set_interaction_prompt("MEET BRAD", true)
+		else:
+			_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper(), true)
 		return
 	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var nearest_location: Dictionary = {}
@@ -1714,7 +1719,10 @@ func _interact_with_nearest_npc() -> void:
 			return
 	var nearest_npc := _find_nearest_talkable_npc(4.5)
 	if is_instance_valid(nearest_npc):
-		GameState.talk_to_npc(nearest_npc)
+		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
+			GameState.meet_brad()
+		else:
+			GameState.talk_to_npc(nearest_npc)
 		return
 	var nearest_location: Dictionary = {}
 	var location_distance := 5.5
@@ -1900,7 +1908,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(collider) and collider.is_in_group("talkable_npcs"):
 		aimed_target = collider
 		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "AIMING  •  %s  •  4 hits to defeat" % str(collider.get("npc_name"))
+			var attack_label := "SHOOT" if _has_equipped_weapon() else "MELEE"
+			combat_status_label.text = "AIMING  •  %s  •  TAP %s" % [str(collider.get("npc_name")), attack_label]
 		if is_instance_valid(aim_marker):
 			aim_marker.visible = true
 	elif is_instance_valid(combat_status_label):
@@ -1928,13 +1937,17 @@ func _update_aim_marker() -> void:
 	aim_marker.global_position = aimed_target.global_position + Vector3(0, 0.12, 0)
 	aim_marker.rotation.x = PI * 0.5
 
+func _has_equipped_weapon() -> bool:
+	return not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
+
+
 func _fire_at_aimed_target() -> void:
 	if not is_instance_valid(aimed_target):
-		return
-	if GameState.equipped_weapon_id.is_empty() or int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) <= 0:
 		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "NO WEAPON  •  Buy and equip one at INFINITY ARMORY"
-		shoot_cooldown = 0.3
+			combat_status_label.text = "TAP A CHARACTER TO TARGET"
+		return
+	if not _has_equipped_weapon():
+		_perform_melee_attack()
 		return
 	shoot_cooldown = 0.22
 	if aimed_target.has_method("take_bullet_hit"):
@@ -1944,6 +1957,42 @@ func _fire_at_aimed_target() -> void:
 		_show_shot_effect(aimed_target.global_position + Vector3(0, 1.0, 0))
 	else:
 		aimed_target = null
+
+
+func _perform_melee_attack() -> void:
+	shoot_cooldown = 0.62
+	AudioManager.play_melee_swing()
+	if not is_instance_valid(GameState.player) or not is_instance_valid(aimed_target):
+		return
+	var distance := GameState.player.global_position.distance_to(aimed_target.global_position)
+	if distance > 2.65 or absf(GameState.player.global_position.y - aimed_target.global_position.y) > 1.8:
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(aimed_target.get("npc_name")).to_upper()
+		return
+	if aimed_target.has_method("take_melee_hit"):
+		aimed_target.call("take_melee_hit", 20)
+		AudioManager.play_melee_impact()
+		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
+			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(aimed_target.get("npc_name")).to_upper(), int(aimed_target.get("health"))]
+		_show_melee_impact(aimed_target.global_position + Vector3(0, 1.0, 0))
+	else:
+		aimed_target = null
+
+
+func _show_melee_impact(at: Vector3) -> void:
+	var flash := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.22
+	sphere.height = 0.44
+	flash.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.68, 0.22)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.28, 0.05)
+	flash.material_override = material
+	flash.global_position = at
+	add_child(flash)
+	get_tree().create_timer(0.12).timeout.connect(flash.queue_free)
 
 func _show_shot_effect(end_position: Vector3) -> void:
 	if not is_instance_valid(GameState.player):
