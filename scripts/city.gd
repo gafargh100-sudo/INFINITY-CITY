@@ -1978,7 +1978,7 @@ func _create_hud() -> void:
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	hud_hud_layer.add_child(top)
+	hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -1993,7 +1993,7 @@ func _create_hud() -> void:
 	notice_label.position = Vector2(16, 132)
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(notice_label)
+	hud_layer.add_child(notice_label)
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
@@ -2017,7 +2017,7 @@ func _create_hud() -> void:
 	dialogue_style.content_margin_top = 10.0
 	dialogue_style.content_margin_bottom = 10.0
 	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
-	layer.add_child(dialogue_panel)
+	hud_layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
 	dialogue_panel.add_child(dialogue_column)
@@ -2057,17 +2057,17 @@ func _create_hud() -> void:
 	navigation_label.position = Vector2(16, 205)
 	navigation_label.custom_minimum_size = Vector2(340, 44)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(navigation_label)
+	hud_layer.add_child(navigation_label)
 	performance_label = Label.new()
 	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
 	performance_label.add_theme_font_size_override("font_size", 13)
-	layer.add_child(performance_label)
+	hud_layer.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
-	layer.add_child(combat_status_label)
+	hud_layer.add_child(combat_status_label)
 	interaction_button = Button.new()
 	interaction_button.name = "ContextInteractionButton"
 	interaction_button.text = "INTERACT"
@@ -2088,7 +2088,7 @@ func _create_hud() -> void:
 	# Use the Button's pressed signal so mouse and Android touch share
 	# the same reliable activation path.
 	interaction_button.pressed.connect(_interact_with_nearest_npc)
-	layer.add_child(interaction_button)
+	hud_layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.anchor_left = 1.0
@@ -2099,7 +2099,7 @@ func _create_hud() -> void:
 	phone_button.offset_bottom = 64
 	phone_button.custom_minimum_size = Vector2(130, 52)
 	phone_button.pressed.connect(_toggle_phone)
-	layer.add_child(phone_button)
+	hud_layer.add_child(phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
 	drive_button.anchor_left = 1.0
@@ -2111,7 +2111,7 @@ func _create_hud() -> void:
 	drive_button.custom_minimum_size = Vector2(130, 52)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
-	layer.add_child(drive_button)
+	hud_layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
 	exit_vehicle_button.anchor_left = 1.0
@@ -2123,7 +2123,7 @@ func _create_hud() -> void:
 	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
-	layer.add_child(exit_vehicle_button)
+	hud_layer.add_child(exit_vehicle_button)
 	vehicle_speed_label = Label.new()
 	vehicle_speed_label.anchor_left = 1.0
 	vehicle_speed_label.anchor_right = 1.0
@@ -2136,7 +2136,7 @@ func _create_hud() -> void:
 	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
 	vehicle_speed_label.text = "D  •  0 km/h"
 	vehicle_speed_label.visible = false
-	layer.add_child(vehicle_speed_label)
+	hud_layer.add_child(vehicle_speed_label)
 	var map_button := Button.new()
 	map_button.text = "MAP"
 	map_button.anchor_left = 1.0
@@ -2147,7 +2147,7 @@ func _create_hud() -> void:
 	map_button.offset_bottom = 122
 	map_button.custom_minimum_size = Vector2(130, 52)
 	map_button.pressed.connect(_toggle_map)
-	layer.add_child(map_button)
+	hud_layer.add_child(map_button)
 	mini_map_view = Control.new()
 	mini_map_view.name = "AlwaysVisibleMiniMap"
 	mini_map_view.set_script(load("res://scripts/map_view.gd"))
@@ -2161,7 +2161,7 @@ func _create_hud() -> void:
 	mini_map_view.custom_minimum_size = Vector2(224, 174)
 	mini_map_view.size = Vector2(224, 174)
 	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(mini_map_view)
+	hud_layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
 	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_panel.anchor_left = 0.025
@@ -2174,7 +2174,7 @@ func _create_hud() -> void:
 	map_panel.offset_bottom = 0
 	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
-	layer.add_child(map_panel)
+	hud_layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
@@ -2240,7 +2240,7 @@ func _create_hud() -> void:
 	phone_panel.offset_bottom = 160
 	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
-	layer.add_child(phone_panel)
+	hud_layer.add_child(phone_panel)
 	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
 	phone_panel.position.y = 0
