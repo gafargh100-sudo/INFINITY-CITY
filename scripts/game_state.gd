@@ -284,7 +284,7 @@ func _process(delta: float) -> void:
 		var amina := _find_talkable_npc("stranger_2")
 		if is_instance_valid(amina):
 			friend_mission_target = amina.global_position
-		if player.global_position.distance_to(friend_mission_target) < 3.5:
+		if friend_mission_stage == 1 and player.global_position.distance_to(friend_mission_target) < 3.5:
 			friend_mission_stage = 2
 			notice = "DELIVERY: You reached Amina. Speak with her and hand over Daniel's documents."
 			save_game()
@@ -302,7 +302,7 @@ func _process(delta: float) -> void:
 		patient_transport_time_remaining -= delta
 		if not is_instance_valid(patient_passenger_npc):
 			_attach_patient_passenger()
-		if is_instance_valid(player) and player.global_position.distance_to(patient_transport_destination) < 4.0:
+		if _is_patient_transport_arrival_valid():
 			_release_patient_passenger(true)
 			patient_transport_stage = 4
 			npc_promises["stranger_6"] = {"status":"completed","type":"patient_transport","day":world_day,"detail":"You drove Grace safely to Old Town Hospital for her appointment."}
@@ -1590,6 +1590,9 @@ func _release_patient_passenger(at_hospital: bool) -> void:
 	passenger.set_physics_process(true)
 	passenger.set("life_last_hour", -1)
 	patient_passenger_npc = null
+
+func _is_patient_transport_arrival_valid() -> bool:
+	return patient_transport_stage == 3 and is_instance_valid(player) and is_instance_valid(patient_passenger_npc) and player.global_position.distance_to(patient_transport_destination) < 4.0
 
 func accept_high_value_contract(contract_id: String, with_brad: bool = false) -> void:
 	if not CONTRACT_CATALOG.has(contract_id):
