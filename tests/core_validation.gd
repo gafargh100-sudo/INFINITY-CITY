@@ -151,6 +151,15 @@ func _test_resident_life_and_taxi(failures: Array[String]) -> void:
 	resident.free()
 	_expect(TAXI_SCRIPT.calculate_fare_for_distance(0.0) == 20, "taxi fare has a $20 minimum", failures)
 	_expect(TAXI_SCRIPT.calculate_fare_for_distance(10.0) == 42, "taxi fare scales predictably with route distance", failures)
+	var home_pin_count := 0
+	var taxi_rank_count := 0
+	for location in MAP_VIEW_SCRIPT.LOCATIONS:
+		if str(location.get("id", "")).begins_with("home_"):
+			home_pin_count += 1
+		if str(location.get("id", "")).begins_with("taxi_rank_"):
+			taxi_rank_count += 1
+	_expect(home_pin_count == 6, "all six residential buildings are listed as GPS destinations", failures)
+	_expect(taxi_rank_count == 3, "all three taxi ranks are listed as GPS destinations", failures)
 	var commuter = TRAFFIC_SCRIPT.new()
 	_expect(commuter.commuter_enabled == false, "traffic vehicles remain safe before a commuter profile is assigned", failures)
 	commuter.free()
