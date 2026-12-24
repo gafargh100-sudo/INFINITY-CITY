@@ -34,7 +34,7 @@ def main() -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         chunks = []
         for _graphemes, _phonemes, audio in pipeline(
-            line, voice=voice_id, speed=0.96, split_pattern=r"\\n+"
+            line, voice=voice_id, speed=0.96, split_pattern=r"\n+"
         ):
             chunks.append(np.asarray(audio, dtype=np.float32))
         if not chunks:
