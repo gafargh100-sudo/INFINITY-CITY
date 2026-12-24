@@ -44,7 +44,7 @@ jobs:
           PY
           curl -fL --retry 3 --retry-all-errors https://vinish-vfx.pages.dev/vehicle-fx/exhaust_backfire_sheet_512.png -o assets/vfx/exhaust_backfire_sheet_512.png
           for icon in home coin calendar chat map; do
-            curl -fL --retry 3 --retry-all-errors "https://vinish-sprites.pages.dev/p/line-icons/\${icon}.png" -o "assets/ui/\${icon}.png"
+            curl -fL --retry 3 --retry-all-errors "https://vinish-sprites.pages.dev/p/line-icons/${icon}.png" -o "assets/ui/${icon}.png"
           done
           python tests/validate_game_assets.py
           find assets/characters assets/game_zone assets/ui assets/vfx -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
@@ -93,7 +93,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: infinity-city-godot-test-\${{ github.run_number }}
+          name: infinity-city-godot-test-${{ github.run_number }}
           path: |
             InfinityCity-Godot-Test.zip
             InfinityCity-Godot-Test.sha256
