@@ -2,7 +2,7 @@
 """Generate INFINITY CITY dialogue with the open-source Kokoro-82M TTS model.
 
 Model/library: Kokoro-82M, Apache-2.0.
-Voices: af_bella (Maya), am_fenrir (Brad), am_michael (Daniel).
+Voices: American English presets for the named cast and prison population.
 """
 from pathlib import Path
 
@@ -23,6 +23,26 @@ OUTPUTS = {
     "stranger_1": (
         "am_michael",
         "I lost my phone near the south footbridge. Can you find it before I have to leave?",
+    ),
+    "inmate_01": (
+        "am_onyx",
+        "First time in here? Keep your head down, learn the routine and stay out of other people's trouble.",
+    ),
+    "inmate_02": (
+        "am_eric",
+        "The yard is the only place we get fresh air. I am counting every day until I can go home.",
+    ),
+    "inmate_03": (
+        "am_adam",
+        "I used to run a small business outside. I am trying to make better decisions when I get released.",
+    ),
+    "inmate_04": (
+        "am_liam",
+        "Meals are served on schedule. If you miss the count, the officers send everyone back inside.",
+    ),
+    "attendant_prison": (
+        "am_echo",
+        "Keep to the marked areas. Inmates have scheduled yard time, meals and lock-up. Stay calm and follow instructions.",
     ),
 }
 
