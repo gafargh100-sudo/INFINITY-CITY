@@ -185,22 +185,8 @@ func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vec
 func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return map_center + (world_pos - world_center) * zoom
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			dragging = event.pressed
-			last_pointer = event.position
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = minf(zoom * 1.15, 5.5)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = maxf(zoom / 1.15, 0.8)
-	elif event is InputEventMouseMotion and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
-	elif event is InputEventScreenTouch:
-		dragging = event.pressed
-		last_pointer = event.position
-	elif event is InputEventScreenDrag and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
+func _gui_input(_event: InputEvent) -> void:
+	# The map is a fixed HUD instrument, not a draggable window or canvas.
+	# GPS remains player-centred and the map panel stays in its screen slot.
+	pan = Vector2.ZERO
 	queue_redraw()
