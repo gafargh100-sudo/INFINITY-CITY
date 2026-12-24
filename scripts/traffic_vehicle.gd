@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const VEHICLE_ASSETS_SCRIPT = preload("res://scripts/vehicle_assets.gd")
+
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
 
 @export var cruise_speed: float = 5.5
@@ -149,7 +151,7 @@ func _physics_process(delta: float) -> void:
 		velocity = direction * current_speed
 		move_and_slide()
 		if _using_imported_vehicle:
-			VehicleAssets.update_wheel_motion(visual_root, cruise_speed, 5.5)
+			VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, cruise_speed, 5.5)
 		else:
 			for visual in visual_root.get_children():
 				if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
