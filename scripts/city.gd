@@ -9,6 +9,9 @@ const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
+var road_surface_material: StandardMaterial3D
+var ground_surface_material: StandardMaterial3D
+var facade_noise_texture: NoiseTexture2D
 var mission_label: Label
 var notice_label: Label
 var dialogue_panel: PanelContainer
@@ -162,12 +165,56 @@ func _create_lighting() -> void:
 	add_child(environment)
 
 func _create_materials() -> void:
+	# Shared procedural surface texture adds material variation without large external texture packs.
+	var facade_noise := FastNoiseLite.new()
+	facade_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	facade_noise.frequency = 0.045
+	facade_noise.fractal_octaves = 3
+	facade_noise.fractal_gain = 0.48
+	facade_noise_texture = NoiseTexture2D.new()
+	facade_noise_texture.width = 256
+	facade_noise_texture.height = 256
+	facade_noise_texture.seamless = true
+	facade_noise_texture.noise = facade_noise
 	var colors := [Color(0.16, 0.24, 0.34), Color(0.23, 0.31, 0.42), Color(0.34, 0.38, 0.46), Color(0.18, 0.34, 0.38), Color(0.39, 0.30, 0.24)]
 	for color in colors:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
-		material.roughness = 0.82
+		material.albedo_texture = facade_noise_texture
+		material.uv1_triplanar_enabled = true
+		material.uv1_scale = Vector3(3.2, 3.2, 3.2)
+		material.roughness = 0.88
 		building_materials.append(material)
+	var asphalt_noise := FastNoiseLite.new()
+	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	asphalt_noise.frequency = 0.12
+	asphalt_noise.fractal_octaves = 4
+	var asphalt_texture := NoiseTexture2D.new()
+	asphalt_texture.width = 256
+	asphalt_texture.height = 256
+	asphalt_texture.seamless = true
+	asphalt_texture.noise = asphalt_noise
+	road_surface_material = StandardMaterial3D.new()
+	road_surface_material.albedo_color = Color(0.34, 0.36, 0.39)
+	road_surface_material.albedo_texture = asphalt_texture
+	road_surface_material.uv1_triplanar_enabled = true
+	road_surface_material.uv1_scale = Vector3(12.0, 12.0, 12.0)
+	road_surface_material.roughness = 0.96
+	var ground_noise := FastNoiseLite.new()
+	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	ground_noise.frequency = 0.055
+	ground_noise.fractal_octaves = 3
+	var ground_texture := NoiseTexture2D.new()
+	ground_texture.width = 256
+	ground_texture.height = 256
+	ground_texture.seamless = true
+	ground_texture.noise = ground_noise
+	ground_surface_material = StandardMaterial3D.new()
+	ground_surface_material.albedo_color = Color(0.20, 0.28, 0.20)
+	ground_surface_material.albedo_texture = ground_texture
+	ground_surface_material.uv1_triplanar_enabled = true
+	ground_surface_material.uv1_scale = Vector3(22.0, 22.0, 22.0)
+	ground_surface_material.roughness = 1.0
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -177,10 +224,7 @@ func _create_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(180.0, 180.0)
 	mesh.mesh = plane
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.12, 0.19, 0.17)
-	material.roughness = 1.0
-	mesh.material_override = material
+	mesh.material_override = ground_surface_material
 	ground.add_child(mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -235,10 +279,7 @@ func _add_road(position: Vector3, size: Vector3) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.075, 0.085, 0.105)
-	material.roughness = 0.95
-	mesh.material_override = material
+	mesh.material_override = road_surface_material
 	mesh.position = position
 	add_child(mesh)
 
