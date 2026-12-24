@@ -30,6 +30,7 @@ var owned_vehicle: CharacterBody3D
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
+var vehicle_speed_label: Label
 var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
@@ -1283,7 +1284,6 @@ func _create_prison_population() -> void:
 		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
 		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 			if str(inmate.get("npc_id")) == str(record.id):
-				inmate.set("character_asset_id", str(record.asset))
 				inmate.set("is_inmate", true)
 				inmate.set("wander_radius", 3.5)
 				break
@@ -1393,6 +1393,14 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		"stranger_6":
 			character_id = "runner-woman"
 		"stranger_7":
+			character_id = "soldier"
+		"inmate_01":
+			character_id = "casual-man"
+		"inmate_02":
+			character_id = "construction-worker"
+		"inmate_03":
+			character_id = "business-man"
+		"inmate_04":
 			character_id = "soldier"
 	npc.set("character_asset_id", character_id)
 	if npc_id == "brad":
@@ -1566,6 +1574,14 @@ func _create_hud() -> void:
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	layer.add_child(exit_vehicle_button)
+	vehicle_speed_label = Label.new()
+	vehicle_speed_label.position = Vector2(1060, 208)
+	vehicle_speed_label.custom_minimum_size = Vector2(190, 34)
+	vehicle_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
+	vehicle_speed_label.text = "D  •  0 km/h"
+	vehicle_speed_label.visible = false
+	layer.add_child(vehicle_speed_label)
 	var map_button := Button.new()
 	map_button.text = "MAP"
 	map_button.position = Vector2(1080, 82)
@@ -2118,6 +2134,11 @@ func _sync_owned_vehicle() -> void:
 		drive_button.visible = close_to_car and not driving
 		drive_button.text = "UNLOCK & DRIVE" if GameState.car_is_locked else "DRIVE CAR"
 		exit_vehicle_button.visible = driving
+		vehicle_speed_label.visible = driving
+		if driving:
+			var speed := float(owned_vehicle.get("current_speed"))
+			var gear := "R" if speed < -0.2 else "D"
+			vehicle_speed_label.text = "%s  •  %d km/h" % [gear, roundi(absf(speed) * 3.6)]
 
 func _toggle_vehicle_entry() -> void:
 	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
