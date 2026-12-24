@@ -1962,7 +1962,7 @@ func _create_hud() -> void:
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	hud_layer.add_child(top)
+	hud_hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
