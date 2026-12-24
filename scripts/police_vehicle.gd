@@ -80,6 +80,7 @@ func _build_car() -> void:
 	dark.albedo_color = Color(0.035,0.05,0.07)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.06,0.18,0.25)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	var body := MeshInstance3D.new()
 	var body_mesh := BoxMesh.new()
