@@ -37,6 +37,9 @@ jobs:
       - name: Smoke-test main scene startup
         run: godot --headless --path . --verbose --quit-after 300 --log-file godot-smoke.log
 
+      - name: Run core gameplay regression tests
+        run: godot --headless --path . --verbose --log-file godot-core-tests.log res://tests/core_validation.tscn
+
       - name: Preserve Godot logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,5 +48,6 @@ jobs:
           path: |
             godot-import.log
             godot-smoke.log
+            godot-core-tests.log
           if-no-files-found: warn
           retention-days: 7
