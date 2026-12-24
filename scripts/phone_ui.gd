@@ -318,6 +318,7 @@ func _build_social() -> void:
 	if GameState.active_protagonist_id == "brad":
 		_action("SWITCH BACK TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
 	else:
+		_action("PLAY AS BRAD", GameState.switch_protagonist.bind("brad"))
 		_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
 	if not GameState.brad_pending_call.is_empty():
 		var brad_offer: Dictionary = GameState.brad_pending_call
