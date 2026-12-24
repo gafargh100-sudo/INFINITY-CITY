@@ -290,6 +290,15 @@ func _build_jobs() -> void:
 			var label := "%s\nTOTAL $%s  •  YOUR TEAM SHARE $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), _money(int(floor(float(contract.reward) * 0.6))), int(contract.deadline)]
 			_action(label + "\nTAKE SOLO  •  KEEP 100%", GameState.accept_high_value_contract.bind(str(contract_id), false), GameState.contract_stage != 0)
 			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
+	if GameState.friend_mission_stage >= 4:
+		_section("AMINA'S PATIENT TRANSPORT REFERRALS")
+		_note("Use your own vehicle. Pick up Grace near Riverside Park, let her board, then drive her to Old Town Hospital. Keep the appointment promise to earn $700.")
+		if GameState.patient_transport_stage == 4:
+			_action("COLLECT AMINA'S $700 REFERRAL PAYMENT", GameState.collect_patient_transport_payment)
+		else:
+			_action("ACCEPT PATIENT TRANSPORT RUN", GameState.start_patient_transport_run, GameState.patient_transport_stage != 0)
+		if GameState.patient_transport_stage > 0:
+			_note(GameState.get_mission_text())
 	_section("STANDARD CONTRACTS")
 	for contract_id in GameState.CONTRACT_CATALOG:
 		var contract: Dictionary = GameState.CONTRACT_CATALOG[contract_id]
