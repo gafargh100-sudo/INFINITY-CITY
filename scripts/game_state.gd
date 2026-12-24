@@ -579,6 +579,8 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 	dialogue_npc_name = str(npc.get("npc_name"))
 	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else (str(npc.get("life_profile").get("job", "")) if bool(npc.get("life_enabled")) else "")
 	dialogue_npc_life = npc.get("life_profile").duplicate(true) if bool(npc.get("life_enabled")) else {}
+	if not dialogue_npc_life.is_empty():
+		dialogue_npc_life["activity"] = str(npc.get("life_activity", "living my day"))
 	dialogue_choices.clear()
 	if bool(npc.get("is_attendant")):
 		dialogue_choices = [
