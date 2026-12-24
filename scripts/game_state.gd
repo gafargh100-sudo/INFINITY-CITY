@@ -443,10 +443,20 @@ func switch_protagonist(character_id: String) -> void:
 				return
 			if occupied_vehicle.has_method("exit_vehicle"):
 				occupied_vehicle.call("exit_vehicle")
+			if player.get_parent() == occupied_vehicle:
+				notice = "Switching cancelled: leave the vehicle safely before changing protagonists."
+				hud_updated.emit()
+				return
 	_capture_active_protagonist_profile()
 	active_protagonist_id = character_id
 	_apply_active_protagonist_profile()
-	notice = "You are now playing as %s. Each protagonist has separate finances and progress." % active_protagonist_name()
+	notice = "You are now playing as %s. Your location, finances, health and personal progress have been restored." % active_protagonist_name()
+	if is_instance_valid(player):
+		player.visible = true
+		player.set_physics_process(true)
+		player.set_process(true)
+		if player.has_method("refresh_character_model"):
+			player.call("refresh_character_model")
 	save_game()
 	hud_updated.emit()
 
