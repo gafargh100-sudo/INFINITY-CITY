@@ -645,7 +645,7 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 	var rug_material := StandardMaterial3D.new()
 	rug_material.albedo_color = Color(0.16, 0.28, 0.31) if kind in ["bank", "office", "hospital"] else Color(0.43, 0.24, 0.15)
 	rug_material.roughness = 0.94
-	_add_destination_piece(building, Vector3(minf(width - 2.0, 7.0), 0.045, minf(depth - 2.0, 4.0)), Vector3(0.0, floor_y - 0.43, 1.0), rug_material, false)
+	_add_destination_piece(building, Vector3(minf(width - 2.0, 7.0), 0.045, minf(depth - 2.0, 4.0)), Vector3(0.0, floor_y - 0.28, 1.0), rug_material, false)
 
 	var trim_material := StandardMaterial3D.new()
 	trim_material.albedo_color = Color(0.72, 0.57, 0.32)
