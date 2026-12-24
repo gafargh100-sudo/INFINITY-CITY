@@ -122,6 +122,7 @@ func _build_vehicle() -> void:
 	paint.roughness = 0.26
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.035, 0.12, 0.17)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.16
 	var rubber := StandardMaterial3D.new()
