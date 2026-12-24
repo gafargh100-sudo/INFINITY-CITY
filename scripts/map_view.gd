@@ -25,9 +25,6 @@ const LOCATIONS := [
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
 
 var zoom: float = 2.6
-var pan := Vector2.ZERO
-var dragging := false
-var last_pointer := Vector2.ZERO
 var destination: Dictionary = {}
 
 func _ready() -> void:
@@ -40,11 +37,11 @@ func set_destination(location: Dictionary) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.055, 0.075, 0.98), true)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.65, 0.68), false, 2.0)
-	var center := size * 0.5 + pan
+	var center := size * 0.5
 	var player_pos := Vector2.ZERO
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var world_center := player_pos - pan / zoom
+	var world_center := player_pos
 	_draw_districts(world_center, center)
 
 	for road_x in ROAD_GRID:
@@ -161,21 +158,12 @@ func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector
 	return map_center + (world_pos - world_center) * zoom
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			dragging = event.pressed
-			last_pointer = event.position
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = minf(zoom * 1.15, 5.5)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = maxf(zoom / 1.15, 0.8)
-	elif event is InputEventMouseMotion and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
-	elif event is InputEventScreenTouch:
-		dragging = event.pressed
-		last_pointer = event.position
-	elif event is InputEventScreenDrag and dragging:
-		pan += event.position - last_pointer
-		last_pointer = event.position
-	queue_redraw()
+	# The map is deliberately fixed to its frame. Touch-drag never pans the map
+	# away from its GPS position; pinch/drag gestures remain available to the game camera.
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = minf(zoom * 1.12, 4.2)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = maxf(zoom / 1.12, 1.4)
+		queue_redraw()
+		get_viewport().set_input_as_handled()
