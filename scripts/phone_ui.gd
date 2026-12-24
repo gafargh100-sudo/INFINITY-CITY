@@ -467,7 +467,7 @@ func _build_justice() -> void:
 		_note("You have not recruited anyone yet.")
 	else:
 		for recruit in GameState.npc_crew:
-			_note("%s  •  CREW MEMBER\nWage: $%d per day (planned crew upkeep)" % [str(recruit.get("name", "Crew member")), int(recruit.get("wage", 100))])
+			_note("%s  •  CREW MEMBER\nRole: Personal backup • Status: Follows you around the city." % str(recruit.get("name", "Crew member")))
 	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
