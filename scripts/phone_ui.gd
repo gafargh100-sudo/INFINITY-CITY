@@ -212,6 +212,7 @@ func _build_home() -> void:
 	_note("Executive Sedan, Luxury SUV, Boxy Off-Roader, Rear-Engine Sports Coupe and Retro City Car by vinish.dev. Licensed under CC BY 4.0; recoloured for INFINITY CITY. Models are cached on this device after download.")
 	_note("Distant traffic uses lighter geometry to preserve Android performance; detailed cars load when nearby.")
 	_note("Interior furniture models by vinish.dev — CC BY 4.0. Original sofa, armchair, dining set, office furniture, bookshelf, wardrobe, floor lamp and coffee table models are arranged in the city interiors.")
+	_note("Rigged character models by vinish.dev — CC BY 4.0. Character dialogue voices use the open-source Kokoro-82M model; see the included voice credits.")
 
 func _build_wallet() -> void:
 	page_title.text = "Infinity Wallet"
