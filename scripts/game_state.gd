@@ -430,8 +430,22 @@ func talk_to_npc(npc: Node3D) -> void:
 				notice = "Michael: Welcome to Infinity Motors. Have a look around the showroom. Vehicle purchases are available through the Vehicles option on your phone."
 			"university":
 				notice = "Dr. Bello: Welcome to City University. Ask about courses and enrolment through the Education option on your phone."
+			"prison":
+				notice = "Officer: Keep to the marked areas. Inmates have scheduled yard time, meals and lock-up. Speak calmly and do not enter restricted cells."
 			_:
 				notice = "%s: Welcome. How can I help you today?" % npc_name
+	elif bool(npc.get("is_inmate")):
+		match npc_id:
+			"inmate_01":
+				notice = "Marcus: First time in here? Keep your head down, learn the routine and do not get involved in other people's trouble."
+			"inmate_02":
+				notice = "Tunde: The yard is the only place we get fresh air. I am counting every day until I can go home."
+			"inmate_03":
+				notice = "Andre: I used to run a small business outside. I am trying to make better decisions when I get released."
+			"inmate_04":
+				notice = "Kelvin: Meals are served on schedule. If you miss the count, the officers will send everyone back inside."
+			_:
+				notice = "%s: Just doing my time. Stay out of trouble." % npc_name
 	elif npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
@@ -703,10 +717,10 @@ func purchase_vehicle(vehicle_id: String) -> void:
 			wallet -= price
 			owned_vehicles.append(vehicle_id)
 			active_vehicle_id = vehicle_id
-			car_is_locked = true
+			car_is_locked = false
 			car_is_parked = true
 			car_theft_timer = 0.0
-			notice = "Purchased %s for $%d. Your new car is registered and locked at your parking space." % [vehicle.name, price]
+			notice = "Purchased %s for $%d. It is parked in the INFINITY MOTORS customer bay, unlocked and ready to drive." % [vehicle.name, price]
 	save_game()
 	hud_updated.emit()
 
