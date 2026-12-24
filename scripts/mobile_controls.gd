@@ -84,9 +84,9 @@ func _release_stick() -> void:
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	var layer := get_child(0) as Control
-	if is_instance_valid(layer):
-		layer.queue_redraw()
+	var control_layer := get_child(0) as Control
+	if is_instance_valid(control_layer):
+		control_layer.queue_redraw()
 
 func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
 	var button := Button.new()
