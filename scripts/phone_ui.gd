@@ -18,6 +18,7 @@ var current_page := "home"
 var city_node: Node
 
 func _ready() -> void:
+	theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	custom_minimum_size = Vector2(370, 590)
 	size = Vector2(370, 590)
 	add_theme_stylebox_override("panel", _panel_style(BG, 24, Color(0.18, 0.34, 0.40, 0.95), 2))
