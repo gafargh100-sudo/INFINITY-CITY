@@ -156,6 +156,30 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 func _process(delta: float) -> void:
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
+	_update_cinematic_camera(delta)
+
+
+func _update_cinematic_camera(delta: float) -> void:
+	if not is_instance_valid(camera_pivot):
+		return
+	var spring := camera_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
+	if not is_instance_valid(spring):
+		return
+	if vehicle_camera_mode:
+		var vehicle := get_parent() as CharacterBody3D
+		var speed_ratio := 0.0
+		var lateral_motion := 0.0
+		if is_instance_valid(vehicle):
+			speed_ratio = clampf(vehicle.velocity.length() / 34.0, 0.0, 1.0)
+			lateral_motion = clampf(vehicle.velocity.dot(vehicle.global_transform.basis.x) / 18.0, -1.0, 1.0)
+		var target_length := lerpf(5.7, 7.1, speed_ratio)
+		spring.spring_length = lerpf(spring.spring_length, target_length, minf(1.0, delta * 2.4))
+		camera_pivot.position.y = lerpf(camera_pivot.position.y, lerpf(1.72, 1.95, speed_ratio), minf(1.0, delta * 2.0))
+		camera_pivot.rotation.z = lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5))
+	else:
+		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
+		camera_pivot.position.y = lerpf(camera_pivot.position.y, 1.55, minf(1.0, delta * 3.0))
+		camera_pivot.rotation.z = lerpf(camera_pivot.rotation.z, 0.0, minf(1.0, delta * 3.0))
 
 
 func _apply_combat_pose(delta: float) -> void:
