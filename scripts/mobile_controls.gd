@@ -18,8 +18,8 @@ func _ready() -> void:
 	add_child(control_layer)
 	_stick_center = _get_default_center()
 	_make_button(control_layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
-	_make_button(layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
-	_make_button(layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
+	_make_button(control_layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
+	_make_button(control_layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
 	control_layer.queue_redraw()
 
 func _get_default_center() -> Vector2:
