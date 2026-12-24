@@ -75,3 +75,8 @@ The audio manager now has layered city music/ambience, interior room tones, pool
 - Vehicle steering follows the visual front of the car, and the collision body is aligned more closely with the wheelbase. The driver exits beside the car rather than being dropped at a distant point.
 - City Correctional Facility now has four named inmates, an officer, bounded inmate movement inside the facility, individual dialogue, and Kokoro-82M open-source American English voice lines.
 - These changes improve first-playable realism but do not make the city production-complete. The next realism passes still need a wider pedestrian population with schedules, traffic rules and collision response, more authored vehicle models/animations, richer prison routines and cell access, and device-side visual/performance testing.
+
+
+### Cockpit visibility and cabin openings
+
+The procedural cabin uses a solid roof with open side and front/rear window apertures. Glazing and structural pillars are layered into those openings; an opaque closed cabin loft must not sit behind the glass, because it blocks the driver's view. The first-person camera remains inside the cabin, looking through the front windshield. Verify visibility in Godot at driver eye height and check the view at steering extremes before treating the cockpit as complete.
