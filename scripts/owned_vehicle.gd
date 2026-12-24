@@ -187,20 +187,35 @@ func _build_vehicle() -> void:
 	add_child(collision)
 
 func _detail_model_for_vehicle() -> String:
-	if vehicle_id in ["city_micro", "economy_hatch", "used_sedan", "compact_sedan", "family_sedan", "city_wagon"]:
-		return "retro-city-car"
-	if vehicle_id in ["urban_crossover", "premium_suv", "luxury_suv", "offroad_4x4"]:
-		return "luxury-suv"
-	if vehicle_id in ["sport_coupe", "performance_coupe"]:
-		return "sport-sedan"
-	if vehicle_id in ["grand_tourer", "ultra_luxury_gt"]:
-		return "grand-tourer"
-	if vehicle_id in ["supercar", "hypercar"]:
-		return "mid-engine-supercar"
-	if vehicle_id == "executive_sedan":
-		return "executive-sedan"
-	if vehicle_id == "electric_luxury":
-		return "sport-sedan"
+	match vehicle_id:
+		"city_micro":
+			return "retro-city-car"
+		"economy_hatch":
+			return "hot-hatchback"
+		"used_sedan", "family_sedan", "executive_sedan":
+			return "executive-sedan"
+		"compact_sedan":
+			return "sport-sedan"
+		"city_wagon":
+			return "luxury-limousine"
+		"urban_crossover", "premium_suv", "luxury_suv":
+			return "luxury-suv"
+		"delivery_van":
+			return "low-van"
+		"sport_coupe":
+			return "rear-engine-sports-coupe"
+		"offroad_4x4":
+			return "boxy-off-roader"
+		"grand_tourer", "ultra_luxury_gt":
+			return "grand-tourer"
+		"luxury_sedan":
+			return "luxury-limousine"
+		"performance_coupe":
+			return "muscle-coupe"
+		"supercar", "hypercar":
+			return "mid-engine-supercar"
+		"electric_luxury":
+			return "electric-fastback"
 	return "executive-sedan"
 
 func _on_vehicle_model_ready(model_id: String) -> void:
