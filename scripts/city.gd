@@ -955,6 +955,7 @@ func _create_hud() -> void:
 	add_child(layer)
 	var ui_root := Control.new()
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	layer.add_child(ui_root)
 	hud_top_panel = PanelContainer.new()
