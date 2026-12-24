@@ -139,14 +139,15 @@ func _physics_process(delta: float) -> void:
 	var next_path_position := navigation_agent.get_next_path_position()
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
 	if is_meeting:
-		if target_refresh_timer <= 0.0:
-			_set_navigation_target(meeting_target)
-			target_refresh_timer = 0.8
 		if navigation_agent.is_navigation_finished():
 			_stop_and_slide(delta)
 			_play_animation(false)
-			is_meeting = false
-			GameState.brad_arrived_at_meeting()
+			if navigation_agent.is_target_reachable() and global_position.distance_to(destination) <= 1.5:
+				is_meeting = false
+				GameState.brad_arrived_at_meeting()
+			elif target_refresh_timer <= 0.0:
+				_set_navigation_target(meeting_target)
+				target_refresh_timer = 1.5
 			return
 		_follow_navigation_path(4.4, delta, next_path_position)
 		return
@@ -216,6 +217,7 @@ func _choose_wander_destination() -> void:
 		if safe_candidate.distance_to(candidate) <= 1.75 and safe_candidate.distance_to(global_position) >= 2.0:
 			_set_navigation_target(safe_candidate)
 			return
+	wait_time = 1.0
 
 func _follow_navigation_path(speed: float, delta: float, next_position: Vector3) -> void:
 	var offset := next_position - global_position
