@@ -67,3 +67,15 @@ Source: https://vinish.dev/free-vfx/vehicle-fx
 Credit: "Vehicle FX" by vinish.dev (https://vinish.dev/free-vfx/vehicle-fx), CC BY 4.0.
 
 The ZIP build bundles the selected source files so first launch does not depend on a successful asset download. Any assets not included in this curated list are not represented as imported.
+
+## Vehicle and city sound effects
+Selected OGG assets:
+- City Traffic ambience loop
+- Car Engine Idle and Cruising loops
+- Car horn double honk
+- Car door open and close
+- Engine start and turn off
+Source: https://vinish.dev/free-sound-effects
+Credit: Sound effects by vinish.dev (https://vinish.dev/free-sound-effects), CC BY 4.0.
+
+No footsteps or walking sounds are included.
