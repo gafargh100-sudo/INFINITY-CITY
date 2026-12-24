@@ -82,20 +82,7 @@ func _build_car() -> void:
 	glass.albedo_color = Color(0.06,0.18,0.25)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.1,0.72,4.2)
-	body.mesh = body_mesh
-	body.material_override = white
-	body.position.y = 0.78
-	add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.7,0.8,2.0)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0,1.48,-0.15)
-	add_child(cabin)
+	VehicleVisuals.add_vehicle_shell(self, white, glass, 2.1, 4.2, "sedan")
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
 	stripe_mesh.size = Vector3(2.12,0.2,2.4)
