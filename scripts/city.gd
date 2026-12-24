@@ -2177,8 +2177,8 @@ func _create_hud() -> void:
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
 	dialogue_panel.anchor_right = 0.88
-	dialogue_panel.anchor_top = 0.57
-	dialogue_panel.anchor_bottom = 0.96
+	dialogue_panel.anchor_top = 0.44
+	dialogue_panel.anchor_bottom = 0.97
 	dialogue_panel.offset_left = 0
 	dialogue_panel.offset_right = 0
 	dialogue_panel.offset_top = 0
@@ -2206,22 +2206,24 @@ func _create_hud() -> void:
 	dialogue_column.add_child(dialogue_speaker_label)
 	dialogue_text_label = Label.new()
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_text_label.custom_minimum_size = Vector2(0, 84)
+	dialogue_text_label.custom_minimum_size = Vector2(0, 132)
 	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dialogue_text_label.add_theme_font_size_override("font_size", 18)
+	dialogue_text_label.add_theme_font_size_override("font_size", 17)
 	dialogue_column.add_child(dialogue_text_label)
 	dialogue_player_label = Label.new()
 	dialogue_player_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_player_label.custom_minimum_size = Vector2(0, 36)
+	dialogue_player_label.custom_minimum_size = Vector2(0, 48)
 	dialogue_player_label.add_theme_font_size_override("font_size", 16)
 	dialogue_player_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
 	dialogue_column.add_child(dialogue_player_label)
-	var response_row := HBoxContainer.new()
-	response_row.add_theme_constant_override("separation", 6)
+	var response_row := GridContainer.new()
+	response_row.columns = 2
+	response_row.add_theme_constant_override("h_separation", 8)
+	response_row.add_theme_constant_override("v_separation", 6)
 	dialogue_column.add_child(response_row)
-	for response_index in range(3):
+	for response_index in range(4):
 		var response_button := Button.new()
-		response_button.custom_minimum_size = Vector2(0, 44)
+		response_button.custom_minimum_size = Vector2(0, 48)
 		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		response_button.add_theme_font_size_override("font_size", 13)
 		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
