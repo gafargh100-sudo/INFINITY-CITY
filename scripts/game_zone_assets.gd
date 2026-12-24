@@ -5,8 +5,8 @@ signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://game_zone"
 const TAXI_IDS := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "black-suv-cab", "electric-taxi", "crossover-taxi"]
-const TAXI_PROP_IDS := ["taxi-rank"]
-const ENVIRONMENT_IDS := ["street-light", "traffic-signal", "fire-hydrant", "apartment-block-01", "apartment-block-02", "bus-stop", "wheelie-bin", "dumpster", "litter-bin", "parking-meter", "stop-sign", "yield-sign", "speed-limit-sign", "street-name-sign", "road-works-sign", "road-barrier", "street-bollard", "bike-rack", "bicycle", "kick-scooter", "vending-machine", "food-cart", "utility-pole", "billboard", "manhole-cover"]
+const TAXI_PROP_IDS := ["taxi-roof-sign", "taxi-meter", "taxi-rank-sign", "taxi-call-box", "taxi-rank-shelter", "taxi-rank"]
+const ENVIRONMENT_IDS := ["road-straight", "road-crossroads", "road-t-junction", "road-bend", "sidewalk-block", "street-light", "traffic-signal", "fire-hydrant", "apartment-block-01", "apartment-block-02", "bus-stop", "wheelie-bin", "dumpster", "litter-bin", "parking-meter", "stop-sign", "yield-sign", "speed-limit-sign", "street-name-sign", "road-works-sign", "road-barrier", "street-bollard", "bike-rack", "bicycle", "kick-scooter", "vending-machine", "food-cart", "utility-pole", "billboard", "manhole-cover"]
 const TRAFFIC_IDS := ["race-car-01", "sports-car-01", "sedan-01", "taxi-01", "police-car-01", "hatchback-01", "rally-car-01", "suv-01", "pickup-truck-01", "delivery-van-01", "box-truck-01", "city-bus-01"]
 const MODEL_URLS := {
 	"yellow-city-cab": "https://vinish-models.pages.dev/taxis/yellow-city-cab.glb",
@@ -15,7 +15,17 @@ const MODEL_URLS := {
 	"black-suv-cab": "https://vinish-models.pages.dev/taxis/black-suv-cab.glb",
 	"electric-taxi": "https://vinish-models.pages.dev/taxis/electric-taxi.glb",
 	"crossover-taxi": "https://vinish-models.pages.dev/taxis/crossover-taxi.glb",
+	"taxi-roof-sign": "https://vinish-models.pages.dev/taxis/taxi-roof-sign.glb",
+	"taxi-meter": "https://vinish-models.pages.dev/taxis/taxi-meter.glb",
+	"taxi-rank-sign": "https://vinish-models.pages.dev/taxis/taxi-rank-sign.glb",
+	"taxi-call-box": "https://vinish-models.pages.dev/taxis/taxi-call-box.glb",
+	"taxi-rank-shelter": "https://vinish-models.pages.dev/taxis/taxi-rank-shelter.glb",
 	"taxi-rank": "https://vinish-models.pages.dev/taxis/taxi-rank.glb",
+	"road-straight": "https://models.vinish.dev/city-kit/road-straight.glb",
+	"road-crossroads": "https://models.vinish.dev/city-kit/road-crossroads.glb",
+	"road-t-junction": "https://models.vinish.dev/city-kit/road-t-junction.glb",
+	"road-bend": "https://models.vinish.dev/city-kit/road-bend.glb",
+	"sidewalk-block": "https://models.vinish.dev/city-kit/sidewalk-block.glb",
 	"street-light": "https://models.vinish.dev/city-kit/street-light.glb",
 	"traffic-signal": "https://models.vinish.dev/city-kit/traffic-signal.glb",
 	"fire-hydrant": "https://models.vinish.dev/city-kit/fire-hydrant.glb",
