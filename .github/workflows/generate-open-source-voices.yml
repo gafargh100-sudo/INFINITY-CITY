@@ -63,6 +63,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "${{ github.ref_name }}"
+          git rebase "origin/${{ github.ref_name }}"
           git add audio/voices
           if git diff --cached --quiet; then
             echo "No generated voice changes to commit."
