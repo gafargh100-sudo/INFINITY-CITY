@@ -20,6 +20,13 @@ var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
+var hit_animation := ""
+var death_animation := ""
+var character_model: Node3D
+var character_rest_rotation := Vector3.ZERO
+var hit_reaction_timer: float = 0.0
+var death_reaction_timer: float = 0.0
+var knockback_velocity := Vector3.ZERO
 var navigation_agent: NavigationAgent3D
 var navigation_ready: bool = false
 var target_refresh_timer: float = 0.0
@@ -96,12 +103,14 @@ func _load_character_model() -> void:
 	if character == null:
 		return
 	character.name = "HumanCharacter"
+	character_model = character
 	character.scale = Vector3.ONE * 0.94
 	character.rotation.y = PI
 	_apply_character_material_quality(character)
 	WARDROBE_SCRIPT.apply(character, npc_id, character_asset_id)
 	add_child(character)
 	_find_animations(character)
+	character_rest_rotation = character.rotation
 
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
@@ -114,37 +123,68 @@ func _find_animations(node: Node) -> void:
 				walk_animation = str(animation_name)
 			if run_animation == "" and (lower.contains("run") or lower.contains("jog")):
 				run_animation = str(animation_name)
+			if hit_animation == "" and (lower.contains("hit") or lower.contains("hurt") or lower.contains("stagger") or lower.contains("react")):
+				hit_animation = str(animation_name)
+			if death_animation == "" and (lower.contains("death") or lower.contains("die") or lower.contains("fall")):
+				death_animation = str(animation_name)
 	for child in node.get_children():
 		_find_animations(child)
 
-func take_bullet_hit(damage: int = 25) -> void:
+func take_bullet_hit(damage: int = 25, attacker: Node3D = null) -> void:
 	if defeated:
 		return
-	_apply_damage(hit_damage_received if npc_id == "brad" else damage, false)
+	_apply_damage(hit_damage_received if npc_id == "brad" else damage, false, attacker)
 
 
-func take_melee_hit(bullet_damage: int = 25) -> void:
+func take_melee_hit(bullet_damage: int = 25, attacker: Node3D = null) -> void:
 	if defeated:
 		return
 	# One unarmed strike deals exactly one third of the equivalent bullet hit.
 	var equivalent_bullet_damage := hit_damage_received if npc_id == "brad" else bullet_damage
 	var melee_damage := maxi(1, roundi(float(equivalent_bullet_damage) / 3.0))
-	_apply_damage(melee_damage, true)
+	_apply_damage(melee_damage, true, attacker)
 
 
-func _apply_damage(damage: int, melee: bool) -> void:
+func _apply_damage(damage: int, melee: bool, attacker: Node3D = null) -> void:
 	health = maxi(0, health - damage)
+	hit_reaction_timer = 0.38 if melee else 0.30
+	var away := -global_transform.basis.z
+	if is_instance_valid(attacker):
+		away = global_position - attacker.global_position
+	away.y = 0.0
+	if away.length_squared() < 0.01:
+		away = -global_transform.basis.z
+	knockback_velocity = away.normalized() * (4.2 if melee else 2.1)
+	if is_instance_valid(navigation_agent):
+		navigation_agent.velocity = Vector3.ZERO
+	if is_instance_valid(animation_player) and hit_animation != "":
+		animation_player.play(hit_animation, 0.06)
 	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if melee and not assault_reported:
 		assault_reported = true
 		GameState.report_crime("assault against %s" % npc_name)
 	if health <= 0:
 		defeated = true
-		GameState.set_notice("%s has been defeated." % npc_name)
+		death_reaction_timer = 1.8
+		hit_reaction_timer = 0.0
+		GameState.set_notice("%s has been knocked down." % npc_name)
 		if not assault_reported:
 			GameState.report_crime("serious assault against %s" % npc_name)
 		remove_from_group("talkable_npcs")
-		queue_free()
+		if is_instance_valid(animation_player) and death_animation != "":
+			animation_player.play(death_animation, 0.08)
+
+
+func _update_hit_reaction(delta: float) -> void:
+	if is_instance_valid(character_model):
+		var intensity := clampf(hit_reaction_timer / 0.38, 0.0, 1.0)
+		character_model.rotation.x = lerpf(character_model.rotation.x, character_rest_rotation.x - 0.20 * intensity, minf(1.0, delta * 12.0))
+		character_model.rotation.z = lerpf(character_model.rotation.z, character_rest_rotation.z + clampf(knockback_velocity.x * 0.035, -0.18, 0.18) * intensity, minf(1.0, delta * 12.0))
+
+
+func _restore_hit_pose(delta: float) -> void:
+	if is_instance_valid(character_model):
+		character_model.rotation = character_model.rotation.lerp(character_rest_rotation, minf(1.0, delta * 8.0))
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -153,7 +193,32 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 
 	if defeated:
+		death_reaction_timer -= delta
+		velocity.x = move_toward(velocity.x, 0.0, 1.2 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 1.2 * delta)
+		if is_on_floor():
+			velocity.y = 0.0
+		if is_instance_valid(character_model):
+			character_model.rotation.z = move_toward(character_model.rotation.z, character_rest_rotation.z + 1.15, delta * 1.8)
+			character_model.rotation.x = move_toward(character_model.rotation.x, character_rest_rotation.x - 0.32, delta * 1.4)
+		move_and_slide()
+		if death_reaction_timer <= 0.0:
+			queue_free()
 		return
+
+	if hit_reaction_timer > 0.0:
+		hit_reaction_timer = maxf(0.0, hit_reaction_timer - delta)
+		velocity.x = knockback_velocity.x
+		velocity.z = knockback_velocity.z
+		knockback_velocity = knockback_velocity.move_toward(Vector3.ZERO, 8.5 * delta)
+		move_and_slide()
+		_update_hit_reaction(delta)
+		if hit_reaction_timer <= 0.0:
+			_restore_hit_pose(delta)
+			_play_animation(false)
+		return
+	else:
+		_restore_hit_pose(delta)
 
 	crime_event_timer -= delta
 	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate:
