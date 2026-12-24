@@ -94,7 +94,7 @@ func _draw() -> void:
 
 	for location in LOCATIONS:
 		var p := _world_to_map(location.position, world_center, center)
-		var is_target := not destination.is_empty() and location.id == destination.id
+		var is_target: bool = not destination.is_empty() and str(location.get("id", "")) == str(destination.get("id", ""))
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
 		if zoom >= 2.0:
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
