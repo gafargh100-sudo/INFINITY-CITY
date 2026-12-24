@@ -5,6 +5,8 @@ extends CharacterBody3D
 @export var character_asset_id: String = "casual-woman"
 @export var wander_radius: float = 7.0
 @export var wander_speed: float = 1.15
+@export var is_attendant: bool = false
+@export var attendant_role: String = ""
 
 var home_position: Vector3
 var destination: Vector3
@@ -29,6 +31,11 @@ var is_meeting: bool = false
 var meeting_target: Vector3 = Vector3.ZERO
 var hit_damage_received: int = 25
 var crime_event_timer: float = 120.0
+var building_visit_active: bool = false
+var building_visit_inside: bool = false
+var building_visit_exit: Vector3 = Vector3.ZERO
+var building_visit_interior: Vector3 = Vector3.ZERO
+var building_visit_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -138,6 +145,37 @@ func _physics_process(delta: float) -> void:
 	# including frames where this pedestrian is waiting or facing the player.
 	var next_path_position := navigation_agent.get_next_path_position()
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
+	if is_attendant:
+		_stop_and_slide(delta)
+		if is_instance_valid(GameState.player):
+			_face_position(GameState.player.global_position, delta)
+		_play_animation(false)
+		return
+
+	if building_visit_active:
+		if not building_visit_inside:
+			if navigation_agent.is_navigation_finished():
+				_stop_and_slide(delta)
+				if navigation_agent.is_target_reachable() and global_position.distance_to(building_visit_exit) <= 2.0:
+					global_position = building_visit_interior
+					velocity = Vector3.ZERO
+					building_visit_inside = true
+					building_visit_timer = 10.0
+					_play_animation(false)
+				return
+			_follow_navigation_path(2.2, delta, next_path_position)
+			return
+		building_visit_timer -= delta
+		_stop_and_slide(delta)
+		_play_animation(false)
+		if building_visit_timer <= 0.0:
+			global_position = building_visit_exit
+			velocity = Vector3.ZERO
+			building_visit_active = false
+			building_visit_inside = false
+			_choose_wander_destination()
+		return
+
 	if is_meeting:
 		if navigation_agent.is_navigation_finished():
 			_stop_and_slide(delta)
@@ -260,3 +298,14 @@ func _play_animation(walking: bool) -> void:
 		clip = run_animation if speed > 3.0 and run_animation != "" else walk_animation
 	if clip != "" and animation_player.current_animation != clip:
 		animation_player.play(clip, 0.18)
+
+
+func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
+	if is_attendant or building_visit_active or is_meeting or is_companion or not navigation_ready:
+		return false
+	building_visit_exit = entrance
+	building_visit_interior = interior
+	building_visit_inside = false
+	building_visit_active = true
+	_set_navigation_target(entrance)
+	return navigation_agent.target_position.distance_to(entrance) <= 8.0
