@@ -132,7 +132,8 @@ func _create_ground() -> void:
 	add_child(ground)
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(180.0, 180.0)
+	plane.size = Vector2(180.0, 300.0)
+	mesh.position.z = 45.0
 	mesh.mesh = plane
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.12, 0.19, 0.17)
@@ -141,9 +142,9 @@ func _create_ground() -> void:
 	ground.add_child(mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(180.0, 0.2, 180.0)
+	shape.size = Vector3(180.0, 0.2, 300.0)
 	collision.shape = shape
-	collision.position.y = -0.1
+	collision.position = Vector3(0.0, -0.1, 45.0)
 	ground.add_child(collision)
 
 func _create_roads() -> void:
@@ -153,6 +154,7 @@ func _create_roads() -> void:
 		_add_road(Vector3(x, 0.025, 0), Vector3(7, 0.05, 180))
 	for z in [-60.0, -30.0, 30.0, 60.0]:
 		_add_road(Vector3(0, 0.03, z), Vector3(180, 0.06, 7))
+	_add_road(Vector3(0, 0.025, 135), Vector3(12, 0.05, 120))
 	_add_road_markings()
 	_add_sidewalks()
 
@@ -375,6 +377,10 @@ func _create_destination_buildings() -> void:
 		if kind == "atm":
 			_create_atm_kiosk(location, centre)
 			continue
+		if kind == "prison":
+			_create_prison_complex(location, centre)
+			_create_location_entrance(location)
+			continue
 		var building := StaticBody3D.new()
 		building.name = "Destination_" + str(location.id)
 		building.position = Vector3(centre.x, 4.5, centre.y)
@@ -499,6 +505,109 @@ func _create_destination_buildings() -> void:
 			_add_premium_storefront(building, kind, width, height, depth)
 		_create_destination_interior(building, kind, width, depth, height)
 		_create_location_entrance(location)
+
+
+func _create_prison_complex(location: Dictionary, centre: Vector2) -> void:
+	var campus := Node3D.new()
+	campus.name = "City_Correctional_Campus"
+	campus.position = Vector3(centre.x, 0.0, centre.y)
+	campus.add_to_group("city_locations")
+	add_child(campus)
+
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.30, 0.33, 0.34)
+	concrete.roughness = 0.96
+	var dark_concrete := StandardMaterial3D.new()
+	dark_concrete.albedo_color = Color(0.16, 0.19, 0.21)
+	dark_concrete.roughness = 0.9
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.12, 0.16, 0.18)
+	steel.metallic = 0.62
+	steel.roughness = 0.48
+	var yard := StandardMaterial3D.new()
+	yard.albedo_color = Color(0.24, 0.29, 0.25)
+	yard.roughness = 1.0
+
+	# Large secure perimeter, with a controlled vehicle/pedestrian gate at the south.
+	_add_destination_piece(campus, Vector3(78.0, 5.5, 1.2), Vector3(0, 2.75, -45.0), concrete, true)
+	_add_destination_piece(campus, Vector3(1.2, 5.5, 90.0), Vector3(-39.0, 2.75, 0), concrete, true)
+	_add_destination_piece(campus, Vector3(1.2, 5.5, 90.0), Vector3(39.0, 2.75, 0), concrete, true)
+	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(-24.5, 2.75, 45.0), concrete, true)
+	_add_destination_piece(campus, Vector3(29.0, 5.5, 1.2), Vector3(24.5, 2.75, 45.0), concrete, true)
+	_add_destination_piece(campus, Vector3(18.0, 0.5, 1.4), Vector3(0, 4.8, 45.0), steel, false)
+	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(-8.5, 4.8, 45.0), steel, false)
+	_add_destination_piece(campus, Vector3(2.0, 0.5, 1.4), Vector3(8.5, 4.8, 45.0), steel, false)
+
+	# Razor-wire silhouette and regular fence posts provide a readable secure boundary.
+	var wire_material := StandardMaterial3D.new()
+	wire_material.albedo_color = Color(0.48, 0.52, 0.53)
+	wire_material.metallic = 0.8
+	for x in range(-36, 37, 6):
+		_add_destination_piece(campus, Vector3(0.12, 1.0, 0.12), Vector3(float(x), 6.0, -45.0), steel, false)
+		_add_destination_piece(campus, Vector3(0.12, 1.0, 0.12), Vector3(float(x), 6.0, 45.0), steel, false)
+	for x in [-1.0, 1.0]:
+		_add_destination_piece(campus, Vector3(0.12, 1.0, 0.12), Vector3(x * 38.5, 6.0, 0), steel, false)
+
+	# Four elevated guard towers with enclosed observation rooms and roof beacons.
+	for tower_pos in [Vector3(-35,0,-41), Vector3(35,0,-41), Vector3(-35,0,41), Vector3(35,0,41)]:
+		_add_destination_piece(campus, Vector3(1.0, 8.0, 1.0), tower_pos + Vector3(0,4.0,0), dark_concrete, true)
+		_add_destination_piece(campus, Vector3(5.0, 2.4, 5.0), tower_pos + Vector3(0,8.0,0), concrete, true)
+		_add_destination_piece(campus, Vector3(5.8, 0.35, 5.8), tower_pos + Vector3(0,9.4,0), steel, false)
+		var beacon := OmniLight3D.new()
+		beacon.light_color = Color(0.92, 0.22, 0.14)
+		beacon.light_energy = 0.65
+		beacon.omni_range = 7.0
+		beacon.position = tower_pos + Vector3(0,10.2,0)
+		campus.add_child(beacon)
+
+	# Main inmate accommodation block and a separate administration/mess complex.
+	_add_prison_block(campus, "North Cell Block", Vector3(-14,0,-17), Vector3(27,8,22), concrete, dark_concrete, steel)
+	_add_prison_block(campus, "South Cell Block", Vector3(14,0,-17), Vector3(27,8,22), concrete, dark_concrete, steel)
+	_add_destination_piece(campus, Vector3(20, 7, 13), Vector3(-22,3.5,17), concrete, true)
+	_add_destination_piece(campus, Vector3(20.8, 0.45, 13.8), Vector3(-22,7.2,17), dark_concrete, false)
+	_add_destination_piece(campus, Vector3(20, 7, 13), Vector3(22,3.5,17), concrete, true)
+	_add_destination_piece(campus, Vector3(20.8, 0.45, 13.8), Vector3(22,7.2,17), dark_concrete, false)
+	_add_destination_piece(campus, Vector3(25, 0.25, 27), Vector3(0,0.15,15), yard, false)
+
+	# Exercise yard: basketball court markings, benches, pull-up bars and recreation tables.
+	_add_destination_piece(campus, Vector3(31,0.08,25), Vector3(0,0.32,0), yard, false)
+	var court_line := StandardMaterial3D.new()
+	court_line.albedo_color = Color(0.78,0.79,0.72)
+	for line_z in [-10.0, 10.0]:
+		_add_destination_piece(campus, Vector3(30,0.06,0.12), Vector3(0,0.42,line_z), court_line, false)
+	_add_destination_piece(campus, Vector3(0.12,0.06,20), Vector3(0,0.42,0), court_line, false)
+	for bench_x in [-13.0, 13.0]:
+		_add_destination_piece(campus, Vector3(4.0,0.5,0.8), Vector3(bench_x,0.6,6.0), steel, false)
+		_add_destination_piece(campus, Vector3(4.0,0.12,0.8), Vector3(bench_x,1.1,6.0), concrete, false)
+	for bar_x in [-7.0, 7.0]:
+		_add_destination_piece(campus, Vector3(0.18,2.3,0.18), Vector3(bar_x,1.15,-6.0), steel, false)
+		_add_destination_piece(campus, Vector3(4.0,0.16,0.16), Vector3(bar_x,2.3,-6.0), steel, false)
+
+	var sign := Label3D.new()
+	sign.text = "CITY CORRECTIONAL FACILITY  •  SECURE CAMPUS"
+	sign.font_size = 28
+	sign.position = Vector3(0,7,47)
+	sign.modulate = Color(0.9,0.78,0.5)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	campus.add_child(sign)
+
+func _add_prison_block(parent: Node3D, block_name: String, origin: Vector3, dimensions: Vector3, wall: Material, floor_material: Material, bars: Material) -> void:
+	var block := StaticBody3D.new()
+	block.name = block_name
+	block.position = origin
+	parent.add_child(block)
+	_add_destination_piece(block, Vector3(dimensions.x,0.35,dimensions.z), Vector3(0,0.18,0), floor_material, true)
+	_add_destination_piece(block, Vector3(dimensions.x,dimensions.y,0.45), Vector3(0,dimensions.y*0.5,-dimensions.z*0.5), wall, true)
+	_add_destination_piece(block, Vector3(dimensions.x,0.45,dimensions.z), Vector3(0,dimensions.y,0), floor_material, false)
+	for side in [-1.0,1.0]:
+		_add_destination_piece(block, Vector3(0.45,dimensions.y,dimensions.z), Vector3(side*dimensions.x*0.5,dimensions.y*0.5,0), wall, true)
+	for cell_index in range(4):
+		var cell_x := -9.0 + float(cell_index)*6.0
+		_add_destination_piece(block, Vector3(4.0,0.3,3.2), Vector3(cell_x,0.9,-5.0), floor_material, false)
+		_add_destination_piece(block, Vector3(4.0,0.18,0.22), Vector3(cell_x,1.2,-6.6), bars, false)
+		for bar_index in range(5):
+			_add_destination_piece(block, Vector3(0.08,2.2,0.08), Vector3(cell_x-1.7+float(bar_index)*0.85,1.3,-3.1), bars, false)
+	_add_destination_piece(block, Vector3(4.0,0.25,2.4), Vector3(0,0.8,5.0), floor_material, false)
 
 func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	var kiosk := StaticBody3D.new()
