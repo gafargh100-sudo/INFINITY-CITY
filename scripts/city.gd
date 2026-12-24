@@ -1120,6 +1120,7 @@ func _create_hud() -> void:
 	dialogue_panel.offset_bottom = 0
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
+	dialogue_panel.custom_minimum_size = Vector2(0, 165)
 	layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
@@ -1130,6 +1131,7 @@ func _create_hud() -> void:
 	dialogue_column.add_child(dialogue_speaker_label)
 	dialogue_text_label = Label.new()
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text_label.custom_minimum_size = Vector2(0, 84)
 	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_text_label.add_theme_font_size_override("font_size", 18)
 	dialogue_column.add_child(dialogue_text_label)
@@ -1170,7 +1172,9 @@ func _create_hud() -> void:
 	interaction_button.custom_minimum_size = Vector2(350, 64)
 	interaction_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	interaction_button.z_index = 100
-	interaction_button.gui_input.connect(_on_interaction_button_gui_input)
+	# Use the Button's pressed signal so mouse and Android touch share
+	# the same reliable activation path.
+	interaction_button.pressed.connect(_interact_with_nearest_npc)
 	layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
@@ -1273,6 +1277,8 @@ func _refresh_hud() -> void:
 		if GameState.dialogue_active:
 			dialogue_speaker_label.text = GameState.dialogue_speaker
 			dialogue_text_label.text = GameState.dialogue_text
+			# Keep the response above other HUD controls on every screen size.
+			dialogue_panel.move_to_front()
 	if is_instance_valid(phone_panel):
 		phone_panel.call("refresh")
 
