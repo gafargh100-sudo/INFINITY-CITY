@@ -94,6 +94,9 @@ var money_favour_contact: String = ""
 var money_favour_time_remaining: float = 0.0
 var health: int = 100
 var mission_stage: int = 0
+# Story mode: chapter 1 follows Franklin and Brad as they build their lives in Infinity City.
+var story_chapter: int = 1
+var story_stage: int = 0
 var mission_contact: Node3D
 var objective_position: Vector3 = Vector3(37.0, 0.0, 25.0)
 var notice: String = "Explore Central District. Meet people and discover opportunities."
@@ -527,6 +530,7 @@ func talk_to_npc(npc: Node3D) -> void:
 			notice = "Maya: I'll give you another chance. Would you be willing to help me look again?"
 		elif mission_stage == 2:
 			mission_stage = 3
+			story_stage = maxi(story_stage, 2)
 			var reward := 100 if mission_penalty else 150
 			wallet += reward
 			experience += 50
@@ -536,7 +540,14 @@ func talk_to_npc(npc: Node3D) -> void:
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
 	elif npc_id == "brad":
-		notice = "Brad: Franklin, good to see you. I've got a few things moving today. If you're free later, meet me downtown. We need to talk business."
+		if story_stage == 0:
+			notice = "Brad: Franklin! There you are. I was starting to think you had disappeared on me. Listen, I have been thinking about us and what we want out of life. We cannot spend every day just getting by. This city is full of people, opportunities and problems nobody is paying attention to. I want us to build something real here, but first we need to get out, meet people and understand what is happening around us. You with me?"
+		elif story_stage == 1:
+			notice = "Brad: How is the city treating you? Keep your eyes open, Franklin. People need help every day. The ones who remember that you showed up for them can become more than strangers."
+		elif story_stage == 2:
+			notice = "Brad: I heard you have been helping people already. That is how you build a name around here. We should catch up properly soon."
+		else:
+			notice = "Brad: We have made a start, but I have bigger plans. I am working on a business opportunity. When you are ready, we will sit down and talk numbers."
 	else:
 		if bool(npc.get("life_enabled")):
 			var profile: Dictionary = npc.get("life_profile")
@@ -605,6 +616,18 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"encourage","label":"OFFER ENCOURAGEMENT","player_line":"Keep your head up. You can make a better start when you get out."},
 			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Take care. I'll see you around."}
 		]
+	elif dialogue_npc_id == "brad" and story_stage == 0:
+		dialogue_choices = [
+			{"id":"story_start","label":"LET’S BUILD SOMETHING","player_line":"I’m with you, Brad. Let’s stop talking about it and make something happen."},
+			{"id":"story_ask_brad","label":"WHAT’S BEEN GOING ON WITH YOU?","player_line":"Before we make plans, tell me how things have been going for you."},
+			{"id":"goodbye","label":"CATCH UP LATER","player_line":"I have something to handle first. We will talk later."}
+		]
+	elif dialogue_npc_id == "brad":
+		dialogue_choices = [
+			{"id":"story_ask_brad","label":"HOW ARE THINGS WITH YOU?","player_line":"How are things going with work and your own plans?"},
+			{"id":"offer_help","label":"LET ME KNOW IF YOU NEED HELP","player_line":"If something comes up, call me. We will figure it out together."},
+			{"id":"goodbye","label":"SEE YOU LATER","player_line":"I will catch up with you later."}
+		]
 	elif dialogue_npc_id == "maya" and mission_stage in [0, 1, 4]:
 		dialogue_choices = [
 			{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find the parcel. Where should I start?"},
@@ -632,6 +655,11 @@ func respond_to_dialogue(choice_index: int) -> void:
 	dialogue_player_text = str(choice.get("player_line", ""))
 	var reply := "Thanks for stopping to talk. Maybe we'll meet again."
 	match choice_id:
+		"story_start":
+			story_stage = maxi(story_stage, 1)
+			reply = "Brad: That is what I wanted to hear. No shortcuts and no pretending to be somebody we are not. We start by knowing the people who live here. You never know who you will meet or what a small favour can lead to. Go out, talk to people and lend a hand when you can. I will be around. We are in this together."
+		"story_ask_brad":
+			reply = "Brad: I am keeping my head above water. The vehicle work is bringing something in, but I want more than quick deals. I have my own bills, plans and responsibilities to handle. I am not waiting around for life to happen. I want to build a proper business, and when there is an opportunity big enough for both of us, you will hear from me."
 		"accept_help":
 			if dialogue_npc_id == "maya":
 				if mission_stage == 0 or mission_stage == 4:
@@ -1809,6 +1837,8 @@ func save_game() -> void:
 	config.set_value("vehicles", "theft_timer", car_theft_timer)
 	config.set_value("player", "energy", energy)
 	config.set_value("player", "mood", mood)
+	config.set_value("progress", "story_chapter", story_chapter)
+	config.set_value("progress", "story_stage", story_stage)
 	config.set_value("progress", "hospital_visits", hospital_visits)
 	config.set_value("progress", "mission_deadlines_missed", mission_deadlines_missed)
 	config.set_value("progress", "mission_time_remaining", mission_time_remaining)
@@ -1901,6 +1931,8 @@ func load_game() -> void:
 	car_theft_timer = float(config.get_value("vehicles", "theft_timer", car_theft_timer))
 	energy = int(config.get_value("player", "energy", energy))
 	mood = int(config.get_value("player", "mood", mood))
+	story_chapter = int(config.get_value("progress", "story_chapter", story_chapter))
+	story_stage = int(config.get_value("progress", "story_stage", story_stage))
 	hospital_visits = int(config.get_value("progress", "hospital_visits", hospital_visits))
 	mission_deadlines_missed = int(config.get_value("progress", "mission_deadlines_missed", mission_deadlines_missed))
 	mission_time_remaining = float(config.get_value("progress", "mission_time_remaining", mission_time_remaining))
