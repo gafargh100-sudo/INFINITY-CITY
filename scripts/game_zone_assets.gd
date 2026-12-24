@@ -5,6 +5,7 @@ signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://game_zone"
 const TAXI_IDS := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "black-suv-cab", "electric-taxi", "crossover-taxi"]
+const TAXI_PROP_IDS := ["taxi-rank"]
 const TRAFFIC_IDS := ["race-car-01", "sports-car-01", "sedan-01", "taxi-01", "police-car-01", "hatchback-01", "rally-car-01", "suv-01", "pickup-truck-01", "delivery-van-01", "box-truck-01", "city-bus-01"]
 const MODEL_URLS := {
 	"yellow-city-cab": "https://vinish-models.pages.dev/taxis/yellow-city-cab.glb",
@@ -13,6 +14,7 @@ const MODEL_URLS := {
 	"black-suv-cab": "https://vinish-models.pages.dev/taxis/black-suv-cab.glb",
 	"electric-taxi": "https://vinish-models.pages.dev/taxis/electric-taxi.glb",
 	"crossover-taxi": "https://vinish-models.pages.dev/taxis/crossover-taxi.glb",
+	"taxi-rank": "https://vinish-models.pages.dev/taxis/taxi-rank.glb",
 	"race-car-01": "https://models.vinish.dev/low-poly-cars/race-car-01.glb",
 	"sports-car-01": "https://models.vinish.dev/low-poly-cars/sports-car-01.glb",
 	"sedan-01": "https://models.vinish.dev/low-poly-cars/sedan-01.glb",
@@ -100,6 +102,11 @@ func get_taxi_model(taxi_index: int = 0) -> Node3D:
 	if TAXI_IDS.is_empty():
 		return null
 	return _load_model(TAXI_IDS[posmod(taxi_index, TAXI_IDS.size())])
+
+func get_taxi_prop_model(prop_id: String) -> Node3D:
+	if prop_id not in TAXI_PROP_IDS:
+		return null
+	return _load_model(prop_id)
 
 func get_traffic_model(model_index: int = 0) -> Node3D:
 	if TRAFFIC_IDS.is_empty():
