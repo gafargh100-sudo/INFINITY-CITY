@@ -86,6 +86,8 @@ func _process(delta: float) -> void:
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
+	if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
+		AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
@@ -110,6 +112,7 @@ func _process(delta: float) -> void:
 func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
 	_add_key_action("phone", KEY_TAB)
+	_add_key_action("horn", KEY_H)
 	if not InputMap.has_action("shoot"):
 		InputMap.add_action("shoot")
 
