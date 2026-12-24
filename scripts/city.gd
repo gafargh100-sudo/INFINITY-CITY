@@ -879,6 +879,10 @@ func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
+		# Resident homes are built as individual residential structures above;
+		# taxi ranks are open kerbside stands occupied by the taxi vehicles.
+		if kind == "taxi" or str(location.get("id", "")).begins_with("home_"):
+			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
 			continue
