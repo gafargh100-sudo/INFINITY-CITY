@@ -895,88 +895,200 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 
 
 func _add_interior_finishings(building: StaticBody3D, kind: String, width: float, depth: float, height: float, floor_y: float) -> void:
-	# Shared finishing pass: floor rugs, wall art, ceiling lights and plants
-	# make every destination feel furnished without obstructing the doorway.
+	# Common architectural finish: layered floor, wall trim, art, ceiling fixtures,
+	# warm/cool lighting and plants. Venue-specific furniture is added below.
+	var floor_trim := StandardMaterial3D.new()
+	floor_trim.albedo_color = Color(0.22, 0.25, 0.27)
+	floor_trim.roughness = 0.72
 	var rug_material := StandardMaterial3D.new()
-	rug_material.albedo_color = Color(0.16, 0.28, 0.31) if kind in ["bank", "office", "hospital"] else Color(0.43, 0.24, 0.15)
+	rug_material.albedo_color = Color(0.12, 0.25, 0.28) if kind in ["bank", "office", "hospital", "university"] else Color(0.34, 0.18, 0.12)
 	rug_material.roughness = 0.94
-	_add_destination_piece(building, Vector3(minf(width - 2.0, 7.0), 0.045, minf(depth - 2.0, 4.0)), Vector3(0.0, floor_y - 0.28, 1.0), rug_material, false)
+	_add_destination_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y - 0.28, 1.0), rug_material, false)
+	_add_destination_piece(building, Vector3(width - 0.8, 0.12, 0.12), Vector3(0, -height * 0.5 + 0.52, -depth * 0.5 + 0.28), floor_trim, false)
 
-	var trim_material := StandardMaterial3D.new()
-	trim_material.albedo_color = Color(0.72, 0.57, 0.32)
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color(0.72, 0.55, 0.27)
+	brass.metallic = 0.72
+	brass.roughness = 0.28
 	var art_material := StandardMaterial3D.new()
-	art_material.albedo_color = Color(0.12, 0.32, 0.38)
-	# Framed wall panels on the rear wall.
+	art_material.albedo_color = Color(0.08, 0.24, 0.31)
+	var light_material := StandardMaterial3D.new()
+	light_material.albedo_color = Color(1.0, 0.82, 0.55)
+	light_material.emission_enabled = true
+	light_material.emission = Color(0.7, 0.43, 0.18)
 	for art_x in [-width * 0.24, width * 0.24]:
-		_add_destination_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), trim_material, false)
+		_add_destination_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), brass, false)
 		_add_destination_piece(building, Vector3(1.72, 1.08, 0.08), Vector3(art_x, 1.1, -depth * 0.5 + 0.24), art_material, false)
-
-	var lamp_material := StandardMaterial3D.new()
-	lamp_material.albedo_color = Color(1.0, 0.82, 0.55)
-	lamp_material.emission_enabled = true
-	lamp_material.emission = Color(0.8, 0.55, 0.28)
 	for lamp_x in [-width * 0.25, width * 0.25]:
-		var lamp := MeshInstance3D.new()
-		var lamp_mesh := BoxMesh.new()
-		lamp_mesh.size = Vector3(1.0, 0.12, 0.7)
-		lamp.mesh = lamp_mesh
-		lamp.material_override = lamp_material
-		lamp.position = Vector3(lamp_x, height * 0.5 - 0.45, 0.0)
-		building.add_child(lamp)
+		_add_destination_piece(building, Vector3(1.15, 0.10, 0.78), Vector3(lamp_x, height * 0.5 - 0.42, 0.0), light_material, false)
 		var light := OmniLight3D.new()
-		light.position = Vector3(lamp_x, height * 0.5 - 0.75, 0.0)
-		light.light_color = Color(1.0, 0.82, 0.63) if kind not in ["hospital", "prison"] else Color(0.78, 0.88, 1.0)
-		light.light_energy = 0.65
-		light.omni_range = 9.0
+		light.position = Vector3(lamp_x, height * 0.5 - 0.85, 0.0)
+		light.light_color = Color(1.0, 0.84, 0.66) if kind not in ["hospital", "prison"] else Color(0.76, 0.88, 1.0)
+		light.light_energy = 0.8
+		light.omni_range = 10.0
 		building.add_child(light)
 
-	# Potted greenery in the rear corners; meshes have no collision.
-	for plant_x in [-width * 0.5 + 1.4, width * 0.5 - 1.4]:
+	# Decorative indoor plants, with no collision so they never obstruct navigation.
+	for plant_x in [-width * 0.5 + 1.25, width * 0.5 - 1.25]:
 		var pot := MeshInstance3D.new()
 		var pot_mesh := CylinderMesh.new()
-		pot_mesh.top_radius = 0.42
-		pot_mesh.bottom_radius = 0.32
-		pot_mesh.height = 0.7
+		pot_mesh.top_radius = 0.34
+		pot_mesh.bottom_radius = 0.27
+		pot_mesh.height = 0.62
 		pot.mesh = pot_mesh
 		var pot_material := StandardMaterial3D.new()
-		pot_material.albedo_color = Color(0.36, 0.22, 0.13)
+		pot_material.albedo_color = Color(0.22, 0.16, 0.12)
 		pot.material_override = pot_material
-		pot.position = Vector3(plant_x, floor_y - 0.08, -depth * 0.5 + 1.5)
+		pot.position = Vector3(plant_x, floor_y + 0.02, -depth * 0.5 + 1.35)
 		building.add_child(pot)
 		var leaves := MeshInstance3D.new()
 		var leaves_mesh := SphereMesh.new()
-		leaves_mesh.radius = 0.72
-		leaves_mesh.height = 1.6
+		leaves_mesh.radius = 0.62
+		leaves_mesh.height = 1.42
 		leaves.mesh = leaves_mesh
 		var leaf_material := StandardMaterial3D.new()
-		leaf_material.albedo_color = Color(0.16, 0.38, 0.2)
+		leaf_material.albedo_color = Color(0.12, 0.32, 0.17)
 		leaves.material_override = leaf_material
-		leaves.position = Vector3(plant_x, floor_y + 0.78, -depth * 0.5 + 1.5)
+		leaves.position = Vector3(plant_x, floor_y + 0.72, -depth * 0.5 + 1.35)
 		building.add_child(leaves)
 
-	# Distinct finishing details by venue type.
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.28, 0.16, 0.095)
+	wood.roughness = 0.62
+	var upholstery := StandardMaterial3D.new()
+	upholstery.albedo_color = Color(0.12, 0.28, 0.34) if kind != "hospital" else Color(0.68, 0.78, 0.8)
+	upholstery.roughness = 0.9
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.18, 0.21, 0.23)
+	metal.metallic = 0.68
+	metal.roughness = 0.3
+	var screen := StandardMaterial3D.new()
+	screen.albedo_color = Color(0.035, 0.18, 0.2)
+	screen.emission_enabled = true
+	screen.emission = Color(0.02, 0.12, 0.13)
+
 	match kind:
 		"bank":
-			_add_destination_piece(building, Vector3(0.18, 1.6, 0.18), Vector3(-2.8, floor_y + 0.8, -1.6), trim_material, false)
-			_add_destination_piece(building, Vector3(0.18, 1.6, 0.18), Vector3(2.8, floor_y + 0.8, -1.6), trim_material, false)
-		"cafe":
-			for chair_x in [-4.3, -1.7, 1.7, 4.3]:
-				_add_destination_piece(building, Vector3(0.9, 0.85, 0.9), Vector3(chair_x, floor_y + 0.42, 0.3), rug_material, false)
-		"office":
-			for desk_x in [-3.0, 3.0]:
-				_add_destination_piece(building, Vector3(1.1, 0.12, 0.75), Vector3(desk_x, floor_y + 1.02, -2.0), art_material, false)
+			_add_interior_desk(building, Vector3(0, floor_y, -4.1), 8.0, wood, metal)
+			for x in [-2.4, 0.0, 2.4]:
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -4.0), screen, metal)
+			for x in [-4.0, -1.4, 1.4, 4.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.8), upholstery, metal)
+			for x in [-3.2, 3.2]:
+				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, -0.4), brass, false)
+				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, 1.0), brass, false)
+				_add_destination_piece(building, Vector3(0.10, 0.06, 1.5), Vector3(x, floor_y + 0.9, 0.3), brass, false)
+			_add_interior_label(building, "CUSTOMER SERVICE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
 		"hospital":
-			for bed_x in [-3.0, 3.0]:
-				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(bed_x, floor_y + 0.9, 0.0), art_material, false)
+			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 7.0, upholstery, metal)
+			_add_interior_monitor(building, Vector3(-1.6, floor_y + 1.0, -3.9), screen, metal)
+			_add_interior_monitor(building, Vector3(1.4, floor_y + 1.0, -3.9), screen, metal)
+			for x in [-4.5, -1.5, 1.5, 4.5]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.5), upholstery, metal)
+			for x in [-3.0, 3.0]:
+				_add_destination_piece(building, Vector3(0.07, 1.6, 0.07), Vector3(x + 1.25, floor_y + 0.8, -1.6), metal, false)
+				_add_destination_piece(building, Vector3(1.2, 0.06, 0.06), Vector3(x + 1.25, floor_y + 1.55, -1.6), upholstery, false)
+				_add_destination_piece(building, Vector3(0.65, 0.9, 0.55), Vector3(x - 1.35, floor_y + 0.48, -1.2), metal, false)
+			_add_interior_label(building, "RECEPTION  •  PATIENT SERVICES", Vector3(0, 2.3, -depth * 0.5 + 0.55), Color(0.65, 0.9, 0.96))
 		"market":
-			for shelf_x in [-4.0, 0.0, 4.0]:
-				_add_destination_piece(building, Vector3(0.5, 0.5, 0.5), Vector3(shelf_x, floor_y + 1.35, -2.0), trim_material, false)
-		"player_home":
-			_add_destination_piece(building, Vector3(1.2, 0.7, 0.08), Vector3(2.8, floor_y + 2.1, 5.5), art_material, false)
-			_add_destination_piece(building, Vector3(0.8, 0.8, 0.8), Vector3(-6.8, floor_y + 0.4, 3.0), trim_material, false)
+			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 6.0, wood, metal)
+			for shelf_x in [-5.0, -1.7, 1.7, 5.0]:
+				for shelf_y in [0.75, 1.55]:
+					for product_z in [-3.2, -2.0, -0.8]:
+						var product := _add_destination_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
+				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(shelf_x, floor_y + 0.45, 2.5), wood, false)
+			_add_interior_monitor(building, Vector3(0, floor_y + 1.0, -3.8), screen, metal)
+			_add_interior_label(building, "RIVERSIDE FRESH MARKET", Vector3(0, 2.1, -depth * 0.5 + 0.55), Color(0.95, 0.8, 0.45))
+		"cafe":
+			_add_interior_desk(building, Vector3(0, floor_y, -4.3), 6.5, wood, metal)
+			for x in [-3.8, 0.0, 3.8]:
+				_add_interior_monitor(building, Vector3(x * 0.42, floor_y + 1.0, -4.2), screen, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 1.0), upholstery, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 3.1), upholstery, metal)
+				_add_destination_piece(building, Vector3(1.55, 0.14, 1.25), Vector3(x, floor_y + 0.95, 2.05), wood, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x - 0.55, floor_y + 0.45, 2.05), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x + 0.55, floor_y + 0.45, 2.05), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 1.6), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 2.5), metal, true)
+			_add_interior_label(building, "COFFEE  •  FRESH FOOD", Vector3(0, 2.2, -depth * 0.5 + 0.55), Color(0.95, 0.78, 0.54))
+		"office":
+			for x in [-3.5, 3.5]:
+				_add_interior_desk(building, Vector3(x, floor_y, -2.4), 3.2, wood, metal)
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -2.2), screen, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 0.2), upholstery, metal)
+				_add_destination_piece(building, Vector3(1.0, 1.8, 0.45), Vector3(x - 1.0, floor_y + 0.9, -4.5), wood, false)
+				for shelf in range(3):
+					_add_destination_piece(building, Vector3(0.88, 0.12, 0.42), Vector3(x - 1.0, floor_y + 0.5 + float(shelf) * 0.55, -4.25), brass, false)
+		"university":
+			for row in range(2):
+				for col in range(3):
+					var x := -5.0 + float(col) * 5.0
+					var z := -2.2 + float(row) * 3.4
+					_add_destination_piece(building, Vector3(2.5, 0.14, 1.05), Vector3(x, floor_y + 0.92, z), wood, true)
+					_add_interior_chair(building, Vector3(x, floor_y, z + 0.95), upholstery, metal)
+			_add_destination_piece(building, Vector3(7.0, 1.6, 0.22), Vector3(0, floor_y + 2.2, -5.8), art_material, false)
+			_add_interior_label(building, "CITY UNIVERSITY  •  LEARNING CENTRE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
 		"prison":
-			_add_destination_piece(building, Vector3(5.0, 0.08, 0.12), Vector3(0.0, floor_y + 2.0, -5.7), trim_material, false)
+			_add_destination_piece(building, Vector3(5.5, 0.16, 2.0), Vector3(0, floor_y + 0.95, -1.2), metal, true)
+			for x in [-2.0, 2.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.6), upholstery, metal)
+				_add_destination_piece(building, Vector3(0.55, 0.8, 0.5), Vector3(x, floor_y + 0.4, -3.9), metal, true)
+				_add_destination_piece(building, Vector3(0.55, 0.08, 0.55), Vector3(x, floor_y + 0.84, -3.9), upholstery, false)
+			_add_destination_piece(building, Vector3(0.8, 0.9, 0.7), Vector3(7.0, floor_y + 0.45, -5.0), metal, true)
+			_add_interior_label(building, "CITY CORRECTIONAL FACILITY", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.72, 0.82, 0.88))
+		"dealership":
+			_add_interior_desk(building, Vector3(-7.0, floor_y, -5.1), 4.0, wood, metal)
+			_add_interior_desk(building, Vector3(7.0, floor_y, -5.1), 4.0, wood, metal)
+			for x in [-7.0, 7.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, -3.0), upholstery, metal)
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -5.0), screen, metal)
+			_add_interior_label(building, "INFINITY MOTORS  •  SALES & FINANCE", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(1.0, 0.82, 0.42))
+		"weapons":
+			_add_destination_piece(building, Vector3(12.0, 0.95, 1.1), Vector3(0, floor_y + 0.48, 2.7), wood, true)
+			for x in [-4.0, 0.0, 4.0]:
+				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 1.2, -4.6), metal, false)
+				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 2.1, -4.6), metal, false)
+			_add_interior_label(building, "INFINITY ARMORY  •  CUSTOMER COUNTER", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(0.55, 0.9, 0.92))
+		"player_home":
+			_add_destination_piece(building, Vector3(2.2, 0.12, 1.4), Vector3(-0.4, floor_y + 0.9, 2.5), wood, true)
+			for x in [-2.5, 2.5]:
+				_add_interior_chair(building, Vector3(x, floor_y, 2.5), upholstery, wood)
+			_add_destination_piece(building, Vector3(0.45, 1.5, 0.45), Vector3(6.3, floor_y + 0.75, 2.8), wood, true)
+			_add_destination_piece(building, Vector3(0.8, 0.08, 0.65), Vector3(6.3, floor_y + 1.55, 2.8), brass, false)
+		_:
+			_add_interior_chair(building, Vector3(-2.5, floor_y, 1.6), upholstery, metal)
+			_add_interior_chair(building, Vector3(2.5, floor_y, 1.6), upholstery, metal)
 
+
+func _add_interior_desk(parent: Node3D, origin: Vector3, width: float, top_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(width, 0.14, 0.82), origin + Vector3(0, 0.92, 0), top_material, true)
+	for x in [-width * 0.43, width * 0.43]:
+		_add_destination_piece(parent, Vector3(0.12, 0.9, 0.68), origin + Vector3(x, 0.45, 0), frame_material, true)
+	_add_destination_piece(parent, Vector3(width * 0.32, 0.34, 0.68), origin + Vector3(0, 0.64, -0.04), frame_material, false)
+
+
+func _add_interior_chair(parent: Node3D, origin: Vector3, seat_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(0.62, 0.14, 0.62), origin + Vector3(0, 0.56, 0), seat_material, true)
+	_add_destination_piece(parent, Vector3(0.62, 0.72, 0.12), origin + Vector3(0, 0.94, -0.25), seat_material, true)
+	for x in [-0.24, 0.24]:
+		for z in [-0.23, 0.23]:
+			_add_destination_piece(parent, Vector3(0.07, 0.54, 0.07), origin + Vector3(x, 0.27, z), frame_material, true)
+
+
+func _add_interior_monitor(parent: Node3D, origin: Vector3, screen_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(0.08, 0.38, 0.08), origin + Vector3(0, 0.2, 0), frame_material, false)
+	_add_destination_piece(parent, Vector3(0.78, 0.52, 0.08), origin + Vector3(0, 0.53, 0), screen_material, false)
+	_add_destination_piece(parent, Vector3(0.9, 0.06, 0.22), origin + Vector3(0, 0.02, 0), frame_material, false)
+
+
+func _add_interior_label(parent: Node3D, caption: String, at: Vector3, tint: Color) -> void:
+	var sign := Label3D.new()
+	sign.text = caption
+	sign.font_size = 24
+	sign.position = at
+	sign.modulate = tint
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	parent.add_child(sign)
 
 func _add_premium_storefront(building: StaticBody3D, kind: String, width: float, height: float, depth: float) -> void:
 	var glass := StandardMaterial3D.new()
