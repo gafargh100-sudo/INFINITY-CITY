@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
+
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
 @export var jump_velocity: float = 4.5
@@ -50,6 +52,7 @@ func refresh_character_model() -> void:
 	# Turn the rig around so its chest and feet point in the travel direction.
 	model.rotation.y = PI
 	_apply_character_material_quality(model)
+	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
 	_find_model_animations(model)
 func _find_model_animations(node: Node) -> void:
