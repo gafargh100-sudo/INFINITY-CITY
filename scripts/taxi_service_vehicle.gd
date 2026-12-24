@@ -7,6 +7,7 @@ const TAXI_RANK_POSITION := Vector3(60.0, 0.0, -15.0)
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
 
 var _model: Node3D
+var _taxi_meter: Node3D
 var _fallback: Node3D
 var _wheel_nodes: Array[Node3D] = []
 var _route_points: Array[Vector3] = []
@@ -178,9 +179,15 @@ func _refresh_taxi_model() -> void:
 		return
 	_model = imported
 	_model.name = "VinishBoardableTaxi"
-	_model.rotation.y = PI
+	_model.rotation.y = 0.0
 	add_child(_model)
 	_collect_wheels(_model)
+	_taxi_meter = GameZoneAssets.get_taxi_prop_model("taxi-meter")
+	if is_instance_valid(_taxi_meter):
+		_taxi_meter.name = "TaxiFareMeter"
+		_taxi_meter.position = Vector3(0.0, 1.08, 0.52)
+		_taxi_meter.scale = Vector3.ONE * 0.72
+		_model.add_child(_taxi_meter)
 	if is_instance_valid(_fallback):
 		_fallback.queue_free()
 		_fallback = null
