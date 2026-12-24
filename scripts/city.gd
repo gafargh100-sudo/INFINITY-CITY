@@ -2007,7 +2007,7 @@ func _fire_at_aimed_target() -> void:
 	if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
 		GameState.player.call("trigger_combat_attack", "shoot", aimed_target)
 	if aimed_target.has_method("take_bullet_hit"):
-		aimed_target.call("take_bullet_hit", 25)
+		aimed_target.call("take_bullet_hit", 25, GameState.player)
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
 			combat_status_label.text = "HIT  •  %s  •  %d%% health" % [str(aimed_target.get("npc_name")), int(aimed_target.get("health"))]
 		_show_shot_effect(aimed_target.global_position + Vector3(0, 1.0, 0))
@@ -2061,7 +2061,7 @@ func _perform_melee_attack() -> void:
 	if aimed_target.has_method("take_melee_hit"):
 		if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
 			GameState.player.call("trigger_combat_attack", "melee", aimed_target)
-		aimed_target.call("take_melee_hit", 25)
+		aimed_target.call("take_melee_hit", 25, GameState.player)
 		AudioManager.play_melee_impact()
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
 			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(aimed_target.get("npc_name")).to_upper(), int(aimed_target.get("health"))]
