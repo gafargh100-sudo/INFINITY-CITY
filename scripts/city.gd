@@ -904,9 +904,11 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		if str(prisoner.get("id", "")) == npc_id:
 			return
 	var recruited_companion := false
+	var spawn_position := npc_position
 	for recruit in GameState.npc_crew:
 		if str(recruit.get("id", "")) == npc_id:
 			recruited_companion = true
+			spawn_position = recruit.get("position", npc_position)
 			break
 	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
@@ -941,7 +943,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		if GameState.brad_meeting_active:
 			npc.set("is_meeting", true)
 			npc.set("meeting_target", GameState.brad_meeting_target)
-	npc.position = npc_position
+	npc.position = spawn_position
 	if npc_id == "brad" and GameState.brad_meeting_arrived:
 		npc.position = GameState.brad_meeting_target
 	add_child(npc)
