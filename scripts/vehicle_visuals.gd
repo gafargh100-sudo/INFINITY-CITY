@@ -9,6 +9,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	var rubber := _material(Color(0.018, 0.02, 0.024), 0.0, 0.9)
 	var wheel_metal := _material(Color(0.34, 0.38, 0.42), 0.82, 0.22)
 	var glass := _material(Color(0.07, 0.16, 0.21, 0.58), 0.35, 0.16)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var trim := _material(Color(0.035, 0.045, 0.055), 0.5, 0.32)
 	var upholstery := _material(Color(0.055, 0.065, 0.075), 0.0, 0.84)
 	_add_box(root, "FrontBumper", Vector3(width + 0.12, 0.18, 0.16), Vector3(0, 0.48, length * 0.5), chrome)
