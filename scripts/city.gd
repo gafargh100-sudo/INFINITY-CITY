@@ -1947,6 +1947,16 @@ func _create_hud() -> void:
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
 	dialogue_panel.custom_minimum_size = Vector2(0, 235)
+	var dialogue_style := StyleBoxFlat.new()
+	dialogue_style.bg_color = Color(0.025, 0.045, 0.075, 0.97)
+	dialogue_style.border_color = Color(0.72, 0.56, 0.29, 0.9)
+	dialogue_style.set_border_width_all(2)
+	dialogue_style.set_corner_radius_all(14)
+	dialogue_style.content_margin_left = 14.0
+	dialogue_style.content_margin_right = 14.0
+	dialogue_style.content_margin_top = 10.0
+	dialogue_style.content_margin_bottom = 10.0
+	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
 	layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
