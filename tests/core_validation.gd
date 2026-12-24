@@ -80,6 +80,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	var previous_dialogue_text: String = GameState.dialogue_text
 	var previous_npc_id: String = GameState.dialogue_npc_id
 	var previous_npc_name: String = GameState.dialogue_npc_name
+	var previous_npc_role: String = GameState.dialogue_npc_role
+	var previous_npc_life: Dictionary = GameState.dialogue_npc_life.duplicate(true)
 	var previous_choices: Array[Dictionary] = GameState.dialogue_choices.duplicate(true)
 	var previous_mission_stage: int = GameState.mission_stage
 	var previous_mission_timer: float = GameState.mission_time_remaining
@@ -104,6 +106,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	GameState.dialogue_text = previous_dialogue_text
 	GameState.dialogue_npc_id = previous_npc_id
 	GameState.dialogue_npc_name = previous_npc_name
+	GameState.dialogue_npc_role = previous_npc_role
+	GameState.dialogue_npc_life = previous_npc_life
 	GameState.dialogue_choices = previous_choices
 	GameState.mission_stage = previous_mission_stage
 	GameState.mission_time_remaining = previous_mission_timer
@@ -139,9 +143,9 @@ func _test_resident_life_and_taxi(failures: Array[String]) -> void:
 	_expect(NPC_SCRIPT.activity_for_hour(18) == "leisure", "residents have evening personal time", failures)
 	_expect(NPC_SCRIPT.activity_for_hour(22) == "home", "residents return home at night", failures)
 	var resident = NPC_SCRIPT.new()
-	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"job":"Shop assistant","owns_vehicle":true})
+	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"home_name":"West Market Apartments","job":"Shop assistant","owns_vehicle":true})
 	_expect(resident.life_enabled and resident.home_position == Vector3(-20,0,10), "resident profiles store a home and enable daily life", failures)
-	_expect(resident.get_life_summary().contains("Shop assistant") and resident.get_life_summary().contains("Owns a vehicle"), "resident profile exposes work and vehicle ownership", failures)
+	_expect(resident.get_life_summary().contains("Shop assistant") and resident.get_life_summary().contains("Owns a vehicle") and resident.get_life_summary().contains("West Market Apartments"), "resident profile exposes work and vehicle ownership", failures)
 	resident.free()
 	_expect(TAXI_SCRIPT.calculate_fare_for_distance(0.0) == 20, "taxi fare has a $20 minimum", failures)
 	_expect(TAXI_SCRIPT.calculate_fare_for_distance(10.0) == 42, "taxi fare scales predictably with route distance", failures)
