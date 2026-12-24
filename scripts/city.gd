@@ -247,6 +247,9 @@ func _create_roads() -> void:
 func _add_sidewalks() -> void:
 	var concrete := StandardMaterial3D.new()
 	concrete.albedo_color = Color(0.34,0.37,0.39)
+	concrete.albedo_texture = facade_noise_texture
+	concrete.uv1_triplanar_enabled = true
+	concrete.uv1_scale = Vector3(8.0, 8.0, 8.0)
 	concrete.roughness = 0.95
 	for offset in [-7.8,7.8]:
 		var horizontal := MeshInstance3D.new()
@@ -707,7 +710,10 @@ func _create_destination_buildings() -> void:
 				width = 20.0
 				depth = 18.0
 				height = 10.0
-		wall_material.roughness = 0.86
+		wall_material.albedo_texture = facade_noise_texture
+		wall_material.uv1_triplanar_enabled = true
+		wall_material.uv1_scale = Vector3(3.0, 3.0, 3.0)
+		wall_material.roughness = 0.9
 		building.position.y = height * 0.5
 
 		# Interior floor and four walls leave a real doorway on the street-facing side.
