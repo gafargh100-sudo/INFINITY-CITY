@@ -87,3 +87,8 @@ The procedural cabin uses a solid roof with open side and front/rear window aper
 ### Reflective glazing and ground-floor entrances
 
 Procedural facade glazing uses opaque, dark reflective materials over the solid facade mesh. This avoids transparent sorting and wall-through-pane artifacts in the GL Compatibility mobile renderer. Window bays now include shallow projecting concrete brows for shade and stronger facade depth. Ground-floor shopfronts use the same reflective glazing language, with a separately framed glazed entrance leaf and metal pull handle. These details improve readability at street level without introducing per-object dynamic lighting or high-resolution texture dependencies. They remain a procedural art pass; verify reflections, contrast and readability on the target Android device.
+
+
+### Imported character and vehicle asset foundation
+
+The current player car, traffic cars and police car now prefer imported, animated GLB assets loaded by the cached `VehicleAssets` manager. Brad can use a rigged 74-joint character with idle, walk, run and grasp clips through `CharacterAssets`. Asset sources, CC0 licensing, file sizes, animation clips, cache behaviour and the remaining human-quality limitations are recorded in [3D_ASSET_PIPELINE.md](3D_ASSET_PIPELINE.md). The procedural vehicle geometry remains only as an offline/download-failure fallback. Android profiling is still required before increasing the number of visible vehicles or NPCs.
