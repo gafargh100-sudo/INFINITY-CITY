@@ -21,6 +21,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
+		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
@@ -43,6 +44,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
+	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 
@@ -54,6 +56,7 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		return false
 	driver = player
 	city_root = world
+	AudioManager.update_vehicle_engine(self, 0.0, true)
 	parked = false
 	GameState.car_is_parked = false
 	GameState.car_is_locked = false
@@ -96,6 +99,7 @@ func exit_vehicle() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
+	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
 	GameState.car_is_parked = true
 	GameState.car_is_locked = locked
