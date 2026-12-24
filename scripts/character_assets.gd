@@ -12,7 +12,19 @@ const PEOPLE := {
 	"construction-worker": "https://models.vinish.dev/people/construction-worker.glb",
 	"soldier": "https://models.vinish.dev/people/soldier.glb",
 	"doctor": "https://models.vinish.dev/people/doctor.glb",
-	"runner-woman": "https://models.vinish.dev/people/runner-woman.glb"
+	"runner-woman": "https://models.vinish.dev/people/runner-woman.glb",
+	"man-hoodie": "https://vinish-models.pages.dev/casual-people/man-in-hoodie.glb",
+	"woman-summer-dress": "https://vinish-models.pages.dev/casual-people/woman-in-summer-dress.glb",
+	"man-shorts-cap": "https://vinish-models.pages.dev/casual-people/man-in-shorts-and-cap.glb",
+	"woman-denim-jacket": "https://vinish-models.pages.dev/casual-people/woman-in-denim-jacket.glb",
+	"man-flannel-shirt": "https://vinish-models.pages.dev/casual-people/man-in-flannel-shirt.glb",
+	"woman-oversized-sweater": "https://vinish-models.pages.dev/casual-people/woman-in-oversized-sweater.glb",
+	"older-man-cardigan": "https://vinish-models.pages.dev/casual-people/older-man-in-cardigan.glb",
+	"woman-puffer-jacket": "https://vinish-models.pages.dev/casual-people/woman-in-puffer-jacket.glb",
+	"man-with-backpack": "https://vinish-models.pages.dev/casual-people/man-with-backpack.glb",
+	"woman-dungarees": "https://vinish-models.pages.dev/casual-people/woman-in-dungarees.glb",
+	"man-polo-shirt": "https://vinish-models.pages.dev/casual-people/man-in-polo-shirt.glb",
+	"woman-tracksuit": "https://vinish-models.pages.dev/casual-people/woman-in-tracksuit.glb"
 }
 
 var _http: HTTPRequest
