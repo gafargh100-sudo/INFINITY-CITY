@@ -20,6 +20,7 @@ var _destination_name: String = ""
 var _engine_audio: AudioStreamPlayer3D
 
 func _ready() -> void:
+	add_to_group("player_transport_vehicle")
 	_build_fallback()
 	global_position = TAXI_RANK_POSITION
 	GameZoneAssets.assets_updated.connect(_refresh_taxi_model)
