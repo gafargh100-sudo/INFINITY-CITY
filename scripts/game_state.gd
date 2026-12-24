@@ -688,7 +688,7 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
 			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
 		]
-	dialogue_choices.append({"id":"ask_memory","label":"REMEMBER OUR LAST MEETING","player_line":"Do you remember our previous conversation?"})
+	dialogue_choices.append({"id":"ask_memory","label":"OUR LAST CHAT","player_line":"Do you remember our previous conversation?"})
 
 func respond_to_dialogue(choice_index: int) -> void:
 	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
@@ -785,9 +785,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 		dialogue_choices.clear()
 	else:
 		dialogue_choices = [
-			{"id":"ask_memory","label":"WHAT DO YOU REMEMBER?","player_line":"What do you remember about our previous conversations?"},
-			{"id":"ask_wellbeing","label":"HOW HAVE YOU BEEN?","player_line":"How have you been since we last spoke?"},
-			{"id":"ask_work","label":"WHAT ARE YOU WORKING ON?","player_line":"What have you been busy with lately?"},
+			{"id":"ask_memory","label":"REMEMBER US","player_line":"What do you remember about our previous conversations?"},
+			{"id":"ask_wellbeing","label":"WHAT'S NEW?","player_line":"How have you been since we last spoke?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What have you been busy with lately?"},
 			{"id":"goodbye","label":"END CONVERSATION","player_line":"It was good talking to you. See you around."}
 		]
 	AudioManager.play_interaction()
