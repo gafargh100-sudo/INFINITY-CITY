@@ -20,6 +20,8 @@ var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
 var wheel_base_facing: Array[float] = []
 var wheel_roll_signs: Array[float] = []
+var wheel_front_flags: Array[bool] = []
+var _steer_angle: float = 0.0
 var loaded_asset_id := ""
 var using_high_detail_model: bool = false
 
@@ -56,7 +58,9 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 22.0 and rng.randf() < 0.38:
 			AudioManager.play_horn_at(self)
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
+		var target_yaw := atan2(direction.x, direction.z)
+		_steer_angle = clampf(wrapf(target_yaw - rotation.y, -PI, PI) * 0.72, -0.48, 0.48)
+		rotation.y = lerp_angle(rotation.y, target_yaw, 4.0 * delta)
 
 func _build_vehicle() -> void:
 	visual_root = Node3D.new()
@@ -76,6 +80,7 @@ func _build_vehicle_visuals() -> void:
 	wheel_nodes.clear()
 	wheel_base_facing.clear()
 	wheel_roll_signs.clear()
+	wheel_front_flags.clear()
 	loaded_asset_id = ""
 	using_high_detail_model = false
 	var asset_id := _traffic_asset_id()
@@ -125,6 +130,7 @@ func _collect_wheels(root: Node) -> void:
 		wheel_nodes.append(wheel)
 		wheel_base_facing.append(wheel.rotation.y)
 		wheel_roll_signs.append(-1.0 if str(wheel.name).ends_with("_FR") or str(wheel.name).ends_with("_RR") else 1.0)
+		wheel_front_flags.append(str(wheel.name).contains("_F"))
 
 func _update_wheels(delta: float) -> void:
 	if not wheel_nodes.is_empty():
@@ -133,7 +139,8 @@ func _update_wheels(delta: float) -> void:
 			var wheel := wheel_nodes[index]
 			if not is_instance_valid(wheel):
 				continue
-			wheel.rotation = Vector3(roll_angle * wheel_roll_signs[index], wheel_base_facing[index], 0.0)
+			var steer := _steer_angle if wheel_front_flags[index] else 0.0
+			wheel.rotation = Vector3(roll_angle * wheel_roll_signs[index], wheel_base_facing[index] + steer, 0.0)
 		return
 	for visual in visual_root.get_children():
 		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
