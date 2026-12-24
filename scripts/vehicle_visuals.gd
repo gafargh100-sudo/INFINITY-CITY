@@ -110,8 +110,39 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	var display_material := _material(Color(0.025, 0.12, 0.16), 0.22, 0.18, Color(0.02, 0.20, 0.24))
 	_add_box(root, "InstrumentCluster", Vector3(0.66, 0.27, 0.055), Vector3(-width * 0.22, 1.43, 0.79), display_material)
 	_add_box(root, "InfotainmentScreen", Vector3(0.56, 0.38, 0.06), Vector3(0.0, 1.43, 0.80), display_material)
+	# Small illuminated analogue-style dials make the driver's cockpit read through the glass.
+	var dial_material := _material(Color(0.018, 0.045, 0.052), 0.12, 0.28, Color(0.04, 0.32, 0.38))
+	var dial_ring_material := _material(Color(0.42, 0.48, 0.48), 0.72, 0.25)
+	for dial_x in [-width * 0.34, -width * 0.12]:
+		var dial := MeshInstance3D.new()
+		var dial_mesh := CylinderMesh.new()
+		dial_mesh.top_radius = 0.082
+		dial_mesh.bottom_radius = 0.082
+		dial_mesh.height = 0.018
+		dial.mesh = dial_mesh
+		dial.material_override = dial_material
+		dial.rotation.x = PI * 0.5
+		dial.position = Vector3(dial_x, 1.44, 0.835)
+		root.add_child(dial)
+		var dial_ring := MeshInstance3D.new()
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.078
+		ring_mesh.outer_radius = 0.092
+		dial_ring.mesh = ring_mesh
+		dial_ring.material_override = dial_ring_material
+		dial_ring.rotation.x = PI * 0.5
+		dial_ring.position = Vector3(dial_x, 1.44, 0.85)
+		root.add_child(dial_ring)
+		_add_box(root, "GaugeNeedle", Vector3(0.012, 0.052, 0.012), Vector3(dial_x + 0.012, 1.45, 0.862), chrome)
 	for vent_x in [-0.62, 0.62]:
 		_add_box(root, "AirVent", Vector3(0.30, 0.10, 0.045), Vector3(vent_x, 1.31, 0.83), chrome)
+		for vent_slit in range(3):
+			_add_box(root, "VentSlat", Vector3(0.22, 0.012, 0.018), Vector3(vent_x, 1.31 + (float(vent_slit) - 1.0) * 0.026, 0.858), dark)
+	_add_box(root, "Glovebox", Vector3(0.68, 0.16, 0.035), Vector3(width * 0.25, 1.12, 0.83), upholstery)
+	_add_box(root, "RearViewMirrorStem", Vector3(0.045, 0.20, 0.045), Vector3(0.0, 1.78, 0.76), trim)
+	_add_box(root, "RearViewMirror", Vector3(0.32, 0.10, 0.07), Vector3(0.0, 1.88, 0.76), dark)
+	for visor_x in [-0.58, 0.58]:
+		_add_box(root, "SunVisor", Vector3(0.42, 0.07, 0.18), Vector3(visor_x, 1.82, 0.68), upholstery)
 	_add_box(root, "CentreConsole", Vector3(0.48, 0.22, 0.92), Vector3(0.0, 0.82, 0.03), dark)
 	_add_box(root, "GearSelector", Vector3(0.12, 0.28, 0.12), Vector3(0.0, 1.02, 0.28), chrome)
 	for seat_x in [-width * 0.22, width * 0.22]:
