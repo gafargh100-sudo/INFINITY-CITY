@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
 	_test_friend_network_mission(failures)
+	_test_broken_promise_behaviour(failures)
 	_test_patient_transport_referral(failures)
 	_test_patient_transport_requires_passenger(failures)
 	_test_vehicle_presentation(failures)
@@ -221,6 +222,21 @@ func _test_friend_network_mission(failures: Array[String]) -> void:
 	GameState.relationship_status = previous_status
 	GameState.npc_promises = previous_promises
 	GameState.social_memories = previous_memories
+
+
+func _test_broken_promise_behaviour(failures: Array[String]) -> void:
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
+	var npc = NPC_SCRIPT.new()
+	npc.npc_id = "stranger_6"
+	GameState.npc_promises["stranger_6"] = {"status":"broken","detail":"You left Grace waiting."}
+	GameState.relationships["stranger_6"] = 0
+	_expect(npc.should_avoid_player_after_broken_promise(), "a resident with a broken promise and no trust avoids the player", failures)
+	GameState.relationships["stranger_6"] = 1
+	_expect(not npc.should_avoid_player_after_broken_promise(), "rebuilding trust ends the resident's avoidance response", failures)
+	GameState.npc_promises = previous_promises
+	GameState.relationships = previous_relationships
+	npc.free()
 
 
 func _test_patient_transport_referral(failures: Array[String]) -> void:
