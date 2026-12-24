@@ -51,3 +51,12 @@ The audio manager now has layered city music/ambience, interior room tones, pool
 - Unarmed melee damage is one third of the equivalent bullet damage, rounded to the nearest whole health point. NPC-specific bullet resistance is respected.
 - Public ATMs are positioned directly beside the bank, hospital and Riverside Market buildings, not on the road surface. All three are registered as map destinations and wallet-service interaction points.
 - Main character dialogue is being generated with Kokoro-82M American English presets. The model and inference package are Apache-2.0; see `audio/voices/OPEN_SOURCE_VOICE_CREDITS.md` for per-character voice credits once generated assets are committed.
+
+
+## Vehicle usability and correctional-facility population
+
+- Purchased cars spawn in a marked customer parking bay beside INFINITY MOTORS, away from the carriageway. A new purchase is ready to drive; older locked saves offer an explicit unlock-and-drive action.
+- The touch driving layout exposes GAS and BRAKE / REV while seated. The left joystick steers and can also accelerate or brake. Reverse engages only after the vehicle slows to a stop. A speed/gear readout is shown while driving.
+- Vehicle steering follows the visual front of the car, and the collision body is aligned more closely with the wheelbase. The driver exits beside the car rather than being dropped at a distant point.
+- City Correctional Facility now has four named inmates, an officer, bounded inmate movement inside the facility, individual dialogue, and Kokoro-82M open-source American English voice lines.
+- These changes improve first-playable realism but do not make the city production-complete. The next realism passes still need a wider pedestrian population with schedules, traffic rules and collision response, more authored vehicle models/animations, richer prison routines and cell access, and device-side visual/performance testing.
