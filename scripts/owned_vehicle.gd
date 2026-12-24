@@ -16,6 +16,7 @@ var paint_color := Color(0.12, 0.32, 0.62)
 var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
 var front_wheel_nodes: Array[Node3D] = []
+var steering_wheel: Node3D
 var wheel_roll: float = 0.0
 var active_detail_model_id: String = ""
 
@@ -218,6 +219,7 @@ func _load_detail_vehicle_model(model_id: String) -> void:
 	visual_root.add_child(model)
 	wheel_nodes.clear()
 	front_wheel_nodes.clear()
+	steering_wheel = model.find_child("Steering_Wheel", true, false) as Node3D
 	for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
 		var wheel := model.find_child(wheel_name, true, false) as Node3D
 		if is_instance_valid(wheel):
@@ -237,3 +239,5 @@ func _animate_wheels(delta: float, steer: float) -> void:
 	for wheel in front_wheel_nodes:
 		if is_instance_valid(wheel):
 			wheel.rotation.y = steer * 0.34
+	if is_instance_valid(steering_wheel):
+		steering_wheel.rotation.z = -steer * 0.48
