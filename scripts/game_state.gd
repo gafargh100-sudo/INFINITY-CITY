@@ -106,6 +106,8 @@ var dialogue_npc_role: String = ""
 var dialogue_npc_life: Dictionary = {}
 var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
+var social_memories: Dictionary = {}
+var social_event_completed_day: int = -1
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
 var completed_jobs: int = 0
@@ -480,6 +482,7 @@ func talk_to_npc(npc: Node3D) -> void:
 		if to_player.length_squared() > 0.01:
 			npc.rotation.y = atan2(-to_player.x, -to_player.z)
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
+	record_social_memory(npc_id, "conversation")
 	var affinity := int(relationships[npc_id])
 	if bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
@@ -1772,6 +1775,8 @@ func save_game() -> void:
 	config.set_value("education", "college_course", college_course)
 	config.set_value("education", "college_credits", college_credits)
 	config.set_value("social", "relationships", relationships)
+	config.set_value("social", "memories", social_memories)
+	config.set_value("social", "event_completed_day", social_event_completed_day)
 	config.set_value("social", "relationship_status", relationship_status)
 	config.set_value("social", "family_members", family_members)
 	config.set_value("inventory", "items", inventory)
@@ -1862,6 +1867,8 @@ func load_game() -> void:
 	college_course = str(config.get_value("education", "college_course", college_course))
 	college_credits = int(config.get_value("education", "college_credits", college_credits))
 	relationships = config.get_value("social", "relationships", relationships)
+	social_memories = config.get_value("social", "memories", social_memories)
+	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
 	family_members = config.get_value("social", "family_members", family_members)
 	inventory = config.get_value("inventory", "items", inventory)
@@ -1912,3 +1919,49 @@ func load_game() -> void:
 	brad_call_cooldown_days = int(config.get_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days))
 	if active_protagonist_id not in ["franklin","brad"]:
 		active_protagonist_id = "franklin"
+
+
+func record_social_memory(npc_id: String, interaction: String) -> void:
+	if npc_id.is_empty():
+		return
+	var memories: Array = social_memories.get(npc_id, [])
+	memories.append({"day":world_day,"hour":game_hour,"type":interaction})
+	while memories.size() > 12:
+		memories.pop_front()
+	social_memories[npc_id] = memories
+	save_game()
+
+func get_social_memory_summary(npc_id: String) -> String:
+	var memories: Array = social_memories.get(npc_id, [])
+	if memories.is_empty():
+		return "You have not built a history with this person yet."
+	var latest: Dictionary = memories.back()
+	return "%d shared moment(s). Last interaction: %s on day %d." % [memories.size(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day))]
+
+func attend_social_event() -> void:
+	if social_event_completed_day == world_day:
+		return
+	social_event_completed_day = world_day
+	mood = mini(100, mood + 10)
+	energy = maxi(0, energy - 5)
+	var nearest_id := ""
+	var nearest_distance := 14.0
+	if is_instance_valid(player):
+		for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if not is_instance_valid(candidate) or not candidate.has_method("get_life_summary"):
+				continue
+			var distance := player.global_position.distance_to(candidate.global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_id = str(candidate.get("npc_id"))
+	if not nearest_id.is_empty():
+		relationships[nearest_id] = int(relationships.get(nearest_id, 0)) + 3
+		record_social_memory(nearest_id, "riverside_community_event")
+	notice = "You joined the Riverside community gathering. Mood improved and you made time for the people around you."
+	hud_updated.emit()
+	save_game()
+
+func expire_daily_social_event() -> void:
+	if social_event_completed_day != world_day and game_hour >= 22:
+		notice = "The Riverside community gathering has ended for today. Another event will take place tomorrow."
+		hud_updated.emit()
