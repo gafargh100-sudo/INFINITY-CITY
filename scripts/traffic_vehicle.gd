@@ -126,7 +126,7 @@ func _asset_scale(asset_id: String) -> float:
 
 func _collect_wheels(root: Node) -> void:
 	for wheel in VehicleAssets.collect_vehicle_wheels(root):
-		wheel.rotation_order = Node3D.EULER_ORDER_YXZ
+		wheel.rotation_order = EULER_ORDER_YXZ
 		wheel_nodes.append(wheel)
 		wheel_base_facing.append(wheel.rotation.y)
 		wheel_roll_signs.append(-1.0 if str(wheel.name).ends_with("_FR") or str(wheel.name).ends_with("_RR") else 1.0)
