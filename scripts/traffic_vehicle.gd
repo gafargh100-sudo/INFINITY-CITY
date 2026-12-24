@@ -62,7 +62,7 @@ func sync_resident_state() -> void:
 	var resident_id := str(commuter_profile.get("resident_id", ""))
 	if resident_id.is_empty():
 		return
-	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+	for resident in get_tree().get_nodes_in_group("resident_life_npcs"):
 		if str(resident.get("npc_id")) != resident_id:
 			continue
 		if commute_active:
