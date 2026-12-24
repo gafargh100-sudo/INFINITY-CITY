@@ -1957,6 +1957,8 @@ func _fire_at_aimed_target() -> void:
 			combat_status_label.text = "TAP A CHARACTER TO TARGET"
 		return
 	shoot_cooldown = 0.22
+	if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
+		GameState.player.call("trigger_combat_attack", "shoot", aimed_target)
 	if aimed_target.has_method("take_bullet_hit"):
 		aimed_target.call("take_bullet_hit", 25)
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
@@ -2010,6 +2012,8 @@ func _perform_melee_attack() -> void:
 			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(aimed_target.get("npc_name")).to_upper()
 		return
 	if aimed_target.has_method("take_melee_hit"):
+		if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
+			GameState.player.call("trigger_combat_attack", "melee", aimed_target)
 		aimed_target.call("take_melee_hit", 25)
 		AudioManager.play_melee_impact()
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
