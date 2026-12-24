@@ -245,7 +245,7 @@ func _build_vehicle() -> void:
 		lamp.mesh = lamp_mesh
 		lamp.material_override = lights
 		lamp.position = Vector3(side, 0.88, 2.16)
-		add_child(lamp)
+		visual_root.add_child(lamp)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.05, 1.55, 4.95)
