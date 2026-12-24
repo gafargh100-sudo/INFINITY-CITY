@@ -280,7 +280,7 @@ func _process(delta: float) -> void:
 			notice = "You missed the favour deadline. The contact cancelled the promised transfer."
 			save_game()
 			hud_updated.emit()
-	if friend_mission_stage == 1 and is_instance_valid(player):
+	if friend_mission_stage in [1, 2] and is_instance_valid(player):
 		var amina := _find_talkable_npc("stranger_2")
 		if is_instance_valid(amina):
 			friend_mission_target = amina.global_position
