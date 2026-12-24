@@ -1334,6 +1334,7 @@ func send_money_to_contact(contact_id: String, amount: int) -> void:
 	bank_balance -= amount
 	if contact_id == "brad":
 		brad_profile["bank"] = int(brad_profile.get("bank", 0)) + amount
+		protagonist_profiles["brad"] = brad_profile.duplicate(true)
 	else:
 		contact_account_balances[contact_id] = int(contact_account_balances.get(contact_id, 0)) + amount
 	var recipient_name := str(contact_names[contact_id])
