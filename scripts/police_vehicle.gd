@@ -10,10 +10,21 @@ var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_timer: float = 0.0
 var siren_phase: bool = false
+var visual_root: Node3D
+var police_model_id: String = "low-police"
 
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
+	visual_root = Node3D.new()
+	visual_root.name = "PoliceVisual"
+	visual_root.rotation.y = PI
+	add_child(visual_root)
 	_build_car()
+	if VehicleAssets.has_vehicle_model(police_model_id):
+		_load_police_model(police_model_id)
+	else:
+		VehicleAssets.model_ready.connect(_on_police_model_ready)
+		VehicleAssets.request_vehicle_model(police_model_id)
 
 func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
@@ -82,21 +93,21 @@ func _build_car() -> void:
 	body.mesh = body_mesh
 	body.material_override = white
 	body.position.y = 0.78
-	add_child(body)
+	visual_root.add_child(body)
 	var cabin := MeshInstance3D.new()
 	var cabin_mesh := BoxMesh.new()
 	cabin_mesh.size = Vector3(1.7,0.8,2.0)
 	cabin.mesh = cabin_mesh
 	cabin.material_override = glass
 	cabin.position = Vector3(0,1.48,-0.15)
-	add_child(cabin)
+	visual_root.add_child(cabin)
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
 	stripe_mesh.size = Vector3(2.12,0.2,2.4)
 	stripe.mesh = stripe_mesh
 	stripe.material_override = dark
 	stripe.position = Vector3(0,0.9,0.2)
-	add_child(stripe)
+	visual_root.add_child(stripe)
 	red_light = OmniLight3D.new()
 	red_light.light_color = Color(1,0.04,0.03)
 	red_light.omni_range = 7
@@ -113,3 +124,20 @@ func _build_car() -> void:
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
+
+func _on_police_model_ready(model_id: String) -> void:
+	if model_id == police_model_id and is_inside_tree():
+		_load_police_model(model_id)
+
+func _load_police_model(model_id: String) -> void:
+	var model := VehicleAssets.get_vehicle_model(model_id)
+	if model == null:
+		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "LowPolyPoliceModel"
+	model.scale = Vector3.ONE * 0.92
+	model.rotation.y = PI
+	visual_root.rotation.y = 0.0
+	visual_root.add_child(model)
