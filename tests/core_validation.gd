@@ -1,0 +1,194 @@
+extends Node
+
+const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+const NPC_SCRIPT = preload("res://scripts/npc.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
+const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_SCRIPT = preload("res://scripts/city_life_director.gd")
+
+func _ready() -> void:
+	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
+	var save_backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if save_existed else PackedByteArray()
+	var failures: Array[String] = []
+	_test_game_clock(failures)
+	_test_prison_sentence_clock(failures)
+	_test_protagonist_switching(failures)
+	_test_dialogue_response(failures)
+	_test_free_destination_route(failures)
+	_test_resident_life_and_taxi(failures)
+	_test_deeper_city_life(failures)
+	_restore_save_file(save_existed, save_backup)
+	if failures.is_empty():
+		print("INFINITY_CITY_CORE_TESTS: PASS")
+		get_tree().quit(0)
+	else:
+		for failure in failures:
+			push_error("INFINITY_CITY_CORE_TESTS: FAIL: " + failure)
+		get_tree().quit(1)
+
+func _expect(condition: bool, description: String, failures: Array[String]) -> void:
+	if condition:
+		print("PASS: " + description)
+	else:
+		failures.append(description)
+
+func _test_game_clock(failures: Array[String]) -> void:
+	var previous_hour: int = GameState.game_hour
+	var previous_minute: int = GameState.game_minute
+	var previous_accumulator: float = GameState.game_minute_accumulator
+	var previous_day: int = GameState.world_day
+	GameState.game_hour = 8
+	GameState.game_minute = 0
+	GameState.game_minute_accumulator = 0.0
+	GameState._update_game_clock(60.0)
+	_expect(GameState.game_hour == 9 and GameState.game_minute == 0, "60 real seconds advance one in-game hour", failures)
+	GameState.game_hour = previous_hour
+	GameState.game_minute = previous_minute
+	GameState.game_minute_accumulator = previous_accumulator
+	GameState.world_day = previous_day
+
+func _test_prison_sentence_clock(failures: Array[String]) -> void:
+	var previous_prison_state: bool = GameState.is_in_prison
+	var previous_sentence: int = GameState.prison_days_remaining
+	var previous_day: int = GameState.world_day
+	GameState.is_in_prison = true
+	GameState.prison_days_remaining = 7
+	GameState.advance_world_day()
+	_expect(GameState.prison_days_remaining == 6, "a prison sentence loses exactly one day at an in-game day boundary", failures)
+	GameState.is_in_prison = previous_prison_state
+	GameState.prison_days_remaining = previous_sentence
+	GameState.world_day = previous_day
+
+func _test_protagonist_switching(failures: Array[String]) -> void:
+	var previous_id: String = GameState.active_protagonist_id
+	var previous_prison_state: bool = GameState.is_in_prison
+	var previous_hospital_timer: float = GameState.hospital_recovery_timer
+	GameState.is_in_prison = false
+	GameState.hospital_recovery_timer = 0.0
+	if GameState.active_protagonist_id != "franklin":
+		GameState.switch_protagonist("franklin")
+	GameState.switch_protagonist("brad")
+	_expect(GameState.active_protagonist_id == "brad", "switching from Franklin to Brad updates the active protagonist", failures)
+	GameState.switch_protagonist("franklin")
+	_expect(GameState.active_protagonist_id == "franklin", "switching from Brad back to Franklin updates the active protagonist", failures)
+	if previous_id == "brad":
+		GameState.switch_protagonist("brad")
+	GameState.is_in_prison = previous_prison_state
+	GameState.hospital_recovery_timer = previous_hospital_timer
+
+func _test_dialogue_response(failures: Array[String]) -> void:
+	var previous_active: bool = GameState.dialogue_active
+	var previous_player_text: String = GameState.dialogue_player_text
+	var previous_dialogue_text: String = GameState.dialogue_text
+	var previous_npc_id: String = GameState.dialogue_npc_id
+	var previous_npc_name: String = GameState.dialogue_npc_name
+	var previous_npc_role: String = GameState.dialogue_npc_role
+	var previous_npc_life: Dictionary = GameState.dialogue_npc_life.duplicate(true)
+	var previous_choices: Array[Dictionary] = GameState.dialogue_choices.duplicate(true)
+	var previous_mission_stage: int = GameState.mission_stage
+	var previous_mission_timer: float = GameState.mission_time_remaining
+	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
+	var previous_status: Dictionary = GameState.relationship_status.duplicate(true)
+	GameState.dialogue_active = true
+	GameState.dialogue_npc_id = "maya"
+	GameState.dialogue_npc_name = "Maya"
+	GameState.dialogue_choices = [{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find it."}]
+	GameState.mission_stage = 0
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.dialogue_player_text == "I'll help you find it.", "the selected player response is displayed in the conversation", failures)
+	_expect(GameState.dialogue_text.contains("eastern plaza"), "the NPC replies to the selected response with a useful clue", failures)
+	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
+	GameState.mission_stage = 0
+	GameState.mission_time_remaining = 0.0
+	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.mission_stage == 0 and is_zero_approx(GameState.mission_time_remaining), "declining a request does not silently start its mission timer", failures)
+	GameState.dialogue_active = previous_active
+	GameState.dialogue_player_text = previous_player_text
+	GameState.dialogue_text = previous_dialogue_text
+	GameState.dialogue_npc_id = previous_npc_id
+	GameState.dialogue_npc_name = previous_npc_name
+	GameState.dialogue_npc_role = previous_npc_role
+	GameState.dialogue_npc_life = previous_npc_life
+	GameState.dialogue_choices = previous_choices
+	GameState.mission_stage = previous_mission_stage
+	GameState.mission_time_remaining = previous_mission_timer
+	GameState.relationships = previous_relationships
+	GameState.relationship_status = previous_status
+
+
+func _test_free_destination_route(failures: Array[String]) -> void:
+	var map_view = MAP_VIEW_SCRIPT.new()
+	var start := Vector2(-73.0, -67.0)
+	var target := Vector2(41.5, 28.25)
+	var route: PackedVector2Array = map_view._build_road_route(start, target)
+	_expect(route.size() >= 2, "GPS creates a route to a custom map pin", failures)
+	_expect(route[0].distance_to(start) < 0.01, "custom GPS route begins at the player's position", failures)
+	_expect(route[route.size() - 1].distance_to(target) < 0.01, "custom GPS route ends at the exact selected pin", failures)
+	var axis_aligned := true
+	for index in range(route.size() - 1):
+		var segment := route[index + 1] - route[index]
+		if absf(segment.x) > 0.01 and absf(segment.y) > 0.01:
+			axis_aligned = false
+	_expect(axis_aligned, "custom GPS route follows connected horizontal and vertical road segments", failures)
+	var map_point := Vector2(137.0, 91.0)
+	var world_center := Vector2(12.0, -8.0)
+	var map_center := Vector2(240.0, 180.0)
+	var restored := map_view._map_to_world(map_view._world_to_map(map_point, world_center, map_center), world_center, map_center)
+	_expect(restored.distance_to(map_point) < 0.01, "map tap conversion preserves the selected world location", failures)
+	map_view.free()
+
+
+func _test_resident_life_and_taxi(failures: Array[String]) -> void:
+	_expect(NPC_SCRIPT.activity_for_hour(5) == "home", "residents are home overnight", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(8) == "working", "residents commute to work during the day", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(18) == "leisure", "residents have evening personal time", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(22) == "home", "residents return home at night", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(6, 8, 16) == "morning errands", "later-shift residents have time for morning errands", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(17, 8, 16) == "leisure", "residents with earlier shifts get evening leisure time", failures)
+	var resident = NPC_SCRIPT.new()
+	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"home_name":"West Market Apartments","job":"Shop assistant","owns_vehicle":true})
+	_expect(resident.life_enabled and resident.home_position == Vector3(-20,0,10), "resident profiles store a home and enable daily life", failures)
+	_expect(resident.get_life_summary().contains("Shop assistant") and resident.get_life_summary().contains("Owns a vehicle") and resident.get_life_summary().contains("West Market Apartments"), "resident profile exposes work and vehicle ownership", failures)
+	resident.free()
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(0.0) == 20, "taxi fare has a $20 minimum", failures)
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(10.0) == 42, "taxi fare scales predictably with route distance", failures)
+	var home_pin_count := 0
+	var taxi_rank_count := 0
+	for location in MAP_VIEW_SCRIPT.LOCATIONS:
+		if str(location.get("id", "")).begins_with("home_"):
+			home_pin_count += 1
+		if str(location.get("id", "")).begins_with("taxi_rank_"):
+			taxi_rank_count += 1
+	_expect(home_pin_count == 6, "all six residential buildings are listed as GPS destinations", failures)
+	_expect(taxi_rank_count == 3, "all three taxi ranks are listed as GPS destinations", failures)
+	var commuter = TRAFFIC_SCRIPT.new()
+	_expect(commuter.commuter_enabled == false, "traffic vehicles remain safe before a commuter profile is assigned", failures)
+	commuter.free()
+
+
+func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
+	if save_existed:
+		var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_buffer(save_backup)
+			file.close()
+	else:
+		var absolute_path := ProjectSettings.globalize_path(GameState.SAVE_PATH)
+		if FileAccess.file_exists(GameState.SAVE_PATH):
+			DirAccess.remove_absolute(absolute_path)
+
+
+func _test_deeper_city_life(failures: Array[String]) -> void:
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Hospital nurse").contains("patients"), "hospital residents receive a patient-care work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Bank accountant").contains("customers"), "bank residents receive a customer-service work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Courier driver").contains("parcels"), "delivery residents receive a parcel-handling work activity", failures)
+	var signal_node := Node3D.new()
+	signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+	signal_node.set("cycle_seconds", 18.0)
+	signal_node.set("elapsed", 0.0)
+	signal_node.set("horizontal_green", true)
+	_expect(bool(signal_node.call("is_green_for", Vector3.RIGHT)), "traffic signals allow the active horizontal phase", failures)
+	_expect(not bool(signal_node.call("is_green_for", Vector3.FORWARD)), "traffic signals stop crossing traffic during the red phase", failures)
+	signal_node.free()

@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
+const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
 @export var jump_velocity: float = 4.5
@@ -12,8 +15,47 @@ var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
+var combat_stance := ""
+var combat_target: Node3D
+var combat_attack_timer := 0.0
+var combat_skeleton: Skeleton3D
+var combat_model: Node3D
+var combat_bones: Dictionary = {}
+var combat_base_rotations: Dictionary = {}
+var vehicle_camera_mode: bool = false
+
+
+func set_vehicle_camera_mode(enabled: bool) -> void:
+	vehicle_camera_mode = enabled
+	if not is_instance_valid(camera_pivot):
+		camera_pivot = get_node_or_null("CameraPivot") as Node3D
+	if not is_instance_valid(camera_pivot):
+		return
+	var spring := camera_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
+	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
+	if enabled:
+		# Driver eye point: look forward through the windscreen, not over the roof.
+		camera_pivot.position = Vector3(0.0, 0.76, 0.58)
+		camera_pivot.rotation = Vector3.ZERO
+		if is_instance_valid(spring):
+			spring.spring_length = 0.0
+		if is_instance_valid(camera):
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3(0.0, PI, 0.0)
+			camera.fov = 76.0
+			camera.current = true
+	else:
+		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
+		camera_pivot.rotation = Vector3.ZERO
+		if is_instance_valid(spring):
+			spring.spring_length = 5.2
+		if is_instance_valid(camera):
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3.ZERO
+			camera.fov = 70.0
 
 func _ready() -> void:
+	process_priority = 100
 	camera_pivot = get_node("CameraPivot")
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
@@ -34,7 +76,10 @@ func refresh_character_model() -> void:
 	walk_animation = ""
 	run_animation = ""
 	var asset_id := GameState.get_active_character_asset_id()
-	var model: Node3D = CharacterAssets.get_character_model(asset_id)
+	# Brad uses a higher-detail, fully rigged CC0 character when its cached GLB
+	# is available. Until the first download completes, retain the existing model.
+	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" and CharacterAssets.has_character("brad") else asset_id
+	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
@@ -49,8 +94,94 @@ func refresh_character_model() -> void:
 	# The downloaded rig faces +Z; Godot character movement faces -Z.
 	# Turn the rig around so its chest and feet point in the travel direction.
 	model.rotation.y = PI
+	_apply_character_material_quality(model)
+	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
+	combat_model = model
 	_find_model_animations(model)
+	_find_combat_skeleton(model)
+func _find_combat_skeleton(node: Node) -> void:
+	if node is Skeleton3D and not is_instance_valid(combat_skeleton):
+		combat_skeleton = node as Skeleton3D
+		combat_bones.clear()
+		combat_base_rotations.clear()
+		for bone_index in range(combat_skeleton.get_bone_count()):
+			var bone_name := str(combat_skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
+			if bone_name.contains("rightarm") and not bone_name.contains("forearm"):
+				combat_bones["right_arm"] = bone_index
+			elif bone_name.contains("leftarm") and not bone_name.contains("forearm"):
+				combat_bones["left_arm"] = bone_index
+			elif bone_name.contains("rightforearm"):
+				combat_bones["right_forearm"] = bone_index
+			elif bone_name.contains("leftforearm"):
+				combat_bones["left_forearm"] = bone_index
+			elif bone_name == "spine1" or (bone_name == "spine" and not combat_bones.has("spine")):
+				combat_bones["spine"] = bone_index
+			combat_base_rotations[bone_index] = combat_skeleton.get_bone_pose_rotation(bone_index)
+		return
+	for child in node.get_children():
+		_find_combat_skeleton(child)
+
+
+func set_combat_stance(stance: String, target: Node3D = null) -> void:
+	combat_stance = stance
+	combat_target = target
+	if combat_stance != "" and is_instance_valid(combat_target):
+		var facing := combat_target.global_position - global_position
+		facing.y = 0.0
+		if facing.length_squared() > 0.01:
+			var angle := atan2(-facing.x, -facing.z)
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, angle, 0.45)
+
+
+func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
+	set_combat_stance(stance, target)
+	combat_attack_timer = 0.24
+
+
+func _process(delta: float) -> void:
+	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
+	_apply_combat_pose(delta)
+
+
+func _apply_combat_pose(delta: float) -> void:
+	if is_instance_valid(combat_model):
+		combat_model.rotation.x = lerpf(combat_model.rotation.x, -0.10 if combat_stance == "shoot" else (-0.16 if combat_stance == "melee" else 0.0), minf(1.0, delta * 9.0))
+	if not is_instance_valid(combat_skeleton):
+		return
+	for key in combat_bones:
+		var bone_index: int = int(combat_bones[key])
+		var base_rotation: Quaternion = combat_base_rotations.get(bone_index, Quaternion.IDENTITY)
+		var offset := Quaternion.IDENTITY
+		if combat_stance == "shoot":
+			match str(key):
+				"right_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-72.0 if combat_attack_timer > 0.0 else -62.0))
+				"left_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(62.0))
+				"right_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
+				"left_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
+				"spine":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-8.0))
+		elif combat_stance == "melee":
+			match str(key):
+				"right_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-92.0 if combat_attack_timer > 0.0 else -48.0))
+				"left_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(38.0))
+				"right_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-82.0))
+				"left_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-28.0))
+				"spine":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-13.0))
+		var target_rotation: Quaternion = base_rotation * offset
+		var current_rotation := combat_skeleton.get_bone_pose_rotation(bone_index)
+		combat_skeleton.set_bone_pose_rotation(bone_index, current_rotation.slerp(target_rotation, minf(1.0, delta * 12.0)))
+
+
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
 		animation_player = node
@@ -66,15 +197,7 @@ func _find_model_animations(node: Node) -> void:
 		_find_model_animations(child)
 
 func _update_model_animation(speed_ratio: float) -> void:
-	if not is_instance_valid(animation_player):
-		return
-	var clip := idle_animation
-	if speed_ratio > 0.08:
-		clip = walk_animation if walk_animation != "" else idle_animation
-	if speed_ratio > 0.72 and run_animation != "":
-		clip = run_animation
-	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip)
+	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio, 0.72, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -94,6 +217,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+	else:
+		velocity.y = 0.0
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -111,12 +236,33 @@ func _physics_process(delta: float) -> void:
 	var target_velocity := direction * analog_speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
-	if direction.length() > 0.05:
+	if combat_stance != "" and is_instance_valid(combat_target):
+		var combat_direction := combat_target.global_position - global_position
+		combat_direction.y = 0.0
+		if combat_direction.length_squared() > 0.01:
+			var combat_angle := atan2(-combat_direction.x, -combat_direction.z)
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, combat_angle, 12.0 * delta)
+	elif direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
-	_update_model_animation(move_amount)
 	move_and_slide()
+	var actual_speed := Vector2(velocity.x, velocity.z).length()
+	_update_model_animation(actual_speed / 7.2)
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
 	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+
+func _apply_character_material_quality(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface_index)
+				if source is StandardMaterial3D:
+					var material := source.duplicate() as StandardMaterial3D
+					material.roughness = clampf(material.roughness, 0.42, 0.88)
+					material.metallic = minf(material.metallic, 0.22)
+					mesh_instance.set_surface_override_material(surface_index, material)
+	for child in node.get_children():
+		_apply_character_material_quality(child)

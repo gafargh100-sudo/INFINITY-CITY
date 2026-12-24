@@ -10,10 +10,17 @@ var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_timer: float = 0.0
 var siren_phase: bool = false
+var visual_root: Node3D
+var beacon_pivot: Node3D
+var _using_imported_vehicle := false
 
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
 	_build_car()
+	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
+	VehicleAssets.request_vehicle("police")
+	AudioManager.attach_vehicle_engine(self, -11.0)
+	AudioManager.attach_police_siren(self)
 
 func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
@@ -58,8 +65,15 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 5.0 * delta)
 	move_and_slide()
+	AudioManager.update_vehicle_engine(self, move_speed, true)
+	var siren_active := GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
+	AudioManager.set_police_siren(self, siren_active)
+	if _using_imported_vehicle:
+		VehicleAssets.update_wheel_motion(visual_root, move_speed, 5.5)
+		if siren_active and is_instance_valid(beacon_pivot):
+			beacon_pivot.rotation.y += delta * 5.5
 	siren_timer += delta
 	if siren_timer >= 0.3:
 		siren_timer = 0.0
@@ -75,41 +89,48 @@ func _build_car() -> void:
 	dark.albedo_color = Color(0.035,0.05,0.07)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.06,0.18,0.25)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.1,0.72,4.2)
-	body.mesh = body_mesh
-	body.material_override = white
-	body.position.y = 0.78
-	add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.7,0.8,2.0)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0,1.48,-0.15)
-	add_child(cabin)
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisualRoot"
+	add_child(visual_root)
+	VehicleVisuals.add_vehicle_shell(visual_root, white, glass, 2.1, 4.2, "sedan")
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
 	stripe_mesh.size = Vector3(2.12,0.2,2.4)
 	stripe.mesh = stripe_mesh
 	stripe.material_override = dark
 	stripe.position = Vector3(0,0.9,0.2)
-	add_child(stripe)
+	visual_root.add_child(stripe)
 	red_light = OmniLight3D.new()
 	red_light.light_color = Color(1,0.04,0.03)
 	red_light.omni_range = 7
-	red_light.position = Vector3(-0.3,2.1,-0.1)
+	red_light.position = Vector3(-0.3,1.92,-0.1)
 	add_child(red_light)
 	blue_light = OmniLight3D.new()
 	blue_light.light_color = Color(0.04,0.2,1)
 	blue_light.omni_range = 7
-	blue_light.position = Vector3(0.3,2.1,-0.1)
+	blue_light.position = Vector3(0.3,1.92,-0.1)
 	add_child(blue_light)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.1,1.5,4.2)
+	shape.size = Vector3(2.05,1.8,5.1)
 	collision.shape = shape
-	collision.position.y = 0.8
+	collision.position.y = 0.9
 	add_child(collision)
+	VehicleVisuals.add_exterior_details(visual_root, 2.1, 4.2, true)
+
+
+func _on_vehicle_asset_ready(asset_id: String) -> void:
+	if asset_id != "police" or _using_imported_vehicle or not is_instance_valid(visual_root):
+		return
+	var model := VehicleAssets.instantiate_vehicle(asset_id)
+	if model == null:
+		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "ImportedPoliceVehicle"
+	visual_root.add_child(model)
+	beacon_pivot = model.find_child("beacon", true, false) as Node3D
+	_using_imported_vehicle = true

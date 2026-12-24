@@ -5,44 +5,61 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
-const TAXI_SERVICE_SCRIPT = preload("res://scripts/taxi_service_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
+var road_surface_material: StandardMaterial3D
+var ground_surface_material: StandardMaterial3D
+var facade_noise_texture: NoiseTexture2D
 var mission_label: Label
 var notice_label: Label
+var dialogue_panel: PanelContainer
+var dialogue_speaker_label: Label
+var dialogue_text_label: Label
+var dialogue_player_label: Label
+var dialogue_choice_buttons: Array[Button] = []
+var dialogue_close_button: Button
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
+var mini_map_view: Control
+var current_building_id: String = ""
+var current_building_exit: Vector3 = Vector3.ZERO
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
+var navigation_user_selected: bool = false
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
+var boarded_taxi: CharacterBody3D
+var current_home_interior: Node3D
+var home_interior_counter: int = 0
+var city_life_director: Node
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
-var horn_button: Button
-var city_ambience_player: AudioStreamPlayer
+var vehicle_speed_label: Label
 var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
-var hud_top_panel: PanelContainer
-var hud_phone_button: Button
-var hud_map_button: Button
-var hud_viewport_size := Vector2.ZERO
-var map_places_scroll: ScrollContainer
-var taxi_rank_model: Node3D
-var taxi_shelter_model: Node3D
-var taxi_service_vehicle: CharacterBody3D
-var taxi_confirmation_dialog: ConfirmationDialog
-var taxi_pending_destination: Dictionary = {}
-var taxi_pending_fare: int = 0
-var taxi_ride_pending: bool = false
+var interaction_button: Button
+var navigation_region: NavigationRegion3D
+var navigation_ready: bool = false
+var brad_building_visit_timer: float = 65.0
+var brad_building_visit_index: int = 0
+var prison_schedule_timer: float = 9.0
+var prison_yard_active: bool = false
+var prison_schedule_started: bool = false
+var prison_gate_close_timer: float = 0.0
+var last_prison_schedule_hour: int = -1
+var _game_zone_asset_ids_added: Dictionary = {}
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -51,33 +68,30 @@ func _ready() -> void:
 	_create_ground()
 	_create_roads()
 	_create_city_furniture()
+	_setup_game_zone_assets()
+	_create_street_objects()
 	_create_traffic()
-	_create_taxi_service_vehicle()
+	_create_traffic_signals()
+	_create_taxis()
+	city_life_director = CITY_LIFE_DIRECTOR_SCRIPT.new()
+	city_life_director.name = "CityLifeDirector"
+	add_child(city_life_director)
 	_create_police_patrols()
 	_create_buildings()
+	_create_residential_homes()
 	_create_destination_buildings()
+	_setup_navigation_world()
 	_create_player()
-	_create_npcs()
 	_create_objective_marker()
 	_create_mobile_controls()
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
-	GameZoneAssets.download_status_changed.connect(_on_character_download_status)
-	GameZoneAssets.assets_updated.connect(_refresh_taxi_rank)
-	GameZoneAssets.assets_updated.connect(_refresh_city_environment)
-	_refresh_taxi_rank()
-	_refresh_city_environment()
-	_start_city_ambience()
 	_refresh_hud()
-	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
+	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
-	var current_viewport_size := get_viewport().get_visible_rect().size
-	if current_viewport_size != hud_viewport_size:
-		hud_viewport_size = current_viewport_size
-		_layout_hud()
 	if is_instance_valid(objective_marker):
 		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
@@ -100,14 +114,32 @@ func _process(delta: float) -> void:
 		_interact_with_nearest_npc()
 	if Input.is_action_just_pressed("phone"):
 		_toggle_phone()
+	if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
+		AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
 	_spawn_released_npcs()
+	_update_brad_building_routine(delta)
+	_update_prison_schedule(delta)
 	_update_aim_marker()
+	if is_instance_valid(GameState.player) and GameState.player.has_method("set_combat_stance"):
+		var stance := ""
+		if is_instance_valid(aimed_target):
+			stance = "shoot" if _has_equipped_weapon() else "melee"
+		elif Input.is_action_pressed("shoot") and _has_equipped_weapon():
+			stance = "shoot"
+		GameState.player.call("set_combat_stance", stance, aimed_target)
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
 	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
 		_fire_at_aimed_target()
 	_sync_objective_navigation()
 	_update_navigation_guidance()
+	_update_interaction_prompt()
+	if is_instance_valid(mini_map_view):
+		mini_map_view.queue_redraw()
+	# Keep the full-screen map's live player marker and facing arrow current
+	# whenever the map is open, not only on the minimap.
+	if is_instance_valid(map_panel) and map_panel.visible and is_instance_valid(map_view):
+		map_view.queue_redraw()
 	performance_refresh_timer -= delta
 	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
 		performance_label.text = "FPS %d  •  NODES %d" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
@@ -116,6 +148,7 @@ func _process(delta: float) -> void:
 func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
 	_add_key_action("phone", KEY_TAB)
+	_add_key_action("horn", KEY_H)
 	if not InputMap.has_action("shoot"):
 		InputMap.add_action("shoot")
 
@@ -127,30 +160,104 @@ func _add_key_action(action_name: String, key: Key) -> void:
 	InputMap.action_add_event(action_name, event)
 
 func _create_lighting() -> void:
+	# A warmer, more natural daylight rig with softer shadows and a controlled distance haze.
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 92.0
+	sun.shadow_bias = 0.045
+	sun.shadow_blur = 1.25
+	sun.light_angular_distance = 0.38
 	add_child(sun)
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
+	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.13)
+	sky_material.ground_horizon_color = Color(0.48, 0.52, 0.48)
+	sky_material.sun_angle_max = 18.0
+	sky_material.energy_multiplier = 1.05
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.56, 0.72)
-	env.ambient_light_energy = 0.55
+	env.sky.sky_material = sky_material
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.72, 0.78, 0.86)
+	env.ambient_light_energy = 0.72
+	env.ambient_light_sky_contribution = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.70, 0.76)
+	env.fog_density = 0.00075
+	env.fog_sun_scatter = 0.10
+	env.fog_aerial_perspective = 0.08
+	env.fog_sky_affect = 0.18
+	env.glow_enabled = true
+	env.glow_intensity = 0.16
+	env.glow_bloom = 0.025
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.04
 	environment.environment = env
 	add_child(environment)
 
 func _create_materials() -> void:
+	# Shared procedural surface texture adds material variation without large external texture packs.
+	var facade_noise := FastNoiseLite.new()
+	facade_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	facade_noise.frequency = 0.045
+	facade_noise.fractal_octaves = 3
+	facade_noise.fractal_gain = 0.48
+	facade_noise_texture = NoiseTexture2D.new()
+	facade_noise_texture.width = 256
+	facade_noise_texture.height = 256
+	facade_noise_texture.seamless = true
+	facade_noise_texture.noise = facade_noise
 	var colors := [Color(0.16, 0.24, 0.34), Color(0.23, 0.31, 0.42), Color(0.34, 0.38, 0.46), Color(0.18, 0.34, 0.38), Color(0.39, 0.30, 0.24)]
 	for color in colors:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
-		material.roughness = 0.82
+		material.albedo_texture = facade_noise_texture
+		material.uv1_triplanar_enabled = true
+		material.uv1_scale = Vector3(3.2, 3.2, 3.2)
+		material.roughness = 0.91
+		material.roughness_texture = facade_noise_texture
 		building_materials.append(material)
+	var asphalt_noise := FastNoiseLite.new()
+	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	asphalt_noise.frequency = 0.12
+	asphalt_noise.fractal_octaves = 4
+	var asphalt_texture := NoiseTexture2D.new()
+	asphalt_texture.width = 256
+	asphalt_texture.height = 256
+	asphalt_texture.seamless = true
+	asphalt_texture.noise = asphalt_noise
+	road_surface_material = StandardMaterial3D.new()
+	road_surface_material.albedo_color = Color(0.22, 0.24, 0.26)
+	road_surface_material.albedo_texture = asphalt_texture
+	road_surface_material.uv1_triplanar_enabled = true
+	road_surface_material.uv1_scale = Vector3(12.0, 12.0, 12.0)
+	road_surface_material.roughness = 0.94
+	road_surface_material.roughness_texture = asphalt_texture
+	var ground_noise := FastNoiseLite.new()
+	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	ground_noise.frequency = 0.055
+	ground_noise.fractal_octaves = 3
+	var ground_texture := NoiseTexture2D.new()
+	ground_texture.width = 256
+	ground_texture.height = 256
+	ground_texture.seamless = true
+	ground_texture.noise = ground_noise
+	ground_surface_material = StandardMaterial3D.new()
+	ground_surface_material.albedo_color = Color(0.20, 0.28, 0.20)
+	ground_surface_material.albedo_texture = ground_texture
+	ground_surface_material.uv1_triplanar_enabled = true
+	ground_surface_material.uv1_scale = Vector3(22.0, 22.0, 22.0)
+	ground_surface_material.roughness = 1.0
+	ground_surface_material.roughness_texture = ground_texture
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -160,10 +267,7 @@ func _create_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(180.0, 180.0)
 	mesh.mesh = plane
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.12, 0.19, 0.17)
-	material.roughness = 1.0
-	mesh.material_override = material
+	mesh.material_override = ground_surface_material
 	ground.add_child(mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -185,6 +289,9 @@ func _create_roads() -> void:
 func _add_sidewalks() -> void:
 	var concrete := StandardMaterial3D.new()
 	concrete.albedo_color = Color(0.34,0.37,0.39)
+	concrete.albedo_texture = facade_noise_texture
+	concrete.uv1_triplanar_enabled = true
+	concrete.uv1_scale = Vector3(8.0, 8.0, 8.0)
 	concrete.roughness = 0.95
 	for offset in [-7.8,7.8]:
 		var horizontal := MeshInstance3D.new()
@@ -218,24 +325,39 @@ func _add_road(position: Vector3, size: Vector3) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.075, 0.085, 0.105)
-	material.roughness = 0.95
-	mesh.material_override = material
+	mesh.material_override = road_surface_material
 	mesh.position = position
 	add_child(mesh)
 
 func _add_road_markings() -> void:
-	var line_material := StandardMaterial3D.new()
-	line_material.albedo_color = Color(0.92, 0.77, 0.34)
-	for i in range(-8, 9):
-		var dash := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.0, 0.035, 0.16)
-		dash.mesh = box
-		dash.material_override = line_material
-		dash.position = Vector3(float(i) * 5.0, 0.06, 0)
-		add_child(dash)
+	var centre_line := StandardMaterial3D.new()
+	centre_line.albedo_color = Color(0.96, 0.78, 0.28)
+	centre_line.roughness = 0.72
+	var lane_line := StandardMaterial3D.new()
+	lane_line.albedo_color = Color(0.78, 0.82, 0.82)
+	lane_line.roughness = 0.82
+	# Main avenue centre dashes.
+	for i in range(-17, 18):
+		_add_road_dash(Vector3(float(i) * 5.0, 0.06, 0), Vector3(2.5, 0.035, 0.16), centre_line)
+		_add_road_dash(Vector3(0, 0.065, float(i) * 5.0), Vector3(0.16, 0.035, 2.5), centre_line)
+	# Secondary streets receive lane separators and proper stop-line cues.
+	for road_offset in [-60.0, -30.0, 30.0, 60.0]:
+		for dash_index in range(-17, 18, 2):
+			_add_road_dash(Vector3(float(dash_index) * 5.0, 0.065, road_offset), Vector3(1.8, 0.035, 0.12), lane_line)
+			_add_road_dash(Vector3(road_offset, 0.065, float(dash_index) * 5.0), Vector3(0.12, 0.035, 1.8), lane_line)
+	for crossing_index in range(-3, 4):
+		_add_road_dash(Vector3(float(crossing_index) * 1.5, 0.075, 6.8), Vector3(0.85, 0.04, 1.6), lane_line)
+		_add_road_dash(Vector3(float(crossing_index) * 1.5, 0.075, -6.8), Vector3(0.85, 0.04, 1.6), lane_line)
+
+
+func _add_road_dash(at: Vector3, dimensions: Vector3, material: Material) -> void:
+	var dash := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	dash.mesh = mesh
+	dash.material_override = material
+	dash.position = at
+	add_child(dash)
 
 
 func _create_city_furniture() -> void:
@@ -288,33 +410,235 @@ func _create_city_furniture() -> void:
 		trunk.material_override = bark
 		trunk.position.y = 1.5
 		tree.add_child(trunk)
-		var crown := MeshInstance3D.new()
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = 2.1
-		crown_mesh.height = 3.8
-		crown.mesh = crown_mesh
-		var foliage := StandardMaterial3D.new()
-		foliage.albedo_color = Color(0.12,0.32,0.18)
-		crown.material_override = foliage
-		crown.position.y = 4.0
-		tree.add_child(crown)
+		# Overlapping canopy masses create a fuller, less geometric tropical street tree.
+		var foliage_colors := [Color(0.075, 0.24, 0.12), Color(0.11, 0.31, 0.16), Color(0.16, 0.36, 0.18), Color(0.09, 0.27, 0.19)]
+		var canopy_offsets := [Vector3(0.0, 4.0, 0.0), Vector3(1.05, 3.75, 0.35), Vector3(-0.95, 3.82, -0.25), Vector3(0.25, 4.45, -0.85), Vector3(-0.25, 3.65, 0.95)]
+		for canopy_index in range(canopy_offsets.size()):
+			var crown := MeshInstance3D.new()
+			crown.name = "CanopyCluster_%02d" % canopy_index
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 1.42 if canopy_index == 0 else 1.18
+			crown_mesh.height = 2.45 if canopy_index == 0 else 2.05
+			crown.mesh = crown_mesh
+			var foliage := StandardMaterial3D.new()
+			foliage.albedo_color = foliage_colors[canopy_index % foliage_colors.size()]
+			foliage.roughness = 0.92
+			crown.material_override = foliage
+			crown.position = canopy_offsets[canopy_index]
+			tree.add_child(crown)
+
+
+func _create_street_objects() -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.34, 0.37, 0.38)
+	concrete.roughness = 0.92
+	var dark_metal := StandardMaterial3D.new()
+	dark_metal.albedo_color = Color(0.055, 0.07, 0.08)
+	dark_metal.metallic = 0.68
+	dark_metal.roughness = 0.48
+	var painted_metal := StandardMaterial3D.new()
+	painted_metal.albedo_color = Color(0.12, 0.32, 0.36)
+	painted_metal.metallic = 0.36
+	painted_metal.roughness = 0.58
+	var curb := StandardMaterial3D.new()
+	curb.albedo_color = Color(0.48, 0.5, 0.49)
+	curb.roughness = 0.9
+	# Raised kerbs separate the carriageway from the pedestrian pavement.
+	for offset in [-6.2, 6.2]:
+		_add_street_box("Kerb_Horizontal", Vector3(180.0, 0.22, 0.24), Vector3(0, 0.11, offset), curb)
+		_add_street_box("Kerb_Vertical", Vector3(0.24, 0.22, 180.0), Vector3(offset, 0.11, 0), curb)
+	# Drainage grates and manhole covers add scale and street-level detail.
+	for x in [-72.0, -42.0, -12.0, 18.0, 48.0, 78.0]:
+		_add_street_box("StormDrain", Vector3(0.85, 0.035, 0.28), Vector3(x, 0.09, 6.45), dark_metal)
+		_add_street_box("StormDrain", Vector3(0.85, 0.035, 0.28), Vector3(x, 0.09, -6.45), dark_metal)
+	for position in [Vector3(-26,0.09,-5.2), Vector3(26,0.09,5.2), Vector3(-5.2,0.09,26), Vector3(5.2,0.09,-26)]:
+		var cover := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.48
+		disc.bottom_radius = 0.48
+		disc.height = 0.045
+		cover.mesh = disc
+		cover.material_override = dark_metal
+		cover.position = position
+		add_child(cover)
+	# Public benches: separate seat, back and supports, placed clear of the walk line.
+	for position in [Vector3(-36,0,-9.4), Vector3(36,0,9.4), Vector3(-9.4,0,36), Vector3(9.4,0,-36)]:
+		var bench := Node3D.new()
+		bench.position = position
+		add_child(bench)
+		_add_street_box_to(bench, "BenchSeat", Vector3(1.8,0.12,0.52), Vector3(0,0.55,0), concrete)
+		_add_street_box_to(bench, "BenchBack", Vector3(1.8,0.62,0.12), Vector3(0,0.9,-0.2), painted_metal)
+		for leg_x in [-0.72,0.72]:
+			_add_street_box_to(bench, "BenchLeg", Vector3(0.12,0.55,0.12), Vector3(leg_x,0.28,0), dark_metal)
+	# Street bins with lids and a visible rim.
+	for position in [Vector3(-18,0,-9.3), Vector3(18,0,9.3), Vector3(-9.3,0,18), Vector3(9.3,0,-18), Vector3(-54,0,9.3), Vector3(54,0,-9.3)]:
+		var bin := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = 0.28
+		cylinder.bottom_radius = 0.24
+		cylinder.height = 0.82
+		bin.mesh = cylinder
+		bin.material_override = painted_metal
+		bin.position = position + Vector3(0,0.5,0)
+		add_child(bin)
+		var lid := MeshInstance3D.new()
+		var lid_mesh := CylinderMesh.new()
+		lid_mesh.top_radius = 0.3
+		lid_mesh.bottom_radius = 0.3
+		lid_mesh.height = 0.07
+		lid.mesh = lid_mesh
+		lid.material_override = dark_metal
+		lid.position = position + Vector3(0,0.94,0)
+		add_child(lid)
+	# Directional street-name signs on four main approaches.
+	for position in [Vector3(-8.4,0,-14), Vector3(8.4,0,14), Vector3(-14,0,8.4), Vector3(14,0,-8.4)]:
+		var post := Node3D.new()
+		post.position = position
+		add_child(post)
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.045
+		pole_mesh.bottom_radius = 0.07
+		pole_mesh.height = 3.1
+		pole.mesh = pole_mesh
+		pole.material_override = dark_metal
+		pole.position.y = 1.55
+		post.add_child(pole)
+		var sign := MeshInstance3D.new()
+		var sign_mesh := BoxMesh.new()
+		sign_mesh.size = Vector3(1.15,0.42,0.07)
+		sign.mesh = sign_mesh
+		sign.material_override = painted_metal
+		sign.position = Vector3(0,2.72,0)
+		post.add_child(sign)
+		var lettering := Label3D.new()
+		lettering.text = "CENTRAL DISTRICT"
+		lettering.font_size = 16
+		lettering.position = Vector3(0,2.72,0.05)
+		lettering.modulate = Color(0.94,0.95,0.86)
+		post.add_child(lettering)
+
+
+	# Dedicated, marked customer parking bay beside INFINITY MOTORS.
+	var parking_paint := StandardMaterial3D.new()
+	parking_paint.albedo_color = Color(0.88, 0.84, 0.66)
+	parking_paint.roughness = 0.9
+	for side_x in [87.0, 90.0]:
+		var line := MeshInstance3D.new()
+		var line_mesh := BoxMesh.new()
+		line_mesh.size = Vector3(0.12, 0.025, 6.0)
+		line.mesh = line_mesh
+		line.material_override = parking_paint
+		line.position = Vector3(side_x, 0.035, -15.0)
+		add_child(line)
+	var end_line := MeshInstance3D.new()
+	var end_mesh := BoxMesh.new()
+	end_mesh.size = Vector3(3.0, 0.025, 0.12)
+	end_line.mesh = end_mesh
+	end_line.material_override = parking_paint
+	end_line.position = Vector3(88.5, 0.035, -18.0)
+	add_child(end_line)
+
+func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = label
+	var box := BoxMesh.new()
+	box.size = dimensions
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	add_child(mesh)
+
+
+func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = label
+	var box := BoxMesh.new()
+	box.size = dimensions
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	parent.add_child(mesh)
 
 func _create_traffic() -> void:
+	# These cars belong to named residents and leave their home areas for real shifts.
 	var traffic_positions := [
-		Vector3(-60.0, 0.0, -3.0),
-		Vector3(60.0, 0.0, -60.0),
-		Vector3(60.0, 0.0, 3.0),
-		Vector3(-60.0, 0.0, 60.0)
+		Vector3(80.0, 0.0, -7.0),
+		Vector3(-14.0, 0.0, -73.0),
+		Vector3(50.0, 0.0, 83.0),
+		Vector3(-80.0, 0.0, 47.0)
+	]
+	var commuter_profiles := [
+		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"start_hour":8,"end_hour":17},
+		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"start_hour":7,"end_hour":16},
+		{"driver":"TUNDE","resident_id":"resident_03","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"start_hour":9,"end_hour":18},
+		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"business-man","home":traffic_positions[3],"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"start_hour":8,"end_hour":17}
 	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
-		vehicle.name = "CityTraffic_%02d" % i
+		vehicle.name = "CommuterVehicle_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
-		vehicle.set("model_index", [2,7,3,9][i])
-		vehicle.set("is_taxi", i == 0)
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
+		vehicle.call("configure_commuter", commuter_profiles[i])
+
+func _create_traffic_signals() -> void:
+	var intersections := [Vector3(0,0,0), Vector3(0,0,60), Vector3(60,0,0), Vector3(-60,0,0)]
+	for index in range(intersections.size()):
+		var signal_node := Node3D.new()
+		signal_node.name = "TrafficSignal_%02d" % index
+		signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+		signal_node.position = intersections[index] + Vector3(2.0, 0.0, 2.0)
+		signal_node.set("phase_offset", float(index) * 2.5)
+		add_child(signal_node)
+
+func _create_taxis() -> void:
+	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0)]
+	for index in range(taxi_positions.size()):
+		var taxi := CharacterBody3D.new()
+		taxi.name = "CityTaxi_%02d" % (index + 1)
+		taxi.set_script(TAXI_SCRIPT)
+		taxi.set("taxi_id", index + 1)
+		taxi.position = taxi_positions[index]
+		add_child(taxi)
+
+func _setup_game_zone_assets() -> void:
+	if not GameZoneAssets.assets_updated.is_connected(_refresh_game_zone_asset_props):
+		GameZoneAssets.assets_updated.connect(_refresh_game_zone_asset_props)
+	call_deferred("_refresh_game_zone_asset_props")
+
+
+func _refresh_game_zone_asset_props() -> void:
+	var placements := [
+		{"id":"bus-stop","position":Vector3(-39.0,0.0,11.0),"scale":1.0},
+		{"id":"wheelie-bin","position":Vector3(18.0,0.0,16.0),"scale":0.8},
+		{"id":"dumpster","position":Vector3(-24.0,0.0,-18.0),"scale":0.9},
+		{"id":"parking-meter","position":Vector3(9.0,0.0,-30.0),"scale":0.85},
+		{"id":"food-cart","position":Vector3(-11.0,0.0,33.0),"scale":0.9},
+		{"id":"vending-machine","position":Vector3(28.0,0.0,-22.0),"scale":0.9},
+		{"id":"street-name-sign","position":Vector3(2.0,0.0,8.0),"scale":0.85},
+		{"id":"bike-rack","position":Vector3(36.0,0.0,18.0),"scale":0.9},
+		{"id":"utility-pole","position":Vector3(-37.0,0.0,-14.0),"scale":0.9},
+		{"id":"road-works-sign","position":Vector3(44.0,0.0,31.0),"scale":0.85},
+		{"id":"street-bollard","position":Vector3(-4.0,0.0,-35.0),"scale":0.9},
+		{"id":"billboard","position":Vector3(33.0,0.0,42.0),"scale":0.8},
+		{"id":"taxi-rank-shelter","position":Vector3(3.0,0.0,17.0),"scale":0.85},
+		{"id":"taxi-rank-sign","position":Vector3(4.5,0.0,16.0),"scale":0.85}
+	]
+	for item in placements:
+		var asset_id := str(item["id"])
+		if bool(_game_zone_asset_ids_added.get(asset_id, false)):
+			continue
+		var model := GameZoneAssets.get_environment_model(asset_id) if asset_id not in GameZoneAssets.TAXI_PROP_IDS else GameZoneAssets.get_taxi_prop_model(asset_id)
+		if model == null:
+			continue
+		model.name = "GameZone_" + asset_id.replace("-", "_")
+		model.position = item["position"]
+		model.scale = Vector3.ONE * float(item["scale"])
+		add_child(model)
+		_game_zone_asset_ids_added[asset_id] = true
+
 
 func _create_police_patrols() -> void:
 	for i in range(2):
@@ -330,6 +654,76 @@ func _create_buildings() -> void:
 	for i in range(lots.size()):
 		var height := 9.0 + float((i * 7) % 5) * 4.0
 		_add_building(lots[i], Vector3(10.0, height, 10.0), i)
+
+func _create_residential_homes() -> void:
+	var homes := [
+		{"name":"WEST MARKET APARTMENTS","position":Vector3(-78,0,12),"color":Color(0.72,0.56,0.38)},
+		{"name":"FINANCIAL QUARTER FLATS","position":Vector3(78,0,-12),"color":Color(0.58,0.68,0.74)},
+		{"name":"RIVERSIDE FAMILY HOUSE","position":Vector3(48,0,78),"color":Color(0.72,0.66,0.48)},
+		{"name":"OLD TOWN TERRACE","position":Vector3(-12,0,-78),"color":Color(0.62,0.58,0.52)},
+		{"name":"CENTRAL DISTRICT APARTMENTS","position":Vector3(78,0,42),"color":Color(0.62,0.68,0.58)},
+		{"name":"UNIVERSITY STAFF HOUSING","position":Vector3(-78,0,42),"color":Color(0.58,0.62,0.72)}
+	]
+	for index in range(homes.size()):
+		var home: Dictionary = homes[index]
+		var building := StaticBody3D.new()
+		building.name = "ResidentialHome_%02d" % index
+		building.position = home.position
+		add_child(building)
+		var wall_material := StandardMaterial3D.new()
+		wall_material.albedo_color = home.color
+		wall_material.roughness = 0.86
+		var walls := MeshInstance3D.new()
+		var wall_mesh := BoxMesh.new()
+		wall_mesh.size = Vector3(9.0, 5.2, 7.5)
+		walls.mesh = wall_mesh
+		walls.material_override = wall_material
+		walls.position.y = 2.6
+		building.add_child(walls)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(9.0, 5.2, 7.5)
+		collision.shape = shape
+		collision.position.y = 2.6
+		building.add_child(collision)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = Vector3(9.6, 0.38, 8.1)
+		roof.mesh = roof_mesh
+		var roof_material := StandardMaterial3D.new()
+		roof_material.albedo_color = Color(0.18, 0.21, 0.24)
+		roof_material.roughness = 0.72
+		roof.material_override = roof_material
+		roof.position.y = 5.35
+		building.add_child(roof)
+		var door := MeshInstance3D.new()
+		var door_mesh := BoxMesh.new()
+		door_mesh.size = Vector3(1.05, 2.15, 0.12)
+		door.mesh = door_mesh
+		var door_material := StandardMaterial3D.new()
+		door_material.albedo_color = Color(0.20, 0.12, 0.08)
+		door.material_override = door_material
+		door.position = Vector3(0, 1.08, 3.82)
+		building.add_child(door)
+		var window_material := StandardMaterial3D.new()
+		window_material.albedo_color = Color(0.12, 0.28, 0.34)
+		window_material.metallic = 0.22
+		window_material.roughness = 0.2
+		for window_x in [-2.65, 2.65]:
+			var window := MeshInstance3D.new()
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(1.65, 1.35, 0.10)
+			window.mesh = window_mesh
+			window.material_override = window_material
+			window.position = Vector3(window_x, 3.0, 3.82)
+			building.add_child(window)
+		var sign := Label3D.new()
+		sign.text = str(home.name)
+		sign.position = Vector3(0, 6.1, 0)
+		sign.font_size = 22
+		sign.modulate = Color(0.96, 0.84, 0.58)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		building.add_child(sign)
 
 func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	var building := StaticBody3D.new()
@@ -348,6 +742,8 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	collision.shape = shape
 	building.add_child(collision)
 	_add_windows(building, size)
+	_add_building_storefront(building, size, index)
+	_add_rooftop_architecture(building, size, index)
 	var roof := MeshInstance3D.new()
 	var roof_box := BoxMesh.new()
 	roof_box.size = Vector3(size.x + 0.8, 0.55, size.z + 0.8)
@@ -377,27 +773,172 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 		trim.position = Vector3(trim_x,0,size.z * 0.5 + 0.08)
 		building.add_child(trim)
 
-func _add_windows(parent: Node3D, size: Vector3) -> void:
-	var window_material := StandardMaterial3D.new()
-	window_material.albedo_color = Color(0.42, 0.68, 0.82)
-	window_material.metallic = 0.18
-	window_material.roughness = 0.25
-	for floor_index in range(1, int(size.y / 3.0)):
-		for side_index in range(2):
-			var window := MeshInstance3D.new()
-			var pane := BoxMesh.new()
-			pane.size = Vector3(1.25, 1.0, 0.08)
-			window.mesh = pane
-			window.material_override = window_material
-			window.position = Vector3(-2.5 + float(side_index) * 5.0, float(floor_index) * 3.0 - size.y * 0.5, size.z * 0.5 + 0.045)
-			parent.add_child(window)
+func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> void:
+	# Ground-floor shopfronts give otherwise generic blocks a believable street-level use.
+	# Opaque reflective glazing sits over the solid wall mesh. Alpha blending made
+	# the wall show through and flattened the storefront windows on mobile.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.025, 0.075, 0.095)
+	glass.metallic = 0.38
+	glass.roughness = 0.19
+	var dark_frame := StandardMaterial3D.new()
+	dark_frame.albedo_color = Color(0.055, 0.07, 0.075)
+	dark_frame.metallic = 0.42
+	dark_frame.roughness = 0.38
+	var sign_material := StandardMaterial3D.new()
+	var sign_colors := [Color(0.10, 0.25, 0.31), Color(0.42, 0.18, 0.10), Color(0.12, 0.30, 0.20), Color(0.32, 0.25, 0.12)]
+	sign_material.albedo_color = sign_colors[index % sign_colors.size()]
+	sign_material.roughness = 0.64
+	var frontage_z := size.z * 0.5 + 0.08
+	var ground_y := -size.y * 0.5
+	var panel_width := size.x * 0.66
+	var panel := MeshInstance3D.new()
+	panel.name = "GroundFloorShopfrontGlass"
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(panel_width, 1.75, 0.075)
+	panel.mesh = panel_mesh
+	panel.material_override = glass
+	panel.position = Vector3(0.0, ground_y + 1.28, frontage_z)
+	building.add_child(panel)
+	# Strong mullions and a separate entrance read clearly from street level.
+	for x in [-panel_width * 0.5, 0.0, panel_width * 0.5]:
+		var mullion := MeshInstance3D.new()
+		var mullion_mesh := BoxMesh.new()
+		mullion_mesh.size = Vector3(0.09, 1.95, 0.12)
+		mullion.mesh = mullion_mesh
+		mullion.material_override = dark_frame
+		mullion.position = Vector3(x, ground_y + 1.28, frontage_z + 0.025)
+		building.add_child(mullion)
+	var door := MeshInstance3D.new()
+	door.name = "ShopEntranceDoor"
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(0.82, 1.92, 0.10)
+	door.mesh = door_mesh
+	door.material_override = dark_frame
+	door.position = Vector3(-panel_width * 0.32, ground_y + 1.28, frontage_z + 0.07)
+	building.add_child(door)
+	# A glazed door leaf and a small metal pull handle make the entrance legible.
+	var door_glass := MeshInstance3D.new()
+	var door_glass_mesh := BoxMesh.new()
+	door_glass_mesh.size = Vector3(0.56, 1.30, 0.035)
+	door_glass.mesh = door_glass_mesh
+	door_glass.material_override = glass
+	door_glass.position = Vector3(-panel_width * 0.32, ground_y + 1.48, frontage_z + 0.13)
+	building.add_child(door_glass)
+	var handle_material := StandardMaterial3D.new()
+	handle_material.albedo_color = Color(0.62, 0.66, 0.68)
+	handle_material.metallic = 0.78
+	handle_material.roughness = 0.24
+	var door_handle := MeshInstance3D.new()
+	var handle_mesh := BoxMesh.new()
+	handle_mesh.size = Vector3(0.035, 0.16, 0.045)
+	door_handle.mesh = handle_mesh
+	door_handle.material_override = handle_material
+	door_handle.position = Vector3(-panel_width * 0.32 + 0.20, ground_y + 1.22, frontage_z + 0.17)
+	building.add_child(door_handle)
+	var canopy := MeshInstance3D.new()
+	canopy.name = "ShopAwning"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(panel_width + 0.55, 0.16, 0.82)
+	canopy.mesh = canopy_mesh
+	canopy.material_override = sign_material
+	canopy.position = Vector3(0.0, ground_y + 2.48, frontage_z + 0.34)
+	building.add_child(canopy)
+	var fascia := MeshInstance3D.new()
+	fascia.name = "BusinessSignFascia"
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(panel_width + 0.28, 0.62, 0.16)
+	fascia.mesh = fascia_mesh
+	fascia.material_override = sign_material
+	fascia.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.08)
+	building.add_child(fascia)
+	var sign := Label3D.new()
+	var names := ["CORNER STORE", "CITY SERVICES", "FAMILY MART", "LOCAL MARKET", "BUSINESS HUB", "FOOD & DRINK"]
+	sign.text = names[index % names.size()]
+	sign.font_size = 20
+	sign.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.18)
+	sign.modulate = Color(0.96, 0.91, 0.78)
+	sign.no_depth_test = false
+	building.add_child(sign)
+	# Short metal awning brackets add depth without expensive dynamic geometry.
+	for x in [-panel_width * 0.42, panel_width * 0.42]:
+		var bracket := MeshInstance3D.new()
+		var bracket_mesh := BoxMesh.new()
+		bracket_mesh.size = Vector3(0.07, 0.52, 0.07)
+		bracket.mesh = bracket_mesh
+		bracket.material_override = dark_frame
+		bracket.position = Vector3(x, ground_y + 2.18, frontage_z + 0.35)
+		building.add_child(bracket)
 
+
+func _add_windows(parent: Node3D, size: Vector3) -> void:
+	# Opaque dark reflective panes avoid alpha sorting and wall-through-glass
+	# artifacts because the procedural facade remains solid behind each pane.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.095, 0.135)
+	glass.metallic = 0.42
+	glass.roughness = 0.2
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = Color(0.075, 0.095, 0.12)
+	frame.metallic = 0.48
+	frame.roughness = 0.3
+	var sill := StandardMaterial3D.new()
+	sill.albedo_color = Color(0.38, 0.42, 0.45)
+	sill.roughness = 0.68
+	var lintel := StandardMaterial3D.new()
+	lintel.albedo_color = Color(0.25, 0.29, 0.32)
+	lintel.roughness = 0.82
+	for floor_index in range(1, int(size.y / 3.0)):
+		var window_y := float(floor_index) * 3.0 - size.y * 0.5
+		# Three properly spaced window bays per elevation replace the single-window placeholder.
+		for window_column in range(3):
+			var window_offset := (float(window_column) - 1.0) * 2.8
+			for face in [-1.0, 1.0]:
+				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
+				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
+				# A projecting concrete brow gives each bay depth and shade.
+				_add_destination_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
+				_add_destination_piece(parent, Vector3(0.24, 0.12, 1.62), Vector3(face * (size.x * 0.5 + 0.12), window_y + 0.72, window_offset), lintel, false)
+		# Continuous floor bands and subtle vertical piers give the facade real depth.
+		for face in [-1.0, 1.0]:
+			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
+			_add_destination_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
+	for pier_x in [-size.x * 0.38, 0.0, size.x * 0.38]:
+		_add_destination_piece(parent, Vector3(0.14, size.y - 0.6, 0.12), Vector3(pier_x, 0.0, size.z * 0.5 + 0.12), frame, false)
+		_add_destination_piece(parent, Vector3(0.12, size.y - 0.6, 0.14), Vector3(size.x * 0.5 + 0.12, 0.0, pier_x), frame, false)
+
+
+func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
+	var frame_size := pane_size + Vector3(0.18, 0.18, 0.16)
+	_add_destination_piece(parent, frame_size, at, frame, false)
+	_add_destination_piece(parent, pane_size, at + Vector3(0, 0, 0.035) if pane_size.z < pane_size.x else at + Vector3(0.035, 0, 0), glass, false)
+
+
+
+func _add_rooftop_architecture(building: Node3D, size: Vector3, seed: int) -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.32, 0.35, 0.37)
+	concrete.roughness = 0.88
+	var vent_material := StandardMaterial3D.new()
+	vent_material.albedo_color = Color(0.12, 0.15, 0.18)
+	vent_material.metallic = 0.28
+	vent_material.roughness = 0.62
+	for side in [-1.0, 1.0]:
+		_add_destination_piece(building, Vector3(size.x + 0.5, 0.24, 0.24), Vector3(0, size.y * 0.5 + 0.5, side * (size.z * 0.5 + 0.12)), concrete, false)
+		_add_destination_piece(building, Vector3(0.24, 0.24, size.z + 0.5), Vector3(side * (size.x * 0.5 + 0.12), size.y * 0.5 + 0.5, 0), concrete, false)
+	for vent_index in range(2):
+		var vent := Vector3(-1.8 + float(vent_index) * 3.6, size.y * 0.5 + 0.92, -1.0 if seed % 2 == 0 else 1.0)
+		_add_destination_piece(building, Vector3(1.25, 0.72, 1.0), vent, vent_material, false)
+		for louver in range(3):
+			_add_destination_piece(building, Vector3(1.28, 0.055, 0.08), vent + Vector3(0, -0.2 + float(louver) * 0.18, 0.54), concrete, false)
 
 func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
-		if kind == "taxi_rank":
+		# Resident homes are built as individual residential structures above;
+		# taxi ranks are open kerbside stands occupied by the taxi vehicles.
+		if kind == "taxi" or str(location.get("id", "")).begins_with("home_"):
 			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
@@ -466,7 +1007,10 @@ func _create_destination_buildings() -> void:
 				width = 20.0
 				depth = 18.0
 				height = 10.0
-		wall_material.roughness = 0.86
+		wall_material.albedo_texture = facade_noise_texture
+		wall_material.uv1_triplanar_enabled = true
+		wall_material.uv1_scale = Vector3(3.0, 3.0, 3.0)
+		wall_material.roughness = 0.9
 		building.position.y = height * 0.5
 
 		# Interior floor and four walls leave a real doorway on the street-facing side.
@@ -528,11 +1072,147 @@ func _create_destination_buildings() -> void:
 		if kind == "weapons" or kind == "dealership":
 			_add_premium_storefront(building, kind, width, height, depth)
 		_create_destination_interior(building, kind, width, depth, height)
+		_add_destination_architecture(building, kind, width, depth, height)
 		_create_location_entrance(location)
+	_create_prison_yard()
+
+
+func _create_prison_yard() -> void:
+	var yard := StaticBody3D.new()
+	yard.name = "PrisonExerciseYard"
+	yard.position = Vector3(26.0, 0.0, 75.0)
+	yard.add_to_group("prison_yard")
+	add_child(yard)
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.31, 0.34, 0.35)
+	concrete.roughness = 0.96
+	var fence := StandardMaterial3D.new()
+	fence.albedo_color = Color(0.12, 0.17, 0.20)
+	fence.metallic = 0.65
+	fence.roughness = 0.38
+	var court := StandardMaterial3D.new()
+	court.albedo_color = Color(0.22, 0.27, 0.28)
+	_add_destination_piece(yard, Vector3(24.0, 0.28, 22.0), Vector3.ZERO, concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -11.0), concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 11.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 22.0), Vector3(12.0, 2.4, 0.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, -7.25), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, 7.25), concrete, true)
+	for wall_z in [-11.0, 11.0]:
+		for x in range(-10, 11, 2):
+			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
+		_add_destination_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
+	for wall_x in [-12.0, 12.0]:
+		for z in range(-10, 11, 2):
+			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(wall_x, 5.0, float(z)), fence, false)
+		_add_destination_piece(yard, Vector3(0.10, 0.10, 22.0), Vector3(wall_x, 6.1, 0.0), fence, false)
+	_add_destination_piece(yard, Vector3(12.0, 0.025, 7.0), Vector3(0.0, 0.16, 0.0), court, false)
+	for line_x in [-6.0, 6.0]:
+		_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(line_x, 0.19, 0.0), fence, false)
+	_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(0.0, 0.19, 0.0), fence, false)
+	for bench_x in [-7.5, 7.5]:
+		_add_destination_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -6.5), fence, true)
+		_add_destination_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -6.8), fence, true)
+	for bar_x in [-3.0, 0.0, 3.0]:
+		_add_destination_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 7.0), fence, true)
+		_add_destination_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 7.0), fence, true)
+	var tower_material := StandardMaterial3D.new()
+	tower_material.albedo_color = Color(0.16, 0.19, 0.21)
+	for tower_x in [-10.5, 10.5]:
+		for tower_z in [-9.5, 9.5]:
+			_add_destination_piece(yard, Vector3(1.0, 7.0, 1.0), Vector3(tower_x, 3.5, tower_z), tower_material, true)
+			_add_destination_piece(yard, Vector3(2.6, 0.2, 2.6), Vector3(tower_x, 7.0, tower_z), fence, true)
+			var warning_light := OmniLight3D.new()
+			warning_light.position = Vector3(tower_x, 7.8, tower_z)
+			warning_light.light_color = Color(1.0, 0.22, 0.16)
+			warning_light.light_energy = 0.65
+			warning_light.omni_range = 7.0
+			yard.add_child(warning_light)
+	var sign := Label3D.new()
+	sign.text = "CORRECTIONAL FACILITY  •  EXERCISE YARD"
+	sign.position = Vector3(0.0, 3.5, -10.45)
+	sign.font_size = 22
+	sign.modulate = Color(0.84, 0.88, 0.9)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	yard.add_child(sign)
+
+
+func _set_prison_gates_open(open: bool) -> void:
+	for gate in get_tree().get_nodes_in_group("prison_cell_gates"):
+		if not gate is Node3D:
+			continue
+		var cell_gate := gate as Node3D
+		var closed_position: Vector3 = cell_gate.get_meta("closed_position", cell_gate.position)
+		var direction := -1.0 if cell_gate.name.ends_with("Left") else 1.0
+		var target := closed_position + Vector3(direction * 3.2, 0.0, 0.0) if open else closed_position
+		var gate_tween := create_tween()
+		gate_tween.tween_property(cell_gate, "position", target, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _update_prison_schedule(_delta: float) -> void:
+	if not navigation_ready:
+		return
+	var hour := GameState.game_hour
+	if not prison_schedule_started:
+		prison_schedule_started = true
+		_set_prison_gates_open(false)
+		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if bool(inmate.get("is_inmate")):
+				inmate.call("set_prison_yard_mode", false)
+	if last_prison_schedule_hour == hour:
+		return
+	last_prison_schedule_hour = hour
+	var yard_should_be_open := hour >= 16 and hour < 19
+	if yard_should_be_open == prison_yard_active:
+		return
+	prison_yard_active = yard_should_be_open
+	_set_prison_gates_open(prison_yard_active)
+	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not bool(inmate.get("is_inmate")):
+			continue
+		var yard_position: Vector3 = inmate.get("prison_yard_position")
+		inmate.call("set_prison_yard_mode", prison_yard_active, yard_position)
+	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL / INDOOR ROUTINE", "The exercise yard is open until 19:00." if prison_yard_active else "Inmates are following their scheduled indoor routine."])
+
+
+func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.38, 0.42, 0.45)
+	stone.roughness = 0.72
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.075, 0.095, 0.12)
+	metal.metallic = 0.62
+	metal.roughness = 0.28
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12, 0.3, 0.38, 0.9)
+	glass.metallic = 0.38
+	glass.roughness = 0.16
+	# Architectural corner piers and a continuous roofline make the venues read as complete buildings.
+	for x_side in [-1.0, 1.0]:
+		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, depth * 0.5 + 0.08), stone, false)
+		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, -depth * 0.5 - 0.08), stone, false)
+		# Side elevations receive glazing, not blank walls.
+		for floor_index in range(1, int(height / 3.0)):
+			var pane_y := float(floor_index) * 2.7 - height * 0.5
+			for z_side in [-1.0, 1.0]:
+				_add_destination_piece(building, Vector3(0.08, 1.25, 1.65), Vector3(x_side * (width * 0.5 + 0.24), pane_y, z_side * depth * 0.24), glass, false)
+				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 - 0.86), metal, false)
+				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 + 0.86), metal, false)
+	# Rear elevation glazing and service details.
+	for floor_index in range(1, int(height / 3.0)):
+		var pane_y := float(floor_index) * 2.7 - height * 0.5
+		for x_side in [-1.0, 1.0]:
+			_add_destination_piece(building, Vector3(1.55, 1.2, 0.08), Vector3(x_side * width * 0.25, pane_y, -depth * 0.5 - 0.24), glass, false)
+	_add_destination_piece(building, Vector3(width + 0.5, 0.16, 0.24), Vector3(0, height * 0.5 + 0.28, depth * 0.5 + 0.08), stone, false)
+	if kind in ["bank", "hospital", "university", "dealership", "office"]:
+		for vent_index in range(2):
+			_add_destination_piece(building, Vector3(1.1, 0.55, 0.9), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.62, -depth * 0.18), metal, false)
+			for louver in range(3):
+				_add_destination_piece(building, Vector3(1.12, 0.045, 0.08), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.42 + float(louver) * 0.14, -depth * 0.18 + 0.48), stone, false)
 
 func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	var kiosk := StaticBody3D.new()
-	kiosk.name = "Infinity_ATM_Kiosk"
+	kiosk.name = "Infinity_ATM_" + str(location.get("id", "public"))
 	kiosk.position = Vector3(centre.x, 1.35, centre.y)
 	kiosk.add_to_group("city_locations")
 	add_child(kiosk)
@@ -563,7 +1243,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	screen.position = Vector3(0.0, 0.25, 1.25)
 	kiosk.add_child(screen)
 	var label := Label3D.new()
-	label.text = "INFINITY ATM"
+	label.text = str(location.get("name", "INFINITY ATM")).to_upper()
 	label.font_size = 28
 	label.position = Vector3(0.0, 1.0, 1.26)
 	label.modulate = Color(0.45, 0.95, 0.86)
@@ -571,7 +1251,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	kiosk.add_child(label)
 
 func _create_destination_interior(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
-	var floor_y := -height * 0.5 + 0.65
+	var floor_y := -height * 0.5 + 0.35
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.32,0.2,0.13)
 	var fabric := StandardMaterial3D.new()
@@ -607,15 +1287,35 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 		"prison":
 			var steel := StandardMaterial3D.new()
-			steel.albedo_color = Color(0.22,0.26,0.29)
+			steel.albedo_color = Color(0.19, 0.23, 0.27)
+			steel.metallic = 0.72
+			steel.roughness = 0.32
+			var concrete := StandardMaterial3D.new()
+			concrete.albedo_color = Color(0.34, 0.37, 0.38)
+			concrete.roughness = 0.94
 			var mattress := StandardMaterial3D.new()
-			mattress.albedo_color = Color(0.42,0.46,0.43)
-			for cell_x in [-5.0,5.0]:
-				_add_destination_piece(building, Vector3(3.2,0.35,5.0), Vector3(cell_x,floor_y+0.3,-2.0), mattress, true)
-				_add_destination_piece(building, Vector3(3.2,0.18,0.25), Vector3(cell_x,floor_y+0.62,-4.4), steel, true)
-				for bar_x in [-1.25,-0.65,0.0,0.65,1.25]:
-					_add_destination_piece(building, Vector3(0.09,2.6,0.09), Vector3(cell_x+bar_x,floor_y+1.3,1.2), steel, false)
-			_add_destination_piece(building, Vector3(2.0,0.7,1.0), Vector3(0,floor_y+0.35,-4.8), steel, true)
+			mattress.albedo_color = Color(0.42, 0.46, 0.43)
+			for cell_index in range(2):
+				var cell_x := -5.0 if cell_index == 0 else 5.0
+				_add_destination_piece(building, Vector3(4.8, 3.3, 0.28), Vector3(cell_x, floor_y + 1.65, -7.75), concrete, true)
+				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x - 2.4, floor_y + 1.65, -5.0), concrete, true)
+				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x + 2.4, floor_y + 1.65, -5.0), concrete, true)
+				_add_destination_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.17, -6.1), mattress, true)
+				_add_destination_piece(building, Vector3(3.25, 0.16, 0.22), Vector3(cell_x - 0.65, floor_y + 0.53, -7.9), steel, false)
+				_add_destination_piece(building, Vector3(0.72, 0.62, 0.72), Vector3(cell_x + 1.45, floor_y + 0.31, -4.9), concrete, true)
+				var gate := Node3D.new()
+				gate.name = "PrisonCellGate_%s" % ("Left" if cell_index == 0 else "Right")
+				gate.position = Vector3(cell_x, floor_y, -2.3)
+				gate.add_to_group("prison_cell_gates")
+				gate.set_meta("closed_position", gate.position)
+				building.add_child(gate)
+				for bar_index in range(9):
+					var bar_x := -2.0 + float(bar_index) * 0.5
+					_add_destination_piece(gate, Vector3(0.075, 3.0, 0.075), Vector3(bar_x, 1.5, 0.0), steel, false)
+				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 2.95, 0), steel, false)
+				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 0.08, 0), steel, false)
+			_add_destination_piece(building, Vector3(0.32, 3.3, 5.4), Vector3(0, floor_y + 1.65, -5.0), concrete, true)
+			_add_destination_piece(building, Vector3(4.0, 0.8, 1.1), Vector3(0, floor_y + 0.4, -0.3), steel, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
 			_add_destination_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
@@ -659,7 +1359,204 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
+	_add_interior_finishings(building, kind, width, depth, height, floor_y)
 
+
+func _add_interior_finishings(building: StaticBody3D, kind: String, width: float, depth: float, height: float, floor_y: float) -> void:
+	# Common architectural finish: layered floor, wall trim, art, ceiling fixtures,
+	# warm/cool lighting and plants. Venue-specific furniture is added below.
+	var floor_trim := StandardMaterial3D.new()
+	floor_trim.albedo_color = Color(0.22, 0.25, 0.27)
+	floor_trim.roughness = 0.72
+	var rug_material := StandardMaterial3D.new()
+	rug_material.albedo_color = Color(0.12, 0.25, 0.28) if kind in ["bank", "office", "hospital", "university"] else Color(0.34, 0.18, 0.12)
+	rug_material.roughness = 0.94
+	_add_destination_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y + 0.02, 1.0), rug_material, false)
+	_add_destination_piece(building, Vector3(width - 0.8, 0.12, 0.12), Vector3(0, -height * 0.5 + 0.52, -depth * 0.5 + 0.28), floor_trim, false)
+
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color(0.72, 0.55, 0.27)
+	brass.metallic = 0.72
+	brass.roughness = 0.28
+	var art_material := StandardMaterial3D.new()
+	art_material.albedo_color = Color(0.08, 0.24, 0.31)
+	var light_material := StandardMaterial3D.new()
+	light_material.albedo_color = Color(1.0, 0.82, 0.55)
+	light_material.emission_enabled = true
+	light_material.emission = Color(0.7, 0.43, 0.18)
+	for art_x in [-width * 0.24, width * 0.24]:
+		_add_destination_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), brass, false)
+		_add_destination_piece(building, Vector3(1.72, 1.08, 0.08), Vector3(art_x, 1.1, -depth * 0.5 + 0.24), art_material, false)
+	for lamp_x in [-width * 0.25, width * 0.25]:
+		_add_destination_piece(building, Vector3(1.15, 0.10, 0.78), Vector3(lamp_x, height * 0.5 - 0.42, 0.0), light_material, false)
+		var light := OmniLight3D.new()
+		light.position = Vector3(lamp_x, height * 0.5 - 0.85, 0.0)
+		light.light_color = Color(1.0, 0.84, 0.66) if kind not in ["hospital", "prison"] else Color(0.76, 0.88, 1.0)
+		light.light_energy = 0.8
+		light.omni_range = 10.0
+		building.add_child(light)
+
+	# Decorative indoor plants, with no collision so they never obstruct navigation.
+	for plant_x in [-width * 0.5 + 1.25, width * 0.5 - 1.25]:
+		var pot := MeshInstance3D.new()
+		var pot_mesh := CylinderMesh.new()
+		pot_mesh.top_radius = 0.34
+		pot_mesh.bottom_radius = 0.27
+		pot_mesh.height = 0.62
+		pot.mesh = pot_mesh
+		var pot_material := StandardMaterial3D.new()
+		pot_material.albedo_color = Color(0.22, 0.16, 0.12)
+		pot.material_override = pot_material
+		pot.position = Vector3(plant_x, floor_y + 0.31, -depth * 0.5 + 1.35)
+		building.add_child(pot)
+		var leaves := MeshInstance3D.new()
+		var leaves_mesh := SphereMesh.new()
+		leaves_mesh.radius = 0.62
+		leaves_mesh.height = 1.42
+		leaves.mesh = leaves_mesh
+		var leaf_material := StandardMaterial3D.new()
+		leaf_material.albedo_color = Color(0.12, 0.32, 0.17)
+		leaves.material_override = leaf_material
+		leaves.position = Vector3(plant_x, floor_y + 0.72, -depth * 0.5 + 1.35)
+		building.add_child(leaves)
+
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.28, 0.16, 0.095)
+	wood.roughness = 0.62
+	var upholstery := StandardMaterial3D.new()
+	upholstery.albedo_color = Color(0.12, 0.28, 0.34) if kind != "hospital" else Color(0.68, 0.78, 0.8)
+	upholstery.roughness = 0.9
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.18, 0.21, 0.23)
+	metal.metallic = 0.68
+	metal.roughness = 0.3
+	var screen := StandardMaterial3D.new()
+	screen.albedo_color = Color(0.035, 0.18, 0.2)
+	screen.emission_enabled = true
+	screen.emission = Color(0.02, 0.12, 0.13)
+
+	match kind:
+		"bank":
+			_add_interior_desk(building, Vector3(0, floor_y, -4.1), 8.0, wood, metal)
+			for x in [-2.4, 0.0, 2.4]:
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -4.0), screen, metal)
+			for x in [-4.0, -1.4, 1.4, 4.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.8), upholstery, metal)
+			for x in [-3.2, 3.2]:
+				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, -0.4), brass, false)
+				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, 1.0), brass, false)
+				_add_destination_piece(building, Vector3(0.10, 0.06, 1.5), Vector3(x, floor_y + 0.9, 0.3), brass, false)
+			_add_interior_label(building, "CUSTOMER SERVICE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
+		"hospital":
+			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 7.0, upholstery, metal)
+			_add_interior_monitor(building, Vector3(-1.6, floor_y + 1.0, -3.9), screen, metal)
+			_add_interior_monitor(building, Vector3(1.4, floor_y + 1.0, -3.9), screen, metal)
+			for x in [-4.5, -1.5, 1.5, 4.5]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.5), upholstery, metal)
+			for x in [-3.0, 3.0]:
+				_add_destination_piece(building, Vector3(0.07, 1.6, 0.07), Vector3(x + 1.25, floor_y + 0.8, -1.6), metal, false)
+				_add_destination_piece(building, Vector3(1.2, 0.06, 0.06), Vector3(x + 1.25, floor_y + 1.55, -1.6), upholstery, false)
+				_add_destination_piece(building, Vector3(0.65, 0.9, 0.55), Vector3(x - 1.35, floor_y + 0.48, -1.2), metal, false)
+			_add_interior_label(building, "RECEPTION  •  PATIENT SERVICES", Vector3(0, 2.3, -depth * 0.5 + 0.55), Color(0.65, 0.9, 0.96))
+		"market":
+			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 6.0, wood, metal)
+			for shelf_x in [-5.0, -1.7, 1.7, 5.0]:
+				for shelf_y in [0.75, 1.55]:
+					for product_z in [-3.2, -2.0, -0.8]:
+						_add_destination_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
+				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(shelf_x, floor_y + 0.45, 2.5), wood, false)
+			_add_interior_monitor(building, Vector3(0, floor_y + 1.0, -3.8), screen, metal)
+			_add_interior_label(building, "RIVERSIDE FRESH MARKET", Vector3(0, 2.1, -depth * 0.5 + 0.55), Color(0.95, 0.8, 0.45))
+		"cafe":
+			_add_interior_desk(building, Vector3(0, floor_y, -4.3), 6.5, wood, metal)
+			for x in [-3.8, 0.0, 3.8]:
+				_add_interior_monitor(building, Vector3(x * 0.42, floor_y + 1.0, -4.2), screen, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 1.0), upholstery, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 3.1), upholstery, metal)
+				_add_destination_piece(building, Vector3(1.55, 0.14, 1.25), Vector3(x, floor_y + 0.95, 2.05), wood, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x - 0.55, floor_y + 0.45, 2.05), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x + 0.55, floor_y + 0.45, 2.05), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 1.6), metal, true)
+				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 2.5), metal, true)
+			_add_interior_label(building, "COFFEE  •  FRESH FOOD", Vector3(0, 2.2, -depth * 0.5 + 0.55), Color(0.95, 0.78, 0.54))
+		"office":
+			for x in [-3.5, 3.5]:
+				_add_interior_desk(building, Vector3(x, floor_y, -2.4), 3.2, wood, metal)
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -2.2), screen, metal)
+				_add_interior_chair(building, Vector3(x, floor_y, 0.2), upholstery, metal)
+				_add_destination_piece(building, Vector3(1.0, 1.8, 0.45), Vector3(x - 1.0, floor_y + 0.9, -4.5), wood, false)
+				for shelf in range(3):
+					_add_destination_piece(building, Vector3(0.88, 0.12, 0.42), Vector3(x - 1.0, floor_y + 0.5 + float(shelf) * 0.55, -4.25), brass, false)
+		"university":
+			for row in range(2):
+				for col in range(3):
+					var x := -5.0 + float(col) * 5.0
+					var z := -2.2 + float(row) * 3.4
+					_add_destination_piece(building, Vector3(2.5, 0.14, 1.05), Vector3(x, floor_y + 0.92, z), wood, true)
+					_add_interior_chair(building, Vector3(x, floor_y, z + 0.95), upholstery, metal)
+			_add_destination_piece(building, Vector3(7.0, 1.6, 0.22), Vector3(0, floor_y + 2.2, -5.8), art_material, false)
+			_add_interior_label(building, "CITY UNIVERSITY  •  LEARNING CENTRE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
+		"prison":
+			_add_destination_piece(building, Vector3(5.5, 0.16, 2.0), Vector3(0, floor_y + 0.95, -1.2), metal, true)
+			for x in [-2.0, 2.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, 1.6), upholstery, metal)
+				_add_destination_piece(building, Vector3(0.55, 0.8, 0.5), Vector3(x, floor_y + 0.4, -3.9), metal, true)
+				_add_destination_piece(building, Vector3(0.55, 0.08, 0.55), Vector3(x, floor_y + 0.84, -3.9), upholstery, false)
+			_add_destination_piece(building, Vector3(0.8, 0.9, 0.7), Vector3(7.0, floor_y + 0.45, -5.0), metal, true)
+			_add_interior_label(building, "CITY CORRECTIONAL FACILITY", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.72, 0.82, 0.88))
+		"dealership":
+			_add_interior_desk(building, Vector3(-7.0, floor_y, -5.1), 4.0, wood, metal)
+			_add_interior_desk(building, Vector3(7.0, floor_y, -5.1), 4.0, wood, metal)
+			for x in [-7.0, 7.0]:
+				_add_interior_chair(building, Vector3(x, floor_y, -3.0), upholstery, metal)
+				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -5.0), screen, metal)
+			_add_interior_label(building, "INFINITY MOTORS  •  SALES & FINANCE", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(1.0, 0.82, 0.42))
+		"weapons":
+			_add_destination_piece(building, Vector3(12.0, 0.95, 1.1), Vector3(0, floor_y + 0.48, 2.7), wood, true)
+			for x in [-4.0, 0.0, 4.0]:
+				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 1.2, -4.6), metal, false)
+				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 2.1, -4.6), metal, false)
+			_add_interior_label(building, "INFINITY ARMORY  •  CUSTOMER COUNTER", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(0.55, 0.9, 0.92))
+		"player_home":
+			_add_destination_piece(building, Vector3(2.2, 0.12, 1.4), Vector3(-0.4, floor_y + 0.9, 2.5), wood, true)
+			for x in [-2.5, 2.5]:
+				_add_interior_chair(building, Vector3(x, floor_y, 2.5), upholstery, wood)
+			_add_destination_piece(building, Vector3(0.45, 1.5, 0.45), Vector3(6.3, floor_y + 0.75, 2.8), wood, true)
+			_add_destination_piece(building, Vector3(0.8, 0.08, 0.65), Vector3(6.3, floor_y + 1.55, 2.8), brass, false)
+		_:
+			_add_interior_chair(building, Vector3(-2.5, floor_y, 1.6), upholstery, metal)
+			_add_interior_chair(building, Vector3(2.5, floor_y, 1.6), upholstery, metal)
+
+
+func _add_interior_desk(parent: Node3D, origin: Vector3, width: float, top_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(width, 0.14, 0.82), origin + Vector3(0, 0.92, 0), top_material, true)
+	for x in [-width * 0.43, width * 0.43]:
+		_add_destination_piece(parent, Vector3(0.12, 0.9, 0.68), origin + Vector3(x, 0.45, 0), frame_material, true)
+	_add_destination_piece(parent, Vector3(width * 0.32, 0.34, 0.68), origin + Vector3(0, 0.64, -0.04), frame_material, false)
+
+
+func _add_interior_chair(parent: Node3D, origin: Vector3, seat_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(0.62, 0.14, 0.62), origin + Vector3(0, 0.56, 0), seat_material, true)
+	_add_destination_piece(parent, Vector3(0.62, 0.72, 0.12), origin + Vector3(0, 0.94, -0.25), seat_material, true)
+	for x in [-0.24, 0.24]:
+		for z in [-0.23, 0.23]:
+			_add_destination_piece(parent, Vector3(0.07, 0.54, 0.07), origin + Vector3(x, 0.27, z), frame_material, true)
+
+
+func _add_interior_monitor(parent: Node3D, origin: Vector3, screen_material: Material, frame_material: Material) -> void:
+	_add_destination_piece(parent, Vector3(0.08, 0.38, 0.08), origin + Vector3(0, 0.2, 0), frame_material, false)
+	_add_destination_piece(parent, Vector3(0.78, 0.52, 0.08), origin + Vector3(0, 0.53, 0), screen_material, false)
+	_add_destination_piece(parent, Vector3(0.9, 0.06, 0.22), origin + Vector3(0, 0.02, 0), frame_material, false)
+
+
+func _add_interior_label(parent: Node3D, caption: String, at: Vector3, tint: Color) -> void:
+	var sign := Label3D.new()
+	sign.text = caption
+	sign.font_size = 24
+	sign.position = at
+	sign.modulate = tint
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	parent.add_child(sign)
 
 func _add_premium_storefront(building: StaticBody3D, kind: String, width: float, height: float, depth: float) -> void:
 	var glass := StandardMaterial3D.new()
@@ -717,20 +1614,7 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 	glass.roughness = 0.12
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.025,0.03,0.035)
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.15,0.72,4.25)
-	body.mesh = body_mesh
-	body.material_override = paint
-	body.position.y = 0.78
-	vehicle.add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.65,0.72,2.05)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0,1.43,-0.15)
-	vehicle.add_child(cabin)
+	VehicleVisuals.add_vehicle_shell(vehicle, paint, glass, 2.15, 4.25, "sedan")
 	for x in [-1.12,1.12]:
 		for z in [-1.35,1.35]:
 			var wheel := MeshInstance3D.new()
@@ -755,6 +1639,7 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 		lamp.material_override = headlamp
 		lamp.position = Vector3(x,0.88,2.16)
 		vehicle.add_child(lamp)
+	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
@@ -846,7 +1731,48 @@ func _create_location_entrance(location: Dictionary) -> void:
 
 func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
 	if body == GameState.player:
-		GameState.set_notice("You arrived at %s in %s." % [location.name, location.district])
+		GameState.set_notice("Entrance: %s. Tap TALK to enter." % str(location.name))
+
+func _enter_destination_building(location: Dictionary) -> void:
+	AudioManager.play_door()
+	var kind := str(location.get("building_type", ""))
+	if kind in ["plaza", "park", "atm"]:
+		GameState.interact_with_location(str(location.id))
+		return
+	var centre: Vector2 = location.get("building_position", location.get("position", Vector2.ZERO))
+	var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+	if is_zero_approx(centre.x):
+		inside_x = 2.5
+	current_building_id = str(location.id)
+	GameState.player_inside_home = kind == "player_home"
+	current_building_exit = Vector3(location.position.x, 0.2, location.position.y)
+	if kind in ["home", "player_home"]:
+		var interior_spawn := _create_home_interior(str(location.get("name", "Home")))
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = interior_spawn
+	else:
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
+	if is_instance_valid(GameState.player) and GameState.player is CharacterBody3D:
+		(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	AudioManager.set_interior_audio(true, kind)
+	GameState.interact_with_location(current_building_id)
+	GameState.set_notice("Inside %s. Explore the furnished interior; use INTERACT to leave." % str(location.name))
+
+func _exit_destination_building() -> void:
+	AudioManager.play_door()
+	AudioManager.set_interior_audio(false)
+	if is_instance_valid(GameState.player):
+		GameState.player.global_position = current_building_exit
+		if GameState.player is CharacterBody3D:
+			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	var exited_id := current_building_id
+	current_building_id = ""
+	GameState.player_inside_home = false
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+		current_home_interior = null
+	GameState.set_notice("You left %s." % exited_id.replace("_", " ").capitalize())
 
 func _create_player() -> void:
 	var player := PLAYER_SCENE.instantiate()
@@ -855,39 +1781,289 @@ func _create_player() -> void:
 	GameState.set_player(player)
 
 func _spawn_released_npcs() -> void:
+	if not navigation_ready:
+		return
 	for record in GameState.take_released_npcs():
-		var restored_position: Vector3 = record.get("position", Vector3(0, 0, 0))
-		var npc_id := str(record.get("id", "released_resident"))
-		var npc_name := str(record.get("name", "Former inmate"))
-		var asset_id := str(record.get("asset", "casual-woman"))
-		_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
-		var residents := get_tree().get_nodes_in_group("talkable_npcs")
-		if not residents.is_empty():
-			var restored: Node = residents.back()
-			restored.set("character_asset_id", asset_id)
-			if restored.has_method("_load_character_model"):
-				restored.call("_load_character_model")
+		_spawn_released_npc_record(record)
+	# Rebuild recruited companions from the save file after a game restart; keep their saved release position.
+	for recruit in GameState.npc_crew:
+		var recruit_id := str(recruit.get("id", ""))
+		var already_spawned := false
+		for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(resident.get("npc_id")) == recruit_id:
+				already_spawned = true
+				break
+		if not already_spawned:
+			_spawn_released_npc_record(recruit)
+
+func _spawn_released_npc_record(record: Dictionary) -> void:
+	var restored_position: Vector3 = record.get("position", Vector3(8.0, 0.2, 75.0))
+	var npc_id := str(record.get("id", "released_resident"))
+	var npc_name := str(record.get("name", "Former inmate"))
+	var asset_id := str(record.get("asset", "casual-woman"))
+	_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
+	var residents := get_tree().get_nodes_in_group("talkable_npcs")
+	if not residents.is_empty():
+		var restored: Node = residents.back()
+		restored.set("character_asset_id", asset_id)
+		restored.set("is_companion", bool(record.get("companion", false)))
+		if restored.has_method("_load_character_model"):
+			restored.call("_load_character_model")
+	if bool(record.get("companion", false)):
+		GameState.set_notice("%s has been released and recruited to your crew. They are following you." % npc_name)
+	else:
 		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
+
+func _setup_navigation_world() -> void:
+	# Bake from the real static collision geometry so walls and building footprints
+	# become non-walkable areas. Keep the bake bounded to this compact city block.
+	navigation_region = NavigationRegion3D.new()
+	navigation_region.name = "WorldNavigationRegion"
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
+	nav_mesh.agent_radius = 0.42
+	nav_mesh.agent_height = 1.8
+	nav_mesh.agent_max_climb = 0.3
+	nav_mesh.agent_max_slope = 38.0
+	nav_mesh.cell_size = 0.35
+	nav_mesh.cell_height = 0.2
+	nav_mesh.filter_walkable_low_height_spans = true
+	navigation_region.navigation_mesh = nav_mesh
+	add_child(navigation_region)
+
+	# NavigationRegion3D bakes its own descendants. Move the already-built world
+	# geometry under it without changing local transforms (both parents are identity).
+	var world_children := get_children()
+	for child in world_children:
+		if child == navigation_region:
+			continue
+		remove_child(child)
+		navigation_region.add_child(child)
+
+	navigation_region.bake_finished.connect(_on_navigation_bake_finished)
+	navigation_region.bake_navigation_mesh(true)
+
+func _on_navigation_bake_finished() -> void:
+	# Let the NavigationServer synchronize the freshly baked map before agents query it.
+	await get_tree().physics_frame
+	var baked_mesh: NavigationMesh = navigation_region.navigation_mesh
+	if baked_mesh == null or baked_mesh.get_polygon_count() == 0:
+		GameState.set_notice("City navigation could not be built. Pedestrians are paused to prevent wall-walking.")
+		return
+	navigation_ready = true
+	_create_npcs()
 
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
 	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
-	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
-	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
-	_add_npc("stranger_4", "Sarah", Vector3(16, 0, 12), Color(0.76, 0.42, 0.64))
-	_add_npc("stranger_5", "Ibrahim", Vector3(-18, 0, 14), Color(0.34, 0.58, 0.74))
-	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
-	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
+	_add_npc("stranger_2", "Amina", Vector3(-80, 0, 49), Color(0.72, 0.62, 0.28))
+	_add_npc("stranger_3", "David", Vector3(-80, 0, 21), Color(0.36, 0.72, 0.48))
+	_add_npc("stranger_4", "Sarah", Vector3(82, 0, -7), Color(0.76, 0.42, 0.64))
+	_add_npc("stranger_5", "Ibrahim", Vector3(82, 0, 49), Color(0.34, 0.58, 0.74))
+	_add_npc("stranger_6", "Grace", Vector3(52, 0, 83), Color(0.68, 0.54, 0.3))
+	_add_npc("stranger_7", "Leo", Vector3(-8, 0, -73), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
+	_add_npc("resident_01", "Chika", Vector3(-78, 0, 17), Color.WHITE, false, "woman-summer-dress")
+	_add_npc("resident_02", "Yusuf", Vector3(78, 0, -7), Color.WHITE, false, "man-hoodie")
+	_add_npc("resident_03", "Tunde", Vector3(48, 0, 83), Color.WHITE, false, "man-flannel-shirt")
+	_add_npc("resident_04", "Zara", Vector3(-12, 0, -73), Color.WHITE, false, "woman-denim-jacket")
+	_add_npc("resident_05", "Samuel", Vector3(-76, 0, 19), Color.WHITE, false, "man-with-backpack")
+	_add_npc("resident_06", "Fatima", Vector3(80, 0, -7), Color.WHITE, false, "woman-puffer-jacket")
+	_add_npc("resident_07", "Kemi", Vector3(-76, 0, 47), Color.WHITE, false, "woman-tracksuit")
+	_add_npc("resident_08", "Emeka", Vector3(80, 0, 49), Color.WHITE, false, "man-shorts-cap")
+	_add_npc("resident_09", "Aisha", Vector3(50, 0, 83), Color.WHITE, false, "woman-dungarees")
+	_add_npc("resident_10", "Peter", Vector3(-10, 0, -73), Color.WHITE, false, "man-polo-shirt")
+	_add_npc("resident_11", "Hauwa", Vector3(80, 0, 45), Color.WHITE, false, "woman-oversized-sweater")
+	_add_npc("resident_12", "Kunle", Vector3(-80, 0, 47), Color.WHITE, false, "older-man-cardigan")
+	var resident_profiles := {
+		"stranger_2": {"home":Vector3(-78,0,47),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,60),"job":"Hospital doctor","owns_vehicle":false,"relationship":"Single","goal":"Become a senior consultant"},
+		"stranger_3": {"home":Vector3(-78,0,17),"work":Vector3(30,0,30),"leisure":Vector3(0,0,0),"job":"Construction worker","owns_vehicle":false,"relationship":"Married","goal":"Build a family home"},
+		"stranger_4": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank teller","owns_vehicle":false,"relationship":"Single","goal":"Save for a postgraduate course"},
+		"stranger_5": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Logistics planner","owns_vehicle":false,"relationship":"Married","goal":"Start a family business"},
+		"stranger_6": {"home":Vector3(48,0,83),"work":Vector3(0,0,0),"leisure":Vector3(45,0,64),"job":"Cafe barista","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a coffee shop"},
+		"stranger_7": {"home":Vector3(-12,0,-73),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":false,"relationship":"Single","goal":"Buy a home of his own"},
+		"resident_01": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
+		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
+		"resident_03": {"home":Vector3(48,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
+		"resident_04": {"home":Vector3(-12,0,-73),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
+		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":false,"relationship":"Married","goal":"Expand the family shop"},
+		"resident_06": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
+		"resident_07": {"home":Vector3(-78,0,47),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
+		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":false,"relationship":"Married","goal":"Spend more time with family"},
+		"resident_09": {"home":Vector3(48,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
+		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":false,"relationship":"Married","goal":"Open a repair garage"},
+		"resident_11": {"home":Vector3(78,0,47),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
+		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
+	}
+	var resident_personal_lives := {
+		"stranger_2":{"home_name":"University Staff Housing","family":"single and regularly checks on her grandmother","leisure_activity":"walking through the riverside park"},
+		"stranger_3":{"home_name":"West Market Apartments","family":"married and raising a young son","leisure_activity":"watching football with neighbours"},
+		"stranger_4":{"home_name":"Financial Quarter Flats","family":"single and close to her older brother","leisure_activity":"reading at a quiet cafe"},
+		"stranger_5":{"home_name":"Central District Apartments","family":"married and supporting his parents","leisure_activity":"playing basketball with friends"},
+		"stranger_6":{"home_name":"Riverside Family House","family":"lives with her partner","leisure_activity":"trying new food places"},
+		"stranger_7":{"home_name":"Old Town Terrace","family":"single and saving to move closer to work","leisure_activity":"playing chess at the community centre"},
+		"resident_01":{"home_name":"West Market Apartments","family":"lives with her husband and young daughter","leisure_activity":"taking her daughter to the park"},
+		"resident_02":{"home_name":"Financial Quarter Flats","family":"single and saving for his own place","leisure_activity":"meeting friends at the cafe"},
+		"resident_03":{"home_name":"Riverside Family House","family":"engaged and helping to support his parents","leisure_activity":"playing football with friends"},
+		"resident_04":{"home_name":"Old Town Terrace","family":"single and close to her younger sister","leisure_activity":"visiting the riverside walkway"},
+		"resident_05":{"home_name":"West Market Apartments","family":"lives with his wife and son","leisure_activity":"watching local football"},
+		"resident_06":{"home_name":"Financial Quarter Flats","family":"married with one child","leisure_activity":"shopping with her family"},
+		"resident_07":{"home_name":"University Staff Housing","family":"single and regularly visits her parents","leisure_activity":"reading at the city park"},
+		"resident_08":{"home_name":"Central District Apartments","family":"married and raising two children","leisure_activity":"having dinner with his family"},
+		"resident_09":{"home_name":"Riverside Family House","family":"single and supporting her mother","leisure_activity":"meeting friends after work"},
+		"resident_10":{"home_name":"Old Town Terrace","family":"married and sharing a home with his wife","leisure_activity":"working on cars at a friend's garage"},
+		"resident_11":{"home_name":"Central District Apartments","family":"lives with her partner","leisure_activity":"trying new restaurants"},
+		"resident_12":{"home_name":"University Staff Housing","family":"married and lives close to his parents","leisure_activity":"playing chess with neighbours"}
+	}
+	for profile_id in resident_personal_lives:
+		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
+	var resident_shifts := {
+		"stranger_2":{"work_start":7,"work_end":16},
+		"stranger_3":{"work_start":7,"work_end":17},
+		"stranger_4":{"work_start":8,"work_end":17},
+		"stranger_5":{"work_start":8,"work_end":18},
+		"stranger_6":{"work_start":10,"work_end":18},
+		"stranger_7":{"work_start":9,"work_end":17},
+		"resident_01":{"work_start":8,"work_end":16},
+		"resident_02":{"work_start":8,"work_end":17},
+		"resident_03":{"work_start":9,"work_end":18},
+		"resident_04":{"work_start":7,"work_end":16},
+		"resident_05":{"work_start":6,"work_end":15},
+		"resident_06":{"work_start":9,"work_end":18},
+		"resident_07":{"work_start":8,"work_end":16},
+		"resident_08":{"work_start":7,"work_end":17},
+		"resident_09":{"work_start":8,"work_end":16},
+		"resident_10":{"work_start":9,"work_end":18},
+		"resident_11":{"work_start":7,"work_end":16},
+		"resident_12":{"work_start":8,"work_end":17}
+	}
+	for profile_id in resident_shifts:
+		resident_profiles[profile_id].merge(resident_shifts[profile_id], true)
+	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+		var resident_id := str(resident.get("npc_id"))
+		if resident_profiles.has(resident_id):
+			resident.call("configure_daily_life", resident_profiles[resident_id])
+			var tag := resident.get_node_or_null("Label3D") as Label3D
+			if is_instance_valid(tag):
+				tag.text = "%s\n%s" % [str(resident.get("npc_name")), str(resident_profiles[resident_id].job)]
+	for commuter in get_tree().get_nodes_in_group("commuter_vehicles"):
+		if is_instance_valid(commuter) and commuter.has_method("sync_resident_state"):
+			commuter.call("sync_resident_state")
+	_create_building_attendants()
+	_create_prison_population()
 
-func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
+
+func _create_prison_population() -> void:
+	# A small, distinct population is always present inside the correctional facility.
+	# Their wander targets are bounded by NPC.is_inmate so they cannot leave the prison.
+	var inmates := [
+		{"id":"inmate_01","name":"Marcus","position":Vector3(-5.8,0.2,69.6),"cell":Vector3(-5.8,0.2,69.6),"yard":Vector3(20.0,0.2,70.0),"asset":"casual-man"},
+		{"id":"inmate_02","name":"Tunde","position":Vector3(-4.2,0.2,70.8),"cell":Vector3(-4.2,0.2,70.8),"yard":Vector3(23.0,0.2,79.0),"asset":"construction-worker"},
+		{"id":"inmate_03","name":"Andre","position":Vector3(4.2,0.2,69.6),"cell":Vector3(4.2,0.2,69.6),"yard":Vector3(29.0,0.2,70.0),"asset":"business-man"},
+		{"id":"inmate_04","name":"Kelvin","position":Vector3(5.8,0.2,70.8),"cell":Vector3(5.8,0.2,70.8),"yard":Vector3(32.0,0.2,79.0),"asset":"soldier"}
+	]
+	for record in inmates:
+		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
+		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(inmate.get("npc_id")) == str(record.id):
+				inmate.set("is_inmate", true)
+				inmate.set("prison_cell_position", record.cell)
+				inmate.set("prison_yard_position", record.yard)
+				inmate.set("wander_radius", 0.0)
+				break
+
+
+func _create_building_attendants() -> void:
+	# Staff are real talkable characters placed at the service side of each interior.
+	var staff := [
+		{"id":"attendant_bank","name":"Nadia","asset":"business-woman","location":"city_bank","role":"bank"},
+		{"id":"attendant_hospital","name":"Nurse Amara","asset":"doctor","location":"old_town_hospital","role":"hospital"},
+		{"id":"attendant_market","name":"Samuel","asset":"casual-man","location":"riverside_market","role":"market"},
+		{"id":"attendant_cafe","name":"Zara","asset":"runner-woman","location":"old_town_cafe","role":"cafe"},
+		{"id":"attendant_dealership","name":"Michael","asset":"business-man","location":"car_dealership","role":"dealership"},
+		{"id":"attendant_university","name":"Dr. Bello","asset":"doctor","location":"university","role":"university"},
+		{"id":"attendant_prison","name":"Officer James","asset":"soldier","location":"city_prison","role":"prison"}
+	]
+	for record in staff:
+		var location: Dictionary = {}
+		for candidate in MAP_SCRIPT.LOCATIONS:
+			if str(candidate.id) == str(record.location):
+				location = candidate
+				break
+		if location.is_empty():
+			continue
+		var centre: Vector2 = location.building_position
+		var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+		if is_zero_approx(centre.x):
+			inside_x = 2.5
+		var spawn := Vector3(inside_x, 0.2, centre.y - 2.0)
+		if str(record.role) == "prison":
+			spawn = Vector3(7.0, 0.2, centre.y)
+		_add_npc(str(record.id), str(record.name), spawn, Color.WHITE)
+		for attendant in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(attendant.get("npc_id")) == str(record.id):
+				attendant.set("character_asset_id", str(record.asset))
+				var old_model := attendant.get_node_or_null("HumanCharacter")
+				if is_instance_valid(old_model):
+					attendant.remove_child(old_model)
+					old_model.queue_free()
+				attendant.call_deferred("_load_character_model")
+				attendant.set("is_attendant", true)
+				attendant.set("attendant_role", str(record.role))
+				attendant.set("wander_radius", 0.0)
+				break
+
+
+func _update_brad_building_routine(delta: float) -> void:
+	if not navigation_ready or GameState.active_protagonist_id == "brad" or GameState.is_in_prison:
+		return
+	brad_building_visit_timer -= delta
+	if brad_building_visit_timer > 0.0:
+		return
+	brad_building_visit_timer = 95.0
+	var brad: Node = null
+	for candidate in get_tree().get_nodes_in_group("brad"):
+		if is_instance_valid(candidate):
+			brad = candidate
+			break
+	if not is_instance_valid(brad) or not brad.has_method("start_building_visit"):
+		return
+	var destinations := ["city_bank", "riverside_market", "old_town_cafe", "old_town_hospital", "university", "car_dealership"]
+	var wanted_id: String = destinations[brad_building_visit_index % destinations.size()]
+	brad_building_visit_index += 1
+	for location in MAP_SCRIPT.LOCATIONS:
+		if str(location.id) != wanted_id:
+			continue
+		var centre: Vector2 = location.building_position
+		var entrance: Vector3 = Vector3(location.position.x, 0.2, location.position.y)
+		var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+		var interior := Vector3(inside_x, 0.2, centre.y + 1.5)
+		if is_zero_approx(centre.x):
+			interior.x = 2.5
+		brad.call("start_building_visit", entrance, interior)
+		return
+
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, _prison_population: bool = false, character_asset_override: String = "") -> void:
+	for prisoner in GameState.npc_prisoners:
+		if str(prisoner.get("id", "")) == npc_id:
+			return
+	var recruited_companion := false
+	var spawn_position := npc_position
+	for recruit in GameState.npc_crew:
+		if str(recruit.get("id", "")) == npc_id:
+			recruited_companion = true
+			spawn_position = recruit.get("position", npc_position)
+			break
 	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
+	npc.set("is_companion", recruited_companion)
+	npc.set("is_inmate", _prison_population)
 	var character_id := "casual-woman"
 	if npc_id == "brad":
-		character_id = "casual-man"
+		character_id = "business-man"
 	match npc_id:
 		"stranger_1":
 			character_id = "casual-man"
@@ -903,6 +2079,16 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 			character_id = "runner-woman"
 		"stranger_7":
 			character_id = "soldier"
+		"inmate_01":
+			character_id = "casual-man"
+		"inmate_02":
+			character_id = "construction-worker"
+		"inmate_03":
+			character_id = "business-man"
+		"inmate_04":
+			character_id = "soldier"
+	if not character_asset_override.is_empty():
+		character_id = character_asset_override
 	npc.set("character_asset_id", character_id)
 	if npc_id == "brad":
 		npc.set("is_companion", GameState.brad_is_companion)
@@ -912,11 +2098,15 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		npc.add_to_group("brad")
 		if GameState.brad_meeting_active:
 			npc.set("is_meeting", true)
+			npc.set("meeting_entrance", GameState.brad_meeting_entrance)
 			npc.set("meeting_target", GameState.brad_meeting_target)
-	npc.position = npc_position
+			npc.set("meeting_inside", false)
+	npc.position = spawn_position
 	if npc_id == "brad" and GameState.brad_meeting_arrived:
 		npc.position = GameState.brad_meeting_target
 	add_child(npc)
+	if navigation_ready:
+		npc.call_deferred("set_navigation_ready")
 	if npc_id == "brad" and GameState.active_protagonist_id == "brad":
 		npc.visible = false
 		npc.set_physics_process(false)
@@ -961,117 +2151,259 @@ func _create_objective_marker() -> void:
 	objective_marker.add_child(tag)
 
 func _create_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "GameHUD"
-	add_child(layer)
-	var ui_root := Control.new()
-	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
-	layer.add_child(ui_root)
-	hud_top_panel = PanelContainer.new()
-	hud_top_panel.custom_minimum_size = Vector2(180, 104)
-	ui_root.add_child(hud_top_panel)
-	var top := hud_top_panel
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "GameHUD"
+	add_child(hud_layer)
+	var top := PanelContainer.new()
+	top.position = Vector2(16, 16)
+	top.custom_minimum_size = Vector2(390, 104)
+	hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY"
+	heading.text = "INFINITY CITY  •  FRANKLIN"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
 	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mission_label.custom_minimum_size = Vector2(0, 42)
+	mission_label.custom_minimum_size = Vector2(360, 42)
 	top_column.add_child(mission_label)
 	notice_label = Label.new()
 	notice_label.position = Vector2(16, 132)
-	notice_label.custom_minimum_size = Vector2(0, 48)
+	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ui_root.add_child(notice_label)
+	hud_layer.add_child(notice_label)
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "CharacterDialoguePanel"
+	dialogue_panel.anchor_left = 0.12
+	dialogue_panel.anchor_right = 0.88
+	dialogue_panel.anchor_top = 0.57
+	dialogue_panel.anchor_bottom = 0.96
+	dialogue_panel.offset_left = 0
+	dialogue_panel.offset_right = 0
+	dialogue_panel.offset_top = 0
+	dialogue_panel.offset_bottom = 0
+	dialogue_panel.visible = false
+	dialogue_panel.z_index = 120
+	dialogue_panel.custom_minimum_size = Vector2(0, 235)
+	var dialogue_style := StyleBoxFlat.new()
+	dialogue_style.bg_color = Color(0.025, 0.045, 0.075, 0.97)
+	dialogue_style.border_color = Color(0.72, 0.56, 0.29, 0.9)
+	dialogue_style.set_border_width_all(2)
+	dialogue_style.set_corner_radius_all(14)
+	dialogue_style.content_margin_left = 14.0
+	dialogue_style.content_margin_right = 14.0
+	dialogue_style.content_margin_top = 10.0
+	dialogue_style.content_margin_bottom = 10.0
+	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
+	hud_layer.add_child(dialogue_panel)
+	var dialogue_column := VBoxContainer.new()
+	dialogue_column.add_theme_constant_override("separation", 8)
+	dialogue_panel.add_child(dialogue_column)
+	dialogue_speaker_label = Label.new()
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 22)
+	dialogue_speaker_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
+	dialogue_column.add_child(dialogue_speaker_label)
+	dialogue_text_label = Label.new()
+	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text_label.custom_minimum_size = Vector2(0, 84)
+	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialogue_text_label.add_theme_font_size_override("font_size", 18)
+	dialogue_column.add_child(dialogue_text_label)
+	dialogue_player_label = Label.new()
+	dialogue_player_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_player_label.custom_minimum_size = Vector2(0, 36)
+	dialogue_player_label.add_theme_font_size_override("font_size", 16)
+	dialogue_player_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
+	dialogue_column.add_child(dialogue_player_label)
+	var response_row := HBoxContainer.new()
+	response_row.add_theme_constant_override("separation", 6)
+	dialogue_column.add_child(response_row)
+	for response_index in range(3):
+		var response_button := Button.new()
+		response_button.custom_minimum_size = Vector2(0, 44)
+		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		response_button.add_theme_font_size_override("font_size", 13)
+		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
+		response_row.add_child(response_button)
+		dialogue_choice_buttons.append(response_button)
+	dialogue_close_button = Button.new()
+	dialogue_close_button.text = "CLOSE"
+	dialogue_close_button.custom_minimum_size.y = 42
+	dialogue_close_button.pressed.connect(_close_character_dialogue)
+	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
-	navigation_label.custom_minimum_size = Vector2(0, 42)
+	navigation_label.custom_minimum_size = Vector2(340, 44)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ui_root.add_child(navigation_label)
+	hud_layer.add_child(navigation_label)
 	performance_label = Label.new()
+	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
-	performance_label.custom_minimum_size = Vector2(0, 16)
-	performance_label.add_theme_font_size_override("font_size", 11)
-	top_column.add_child(performance_label)
+	performance_label.add_theme_font_size_override("font_size", 13)
+	hud_layer.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
-	ui_root.add_child(combat_status_label)
-	hud_phone_button = Button.new()
-	hud_phone_button.text = "▣  PHONE"
-	hud_phone_button.custom_minimum_size = Vector2(132, 48)
-	hud_phone_button.pressed.connect(_toggle_phone)
-	ui_root.add_child(hud_phone_button)
+	hud_layer.add_child(combat_status_label)
+	interaction_button = Button.new()
+	interaction_button.name = "ContextInteractionButton"
+	interaction_button.text = "INTERACT"
+	interaction_button.visible = false
+	interaction_button.focus_mode = Control.FOCUS_NONE
+	interaction_button.anchor_left = 0.5
+	interaction_button.anchor_right = 0.5
+	interaction_button.anchor_top = 0.82
+	interaction_button.anchor_bottom = 0.82
+	interaction_button.offset_left = -175
+	interaction_button.offset_top = 0
+	interaction_button.offset_right = 175
+	interaction_button.offset_bottom = 58
+	interaction_button.add_theme_font_size_override("font_size", 20)
+	interaction_button.custom_minimum_size = Vector2(350, 64)
+	interaction_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	interaction_button.z_index = 100
+	# Use the Button's pressed signal so mouse and Android touch share
+	# the same reliable activation path.
+	interaction_button.pressed.connect(_interact_with_nearest_npc)
+	hud_layer.add_child(interaction_button)
+	var phone_button := Button.new()
+	phone_button.text = "PHONE"
+	phone_button.anchor_left = 1.0
+	phone_button.anchor_right = 1.0
+	phone_button.offset_left = -142
+	phone_button.offset_right = -12
+	phone_button.offset_top = 12
+	phone_button.offset_bottom = 64
+	phone_button.custom_minimum_size = Vector2(130, 52)
+	phone_button.pressed.connect(_toggle_phone)
+	hud_layer.add_child(phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
-	drive_button.custom_minimum_size = Vector2(132, 46)
+	drive_button.anchor_left = 1.0
+	drive_button.anchor_right = 1.0
+	drive_button.offset_left = -142
+	drive_button.offset_right = -12
+	drive_button.offset_top = 126
+	drive_button.offset_bottom = 178
+	drive_button.custom_minimum_size = Vector2(130, 52)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
-	ui_root.add_child(drive_button)
+	hud_layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
-	exit_vehicle_button.custom_minimum_size = Vector2(132, 46)
+	exit_vehicle_button.anchor_left = 1.0
+	exit_vehicle_button.anchor_right = 1.0
+	exit_vehicle_button.offset_left = -142
+	exit_vehicle_button.offset_right = -12
+	exit_vehicle_button.offset_top = 126
+	exit_vehicle_button.offset_bottom = 178
+	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
-	ui_root.add_child(exit_vehicle_button)
-	horn_button = Button.new()
-	horn_button.text = "HORN"
-	horn_button.custom_minimum_size = Vector2(132, 44)
-	horn_button.visible = false
-	horn_button.pressed.connect(_press_vehicle_horn)
-	ui_root.add_child(horn_button)
-	hud_map_button = Button.new()
-	hud_map_button.text = "⌖  MAP"
-	if ResourceLoader.exists("res://assets/ui/map.png"):
-		hud_map_button.icon = load("res://assets/ui/map.png") as Texture2D
-		hud_map_button.add_theme_color_override("icon_normal_color", Color(0.20, 0.82, 0.72, 1.0))
-	hud_map_button.custom_minimum_size = Vector2(132, 46)
-	hud_map_button.pressed.connect(_toggle_map)
-	ui_root.add_child(hud_map_button)
+	hud_layer.add_child(exit_vehicle_button)
+	vehicle_speed_label = Label.new()
+	vehicle_speed_label.anchor_left = 1.0
+	vehicle_speed_label.anchor_right = 1.0
+	vehicle_speed_label.offset_left = -170
+	vehicle_speed_label.offset_right = -8
+	vehicle_speed_label.offset_top = 184
+	vehicle_speed_label.offset_bottom = 220
+	vehicle_speed_label.custom_minimum_size = Vector2(162, 36)
+	vehicle_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
+	vehicle_speed_label.text = "D  •  0 km/h"
+	vehicle_speed_label.visible = false
+	hud_layer.add_child(vehicle_speed_label)
+	var map_button := Button.new()
+	map_button.text = "MAP"
+	map_button.anchor_left = 1.0
+	map_button.anchor_right = 1.0
+	map_button.offset_left = -142
+	map_button.offset_right = -12
+	map_button.offset_top = 70
+	map_button.offset_bottom = 122
+	map_button.custom_minimum_size = Vector2(130, 52)
+	map_button.pressed.connect(_toggle_map)
+	hud_layer.add_child(map_button)
+	mini_map_view = Control.new()
+	mini_map_view.name = "AlwaysVisibleMiniMap"
+	mini_map_view.set_script(load("res://scripts/map_view.gd"))
+	mini_map_view.set("mini_mode", true)
+	mini_map_view.set("zoom", 1.25)
+	mini_map_view.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mini_map_view.offset_left = -236
+	mini_map_view.offset_top = -186
+	mini_map_view.offset_right = -12
+	mini_map_view.offset_bottom = -12
+	mini_map_view.custom_minimum_size = Vector2(224, 174)
+	mini_map_view.size = Vector2(224, 174)
+	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
-	map_panel.add_to_group("game_ui_modal")
-	map_panel.custom_minimum_size = Vector2(280, 220)
+	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.anchor_left = 0.025
+	map_panel.anchor_top = 0.04
+	map_panel.anchor_right = 0.975
+	map_panel.anchor_bottom = 0.96
+	map_panel.offset_left = 0
+	map_panel.offset_top = 0
+	map_panel.offset_right = 0
+	map_panel.offset_bottom = 0
+	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
-	ui_root.add_child(map_panel)
+	hud_layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
 	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
+	var map_help := Label.new()
+	map_help.text = "TAP ANYWHERE ON THE MAP TO DROP A PIN  •  OR CHOOSE A NAMED PLACE"
+	map_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_help.add_theme_font_size_override("font_size", 12)
+	map_column.add_child(map_help)
+	var map_actions := HBoxContainer.new()
+	map_column.add_child(map_actions)
+	var clear_route_button := Button.new()
+	clear_route_button.text = "CLEAR GPS ROUTE"
+	clear_route_button.custom_minimum_size = Vector2(0, 40)
+	clear_route_button.pressed.connect(_clear_navigation_destination)
+	map_actions.add_child(clear_route_button)
 	var map_content := HBoxContainer.new()
-	map_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(180, 180)
+	map_view.custom_minimum_size = Vector2(0, 0)
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
-	map_places_scroll = ScrollContainer.new()
-	map_places_scroll.custom_minimum_size = Vector2(120, 0)
-	map_places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_content.add_child(map_places_scroll)
+	var places_scroll := ScrollContainer.new()
+	places_scroll.name = "DiscoverPlacesScroll"
+	places_scroll.custom_minimum_size = Vector2(150, 0)
+	places_scroll.size_flags_horizontal = Control.SIZE_FILL
+	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	places_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	places_scroll.scroll_deadzone = 8
+	places_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
+	places_column.custom_minimum_size.x = 150
 	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_places_scroll.add_child(places_column)
+	places_scroll.add_child(places_column)
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
 	for location in MAP_SCRIPT.LOCATIONS:
 		var place_button := Button.new()
 		place_button.text = "%s  ·  %s" % [location.name, location.district]
-		place_button.custom_minimum_size.y = 38
+		place_button.custom_minimum_size.y = 42
+		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		place_button.pressed.connect(_set_navigation_destination.bind(location))
 		places_column.add_child(place_button)
 	var map_close := Button.new()
@@ -1080,191 +2412,19 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
-	phone_panel.add_to_group("game_ui_modal")
-	phone_panel.custom_minimum_size = Vector2(320, 300)
+	phone_panel.set("city_node", self)
+	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	phone_panel.offset_left = -390
+	phone_panel.offset_right = -12
+	phone_panel.offset_top = -160
+	phone_panel.offset_bottom = 160
+	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
-	ui_root.add_child(phone_panel)
+	hud_layer.add_child(phone_panel)
+	phone_panel.custom_minimum_size = Vector2(0, 0)
+	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
+	phone_panel.position.y = 0
 	phone_panel.connect("map_requested", _toggle_map)
-	taxi_confirmation_dialog = ConfirmationDialog.new()
-	taxi_confirmation_dialog.title = "INFINITY TAXI"
-	taxi_confirmation_dialog.confirmed.connect(_confirm_taxi_ride)
-	taxi_confirmation_dialog.canceled.connect(_cancel_taxi_ride)
-	add_child(taxi_confirmation_dialog)
-	_layout_hud()
-
-func _refresh_city_roads() -> void:
-	if get_node_or_null("VinishRoadCrossroads") == null:
-		var crossroads := GameZoneAssets.get_environment_model("road-crossroads")
-		if crossroads != null:
-			crossroads.name = "VinishRoadCrossroads"
-			crossroads.position = Vector3(0.0, 0.025, 0.0)
-			add_child(crossroads)
-	if get_node_or_null("VinishRoadStraight_EW_00") != null:
-		return
-	var straight_template := GameZoneAssets.get_environment_model("road-straight")
-	if straight_template == null:
-		return
-	straight_template.name = "VinishRoadStraight_EW_00"
-	straight_template.position = Vector3(-80.0, 0.025, 0.0)
-	add_child(straight_template)
-	var horizontal_offsets := [-64.0, -48.0, -32.0, -16.0, 16.0, 32.0, 48.0, 64.0, 80.0]
-	for index in range(horizontal_offsets.size()):
-		var horizontal_tile := straight_template.duplicate() as Node3D
-		horizontal_tile.name = "VinishRoadStraight_EW_%02d" % index
-		horizontal_tile.position = Vector3(horizontal_offsets[index], 0.025, 0.0)
-		add_child(horizontal_tile)
-	for index in range(10):
-		var vertical_tile := straight_template.duplicate() as Node3D
-		vertical_tile.name = "VinishRoadStraight_NS_%02d" % index
-		vertical_tile.position = Vector3(0.0, 0.025, -80.0 + float(index) * 16.0)
-		vertical_tile.rotation.y = PI * 0.5
-		add_child(vertical_tile)
-
-func _refresh_city_environment() -> void:
-	_refresh_city_roads()
-	_replace_placeholder_building("Building_00", "VinishApartmentBlock01", "apartment-block-01", Vector3(-22.0, 0.0, -22.0), Vector3(14.72, 23.18, 13.61))
-	_replace_placeholder_building("Building_01", "VinishApartmentBlock02", "apartment-block-02", Vector3(22.0, 0.0, -22.0), Vector3(11.22, 19.98, 12.61))
-	var placements := [
-		{"id":"road-t-junction","position":Vector3(30,0,30),"rotation":0.0},
-		{"id":"road-bend","position":Vector3(-60,0,-60),"rotation":PI * 0.5},
-		{"id":"sidewalk-block","position":Vector3(35,0,35),"rotation":0.0},
-		{"id":"street-light","position":Vector3(-30,0,-8),"rotation":0.0},
-		{"id":"traffic-signal","position":Vector3(7,0,7),"rotation":PI},
-		{"id":"fire-hydrant","position":Vector3(-5,0,10),"rotation":0.0},
-		{"id":"fire-hydrant","position":Vector3(5,0,-10),"rotation":PI},
-		{"id":"bus-stop","position":Vector3(24,0,10),"rotation":PI * 0.5},
-		{"id":"wheelie-bin","position":Vector3(-20,0,15),"rotation":0.0},
-		{"id":"dumpster","position":Vector3(-24,0,-18),"rotation":0.0},
-		{"id":"litter-bin","position":Vector3(10,0,15),"rotation":0.0},
-		{"id":"parking-meter","position":Vector3(62,0,-30),"rotation":0.0},
-		{"id":"stop-sign","position":Vector3(8,0,5),"rotation":0.0},
-		{"id":"yield-sign","position":Vector3(-8,0,-5),"rotation":PI},
-		{"id":"speed-limit-sign","position":Vector3(42,0,8),"rotation":PI * 0.5},
-		{"id":"street-name-sign","position":Vector3(8,0,-8),"rotation":0.0},
-		{"id":"road-works-sign","position":Vector3(-38,0,8),"rotation":PI * 0.5},
-		{"id":"road-barrier","position":Vector3(-36,0,8),"rotation":PI * 0.5},
-		{"id":"street-bollard","position":Vector3(58,0,-24),"rotation":0.0},
-		{"id":"bike-rack","position":Vector3(-45,0,10),"rotation":0.0},
-		{"id":"bicycle","position":Vector3(-44,0,10),"rotation":PI * 0.5},
-		{"id":"kick-scooter","position":Vector3(-46,0,10),"rotation":PI * 0.5},
-		{"id":"vending-machine","position":Vector3(-12,0,18),"rotation":0.0},
-		{"id":"food-cart","position":Vector3(14,0,14),"rotation":PI * 0.5},
-		{"id":"utility-pole","position":Vector3(-75,0,-25),"rotation":0.0},
-		{"id":"billboard","position":Vector3(35,0,-75),"rotation":0.0},
-		{"id":"manhole-cover","position":Vector3(0,0,4),"rotation":0.0}
-	]
-	for index in range(placements.size()):
-		var item: Dictionary = placements[index]
-		var model_id := str(item.id)
-		var node_name := "VinishProp_%02d_%s" % [index, model_id.replace("-", "_")]
-		if get_node_or_null(node_name) != null:
-			continue
-		var model := GameZoneAssets.get_environment_model(model_id)
-		if model == null:
-			continue
-		model.name = node_name
-		var prop_position: Vector3 = item.get("position", Vector3.ZERO)
-		var prop_rotation := float(item.get("rotation", 0.0))
-		model.position = prop_position
-		model.rotation.y = prop_rotation
-		add_child(model)
-
-func _replace_placeholder_building(placeholder_name: String, imported_name: String, model_id: String, ground_position: Vector3, dimensions: Vector3) -> void:
-	if get_node_or_null(imported_name) != null:
-		return
-	var model := GameZoneAssets.get_environment_model(model_id)
-	if model == null:
-		return
-	var placeholder := get_node_or_null(placeholder_name)
-	if is_instance_valid(placeholder):
-		placeholder.queue_free()
-	var building := StaticBody3D.new()
-	building.name = imported_name
-	building.position = ground_position + Vector3(0.0, dimensions.y * 0.5, 0.0)
-	add_child(building)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = dimensions
-	collision.shape = shape
-	building.add_child(collision)
-	model.position = Vector3(0.0, -dimensions.y * 0.5, 0.0)
-	building.add_child(model)
-
-func _refresh_taxi_rank() -> void:
-	if not is_instance_valid(taxi_rank_model):
-		taxi_rank_model = GameZoneAssets.get_taxi_prop_model("taxi-rank")
-		if is_instance_valid(taxi_rank_model):
-			taxi_rank_model.name = "VinishCentralTaxiRank"
-			taxi_rank_model.position = Vector3(65.0, 0.0, -20.0)
-			add_child(taxi_rank_model)
-	if not is_instance_valid(taxi_shelter_model):
-		taxi_shelter_model = GameZoneAssets.get_taxi_prop_model("taxi-rank-shelter")
-		if is_instance_valid(taxi_shelter_model):
-			taxi_shelter_model.name = "VinishCentralTaxiShelter"
-			taxi_shelter_model.position = Vector3(69.0, 0.0, -20.0)
-			add_child(taxi_shelter_model)
-
-func _layout_hud() -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	var width := viewport_size.x
-	var height := viewport_size.y
-	if is_instance_valid(hud_top_panel):
-		hud_top_panel.position = Vector2(12, 12)
-		hud_top_panel.size = Vector2(minf(390.0, maxf(180.0, width - 168.0)), 104.0)
-	if is_instance_valid(hud_phone_button):
-		hud_phone_button.position = Vector2(width - 144.0, 12.0)
-	if is_instance_valid(hud_map_button):
-		hud_map_button.position = Vector2(width - 144.0, 68.0)
-	if is_instance_valid(drive_button):
-		drive_button.position = Vector2(width - 144.0, 124.0)
-	if is_instance_valid(exit_vehicle_button):
-		exit_vehicle_button.position = Vector2(width - 144.0, 124.0)
-	if is_instance_valid(horn_button):
-		horn_button.position = Vector2(width - 144.0, 174.0)
-	if is_instance_valid(notice_label):
-		notice_label.position = Vector2(16.0, 124.0)
-		notice_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 48.0)
-	if is_instance_valid(navigation_label):
-		navigation_label.position = Vector2(16.0, 174.0)
-		navigation_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 42.0)
-	if is_instance_valid(performance_label):
-		performance_label.visible = true
-	if is_instance_valid(combat_status_label):
-		combat_status_label.position = Vector2(16.0, height - 58.0)
-		combat_status_label.visible = width >= 600.0 and height >= 420.0
-	if is_instance_valid(phone_panel):
-		var phone_width := minf(370.0, width - 24.0)
-		var phone_height := minf(590.0, height - 24.0)
-		phone_panel.position = Vector2(width - phone_width - 12.0, 12.0)
-		phone_panel.size = Vector2(phone_width, phone_height)
-	if is_instance_valid(map_panel):
-		map_panel.position = Vector2(12.0, 12.0)
-		map_panel.size = Vector2(maxf(280.0, width - 24.0), maxf(220.0, height - 24.0))
-		if is_instance_valid(map_view):
-			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 190.0)))
-		if is_instance_valid(map_places_scroll):
-			map_places_scroll.custom_minimum_size.x = clampf(width * 0.28, 104.0, 220.0)
-
-
-
-func _start_city_ambience() -> void:
-	var ambience_path := "res://assets/audio/city_traffic_loop.ogg"
-	if not ResourceLoader.exists(ambience_path):
-		return
-	var stream := load(ambience_path) as AudioStreamOggVorbis
-	if stream == null:
-		return
-	stream.loop = true
-	city_ambience_player = AudioStreamPlayer.new()
-	city_ambience_player.name = "CityTrafficAmbience"
-	city_ambience_player.stream = stream
-	city_ambience_player.volume_db = -25.0
-	add_child(city_ambience_player)
-	city_ambience_player.play()
-
-func _press_vehicle_horn() -> void:
-	if is_instance_valid(owned_vehicle) and owned_vehicle.has_method("play_horn"):
-		owned_vehicle.call("play_horn")
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -1273,29 +2433,168 @@ func _refresh_hud() -> void:
 	if is_instance_valid(mission_label):
 		mission_label.text = GameState.get_mission_text()
 		notice_label.text = GameState.notice
+	if is_instance_valid(dialogue_panel):
+		dialogue_panel.visible = GameState.dialogue_active
+		if GameState.dialogue_active:
+			dialogue_speaker_label.text = GameState.dialogue_speaker
+			dialogue_text_label.text = GameState.dialogue_text
+			dialogue_player_label.text = "YOU: " + GameState.dialogue_player_text if not GameState.dialogue_player_text.is_empty() else ""
+			dialogue_player_label.visible = not GameState.dialogue_player_text.is_empty()
+			for response_index in range(dialogue_choice_buttons.size()):
+				var response_button := dialogue_choice_buttons[response_index]
+				if response_index < GameState.dialogue_choices.size():
+					var response: Dictionary = GameState.dialogue_choices[response_index]
+					response_button.text = str(response.get("label", "RESPOND"))
+					response_button.visible = true
+				else:
+					response_button.visible = false
+			dialogue_close_button.visible = GameState.dialogue_choices.is_empty()
+			# Keep the response above other HUD controls on every screen size.
+			dialogue_panel.move_to_front()
 	if is_instance_valid(phone_panel):
 		phone_panel.call("refresh")
 
+func _close_character_dialogue() -> void:
+	GameState.dialogue_active = false
+	GameState.dialogue_player_text = ""
+	GameState.dialogue_choices.clear()
+	GameState.hud_updated.emit()
+
+func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "") -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var nearest_npc: Node3D = null
+	var nearest_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not is_instance_valid(candidate):
+			continue
+		if not required_npc_id.is_empty() and str(candidate.get("npc_id")) != required_npc_id:
+			continue
+		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			nearest_npc = candidate
+	return nearest_npc
+
+func _set_interaction_prompt(prompt: String, enabled: bool) -> void:
+	if not is_instance_valid(interaction_button):
+		return
+	# Keep the control on-screen at all times. Only its action and enabled state change.
+	interaction_button.visible = true
+	if interaction_button.text != prompt:
+		interaction_button.text = prompt
+	interaction_button.disabled = not enabled
+	interaction_button.modulate = Color(1.0, 1.0, 1.0, 1.0) if enabled else Color(0.72, 0.76, 0.82, 0.78)
+
+func _find_nearest_taxi(max_distance: float = 4.5) -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var nearest: Node3D
+	var best_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("can_board"):
+			continue
+		if not bool(candidate.call("can_board", GameState.player)):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	return nearest
+
+func _update_interaction_prompt() -> void:
+	if not is_instance_valid(interaction_button):
+		return
+	if GameState.is_in_prison:
+		_set_interaction_prompt("PRISON ROUTINE • USE PHONE", false)
+		return
+	if not current_building_id.is_empty():
+		_set_interaction_prompt("EXIT BUILDING", true)
+		return
+	if not is_instance_valid(GameState.player):
+		_set_interaction_prompt("INTERACT", false)
+		return
+	if is_instance_valid(boarded_taxi):
+		var taxi_moving := bool(boarded_taxi.get("trip_active"))
+		_set_interaction_prompt("TAXI EN ROUTE" if taxi_moving else "EXIT TAXI", not taxi_moving)
+		return
+	var nearby_taxi := _find_nearest_taxi()
+	if is_instance_valid(nearby_taxi):
+		_set_interaction_prompt("BOARD TAXI • CHOOSE DESTINATION", true)
+		return
+	# Mission delivery takes priority over ordinary conversation.
+	if GameState.mission_stage == 2:
+		var maya := _find_nearest_talkable_npc(5.0, "maya")
+		if is_instance_valid(maya):
+			_set_interaction_prompt("GIVE PARCEL TO MAYA", true)
+			return
+	var nearest_npc := _find_nearest_talkable_npc(4.5)
+	if is_instance_valid(nearest_npc):
+		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
+			_set_interaction_prompt("MEET BRAD", true)
+		else:
+			_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper(), true)
+		return
+	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var nearest_location: Dictionary = {}
+	var nearest_distance := 5.5
+	for location in MAP_SCRIPT.LOCATIONS:
+		var target: Vector2 = location.position
+		var distance := player_position.distance_to(target)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_location = location
+	if not nearest_location.is_empty():
+		var kind := str(nearest_location.get("building_type", ""))
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
+		_set_interaction_prompt(prompt, true)
+	else:
+		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
+
+func _on_interaction_button_gui_input(event: InputEvent) -> void:
+	# Handle touch-down directly; ignore disabled/inactive states.
+	if not is_instance_valid(interaction_button) or interaction_button.disabled:
+		return
+	if event is InputEventScreenTouch and event.pressed:
+		interaction_button.accept_event()
+		_interact_with_nearest_npc()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		interaction_button.accept_event()
+		_interact_with_nearest_npc()
+
 func _interact_with_nearest_npc() -> void:
+	if not current_building_id.is_empty():
+		_exit_destination_building()
+		return
 	if GameState.is_in_prison:
 		GameState.set_notice("INMATE ROUTINE: Use PHONE → PRISON to complete today's meals, yard time and lock-up.")
 		return
 	if not is_instance_valid(GameState.player):
 		return
-	if GameState.player.global_position.distance_to(Vector3(65.0, 0.0, -20.0)) <= 6.5:
-		_request_taxi_ride()
+	if is_instance_valid(boarded_taxi):
+		if bool(boarded_taxi.get("trip_active")):
+			GameState.set_notice("The taxi is still travelling. You can exit when it reaches your destination.")
+		else:
+			boarded_taxi.call("exit_passenger")
+			boarded_taxi = null
 		return
-	var nearest_npc: Node3D
-	var npc_distance := 3.5
-	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
-		if not is_instance_valid(candidate):
-			continue
-		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
-		if distance < npc_distance:
-			npc_distance = distance
-			nearest_npc = candidate
-	if nearest_npc:
-		GameState.talk_to_npc(nearest_npc)
+	var taxi := _find_nearest_taxi()
+	if is_instance_valid(taxi):
+		if bool(taxi.call("board", GameState.player, self)):
+			boarded_taxi = taxi as CharacterBody3D
+			_toggle_map()
+		return
+	if GameState.mission_stage == 2:
+		var maya := _find_nearest_talkable_npc(5.0, "maya")
+		if is_instance_valid(maya):
+			GameState.talk_to_npc(maya)
+			return
+	var nearest_npc := _find_nearest_talkable_npc(4.5)
+	if is_instance_valid(nearest_npc):
+		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
+			GameState.meet_brad()
+		else:
+			GameState.talk_to_npc(nearest_npc)
 		return
 	var nearest_location: Dictionary = {}
 	var location_distance := 5.5
@@ -1307,82 +2606,62 @@ func _interact_with_nearest_npc() -> void:
 			location_distance = distance
 			nearest_location = location
 	if not nearest_location.is_empty():
-		GameState.interact_with_location(str(nearest_location.id))
+		var kind := str(nearest_location.get("building_type", ""))
+		if kind == "taxi":
+			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
+		elif kind not in ["plaza", "park", "atm"]:
+			_enter_destination_building(nearest_location)
+		else:
+			GameState.interact_with_location(str(nearest_location.id))
 	else:
 		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
 
-func _create_taxi_service_vehicle() -> void:
-	taxi_service_vehicle = CharacterBody3D.new()
-	taxi_service_vehicle.name = "InfinityTaxiService"
-	taxi_service_vehicle.set_script(TAXI_SERVICE_SCRIPT)
-	taxi_service_vehicle.position = Vector3(60.0, 0.0, -15.0)
-	add_child(taxi_service_vehicle)
-
-func _request_taxi_ride() -> void:
-	if not is_instance_valid(taxi_service_vehicle) or not taxi_service_vehicle.call("is_available"):
-		GameState.set_notice("The taxi is currently away. Please wait for it to return to Central Taxi Rank.")
+func _set_navigation_destination(location: Dictionary) -> void:
+	AudioManager.play_ui()
+	if is_instance_valid(boarded_taxi) and bool(boarded_taxi.get("trip_active")):
+		GameState.set_notice("Your taxi is already travelling. You can choose another destination after arrival.")
 		return
-	taxi_ride_pending = true
-	if is_instance_valid(phone_panel):
-		phone_panel.visible = false
-	if is_instance_valid(map_panel):
-		map_panel.visible = true
-		if is_instance_valid(map_view):
-			map_view.queue_redraw()
-	GameState.set_notice("Choose your destination on the map. The fare will be shown before you confirm.")
-
-func _confirm_taxi_ride() -> void:
-	if taxi_pending_destination.is_empty() or not is_instance_valid(taxi_service_vehicle):
-		return
-	if GameState.wallet < taxi_pending_fare:
-		GameState.set_notice("You need $%s for this taxi ride. Your cash balance is $%s." % [_format_money(taxi_pending_fare), _format_money(GameState.wallet)])
-		taxi_pending_destination.clear()
-		return
-	GameState.wallet -= taxi_pending_fare
-	GameState.save_game()
-	GameState.hud_updated.emit()
-	if is_instance_valid(map_panel):
-		map_panel.visible = false
-	navigation_destination = taxi_pending_destination
+	navigation_destination = location.duplicate(true)
+	navigation_user_selected = true
 	if is_instance_valid(map_view):
 		map_view.set_destination(navigation_destination)
-	var started: bool = taxi_service_vehicle.call("start_ride", GameState.player, taxi_pending_destination, self)
-	if not started:
-		GameState.wallet += taxi_pending_fare
-		GameState.save_game()
-		GameState.hud_updated.emit()
-		GameState.set_notice("Taxi could not start the trip. Your fare has been refunded.")
-	else:
-		GameState.set_notice("Taxi booked. $%s paid. Destination: %s." % [_format_money(taxi_pending_fare), str(taxi_pending_destination.get("name", "destination"))])
-	taxi_pending_destination.clear()
-	taxi_pending_fare = 0
-
-func _cancel_taxi_ride() -> void:
-	taxi_pending_destination.clear()
-	taxi_pending_fare = 0
-
-func _format_money(amount: int) -> String:
-	return "%d" % amount
-
-func _set_navigation_destination(location: Dictionary) -> void:
-	if taxi_ride_pending:
-		taxi_ride_pending = false
-		taxi_pending_destination = location
-		var target: Vector2 = location.get("position", Vector2.ZERO)
-		var distance := GameState.player.global_position.distance_to(Vector3(target.x, 0.0, target.y)) if is_instance_valid(GameState.player) else 0.0
-		taxi_pending_fare = maxi(75, int(distance * 3.0) + 50)
-		if is_instance_valid(taxi_confirmation_dialog):
-			taxi_confirmation_dialog.dialog_text = "Take an Infinity Taxi to %s, %s?\n\nEstimated fare: $%s" % [str(location.get("name", "your destination")), str(location.get("district", "the city")), _format_money(taxi_pending_fare)]
-			taxi_confirmation_dialog.popup_centered()
+	if is_instance_valid(mini_map_view):
+		mini_map_view.set_destination(navigation_destination)
+	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
+	if is_instance_valid(boarded_taxi):
+		var selected_destination := navigation_destination.duplicate(true)
+		var fare := int(boarded_taxi.call("quote_fare", selected_destination))
+		var confirmation := ConfirmationDialog.new()
+		confirmation.title = "CONFIRM TAXI JOURNEY"
+		confirmation.dialog_text = "Destination: %s\nEstimated fare: $%d\nYour cash balance: $%d\n\nPay the fare and start the journey?" % [str(selected_destination.get("name", "Dropped Pin")), fare, GameState.wallet]
+		confirmation.ok_button_text = "PAY $%d AND RIDE" % fare
+		confirmation.confirmed.connect(func():
+			if is_instance_valid(boarded_taxi) and bool(boarded_taxi.call("start_trip", selected_destination)):
+				_toggle_map()
+			confirmation.queue_free()
+		)
+		confirmation.canceled.connect(func(): confirmation.queue_free())
+		get_tree().root.add_child(confirmation)
+		confirmation.popup_centered()
 		return
-	navigation_destination = location
-	if is_instance_valid(map_view):
-		map_view.set_destination(location)
-	GameState.set_notice("GPS destination set: %s, %s." % [location.name, location.district])
 	_toggle_map()
 
+func _clear_navigation_destination() -> void:
+	AudioManager.play_ui()
+	navigation_user_selected = false
+	navigation_destination.clear()
+	if is_instance_valid(map_view):
+		map_view.set_destination({})
+	if is_instance_valid(mini_map_view):
+		mini_map_view.set_destination({})
+	_sync_objective_navigation()
+	GameState.set_notice("GPS destination cleared.")
+
 func _sync_objective_navigation() -> void:
+	# A destination chosen by the player takes priority over automatic mission GPS.
+	if navigation_user_selected:
+		return
 	var next_destination: Dictionary = {}
 	if GameState.money_favour_active:
 		next_destination = {"id":"money_favour","name":"Contact's Favour","district":"Central District","position":Vector2(GameState.money_favour_target.x, GameState.money_favour_target.z)}
@@ -1422,34 +2701,56 @@ func _sync_objective_navigation() -> void:
 			navigation_destination = next_destination
 			if is_instance_valid(map_view):
 				map_view.set_destination(navigation_destination)
+			if is_instance_valid(mini_map_view):
+				mini_map_view.set_destination(navigation_destination)
 	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","special_contract","money_favour","hospital_debt_service","hospital_supply_pickup","brad_meeting"]:
 		navigation_destination = {}
 		if is_instance_valid(map_view):
 			map_view.set_destination({})
+		if is_instance_valid(mini_map_view):
+			mini_map_view.set_destination({})
 
 func _update_navigation_guidance() -> void:
 	if not is_instance_valid(navigation_label):
 		return
 	if navigation_destination.is_empty() or not is_instance_valid(GameState.player):
-		navigation_label.text = "GPS  •  No destination selected. Open MAP to discover places."
+		navigation_label.text = "GPS  •  No destination selected. Open MAP and tap anywhere."
 		return
-	var target: Vector2 = navigation_destination.position
+	var target: Vector2 = navigation_destination.get("position", Vector2.ZERO)
 	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var route := _build_navigation_route(current, target)
 	var route_distance := 0.0
 	for i in range(route.size() - 1):
 		route_distance += route[i].distance_to(route[i + 1])
+	var district := str(navigation_destination.get("district", "Custom Destination"))
+	var destination_name := str(navigation_destination.get("name", "Dropped Pin"))
+	if route_distance < 3.0 or current.distance_to(target) < 3.0:
+		navigation_label.text = "ARRIVED  •  %s (%s)" % [destination_name, district]
+		return
 	var next_waypoint: Vector2 = route[1] if route.size() > 1 else target
 	var direction := next_waypoint - current
+	if direction.length_squared() < 0.25:
+		direction = target - current
 	var bearing := "N"
 	if absf(direction.x) > absf(direction.y):
 		bearing = "E" if direction.x > 0.0 else "W"
 	else:
 		bearing = "S" if direction.y > 0.0 else "N"
-	var district := str(navigation_destination.district)
-	navigation_label.text = "GPS  •  %s  •  %dm  •  Head %s" % [navigation_destination.name, roundi(route_distance), bearing]
-	if route_distance < 3.0:
-		navigation_label.text = "ARRIVED  •  %s (%s)" % [navigation_destination.name, district]
+	var instruction := "Continue %s" % bearing
+	var visual := GameState.player.get_node_or_null("HumanVisual") as Node3D
+	var forward := -visual.global_transform.basis.z if is_instance_valid(visual) else -GameState.player.global_transform.basis.z
+	var heading := Vector2(forward.x, forward.z).normalized()
+	var desired := direction.normalized()
+	if heading.length_squared() > 0.01:
+		var cross := heading.x * desired.y - heading.y * desired.x
+		var dot := heading.dot(desired)
+		if dot < 0.35:
+			instruction = "Turn right" if cross > 0.0 else "Turn left"
+	var next_distance := current.distance_to(next_waypoint)
+	if next_distance < 2.0:
+		instruction = "Continue %s" % bearing
+		next_distance = route_distance
+	navigation_label.text = "GPS  •  %s  •  %dm left\n%s in %dm" % [destination_name, roundi(route_distance), instruction, roundi(next_distance)]
 
 func _build_navigation_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	var roads := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -1486,16 +2787,12 @@ func _nearest_road_coordinate(value: float, roads: Array) -> float:
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.visible = not map_panel.visible
-		if map_panel.visible and is_instance_valid(phone_panel):
-			phone_panel.visible = false
 		if map_panel.visible and is_instance_valid(map_view):
 			map_view.queue_redraw()
 
 func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.visible = not phone_panel.visible
-		if phone_panel.visible and is_instance_valid(map_panel):
-			map_panel.visible = false
 		_refresh_hud()
 
 func _create_title_marker() -> void:
@@ -1537,7 +2834,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(collider) and collider.is_in_group("talkable_npcs"):
 		aimed_target = collider
 		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "AIMING  •  %s  •  4 hits to defeat" % str(collider.get("npc_name"))
+			var attack_label := "SHOOT" if _has_equipped_weapon() else "MELEE"
+			combat_status_label.text = "AIMING  •  %s  •  TAP %s" % [str(collider.get("npc_name")), attack_label]
 		if is_instance_valid(aim_marker):
 			aim_marker.visible = true
 	elif is_instance_valid(combat_status_label):
@@ -1565,22 +2863,99 @@ func _update_aim_marker() -> void:
 	aim_marker.global_position = aimed_target.global_position + Vector3(0, 0.12, 0)
 	aim_marker.rotation.x = PI * 0.5
 
+func _has_equipped_weapon() -> bool:
+	return not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
+
+
 func _fire_at_aimed_target() -> void:
-	if not is_instance_valid(aimed_target):
+	if not _has_equipped_weapon():
+		_perform_melee_attack()
 		return
-	if GameState.equipped_weapon_id.is_empty() or int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) <= 0:
+	if not is_instance_valid(aimed_target):
 		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "NO WEAPON  •  Buy and equip one at INFINITY ARMORY"
-		shoot_cooldown = 0.3
+			combat_status_label.text = "TAP A CHARACTER TO TARGET"
 		return
 	shoot_cooldown = 0.22
+	if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
+		GameState.player.call("trigger_combat_attack", "shoot", aimed_target)
 	if aimed_target.has_method("take_bullet_hit"):
-		aimed_target.call("take_bullet_hit", 25)
+		aimed_target.call("take_bullet_hit", 25, GameState.player)
 		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
 			combat_status_label.text = "HIT  •  %s  •  %d%% health" % [str(aimed_target.get("npc_name")), int(aimed_target.get("health"))]
 		_show_shot_effect(aimed_target.global_position + Vector3(0, 1.0, 0))
 	else:
 		aimed_target = null
+
+
+func _find_melee_target() -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var visual := GameState.player.get_node_or_null("HumanVisual") as Node3D
+	var forward := Vector3.ZERO
+	if is_instance_valid(visual):
+		forward = -visual.global_transform.basis.z
+		forward.y = 0.0
+		forward = forward.normalized()
+	var nearest: Node3D
+	var nearest_distance := 2.65
+	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not candidate is Node3D:
+			continue
+		var npc := candidate as Node3D
+		var offset := npc.global_position - GameState.player.global_position
+		var flat_offset := Vector3(offset.x, 0.0, offset.z)
+		var distance := flat_offset.length()
+		if distance > nearest_distance or absf(offset.y) > 1.8:
+			continue
+		if forward.length() > 0.1 and forward.dot(flat_offset.normalized()) < 0.05:
+			continue
+		nearest = npc
+		nearest_distance = distance
+	return nearest
+
+
+func _perform_melee_attack() -> void:
+	shoot_cooldown = 0.62
+	AudioManager.play_melee_swing()
+	if not is_instance_valid(GameState.player):
+		return
+	if not is_instance_valid(aimed_target):
+		aimed_target = _find_melee_target()
+	if not is_instance_valid(aimed_target):
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "MELEE  •  MOVE CLOSE TO A PERSON"
+		return
+	var distance := GameState.player.global_position.distance_to(aimed_target.global_position)
+	if distance > 2.65 or absf(GameState.player.global_position.y - aimed_target.global_position.y) > 1.8:
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(aimed_target.get("npc_name")).to_upper()
+		return
+	if aimed_target.has_method("take_melee_hit"):
+		if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
+			GameState.player.call("trigger_combat_attack", "melee", aimed_target)
+		aimed_target.call("take_melee_hit", 25, GameState.player)
+		AudioManager.play_melee_impact()
+		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
+			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(aimed_target.get("npc_name")).to_upper(), int(aimed_target.get("health"))]
+		_show_melee_impact(aimed_target.global_position + Vector3(0, 1.0, 0))
+	else:
+		aimed_target = null
+
+
+func _show_melee_impact(at: Vector3) -> void:
+	var flash := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.22
+	sphere.height = 0.44
+	flash.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.68, 0.22)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.28, 0.05)
+	flash.material_override = material
+	flash.global_position = at
+	add_child(flash)
+	get_tree().create_timer(0.12).timeout.connect(flash.queue_free)
 
 func _show_shot_effect(end_position: Vector3) -> void:
 	if not is_instance_valid(GameState.player):
@@ -1613,8 +2988,12 @@ func _sync_owned_vehicle() -> void:
 			owned_vehicle.queue_free()
 		owned_vehicle = null
 		spawned_vehicle_id = ""
-		if is_instance_valid(horn_button):
-			horn_button.visible = false
+		if is_instance_valid(drive_button):
+			drive_button.visible = false
+		if is_instance_valid(exit_vehicle_button):
+			exit_vehicle_button.visible = false
+		if is_instance_valid(vehicle_speed_label):
+			vehicle_speed_label.visible = false
 		return
 	if is_instance_valid(owned_vehicle) and spawned_vehicle_id != GameState.active_vehicle_id:
 		owned_vehicle.queue_free()
@@ -1630,24 +3009,114 @@ func _sync_owned_vehicle() -> void:
 		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
 		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
 		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
-		owned_vehicle.set("model_index", posmod(vehicle_index, 12))
-		owned_vehicle.position = Vector3(58.0, 0.0, -15.0)
+		# Dedicated forecourt bay east of the dealership footprint, clear of the avenue.
+		owned_vehicle.position = Vector3(88.5, 0.0, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
 		var driving := is_instance_valid(owned_vehicle.get("driver"))
-		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 7.0 if is_instance_valid(GameState.player) else false
+		var car_distance := GameState.player.global_position.distance_to(owned_vehicle.global_position) if is_instance_valid(GameState.player) else INF
+		var close_to_car := car_distance <= 4.5
 		drive_button.visible = close_to_car and not driving
+		var marker := owned_vehicle.get_node_or_null("VehicleMarker") as Label3D
+		if is_instance_valid(marker):
+			marker.visible = not driving and car_distance <= 40.0
+			marker.text = "LOCKED CAR" if GameState.car_is_locked else "YOUR CAR"
+		drive_button.text = "UNLOCK & DRIVE" if GameState.car_is_locked else "DRIVE CAR"
 		exit_vehicle_button.visible = driving
-		horn_button.visible = driving
+		vehicle_speed_label.visible = driving
+		if driving:
+			var speed := float(owned_vehicle.get("current_speed"))
+			var gear := "R" if speed < -0.2 else "D"
+			vehicle_speed_label.text = "%s  •  %d km/h" % [gear, roundi(absf(speed) * 3.6)]
 
 func _toggle_vehicle_entry() -> void:
 	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
 		return
-	owned_vehicle.call("enter_vehicle", GameState.player, self)
+	if GameState.car_is_locked:
+		GameState.unlock_owned_car()
+	var entered := bool(owned_vehicle.call("enter_vehicle", GameState.player, self))
+	if entered:
+		GameState.set_notice("You are in the driver's seat. Use the left joystick to steer and accelerate, or the on-screen GAS and BRAKE controls.")
 	_sync_owned_vehicle()
 
 func _exit_owned_vehicle() -> void:
 	if is_instance_valid(owned_vehicle):
 		owned_vehicle.call("exit_vehicle")
 	_sync_owned_vehicle()
+
+
+func _create_home_interior(home_name: String) -> Vector3:
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+	home_interior_counter += 1
+	var room_origin := Vector3(260.0 + float(home_interior_counter) * 32.0, 0.0, 260.0)
+	current_home_interior = Node3D.new()
+	current_home_interior.name = "HomeInterior_" + str(home_interior_counter)
+	current_home_interior.position = room_origin
+	add_child(current_home_interior)
+	_add_interior_box(current_home_interior, "Floor", Vector3(12.0,0.3,10.0), Vector3(0.0,-0.15,0.0), Color(0.34,0.25,0.18), true)
+	_add_interior_box(current_home_interior, "BackWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,-5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "LeftWall", Vector3(0.25,3.4,10.0), Vector3(-6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "RightWall", Vector3(0.25,3.4,10.0), Vector3(6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "FrontWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "FrontDoor", Vector3(1.35,2.25,0.10), Vector3(0.0,1.12,4.82), Color(0.20,0.12,0.08), false)
+	_add_interior_box(current_home_interior, "Ceiling", Vector3(12.0,0.2,10.0), Vector3(0.0,3.35,0.0), Color(0.76,0.73,0.66), false)
+	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.85,1.15), Vector3(-2.6,0.42,-2.0), Color(0.18,0.28,0.34), false)
+	_add_interior_box(current_home_interior, "CoffeeTable", Vector3(1.8,0.35,0.9), Vector3(-2.4,0.55,0.0), Color(0.28,0.16,0.09), false)
+	_add_interior_box(current_home_interior, "BedBase", Vector3(2.7,0.55,3.0), Vector3(3.2,0.28,-2.5), Color(0.34,0.28,0.22), false)
+	_add_interior_box(current_home_interior, "BedMattress", Vector3(2.55,0.22,2.8), Vector3(3.2,0.67,-2.5), Color(0.78,0.78,0.72), false)
+	_add_interior_box(current_home_interior, "KitchenCounter", Vector3(3.4,0.95,0.8), Vector3(3.7,0.48,3.7), Color(0.28,0.31,0.32), false)
+	_add_interior_box(current_home_interior, "DiningTable", Vector3(2.0,0.75,1.5), Vector3(-2.6,0.38,3.0), Color(0.34,0.20,0.11), false)
+	var title := Label3D.new()
+	title.text = home_name.to_upper()
+	title.position = Vector3(0.0,3.0,-4.7)
+	title.font_size = 24
+	title.modulate = Color(0.96,0.82,0.54)
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	current_home_interior.add_child(title)
+	return room_origin + Vector3(0.0,0.2,4.0)
+
+func _add_interior_box(parent: Node3D, object_name: String, dimensions: Vector3, at: Vector3, tint: Color, solid: bool) -> void:
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = object_name
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = dimensions
+	mesh_node.mesh = box_mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.78
+	mesh_node.material_override = material
+	mesh_node.position = at
+	parent.add_child(mesh_node)
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = object_name + "Collision"
+		body.position = at
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = dimensions
+		collision.shape = shape
+		body.add_child(collision)
+
+func request_taxi_pickup() -> void:
+	if not is_instance_valid(GameState.player):
+		GameState.set_notice("Taxi request unavailable: player position is not ready.")
+		return
+	var nearest: Node3D
+	var best_distance := INF
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("dispatch_pickup"):
+			continue
+		if not bool(candidate.get("available")) or bool(candidate.get("trip_active")):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	if not is_instance_valid(nearest):
+		GameState.set_notice("No taxi is available right now. Try a taxi rank or request again later.")
+		return
+	if nearest.call("dispatch_pickup", GameState.player.global_position):
+		GameState.set_notice("Taxi requested. Your driver is on the way from the nearest taxi rank.")

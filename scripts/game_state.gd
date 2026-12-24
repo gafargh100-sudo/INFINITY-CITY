@@ -67,6 +67,7 @@ const VEHICLE_CATALOG := {
 }
 
 var player: Node3D
+var player_inside_home: bool = false
 var active_protagonist_id: String = "franklin"
 var protagonist_profiles: Dictionary = {}
 var brad_profile: Dictionary = {"cash":1200,"bank":18500,"home":"Riverside Apartment","job":"Independent Vehicle Broker","daily_income":950,"daily_expenses":260,"ambition":"Build an executive transport company","relationship":"Single","relationship_trust":65,"health":100,"energy":85,"mood":78,"hunger":90,"location":Vector3(3.0,0.2,13.0)}
@@ -82,6 +83,9 @@ var hospital_bill_pending: int = 0
 var hospital_debt_days_remaining: int = 0
 var hospital_service_stage: int = 0
 var bank_notifications: Array[Dictionary] = []
+var contact_account_balances: Dictionary = {"maya":8200,"stranger_1":4300,"stranger_2":12500,"stranger_3":2900}
+var bank_transaction_history: Array[Dictionary] = []
+var message_threads: Dictionary = {}
 var money_request_offer: Dictionary = {}
 var money_favour_active: bool = false
 var money_favour_target: Vector3 = Vector3.ZERO
@@ -93,7 +97,18 @@ var mission_stage: int = 0
 var mission_contact: Node3D
 var objective_position: Vector3 = Vector3(37.0, 0.0, 25.0)
 var notice: String = "Explore Central District. Meet people and discover opportunities."
+var dialogue_speaker: String = ""
+var dialogue_text: String = ""
+var dialogue_active: bool = false
+var dialogue_player_text: String = ""
+var dialogue_npc_id: String = ""
+var dialogue_npc_name: String = ""
+var dialogue_npc_role: String = ""
+var dialogue_npc_life: Dictionary = {}
+var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
+var social_memories: Dictionary = {}
+var social_event_completed_day: int = -1
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
 var completed_jobs: int = 0
@@ -126,6 +141,7 @@ var brad_meeting_active: bool = false
 var brad_meeting_arrived: bool = false
 var brad_crew_ready: bool = false
 var brad_meeting_target: Vector3 = Vector3.ZERO
+var brad_meeting_entrance: Vector3 = Vector3.ZERO
 var brad_earnings: int = 0
 var contract_is_team_job: bool = false
 var wanted_escape_timer: float = 0.0
@@ -147,6 +163,11 @@ var side_mission_contact: Node3D
 var side_mission_penalty: bool = false
 var is_in_prison: bool = false
 var prison_days_remaining: int = 0
+# Clock scale: one real second advances one in-game minute.
+# Therefore one in-game hour takes 60 real seconds and one day takes 24 minutes.
+var game_hour: int = 8
+var game_minute: int = 0
+var game_minute_accumulator: float = 0.0
 var world_day: int = 1
 var wanted_level: int = 0
 var police_response_timer: float = 0.0
@@ -155,6 +176,58 @@ var hospital_recovery_timer: float = 0.0
 var pending_prison_after_hospital: bool = false
 var npc_prisoners: Array[Dictionary] = []
 var npc_release_queue: Array[Dictionary] = []
+var npc_crew: Array[Dictionary] = []
+
+func _update_game_clock(delta: float) -> void:
+	game_minute_accumulator += delta
+	var changed := false
+	while game_minute_accumulator >= 1.0:
+		game_minute_accumulator -= 1.0
+		game_minute += 1
+		changed = true
+		if game_minute >= 60:
+			game_minute = 0
+			game_hour += 1
+			if game_hour >= 24:
+				game_hour = 0
+				advance_world_day()
+			elif is_in_prison:
+				_update_prison_hour_routine()
+	if changed:
+		hud_updated.emit()
+		if game_minute == 0:
+			save_game()
+
+func advance_game_hours(hours: int) -> void:
+	for _hour_index in range(maxi(0, hours)):
+		game_hour += 1
+		if game_hour >= 24:
+			game_hour = 0
+			advance_world_day()
+		else:
+			_update_prison_hour_routine()
+	hud_updated.emit()
+	save_game()
+
+func _update_prison_hour_routine() -> void:
+	if not is_in_prison:
+		return
+	# Automatic needs/routine simulation; no phone action can skip sentence time.
+	if game_hour == 7:
+		hunger = 100
+		energy = maxi(energy, 70)
+		notice = "PRISON: Breakfast is being served. Follow the morning routine."
+	elif game_hour == 12:
+		hunger = 100
+		notice = "PRISON: Lunch break. Inmates are gathering in the dining hall."
+	elif game_hour == 16:
+		notice = "PRISON: Yard period is open. Take exercise and speak with other inmates."
+	elif game_hour == 20:
+		notice = "PRISON: Evening count. Return to your cell block."
+	elif game_hour == 22:
+		energy = maxi(energy, 85)
+		notice = "PRISON: Lights out. The night routine has begun."
+	hud_updated.emit()
 
 func _ready() -> void:
 	load_game()
@@ -162,6 +235,7 @@ func _ready() -> void:
 	_apply_active_protagonist_profile()
 
 func _process(delta: float) -> void:
+	_update_game_clock(delta)
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
 		_update_wanted_escape(delta)
@@ -323,7 +397,18 @@ func _apply_active_protagonist_profile() -> void:
 	relationship_status = profile.get("relationship_status", {}).duplicate(true)
 	family_members = profile.get("family_members", []).duplicate()
 	if is_instance_valid(player):
-		player.global_position = profile.get("location", player.global_position)
+		var saved_position: Vector3 = profile.get("location", player.global_position)
+		player.global_position = saved_position
+		if player is CharacterBody3D:
+			var body := player as CharacterBody3D
+			body.velocity = Vector3.ZERO
+			body.set_physics_process(true)
+			body.set_process(true)
+			body.visible = true
+			# Avoid resuming a protagonist inside a wall or building after a saved session.
+			if body.test_move(body.global_transform, Vector3(0.15, 0.0, 0.0)) or body.test_move(body.global_transform, Vector3(-0.15, 0.0, 0.0)):
+				body.global_position = Vector3(3.0, 0.2, 13.0) if active_protagonist_id == "brad" else Vector3(0.0, 0.2, 9.0)
+				body.velocity = Vector3.ZERO
 	var brad_npc := get_tree().get_first_node_in_group("brad")
 	if is_instance_valid(brad_npc):
 		brad_npc.visible = active_protagonist_id != "brad"
@@ -390,20 +475,56 @@ func talk_to_npc(npc: Node3D) -> void:
 		return
 	var npc_id := str(npc.get("npc_id"))
 	var npc_name := str(npc.get("npc_name"))
+	var maya_first_meeting := npc_id == "maya" and mission_stage == 0
+	# Make the character visibly acknowledge the player before replying.
+	if is_instance_valid(player):
+		var to_player := player.global_position - npc.global_position
+		to_player.y = 0.0
+		if to_player.length_squared() > 0.01:
+			npc.rotation.y = atan2(-to_player.x, -to_player.z)
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
+	record_social_memory(npc_id, "conversation")
 	var affinity := int(relationships[npc_id])
-	if npc_id == "maya":
+	if bool(npc.get("is_attendant")):
+		var role := str(npc.get("attendant_role"))
+		match role:
+			"bank":
+				notice = "Nadia: Welcome to Infinity City Bank. I can help with deposits, withdrawals and account services. Use the Banking option on your phone to manage your money."
+			"hospital":
+				notice = "Nurse Amara: Welcome to Old Town Hospital. I can check you in, provide treatment and explain your medical service assignments."
+			"market":
+				notice = "Samuel: Welcome to Riverside Market. We have daily essentials and meals. Use the Market option on your phone to browse the current stock."
+			"cafe":
+				notice = "Zara: Welcome in. Take a seat and relax. You can order coffee here through the Café service on your phone."
+			"dealership":
+				notice = "Michael: Welcome to Infinity Motors. Have a look around the showroom. Vehicle purchases are available through the Vehicles option on your phone."
+			"university":
+				notice = "Dr. Bello: Welcome to City University. Ask about courses and enrolment through the Education option on your phone."
+			"prison":
+				notice = "Officer: Keep to the marked areas. Inmates have scheduled yard time, meals and lock-up. Speak calmly and do not enter restricted cells."
+			_:
+				notice = "%s: Welcome. How can I help you today?" % npc_name
+	elif bool(npc.get("is_inmate")):
+		match npc_id:
+			"inmate_01":
+				notice = "Marcus: First time in here? Keep your head down, learn the routine and do not get involved in other people's trouble."
+			"inmate_02":
+				notice = "Tunde: The yard is the only place we get fresh air. I am counting every day until I can go home."
+			"inmate_03":
+				notice = "Andre: I used to run a small business outside. I am trying to make better decisions when I get released."
+			"inmate_04":
+				notice = "Kelvin: Meals are served on schedule. If you miss the count, the officers will send everyone back inside."
+			_:
+				notice = "%s: Just doing my time. Stay out of trouble." % npc_name
+	elif npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
-			mission_stage = 1
-			mission_time_remaining = 180.0
-			notice = "Maya: I lost a parcel near the eastern plaza. Could you help me?"
+			notice = "Maya: Hey, excuse me. Have you got a minute? I've misplaced a parcel near the eastern plaza. Could you help me look for it?"
 		elif mission_stage == 1:
 			notice = "Maya: Please look for the parcel near the eastern plaza."
 		elif mission_stage == 4:
-			mission_stage = 1
-			mission_time_remaining = 180.0
-			notice = "Maya: I'll give you another chance. Please hurry this time."
+			mission_contact = npc
+			notice = "Maya: I'll give you another chance. Would you be willing to help me look again?"
 		elif mission_stage == 2:
 			mission_stage = 3
 			var reward := 100 if mission_penalty else 150
@@ -414,12 +535,24 @@ func talk_to_npc(npc: Node3D) -> void:
 			_check_level_up()
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
+	elif npc_id == "brad":
+		notice = "Brad: Franklin, good to see you. I've got a few things moving today. If you're free later, meet me downtown. We need to talk business."
 	else:
-		if npc_id == "stranger_1" and mission_stage == 3:
+		if bool(npc.get("life_enabled")):
+			var profile: Dictionary = npc.get("life_profile")
+			var relationship := str(profile.get("relationship", "Private"))
+			var goal := str(profile.get("goal", "Make a better life"))
+			var home_name := str(profile.get("home_name", "a home nearby"))
+			var family := str(profile.get("family", "keeps personal life private"))
+			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
+			var activity_value: Variant = npc.get("life_activity")
+			var activity := str(activity_value) if activity_value != null else "living my day"
+			var task_text := str(profile.get("work_action", "handling my daily responsibilities"))
+			var current_routine := "Right now I'm %s." % task_text if activity == "working" else "Right now I'm %s." % activity
+			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text, current_routine]
+		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
-				side_mission_stage = 1
-				side_mission_time_remaining = 150.0
 				notice = "Daniel: I lost my phone near the south footbridge. Can you find it before I have to leave?"
 			elif side_mission_stage == 1:
 				notice = "Daniel: Please look near the south footbridge. I need my phone back."
@@ -434,9 +567,139 @@ func talk_to_npc(npc: Node3D) -> void:
 				notice = "Daniel: Thanks again for finding my phone."
 		else:
 			notice = "%s: %s" % [npc_name, "It's good to see you again!" if affinity > 1 else "Nice to meet you. Maybe we can become friends."]
+	if npc_id == "maya" and not maya_first_meeting:
+		AudioManager.play_interaction()
+	else:
+		AudioManager.play_dialogue(npc_id, "greeting")
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
+	dialogue_speaker = npc_name
+	var response_prefix := npc_name + ": "
+	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
+	dialogue_active = true
+	dialogue_player_text = ""
+	_prepare_dialogue_choices(npc)
+	save_game()
+	hud_updated.emit()
+
+
+func _prepare_dialogue_choices(npc: Node3D) -> void:
+	dialogue_npc_id = str(npc.get("npc_id"))
+	dialogue_npc_name = str(npc.get("npc_name"))
+	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else (str(npc.get("life_profile").get("job", "")) if bool(npc.get("life_enabled")) else "")
+	dialogue_npc_life = npc.get("life_profile").duplicate(true) if bool(npc.get("life_enabled")) else {}
+	if not dialogue_npc_life.is_empty():
+		var activity_value: Variant = npc.get("life_activity")
+		dialogue_npc_life["activity"] = str(activity_value) if activity_value != null else "living my day"
+	dialogue_choices.clear()
+	if bool(npc.get("is_attendant")):
+		dialogue_choices = [
+			{"id":"ask_services","label":"ASK ABOUT SERVICES","player_line":"What services can I use here?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"Are there any work opportunities available?"},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Thanks. I'll take a look around."}
+		]
+	elif bool(npc.get("is_inmate")):
+		dialogue_choices = [
+			{"id":"ask_story","label":"ASK THEIR STORY","player_line":"How did you end up here?"},
+			{"id":"encourage","label":"OFFER ENCOURAGEMENT","player_line":"Keep your head up. You can make a better start when you get out."},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Take care. I'll see you around."}
+		]
+	elif dialogue_npc_id == "maya" and mission_stage in [0, 1, 4]:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find the parcel. Where should I start?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	elif dialogue_npc_id == "stranger_1" and mission_stage == 3 and side_mission_stage in [0, 1, 3]:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"When and where did you last have it?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	else:
+		dialogue_choices = [
+			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How are you doing today?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
+			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
+		]
+
+func respond_to_dialogue(choice_index: int) -> void:
+	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
+		return
+	var choice: Dictionary = dialogue_choices[choice_index]
+	var choice_id := str(choice.get("id", ""))
+	dialogue_player_text = str(choice.get("player_line", ""))
+	var reply := "Thanks for stopping to talk. Maybe we'll meet again."
+	match choice_id:
+		"accept_help":
+			if dialogue_npc_id == "maya":
+				if mission_stage == 0 or mission_stage == 4:
+					mission_stage = 1
+					mission_time_remaining = 180.0
+				reply = "Maya: Thank you. I last had it near the eastern plaza. Please look around the benches and market stalls."
+			elif dialogue_npc_id == "stranger_1":
+				if side_mission_stage == 0 or side_mission_stage == 3:
+					side_mission_stage = 1
+					side_mission_time_remaining = 150.0
+				reply = "Daniel: I was near the south footbridge when I noticed it was missing. I'll wait here for you."
+			else:
+				reply = "%s: I appreciate that. It means a lot when someone is willing to help." % dialogue_npc_name
+		"ask_location":
+			if dialogue_npc_id == "maya":
+				reply = "Maya: The eastern plaza, close to the benches. I was carrying shopping bags and may have left it there."
+			elif dialogue_npc_id == "stranger_1":
+				reply = "Daniel: The south footbridge, close to the riverside path. That's the last place I remember using it."
+			else:
+				reply = "%s: I'll show you the place if I get a chance." % dialogue_npc_name
+		"ask_services":
+			match dialogue_npc_role:
+				"bank":
+					reply = "%s: Use the Banking app to deposit or withdraw cash and review your account." % dialogue_npc_name
+				"hospital":
+					reply = "%s: The Hospital app explains treatment and available care. If you're hurt, I can help you check in." % dialogue_npc_name
+				"market":
+					reply = "%s: Open the Market app to browse food and daily essentials." % dialogue_npc_name
+				"cafe":
+					reply = "%s: You can order coffee through the Café app. Take a moment to relax." % dialogue_npc_name
+				"dealership":
+					reply = "%s: Browse the Vehicles app for the showroom catalogue and your owned cars." % dialogue_npc_name
+				"university":
+					reply = "%s: The Education app has course information, tuition and enrolment." % dialogue_npc_name
+				_:
+					reply = "%s: Check the services on your phone. I can guide you if you need help." % dialogue_npc_name
+		"ask_work":
+			if not dialogue_npc_role.is_empty() and not dialogue_npc_life.is_empty():
+				reply = "%s: I work as a %s. I'm trying to %s. My usual shift is during the day." % [dialogue_npc_name, dialogue_npc_role, str(dialogue_npc_life.get("goal", "build a better future"))]
+			elif not dialogue_npc_role.is_empty():
+				reply = "%s: I work here. For vacancies, check the Careers app or speak to the careers office." % dialogue_npc_name
+			else:
+				reply = "%s: There are opportunities around the city. Check the Careers app and speak to people at local businesses." % dialogue_npc_name
+		"ask_story":
+			reply = "%s: Everyone has a story. Mine is complicated, but I'm trying to make better choices from here." % dialogue_npc_name
+		"encourage":
+			reply = "%s: Thanks for saying that. It's good to hear someone speak to me like a person." % dialogue_npc_name
+		"ask_wellbeing":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: I'm doing alright. I'm currently %s. In my free time I enjoy %s. I'm also focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("leisure_activity", "spending time with friends")), str(dialogue_npc_life.get("goal", "my family and future"))]
+			else:
+				reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
+		"offer_help":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: Thank you. I'm trying to %s. It helps to know people around here look out for each other." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "make a better life"))]
+			else:
+				reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
+		"goodbye":
+			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
+	if choice_id in ["accept_help", "encourage", "offer_help"]:
+		relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
+		var affinity := int(relationships[dialogue_npc_id])
+		if affinity >= 3 and str(relationship_status.get(dialogue_npc_id, "")) == "":
+			relationship_status[dialogue_npc_id] = "Friend"
+			reply += " I'm glad we're becoming friends."
+	dialogue_text = reply
+	dialogue_choices.clear()
+	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
 
@@ -456,7 +719,7 @@ func interact_with_location(location_id: String) -> void:
 				_career_service("bank")
 			else:
 				_bank_service()
-		"city_atm":
+		"city_atm", "hospital_atm", "market_atm":
 			notice = "INFINITY ATM: Open PHONE → WALLET to withdraw cash. Keep your PIN private."
 		"metro_office":
 			_career_service("metro")
@@ -653,10 +916,10 @@ func purchase_vehicle(vehicle_id: String) -> void:
 			wallet -= price
 			owned_vehicles.append(vehicle_id)
 			active_vehicle_id = vehicle_id
-			car_is_locked = true
+			car_is_locked = false
 			car_is_parked = true
 			car_theft_timer = 0.0
-			notice = "Purchased %s for $%d. Your new car is registered and locked at your parking space." % [vehicle.name, price]
+			notice = "Purchased %s for $%d. It is parked in the INFINITY MOTORS customer bay, unlocked and ready to drive." % [vehicle.name, price]
 	save_game()
 	hud_updated.emit()
 
@@ -702,13 +965,13 @@ func home_action(action: String) -> void:
 		notice = "You are in custody. Use the inmate routine to serve your sentence."
 		hud_updated.emit()
 		return
-	if not _is_near_store(Vector2(63.5, 75.0)):
+	if not player_inside_home and not _is_near_store(Vector2(63.5, 75.0)):
 		notice = "Go to your home in the Residential District to use these facilities."
 		hud_updated.emit()
 		return
 	match action:
 		"sleep":
-			advance_world_day()
+			advance_game_hours(8)
 			energy = 100
 			if hunger >= 50:
 				health = mini(100, health + 5)
@@ -723,6 +986,7 @@ func home_action(action: String) -> void:
 				energy = mini(100, energy + 15)
 				notice = "You prepared a meal in your kitchen. One home-cooked meal added to inventory."
 		"relax":
+			advance_game_hours(1)
 			energy = mini(100, energy + 10)
 			mood = mini(100, mood + 20)
 			notice = "You relaxed at home. Your mood and energy improved."
@@ -991,24 +1255,31 @@ func collect_contract_payment() -> void:
 	hud_updated.emit()
 
 func call_brad_to_meeting(location_id: String) -> void:
+	# The map's published entrance coordinates are authoritative. Brad walks
+	# to the doorway, then enters the agreed bank/hospital interior.
 	var locations := {
-		"plaza": Vector3(0.0, 0.0, 0.0),
-		"bank": Vector3(70.0, 0.0, -45.0),
-		"hospital": Vector3(-70.0, 0.0, -45.0)
+		"plaza": {"entrance": Vector3(0.0, 0.0, 0.0), "target": Vector3(0.0, 0.0, 0.0)},
+		"bank": {"entrance": Vector3(70.0, 0.0, -45.0), "target": Vector3(74.0, 0.2, -45.0)},
+		"hospital": {"entrance": Vector3(-70.0, 0.0, -45.0), "target": Vector3(-74.0, 0.2, -45.0)}
 	}
 	if not locations.has(location_id):
 		return
-	brad_meeting_target = locations[location_id]
+	var meeting: Dictionary = locations[location_id]
+	brad_meeting_entrance = meeting.entrance
+	brad_meeting_target = meeting.target
 	brad_meeting_active = true
 	brad_meeting_arrived = false
 	brad_crew_ready = false
 	brad_is_companion = false
 	var brad := get_tree().get_first_node_in_group("brad")
 	if is_instance_valid(brad):
-		brad.set("is_meeting", true)
-		brad.set("meeting_target", brad_meeting_target)
+		if brad.has_method("set_meeting_route"):
+			brad.call("set_meeting_route", brad_meeting_entrance, brad_meeting_target)
+		else:
+			brad.set("is_meeting", true)
+			brad.set("meeting_target", brad_meeting_target)
 		brad.set("is_companion", false)
-		notice = "Brad answered. He is heading to %s. Meet him there or wait for his arrival." % str({"plaza":"Central Plaza","bank":"Infinity City Bank","hospital":"Old Town Hospital"}[location_id])
+		notice = "Brad is heading to %s. He will enter the venue and meet you inside." % str({"plaza":"Central Plaza","bank":"Infinity City Bank","hospital":"Old Town Hospital"}[location_id])
 	else:
 		notice = "Brad is unavailable right now. Try calling again when he is in the city."
 		brad_meeting_active = false
@@ -1092,7 +1363,7 @@ func arrest_player() -> void:
 	if is_in_prison:
 		return
 	is_in_prison = true
-	prison_days_remaining = 7
+	prison_days_remaining = 2
 	wanted_level = 0
 	police_response_timer = 0.0
 	police_nearby = false
@@ -1105,7 +1376,7 @@ func arrest_player() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "BUSTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	notice = "BUSTED: You were caught for %s. Your sentence is 2 in-game days. Follow the prison routine until release." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
 	save_game()
 	hud_updated.emit()
 
@@ -1117,7 +1388,8 @@ func record_npc_arrest(npc: Node3D) -> void:
 		"name": str(npc.get("npc_name")),
 		"asset": str(npc.get("character_asset_id")),
 		"position": npc.global_position,
-		"days": 7
+		"days": 7,
+		"bail_fee": randi_range(500, 1500)
 	}
 	for existing in npc_prisoners:
 		if str(existing.get("id", "")) == str(record.id):
@@ -1127,6 +1399,47 @@ func record_npc_arrest(npc: Node3D) -> void:
 	npc.remove_from_group("talkable_npcs")
 	npc.queue_free()
 	notice = "%s was arrested and transferred to City Correctional Facility." % record.name
+	save_game()
+	hud_updated.emit()
+
+func bail_and_recruit_prisoner(prisoner_id: String) -> void:
+	if is_in_prison:
+		notice = "You cannot recruit anyone while serving your own sentence."
+		hud_updated.emit()
+		return
+	if not _is_near_store(Vector2(8.0, 75.0)):
+		notice = "Visit City Correctional Facility in person to arrange bail."
+		hud_updated.emit()
+		return
+	if npc_crew.size() >= 3:
+		notice = "Your crew is full. You can recruit up to three former inmates at a time."
+		hud_updated.emit()
+		return
+	var prisoner_index := -1
+	for i in range(npc_prisoners.size()):
+		if str(npc_prisoners[i].get("id", "")) == prisoner_id:
+			prisoner_index = i
+			break
+	if prisoner_index < 0:
+		notice = "That inmate is no longer available for bail."
+		hud_updated.emit()
+		return
+	var record: Dictionary = npc_prisoners[prisoner_index].duplicate(true)
+	var fee := int(record.get("bail_fee", 750))
+	if wallet < fee:
+		notice = "%s's bail is $%d. You only have $%d cash. Withdraw cash at Infinity ATM first." % [str(record.get("name", "The inmate")), fee, wallet]
+		hud_updated.emit()
+		return
+	wallet -= fee
+	npc_prisoners.remove_at(prisoner_index)
+	record.erase("days")
+	record["position"] = Vector3(8.0, 0.2, 75.0)
+	record["companion"] = true
+	record["wage"] = 100
+	record["recruited_day"] = world_day
+	npc_crew.append(record.duplicate(true))
+	npc_release_queue.append(record)
+	notice = "BAIL PAID: %s was released for $%d and agreed to join your crew. They will follow you around the city." % [str(record.get("name", "Your new recruit")), fee]
 	save_game()
 	hud_updated.emit()
 
@@ -1155,6 +1468,18 @@ func _update_brad_independent_life() -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
+	if is_in_prison:
+		prison_days_remaining = maxi(0, prison_days_remaining - 1)
+		days_without_food = 0
+		hunger = 100
+		energy = 100
+		mood = maxi(0, mood - 3)
+		health = mini(100, health + 2)
+		if prison_days_remaining <= 0:
+			release_from_prison()
+		else:
+			notice = "INMATE DAY COMPLETE: Your sentence has %d game day(s) remaining." % prison_days_remaining
+		hud_updated.emit()
 	if active_protagonist_id == "franklin":
 		_update_brad_independent_life()
 	if not is_in_prison:
@@ -1206,6 +1531,66 @@ func eat_food(item_id: String = "meal") -> void:
 		notice = "You ate a meal. Hunger restored to %d%%." % hunger
 	save_game()
 	hud_updated.emit()
+
+func send_money_to_contact(contact_id: String, amount: int) -> void:
+	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
+	if not contact_names.has(contact_id) or amount <= 0:
+		return
+	if contact_id == active_protagonist_id:
+		notice = "You cannot transfer money to your own account."
+		hud_updated.emit()
+		return
+	if bank_balance < amount:
+		notice = "Transfer declined. Your bank account does not have enough funds."
+		hud_updated.emit()
+		return
+	bank_balance -= amount
+	if contact_id == "brad":
+		brad_profile["bank"] = int(brad_profile.get("bank", 0)) + amount
+		protagonist_profiles["brad"] = brad_profile.duplicate(true)
+	else:
+		contact_account_balances[contact_id] = int(contact_account_balances.get(contact_id, 0)) + amount
+	var recipient_name := str(contact_names[contact_id])
+	var transaction := {"type":"sent","contact_id":contact_id,"contact":recipient_name,"amount":amount,"day":world_day,"reference":"IC-%d-%04d" % [world_day, randi_range(1000,9999)]}
+	bank_transaction_history.push_front(transaction)
+	if bank_transaction_history.size() > 30:
+		bank_transaction_history.resize(30)
+	_append_contact_message(contact_id, "You", "You sent $%d." % amount)
+	_append_contact_message(contact_id, recipient_name, "I received your $%d transfer. Thank you." % amount)
+	notice = "Transfer successful: $%d sent to %s. Your new bank balance is $%d." % [amount, recipient_name, bank_balance]
+	save_game()
+	hud_updated.emit()
+
+
+func send_message_to_contact(contact_id: String, message_text: String) -> void:
+	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
+	var clean_message := message_text.strip_edges()
+	if not contact_names.has(contact_id) or clean_message.is_empty() or contact_id == active_protagonist_id:
+		return
+	clean_message = clean_message.substr(0, 240)
+	var recipient_name := str(contact_names[contact_id])
+	_append_contact_message(contact_id, "You", clean_message)
+	var reply := "Got your message. I'll get back to you when I can."
+	var lower_message := clean_message.to_lower()
+	if lower_message.contains("where") or lower_message.contains("meet"):
+		reply = "Let's arrange a place to meet. I'll message you when I'm nearby."
+	elif lower_message.contains("money") or lower_message.contains("transfer"):
+		reply = "I can see your message. Check the money transfer in our chat if you sent one."
+	elif lower_message.contains("how are") or lower_message.contains("hello") or lower_message.contains("hi"):
+		reply = "I'm doing alright. Good to hear from you."
+	_append_contact_message(contact_id, recipient_name, reply)
+	notice = "Message sent to %s." % recipient_name
+	save_game()
+	hud_updated.emit()
+
+
+func _append_contact_message(contact_id: String, sender: String, body: String) -> void:
+	var thread: Array = message_threads.get(contact_id, [])
+	thread.append({"sender":sender,"body":body,"day":world_day})
+	if thread.size() > 40:
+		thread.pop_front()
+	message_threads[contact_id] = thread
+
 
 func withdraw_cash(amount: int) -> void:
 	if amount <= 0:
@@ -1311,25 +1696,11 @@ func _finish_hospital_recovery() -> void:
 		hud_updated.emit()
 
 func serve_prison_day() -> void:
-	if not is_in_prison:
-		notice = "You are not serving a prison sentence."
-		hud_updated.emit()
-		return
-	if prison_days_remaining <= 0:
-		release_from_prison()
-		return
-	advance_world_day()
-	days_without_food = 0
-	hunger = 100
-	prison_days_remaining -= 1
-	energy = 100
-	mood = maxi(0, mood - 3)
-	health = mini(100, health + 2)
-	if prison_days_remaining > 0:
-		notice = "INMATE DAY COMPLETE: Meals, yard time and lock-up finished. %d prison day(s) remaining." % prison_days_remaining
+	# Kept for compatibility with older UI references; never advances time instantly.
+	if is_in_prison:
+		notice = "Prison time advances naturally. One real minute equals one game hour."
 	else:
-		release_from_prison()
-	save_game()
+		notice = "You are not serving a prison sentence."
 	hud_updated.emit()
 
 func release_from_prison() -> void:
@@ -1341,7 +1712,7 @@ func release_from_prison() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "RELEASED: Your 7-day sentence is complete. You are free to return to city life."
+	notice = "RELEASED: Your 2-day sentence is complete. You are free to return to city life."
 	save_game()
 	hud_updated.emit()
 
@@ -1384,6 +1755,9 @@ func save_game() -> void:
 	config.set_value("player", "hospital_debt_days_remaining", hospital_debt_days_remaining)
 	config.set_value("player", "hospital_service_stage", hospital_service_stage)
 	config.set_value("banking", "notifications", bank_notifications)
+	config.set_value("banking", "contact_accounts", contact_account_balances)
+	config.set_value("banking", "transactions", bank_transaction_history)
+	config.set_value("social", "message_threads", message_threads)
 	config.set_value("banking", "request_offer", money_request_offer)
 	config.set_value("banking", "favour_active", money_favour_active)
 	config.set_value("banking", "favour_target", money_favour_target)
@@ -1407,6 +1781,8 @@ func save_game() -> void:
 	config.set_value("education", "college_course", college_course)
 	config.set_value("education", "college_credits", college_credits)
 	config.set_value("social", "relationships", relationships)
+	config.set_value("social", "memories", social_memories)
+	config.set_value("social", "event_completed_day", social_event_completed_day)
 	config.set_value("social", "relationship_status", relationship_status)
 	config.set_value("social", "family_members", family_members)
 	config.set_value("inventory", "items", inventory)
@@ -1440,6 +1816,8 @@ func save_game() -> void:
 	config.set_value("progress", "side_mission_penalty", side_mission_penalty)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
+	config.set_value("justice", "game_hour", game_hour)
+	config.set_value("justice", "game_minute", game_minute)
 	config.set_value("justice", "world_day", world_day)
 	config.set_value("justice", "wanted_level", wanted_level)
 	config.set_value("justice", "police_response_timer", police_response_timer)
@@ -1448,6 +1826,7 @@ func save_game() -> void:
 	config.set_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital)
 	config.set_value("justice", "npc_prisoners", npc_prisoners)
 	config.set_value("justice", "npc_release_queue", npc_release_queue)
+	config.set_value("justice", "npc_crew", npc_crew)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -1468,6 +1847,9 @@ func load_game() -> void:
 	if cash_debt > 0 and hospital_debt_days_remaining <= 0 and hospital_service_stage == 0:
 		hospital_debt_days_remaining = 3
 	bank_notifications = config.get_value("banking", "notifications", bank_notifications)
+	contact_account_balances = config.get_value("banking", "contact_accounts", contact_account_balances)
+	bank_transaction_history = config.get_value("banking", "transactions", bank_transaction_history)
+	message_threads = config.get_value("social", "message_threads", message_threads)
 	money_request_offer = config.get_value("banking", "request_offer", money_request_offer)
 	money_favour_active = bool(config.get_value("banking", "favour_active", money_favour_active))
 	money_favour_target = config.get_value("banking", "favour_target", money_favour_target)
@@ -1491,6 +1873,8 @@ func load_game() -> void:
 	college_course = str(config.get_value("education", "college_course", college_course))
 	college_credits = int(config.get_value("education", "college_credits", college_credits))
 	relationships = config.get_value("social", "relationships", relationships)
+	social_memories = config.get_value("social", "memories", social_memories)
+	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
 	family_members = config.get_value("social", "family_members", family_members)
 	inventory = config.get_value("inventory", "items", inventory)
@@ -1524,6 +1908,8 @@ func load_game() -> void:
 	side_mission_penalty = bool(config.get_value("progress", "side_mission_penalty", side_mission_penalty))
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
+	game_hour = int(config.get_value("justice", "game_hour", game_hour))
+	game_minute = int(config.get_value("justice", "game_minute", game_minute))
 	world_day = int(config.get_value("justice", "world_day", world_day))
 	wanted_level = int(config.get_value("justice", "wanted_level", wanted_level))
 	police_response_timer = float(config.get_value("justice", "police_response_timer", police_response_timer))
@@ -1532,9 +1918,56 @@ func load_game() -> void:
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
+	npc_crew = config.get_value("justice", "npc_crew", npc_crew)
 	active_protagonist_id = str(config.get_value("protagonists", "active_id", active_protagonist_id))
 	protagonist_profiles = config.get_value("protagonists", "profiles", protagonist_profiles)
 	brad_pending_call = config.get_value("protagonists", "brad_pending_call", brad_pending_call)
 	brad_call_cooldown_days = int(config.get_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days))
 	if active_protagonist_id not in ["franklin","brad"]:
 		active_protagonist_id = "franklin"
+
+
+func record_social_memory(npc_id: String, interaction: String) -> void:
+	if npc_id.is_empty():
+		return
+	var memories: Array = social_memories.get(npc_id, [])
+	memories.append({"day":world_day,"hour":game_hour,"type":interaction})
+	while memories.size() > 12:
+		memories.pop_front()
+	social_memories[npc_id] = memories
+	save_game()
+
+func get_social_memory_summary(npc_id: String) -> String:
+	var memories: Array = social_memories.get(npc_id, [])
+	if memories.is_empty():
+		return "You have not built a history with this person yet."
+	var latest: Dictionary = memories.back()
+	return "%d shared moment(s). Last interaction: %s on day %d." % [memories.size(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day))]
+
+func attend_social_event() -> void:
+	if social_event_completed_day == world_day:
+		return
+	social_event_completed_day = world_day
+	mood = mini(100, mood + 10)
+	energy = maxi(0, energy - 5)
+	var nearest_id := ""
+	var nearest_distance := 14.0
+	if is_instance_valid(player):
+		for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if not is_instance_valid(candidate) or not candidate.has_method("get_life_summary"):
+				continue
+			var distance := player.global_position.distance_to(candidate.global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_id = str(candidate.get("npc_id"))
+	if not nearest_id.is_empty():
+		relationships[nearest_id] = int(relationships.get(nearest_id, 0)) + 3
+		record_social_memory(nearest_id, "riverside_community_event")
+	notice = "You joined the Riverside community gathering. Mood improved and you made time for the people around you."
+	hud_updated.emit()
+	save_game()
+
+func expire_daily_social_event() -> void:
+	if social_event_completed_day != world_day and game_hour >= 22:
+		notice = "The Riverside community gathering has ended for today. Another event will take place tomorrow."
+		hud_updated.emit()
