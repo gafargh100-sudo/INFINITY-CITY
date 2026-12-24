@@ -2177,61 +2177,68 @@ func _create_hud() -> void:
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
 	dialogue_panel.anchor_right = 0.88
-	dialogue_panel.anchor_top = 0.44
-	dialogue_panel.anchor_bottom = 0.97
+	# Give dialogue most of the screen on phones so longer conversations
+	# and all response choices remain usable in portrait orientation.
+	dialogue_panel.anchor_top = 0.08
+	dialogue_panel.anchor_bottom = 0.98
 	dialogue_panel.offset_left = 0
 	dialogue_panel.offset_right = 0
 	dialogue_panel.offset_top = 0
 	dialogue_panel.offset_bottom = 0
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
-	dialogue_panel.custom_minimum_size = Vector2(0, 235)
+	dialogue_panel.custom_minimum_size = Vector2(0, 0)
 	var dialogue_style := StyleBoxFlat.new()
 	dialogue_style.bg_color = Color(0.025, 0.045, 0.075, 0.97)
 	dialogue_style.border_color = Color(0.72, 0.56, 0.29, 0.9)
 	dialogue_style.set_border_width_all(2)
 	dialogue_style.set_corner_radius_all(14)
-	dialogue_style.content_margin_left = 14.0
-	dialogue_style.content_margin_right = 14.0
-	dialogue_style.content_margin_top = 10.0
-	dialogue_style.content_margin_bottom = 10.0
+	dialogue_style.content_margin_left = 10.0
+	dialogue_style.content_margin_right = 10.0
+	dialogue_style.content_margin_top = 8.0
+	dialogue_style.content_margin_bottom = 8.0
 	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
 	hud_layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
-	dialogue_column.add_theme_constant_override("separation", 8)
+	dialogue_column.add_theme_constant_override("separation", 5)
 	dialogue_panel.add_child(dialogue_column)
 	dialogue_speaker_label = Label.new()
-	dialogue_speaker_label.add_theme_font_size_override("font_size", 22)
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 20)
 	dialogue_speaker_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
 	dialogue_column.add_child(dialogue_speaker_label)
+	var dialogue_scroll := ScrollContainer.new()
+	dialogue_scroll.custom_minimum_size = Vector2(0, 70)
+	dialogue_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dialogue_column.add_child(dialogue_scroll)
 	dialogue_text_label = Label.new()
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_text_label.custom_minimum_size = Vector2(0, 132)
-	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dialogue_text_label.add_theme_font_size_override("font_size", 17)
-	dialogue_column.add_child(dialogue_text_label)
+	dialogue_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dialogue_text_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	dialogue_text_label.add_theme_font_size_override("font_size", 16)
+	dialogue_scroll.add_child(dialogue_text_label)
 	dialogue_player_label = Label.new()
 	dialogue_player_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_player_label.custom_minimum_size = Vector2(0, 48)
-	dialogue_player_label.add_theme_font_size_override("font_size", 16)
+	dialogue_player_label.custom_minimum_size = Vector2(0, 30)
+	dialogue_player_label.add_theme_font_size_override("font_size", 14)
 	dialogue_player_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
 	dialogue_column.add_child(dialogue_player_label)
 	var response_row := GridContainer.new()
 	response_row.columns = 2
-	response_row.add_theme_constant_override("h_separation", 8)
-	response_row.add_theme_constant_override("v_separation", 6)
+	response_row.add_theme_constant_override("h_separation", 6)
+	response_row.add_theme_constant_override("v_separation", 5)
 	dialogue_column.add_child(response_row)
-	for response_index in range(4):
+	for response_index in range(6):
 		var response_button := Button.new()
-		response_button.custom_minimum_size = Vector2(0, 48)
+		response_button.custom_minimum_size = Vector2(0, 36)
 		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		response_button.add_theme_font_size_override("font_size", 13)
+		response_button.add_theme_font_size_override("font_size", 11)
 		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
 		response_row.add_child(response_button)
 		dialogue_choice_buttons.append(response_button)
 	dialogue_close_button = Button.new()
 	dialogue_close_button.text = "CLOSE"
-	dialogue_close_button.custom_minimum_size.y = 42
+	dialogue_close_button.custom_minimum_size.y = 34
 	dialogue_close_button.pressed.connect(_close_character_dialogue)
 	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
