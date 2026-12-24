@@ -942,7 +942,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 		elif int(relationships.get(dialogue_npc_id, 0)) >= 3 and dialogue_npc_id != "brad":
 			dialogue_choices.append({"id":"invite_hangout","label":"WALK TOGETHER","player_line":"We get along well. Want to walk around the city together for a while?"})
 		var promise_state := str(npc_promises.get(dialogue_npc_id, {}).get("status", ""))
-		if promise_state in ["open", "active"]:
+		if promise_state in ["open", "active", "broken"]:
 			dialogue_choices.insert(0, {"id":"check_promise","label":"CHECK OUR PROMISE","player_line":"I remember I said I would help. Is there anything you need from me now?"})
 	AudioManager.play_interaction()
 	save_game()
