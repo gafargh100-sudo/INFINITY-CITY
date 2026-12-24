@@ -30,6 +30,7 @@ var current_building_id: String = ""
 var current_building_exit: Vector3 = Vector3.ZERO
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
+var navigation_user_selected: bool = false
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
@@ -2100,7 +2101,7 @@ func _create_hud() -> void:
 	mini_map_view.offset_bottom = -12
 	mini_map_view.custom_minimum_size = Vector2(224, 174)
 	mini_map_view.size = Vector2(224, 174)
-	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini_map_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
 	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2121,6 +2122,18 @@ func _create_hud() -> void:
 	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
+	var map_help := Label.new()
+	map_help.text = "TAP ANYWHERE ON THE MAP TO DROP A PIN  •  OR CHOOSE A NAMED PLACE"
+	map_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_help.add_theme_font_size_override("font_size", 12)
+	map_column.add_child(map_help)
+	var map_actions := HBoxContainer.new()
+	map_column.add_child(map_actions)
+	var clear_route_button := Button.new()
+	clear_route_button.text = "CLEAR GPS ROUTE"
+	clear_route_button.custom_minimum_size = Vector2(0, 40)
+	clear_route_button.pressed.connect(_clear_navigation_destination)
+	map_actions.add_child(clear_route_button)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
 	var map_content := HBoxContainer.new()
@@ -2330,15 +2343,30 @@ func _interact_with_nearest_npc() -> void:
 
 func _set_navigation_destination(location: Dictionary) -> void:
 	AudioManager.play_ui()
-	navigation_destination = location
+	navigation_destination = location.duplicate(true)
+	navigation_user_selected = true
 	if is_instance_valid(map_view):
-		map_view.set_destination(location)
+		map_view.set_destination(navigation_destination)
 	if is_instance_valid(mini_map_view):
-		mini_map_view.set_destination(location)
-	GameState.set_notice("GPS destination set: %s, %s." % [location.name, location.district])
+		mini_map_view.set_destination(navigation_destination)
+	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
 	_toggle_map()
 
+func _clear_navigation_destination() -> void:
+	AudioManager.play_ui()
+	navigation_user_selected = false
+	navigation_destination.clear()
+	if is_instance_valid(map_view):
+		map_view.set_destination({})
+	if is_instance_valid(mini_map_view):
+		mini_map_view.set_destination({})
+	_sync_objective_navigation()
+	GameState.set_notice("GPS destination cleared.")
+
 func _sync_objective_navigation() -> void:
+	# A destination chosen by the player takes priority over automatic mission GPS.
+	if navigation_user_selected:
+		return
 	var next_destination: Dictionary = {}
 	if GameState.money_favour_active:
 		next_destination = {"id":"money_favour","name":"Contact's Favour","district":"Central District","position":Vector2(GameState.money_favour_target.x, GameState.money_favour_target.z)}
@@ -2391,25 +2419,43 @@ func _update_navigation_guidance() -> void:
 	if not is_instance_valid(navigation_label):
 		return
 	if navigation_destination.is_empty() or not is_instance_valid(GameState.player):
-		navigation_label.text = "GPS  •  No destination selected. Open MAP to discover places."
+		navigation_label.text = "GPS  •  No destination selected. Open MAP and tap anywhere."
 		return
-	var target: Vector2 = navigation_destination.position
+	var target: Vector2 = navigation_destination.get("position", Vector2.ZERO)
 	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var route := _build_navigation_route(current, target)
 	var route_distance := 0.0
 	for i in range(route.size() - 1):
 		route_distance += route[i].distance_to(route[i + 1])
+	var district := str(navigation_destination.get("district", "Custom Destination"))
+	var destination_name := str(navigation_destination.get("name", "Dropped Pin"))
+	if route_distance < 3.0 or current.distance_to(target) < 3.0:
+		navigation_label.text = "ARRIVED  •  %s (%s)" % [destination_name, district]
+		return
 	var next_waypoint: Vector2 = route[1] if route.size() > 1 else target
 	var direction := next_waypoint - current
+	if direction.length_squared() < 0.25:
+		direction = target - current
 	var bearing := "N"
 	if absf(direction.x) > absf(direction.y):
 		bearing = "E" if direction.x > 0.0 else "W"
 	else:
 		bearing = "S" if direction.y > 0.0 else "N"
-	var district := str(navigation_destination.district)
-	navigation_label.text = "GPS  •  %s  •  %dm  •  Head %s" % [navigation_destination.name, roundi(route_distance), bearing]
-	if route_distance < 3.0:
-		navigation_label.text = "ARRIVED  •  %s (%s)" % [navigation_destination.name, district]
+	var instruction := "Continue %s" % bearing
+	var visual := GameState.player.get_node_or_null("HumanVisual") as Node3D
+	var forward := -visual.global_transform.basis.z if is_instance_valid(visual) else -GameState.player.global_transform.basis.z
+	var heading := Vector2(forward.x, forward.z).normalized()
+	var desired := direction.normalized()
+	if heading.length_squared() > 0.01:
+		var cross := heading.x * desired.y - heading.y * desired.x
+		var dot := heading.dot(desired)
+		if dot < 0.35:
+			instruction = "Turn right" if cross > 0.0 else "Turn left"
+	var next_distance := current.distance_to(next_waypoint)
+	if next_distance < 2.0:
+		instruction = "Continue %s" % bearing
+		next_distance = route_distance
+	navigation_label.text = "GPS  •  %s  •  %dm left\n%s in %dm" % [destination_name, roundi(route_distance), instruction, roundi(next_distance)]
 
 func _build_navigation_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	var roads := [-60.0, -30.0, 0.0, 30.0, 60.0]
