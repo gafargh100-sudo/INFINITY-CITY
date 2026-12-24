@@ -34,8 +34,8 @@ func _draw_joystick(draw_layer: Control) -> void:
 	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
 	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
 	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
-	layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
-	layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
+	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
