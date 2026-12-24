@@ -18,8 +18,9 @@ var visual_root: Node3D
 var _last_steer: float = 0.0
 var impact_cooldowns: Dictionary = {}
 var vehicle_wheels: Array[Node3D] = []
-var vehicle_wheel_base_transforms: Array[Transform3D] = []
+var vehicle_wheel_base_facing: Array[float] = []
 var vehicle_wheel_front_flags: Array[bool] = []
+var vehicle_wheel_roll_signs: Array[float] = []
 var vehicle_steering_wheel: Node3D
 var vehicle_steering_base_rotation: Vector3 = Vector3.ZERO
 var loaded_vehicle_asset_id: String = ""
@@ -215,8 +216,9 @@ func _build_vehicle_visuals() -> void:
 	for child in visual_root.get_children():
 		child.queue_free()
 	vehicle_wheels.clear()
-	vehicle_wheel_base_transforms.clear()
+	vehicle_wheel_base_facing.clear()
 	vehicle_wheel_front_flags.clear()
+	vehicle_wheel_roll_signs.clear()
 	vehicle_steering_wheel = null
 	vehicle_steering_base_rotation = Vector3.ZERO
 	loaded_vehicle_asset_id = ""
@@ -319,9 +321,11 @@ func _collect_vehicle_parts(node: Node) -> void:
 		var part := node as Node3D
 		var part_name := str(part.name)
 		if part_name.begins_with("Wheel_"):
+			part.rotation_order = Node3D.EULER_ORDER_YXZ
 			vehicle_wheels.append(part)
-			vehicle_wheel_base_transforms.append(part.transform)
+			vehicle_wheel_base_facing.append(part.rotation.y)
 			vehicle_wheel_front_flags.append(part_name.contains("_F"))
+			vehicle_wheel_roll_signs.append(-1.0 if part_name.ends_with("_FR") or part_name.ends_with("_RR") else 1.0)
 		elif part_name == "Steering_Wheel" or part_name == "SteeringWheel":
 			vehicle_steering_wheel = part
 			vehicle_steering_base_rotation = part.rotation
@@ -335,12 +339,8 @@ func _update_high_detail_wheels(delta: float) -> void:
 		var wheel := vehicle_wheels[wheel_index]
 		if not is_instance_valid(wheel):
 			continue
-		var base_transform := vehicle_wheel_base_transforms[wheel_index]
-		var wheel_basis := base_transform.basis
-		if vehicle_wheel_front_flags[wheel_index]:
-			wheel_basis = Basis(Vector3.UP, _last_steer * 0.38) * wheel_basis
-		wheel_basis = wheel_basis * Basis(Vector3.RIGHT, roll_angle)
-		wheel.transform = Transform3D(wheel_basis, base_transform.origin)
+		var steer_angle := _last_steer * 0.38 if vehicle_wheel_front_flags[wheel_index] else 0.0
+		wheel.rotation = Vector3(roll_angle * vehicle_wheel_roll_signs[wheel_index], vehicle_wheel_base_facing[wheel_index] + steer_angle, 0.0)
 
 
 func _apply_vehicle_paint(node: Node, tint: Color) -> void:
