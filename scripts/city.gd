@@ -93,7 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or GameState.friend_mission_stage in [1, 2] or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.friend_mission_stage in [1, 2, 3] or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
+		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or GameState.friend_mission_stage in [1, 2] or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.friend_mission_stage in [1, 2, 3] or GameState.patient_transport_stage in [1, 2, 3] or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
 			objective_marker.position = GameState.money_favour_target
 		elif GameState.hospital_service_stage == 1 or GameState.hospital_service_stage == 3:
@@ -106,6 +106,10 @@ func _process(delta: float) -> void:
 			objective_marker.position = GameState.contract_target
 		elif GameState.shift_active and GameState.job_delivery_stage == 1:
 			objective_marker.position = GameState.active_job_target
+		elif GameState.patient_transport_stage in [1, 2]:
+			objective_marker.position = GameState.patient_transport_pickup
+		elif GameState.patient_transport_stage == 3:
+			objective_marker.position = GameState.patient_transport_destination
 		elif GameState.friend_mission_stage in [1, 2]:
 			objective_marker.position = GameState.friend_mission_target
 		elif GameState.friend_mission_stage == 3:
@@ -1862,7 +1866,7 @@ func _on_navigation_bake_finished() -> void:
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
 	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
-	_add_npc("stranger_2", "Amina", Vector3(-80, 0, 49), Color(0.72, 0.62, 0.28))
+	_add_npc("stranger_2", "Amina", Vector3(-76, 0, -45), Color(0.72, 0.62, 0.28))
 	_add_npc("stranger_3", "David", Vector3(-80, 0, 21), Color(0.36, 0.72, 0.48))
 	_add_npc("stranger_4", "Sarah", Vector3(82, 0, -7), Color(0.76, 0.42, 0.64))
 	_add_npc("stranger_5", "Ibrahim", Vector3(82, 0, 49), Color(0.34, 0.58, 0.74))
