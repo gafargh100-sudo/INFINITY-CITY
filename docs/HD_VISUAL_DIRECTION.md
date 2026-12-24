@@ -27,7 +27,7 @@ The visual language should be believable modern West African urban life: locally
 
 ## Current implementation status
 
-The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering.
+The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering. The latest city pass adds a warmer physically motivated sun/sky balance, softer directional shadows, subtle distance haze, controlled bloom, roughness variation on facade/asphalt/ground surfaces, darker asphalt, transparent architectural glazing, and three window bays per building elevation instead of one central placeholder window. Anisotropic texture filtering is raised to 8x for oblique road and facade surfaces. These are still procedural improvements; they do not replace authored high-resolution PBR asset sets or a complete environment art pass.
 
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
 
