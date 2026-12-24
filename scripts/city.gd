@@ -553,10 +553,10 @@ func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: 
 func _create_traffic() -> void:
 	# These cars belong to named residents and leave their home areas for real shifts.
 	var traffic_positions := [
-		Vector3(38.0, 0.0, -12.0),
-		Vector3(-15.0, 0.0, -35.0),
-		Vector3(15.0, 0.0, 35.0),
-		Vector3(-38.0, 0.0, 30.0)
+		Vector3(80.0, 0.0, -7.0),
+		Vector3(-14.0, 0.0, -73.0),
+		Vector3(14.0, 0.0, 83.0),
+		Vector3(-80.0, 0.0, 47.0)
 	]
 	var commuter_profiles := [
 		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"start_hour":8,"end_hour":17},
@@ -1806,32 +1806,32 @@ func _create_npcs() -> void:
 	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, false, "woman-oversized-sweater")
 	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, false, "older-man-cardigan")
 	var resident_profiles := {
-		"resident_01": {"home":Vector3(-35,0,12),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
-		"resident_02": {"home":Vector3(35,0,-12),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
-		"resident_03": {"home":Vector3(12,0,35),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
-		"resident_04": {"home":Vector3(-12,0,-35),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
-		"resident_05": {"home":Vector3(-55,0,10),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
-		"resident_06": {"home":Vector3(55,0,-10),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
-		"resident_07": {"home":Vector3(10,0,55),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
-		"resident_08": {"home":Vector3(-10,0,-55),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":true,"relationship":"Married","goal":"Spend more time with family"},
-		"resident_09": {"home":Vector3(30,0,35),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
-		"resident_10": {"home":Vector3(-30,0,-35),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":true,"relationship":"Married","goal":"Open a repair garage"},
-		"resident_11": {"home":Vector3(35,0,-30),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
-		"resident_12": {"home":Vector3(-35,0,30),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
+		"resident_01": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
+		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
+		"resident_03": {"home":Vector3(12,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
+		"resident_04": {"home":Vector3(-12,0,-73),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
+		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
+		"resident_06": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
+		"resident_07": {"home":Vector3(-78,0,47),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
+		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":true,"relationship":"Married","goal":"Spend more time with family"},
+		"resident_09": {"home":Vector3(12,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
+		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":true,"relationship":"Married","goal":"Open a repair garage"},
+		"resident_11": {"home":Vector3(78,0,47),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
+		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
 	}
 	var resident_personal_lives := {
 		"resident_01":{"home_name":"West Market Apartments","family":"lives with her husband and young daughter","leisure_activity":"taking her daughter to the park"},
 		"resident_02":{"home_name":"Financial Quarter Flats","family":"single and saving for his own place","leisure_activity":"meeting friends at the cafe"},
 		"resident_03":{"home_name":"Riverside Family House","family":"engaged and helping to support his parents","leisure_activity":"playing football with friends"},
 		"resident_04":{"home_name":"Old Town Terrace","family":"single and close to her younger sister","leisure_activity":"visiting the riverside walkway"},
-		"resident_05":{"home_name":"West Market Family Home","family":"lives with his wife and son","leisure_activity":"watching local football"},
+		"resident_05":{"home_name":"West Market Apartments","family":"lives with his wife and son","leisure_activity":"watching local football"},
 		"resident_06":{"home_name":"Central District Apartments","family":"married with one child","leisure_activity":"shopping with her family"},
 		"resident_07":{"home_name":"University Staff Housing","family":"single and regularly visits her parents","leisure_activity":"reading at the city park"},
 		"resident_08":{"home_name":"Old Town Duplex","family":"married and raising two children","leisure_activity":"having dinner with his family"},
-		"resident_09":{"home_name":"Riverside Court","family":"single and supporting her mother","leisure_activity":"meeting friends after work"},
-		"resident_10":{"home_name":"Central City Loft","family":"married and sharing a home with his wife","leisure_activity":"working on cars at a friend's garage"},
-		"resident_11":{"home_name":"Cafe Quarter Flat","family":"lives with her partner","leisure_activity":"trying new restaurants"},
-		"resident_12":{"home_name":"Civic District Bungalow","family":"married and lives close to his parents","leisure_activity":"playing chess with neighbours"}
+		"resident_09":{"home_name":"Riverside Family House","family":"single and supporting her mother","leisure_activity":"meeting friends after work"},
+		"resident_10":{"home_name":"Old Town Terrace","family":"married and sharing a home with his wife","leisure_activity":"working on cars at a friend's garage"},
+		"resident_11":{"home_name":"Central District Apartments","family":"lives with her partner","leisure_activity":"trying new restaurants"},
+		"resident_12":{"home_name":"University Staff Housing","family":"married and lives close to his parents","leisure_activity":"playing chess with neighbours"}
 	}
 	for profile_id in resident_personal_lives:
 		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
