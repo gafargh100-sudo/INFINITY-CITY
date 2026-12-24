@@ -1942,12 +1942,12 @@ func _has_equipped_weapon() -> bool:
 
 
 func _fire_at_aimed_target() -> void:
+	if not _has_equipped_weapon():
+		_perform_melee_attack()
+		return
 	if not is_instance_valid(aimed_target):
 		if is_instance_valid(combat_status_label):
 			combat_status_label.text = "TAP A CHARACTER TO TARGET"
-		return
-	if not _has_equipped_weapon():
-		_perform_melee_attack()
 		return
 	shoot_cooldown = 0.22
 	if aimed_target.has_method("take_bullet_hit"):
@@ -1959,10 +1959,43 @@ func _fire_at_aimed_target() -> void:
 		aimed_target = null
 
 
+func _find_melee_target() -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var visual := GameState.player.get_node_or_null("HumanVisual") as Node3D
+	var forward := Vector3.ZERO
+	if is_instance_valid(visual):
+		forward = -visual.global_transform.basis.z
+		forward.y = 0.0
+		forward = forward.normalized()
+	var nearest: Node3D
+	var nearest_distance := 2.65
+	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not candidate is Node3D:
+			continue
+		var npc := candidate as Node3D
+		var offset := npc.global_position - GameState.player.global_position
+		var flat_offset := Vector3(offset.x, 0.0, offset.z)
+		var distance := flat_offset.length()
+		if distance > nearest_distance or absf(offset.y) > 1.8:
+			continue
+		if forward.length() > 0.1 and forward.dot(flat_offset.normalized()) < 0.05:
+			continue
+		nearest = npc
+		nearest_distance = distance
+	return nearest
+
+
 func _perform_melee_attack() -> void:
 	shoot_cooldown = 0.62
 	AudioManager.play_melee_swing()
-	if not is_instance_valid(GameState.player) or not is_instance_valid(aimed_target):
+	if not is_instance_valid(GameState.player):
+		return
+	if not is_instance_valid(aimed_target):
+		aimed_target = _find_melee_target()
+	if not is_instance_valid(aimed_target):
+		if is_instance_valid(combat_status_label):
+			combat_status_label.text = "MELEE  •  MOVE CLOSE TO A PERSON"
 		return
 	var distance := GameState.player.global_position.distance_to(aimed_target.global_position)
 	if distance > 2.65 or absf(GameState.player.global_position.y - aimed_target.global_position.y) > 1.8:
