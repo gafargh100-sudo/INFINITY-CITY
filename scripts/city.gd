@@ -5,6 +5,7 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 
@@ -34,6 +35,7 @@ var navigation_user_selected: bool = false
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
+var boarded_taxi: CharacterBody3D
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
@@ -62,6 +64,7 @@ func _ready() -> void:
 	_create_city_furniture()
 	_create_street_objects()
 	_create_traffic()
+	_create_taxis()
 	_create_police_patrols()
 	_create_buildings()
 	_create_destination_buildings()
@@ -559,6 +562,16 @@ func _create_traffic() -> void:
 		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
+
+func _create_taxis() -> void:
+	var taxi_positions := [Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0), Vector3(9.0, 0.0, 58.0)]
+	for index in range(taxi_positions.size()):
+		var taxi := CharacterBody3D.new()
+		taxi.name = "CityTaxi_%02d" % (index + 1)
+		taxi.set_script(TAXI_SCRIPT)
+		taxi.set("taxi_id", index + 1)
+		taxi.position = taxi_positions[index]
+		add_child(taxi)
 
 func _create_police_patrols() -> void:
 	for i in range(2):
@@ -1712,6 +1725,27 @@ func _create_npcs() -> void:
 	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, false, "man-polo-shirt")
 	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, false, "woman-oversized-sweater")
 	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, false, "older-man-cardigan")
+	var resident_profiles := {
+		"resident_01": {"home":Vector3(-35,0,12),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
+		"resident_02": {"home":Vector3(35,0,-12),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
+		"resident_03": {"home":Vector3(12,0,35),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
+		"resident_04": {"home":Vector3(-12,0,-35),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":false,"relationship":"Single","goal":"Finish professional training"},
+		"resident_05": {"home":Vector3(-55,0,10),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
+		"resident_06": {"home":Vector3(55,0,-10),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
+		"resident_07": {"home":Vector3(10,0,55),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
+		"resident_08": {"home":Vector3(-10,0,-55),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":true,"relationship":"Married","goal":"Spend more time with family"},
+		"resident_09": {"home":Vector3(30,0,35),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
+		"resident_10": {"home":Vector3(-30,0,-35),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":true,"relationship":"Married","goal":"Open a repair garage"},
+		"resident_11": {"home":Vector3(35,0,-30),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
+		"resident_12": {"home":Vector3(-35,0,30),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
+	}
+	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+		var resident_id := str(resident.get("npc_id"))
+		if resident_profiles.has(resident_id):
+			resident.call("configure_daily_life", resident_profiles[resident_id])
+			var tag := resident.get_node_or_null("Label3D") as Label3D
+			if is_instance_valid(tag):
+				tag.text = "%s\n%s" % [str(resident.get("npc_name")), str(resident_profiles[resident_id].job)]
 	_create_building_attendants()
 	_create_prison_population()
 
