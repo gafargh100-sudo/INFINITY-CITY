@@ -28,8 +28,12 @@ func _physics_process(delta: float) -> void:
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
 		var analog: Vector2 = joystick.get_move_vector()
-		if analog.length() > 0.01:
-			input_vector = analog
+		# Combine joystick steering/throttle with separate touch GAS and BRAKE buttons.
+		# A horizontal joystick input must not cancel the digital accelerator.
+		if absf(analog.x) > 0.01:
+			input_vector.x = analog.x
+		if absf(analog.y) > 0.01:
+			input_vector.y = analog.y
 	var throttle := clampf(-input_vector.y, -1.0, 1.0)
 	var steer := clampf(input_vector.x, -1.0, 1.0)
 	if throttle > 0.08:
