@@ -132,7 +132,7 @@ Do not treat this repository as a finished or release-tested game until the Andr
 
 ## Vehicle visual pipeline
 
-Player-owned vehicles now use detailed CC BY 4.0 GLB models with full cabins, dashboards, seats, glass and named wheel nodes. Traffic and police use separate low-poly GLB models (roughly 2,500–3,100 triangles each) so the city can show varied vehicles without rendering hero-car geometry on every distant vehicle. Models are fetched on demand, cached locally, and reused; the procedural car remains a fallback if a download is unavailable. The player camera moves to a driver eye point behind the dashboard and looks through the windscreen. Vehicle wheels rotate from actual travel distance.
+Player-owned vehicle classes now map to matching detailed CC BY 4.0 GLB models (with the delivery van using its low-poly van asset) with full cabins, dashboards, seats, glass and named wheel nodes. Traffic and police use separate low-poly GLB models (roughly 2,500–3,100 triangles each) so the city can show varied vehicles without rendering hero-car geometry on every distant vehicle. Models are fetched on demand, cached locally, and reused; the procedural car remains a fallback if a download is unavailable. The player camera moves to a driver eye point behind the dashboard and looks through the windscreen. Vehicle wheels rotate from actual travel distance.
 
 ## Phone controls and world time
 
