@@ -16,6 +16,7 @@ var walk_animation := ""
 var run_animation := ""
 var combat_stance := ""
 var combat_target: Node3D
+var combat_attack_timer := 0.0
 var combat_skeleton: Skeleton3D
 var combat_model: Node3D
 var combat_bones: Dictionary = {}
@@ -99,7 +100,13 @@ func set_combat_stance(stance: String, target: Node3D = null) -> void:
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, angle, 0.45)
 
 
+func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
+	set_combat_stance(stance, target)
+	combat_attack_timer = 0.24
+
+
 func _process(delta: float) -> void:
+	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
 
 
@@ -115,7 +122,7 @@ func _apply_combat_pose(delta: float) -> void:
 		if combat_stance == "shoot":
 			match str(key):
 				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-62.0))
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-72.0 if combat_attack_timer > 0.0 else -62.0))
 				"left_arm":
 					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(62.0))
 				"right_forearm":
@@ -127,7 +134,7 @@ func _apply_combat_pose(delta: float) -> void:
 		elif combat_stance == "melee":
 			match str(key):
 				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-48.0))
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-92.0 if combat_attack_timer > 0.0 else -48.0))
 				"left_arm":
 					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(38.0))
 				"right_forearm":
