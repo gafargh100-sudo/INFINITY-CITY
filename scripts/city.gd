@@ -422,6 +422,26 @@ func _create_street_objects() -> void:
 		post.add_child(lettering)
 
 
+	# Dedicated, marked customer parking bay beside INFINITY MOTORS.
+	var parking_paint := StandardMaterial3D.new()
+	parking_paint.albedo_color = Color(0.88, 0.84, 0.66)
+	parking_paint.roughness = 0.9
+	for side_x in [87.0, 90.0]:
+		var line := MeshInstance3D.new()
+		var line_mesh := BoxMesh.new()
+		line_mesh.size = Vector3(0.12, 0.025, 6.0)
+		line.mesh = line_mesh
+		line.material_override = parking_paint
+		line.position = Vector3(side_x, 0.035, -15.0)
+		add_child(line)
+	var end_line := MeshInstance3D.new()
+	var end_mesh := BoxMesh.new()
+	end_mesh.size = Vector3(3.0, 0.025, 0.12)
+	end_line.mesh = end_mesh
+	end_line.material_override = parking_paint
+	end_line.position = Vector3(88.5, 0.035, -18.0)
+	add_child(end_line)
+
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = label
