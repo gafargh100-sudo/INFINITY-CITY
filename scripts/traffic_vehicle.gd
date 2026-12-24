@@ -18,6 +18,7 @@ var waypoint_index: int = 0
 func _ready() -> void:
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
+	AudioManager.attach_vehicle_engine(self, -12.0)
 
 func _physics_process(_delta: float) -> void:
 	var target := route[waypoint_index]
@@ -31,6 +32,7 @@ func _physics_process(_delta: float) -> void:
 	direction = direction.normalized()
 	velocity = direction * cruise_speed
 	move_and_slide()
+	AudioManager.update_vehicle_engine(self, cruise_speed, true)
 	if direction.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * get_physics_process_delta_time())
 
