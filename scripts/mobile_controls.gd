@@ -23,10 +23,12 @@ var _stick_vector := Vector2.ZERO
 var _touch_index := -1
 var _mouse_active := false
 var _active := false
+var _display: JoystickDisplay
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
 	var control_layer := JoystickDisplay.new()
+	_display = control_layer
 	control_layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	control_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	control_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -36,6 +38,15 @@ func _ready() -> void:
 	_make_button(control_layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
 	_make_button(control_layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
 	control_layer.queue_redraw()
+
+func _process(_delta: float) -> void:
+	var modal_open := false
+	for modal in get_tree().get_nodes_in_group("game_ui_modal"):
+		if is_instance_valid(modal) and modal.visible:
+			modal_open = true
+			break
+	if is_instance_valid(_display):
+		_display.visible = not modal_open
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
@@ -80,38 +91,47 @@ func _update_stick(position: Vector2) -> void:
 		joystick_offset = joystick_offset.normalized() * JOYSTICK_RADIUS
 	var raw_vector := joystick_offset / JOYSTICK_RADIUS
 	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
-	var display := get_child(0) as JoystickDisplay
-	if is_instance_valid(display):
-		display.stick_vector = _stick_vector
-		display.active = _active
-		display.queue_redraw()
+	if is_instance_valid(_display):
+		_display.stick_vector = _stick_vector
+		_display.active = _active
+		_display.queue_redraw()
 
 func _release_stick() -> void:
 	_touch_index = -1
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	var display := get_child(0) as JoystickDisplay
-	if is_instance_valid(display):
-		display.stick_vector = Vector2.ZERO
-		display.active = false
-		display.queue_redraw()
+	if is_instance_valid(_display):
+		_display.stick_vector = Vector2.ZERO
+		_display.active = false
+		_display.queue_redraw()
 
 func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = custom_size
-	button.anchor_left = x_anchor
-	button.anchor_top = y_anchor
-	button.anchor_right = x_anchor
-	button.anchor_bottom = y_anchor
-	button.offset_left = 0
-	button.offset_top = 0
-	button.offset_right = custom_size.x
-	button.offset_bottom = custom_size.y
-	button.add_theme_font_size_override("font_size", 18)
-	button.modulate = Color(1, 1, 1, 0.84)
+	button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var viewport_size := get_viewport().get_visible_rect().size
+	button.position = Vector2(viewport_size.x - custom_size.x - 18.0, clampf(viewport_size.y * y_anchor, 12.0, viewport_size.y - custom_size.y - 12.0))
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_color_override("font_color", Color(0.94, 0.97, 0.99))
+	button.add_theme_color_override("font_hover_color", Color(0.22, 0.82, 0.74))
+	button.add_theme_stylebox_override("normal", _touch_style(Color(0.025, 0.055, 0.08, 0.78), Color(0.25, 0.58, 0.62, 0.8)))
+	button.add_theme_stylebox_override("hover", _touch_style(Color(0.06, 0.16, 0.18, 0.9), Color(0.22, 0.82, 0.74, 1.0)))
+	button.add_theme_stylebox_override("pressed", _touch_style(Color(0.08, 0.25, 0.27, 0.96), Color(0.96, 0.72, 0.32, 1.0)))
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
+
+func _touch_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
