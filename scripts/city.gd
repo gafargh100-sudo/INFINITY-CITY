@@ -1180,7 +1180,7 @@ func _layout_hud() -> void:
 		map_panel.position = Vector2(12.0, 12.0)
 		map_panel.size = Vector2(maxf(280.0, width - 24.0), maxf(220.0, height - 24.0))
 		if is_instance_valid(map_view):
-			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 130.0)))
+			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 190.0)))
 		if is_instance_valid(map_places_scroll):
 			map_places_scroll.custom_minimum_size.x = clampf(width * 0.28, 104.0, 220.0)
 
