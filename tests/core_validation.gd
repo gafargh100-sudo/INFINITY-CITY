@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_patient_transport_referral(failures)
 	_test_patient_transport_requires_passenger(failures)
 	_test_patient_transport_resume(failures)
+	_test_brad_network_job(failures)
 	_test_vehicle_presentation(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
@@ -315,6 +316,33 @@ func _test_patient_transport_resume(failures: Array[String]) -> void:
 	GameState.notice = previous_notice
 	GameState.npc_promises = previous_promises
 
+
+
+func _test_brad_network_job(failures: Array[String]) -> void:
+	var previous_pending: Dictionary = GameState.brad_pending_call.duplicate(true)
+	var previous_stage: int = GameState.brad_network_job_stage
+	var previous_timer: float = GameState.brad_network_job_time_remaining
+	var previous_target: Vector3 = GameState.brad_network_job_target
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	var previous_memories: Dictionary = GameState.social_memories.duplicate(true)
+	var previous_profile: Dictionary = GameState.brad_profile.duplicate(true)
+	var previous_notice: String = GameState.notice
+	GameState.brad_network_job_stage = 0
+	GameState.brad_pending_call = {"type":"network_job","title":"vehicle deal through Amina","reward":5000}
+	GameState.accept_brad_call()
+	_expect(GameState.brad_network_job_stage == 1, "accepting Brad's network opportunity starts a real multi-stage job", failures)
+	_expect(GameState.brad_network_job_target == Vector3(3.0, 0.0, 13.0), "Brad's joint job starts at the agreed meeting point", failures)
+	_expect(str(GameState.npc_promises.get("brad", {}).get("status", "")) == "active", "accepting the joint job records a promise to Brad", failures)
+	_expect(GameState.get_mission_text().contains("Meet Brad"), "the active joint job exposes its first objective to the mission HUD", failures)
+	_expect(GameState.brad_pending_call.is_empty(), "accepting Brad's opportunity clears the incoming call", failures)
+	GameState.brad_pending_call = previous_pending
+	GameState.brad_network_job_stage = previous_stage
+	GameState.brad_network_job_time_remaining = previous_timer
+	GameState.brad_network_job_target = previous_target
+	GameState.npc_promises = previous_promises
+	GameState.social_memories = previous_memories
+	GameState.brad_profile = previous_profile
+	GameState.notice = previous_notice
 
 func _test_vehicle_presentation(failures: Array[String]) -> void:
 	var vehicle = OWNED_VEHICLE_SCRIPT.new()
