@@ -9,6 +9,7 @@ var _touch_index := -1
 var _mouse_active := false
 var _active := false
 var horn_button: Button
+var combat_button: Button
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -19,7 +20,7 @@ func _ready() -> void:
 	add_child(layer)
 	_stick_center = _get_default_center()
 	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
-	_make_button(layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
+	combat_button = _make_button(layer, "MELEE", "shoot", 0.86, 0.46, Vector2(112, 62))
 	horn_button = _make_button(layer, "HORN", "horn", 0.86, 0.64, Vector2(112, 54))
 	horn_button.visible = false
 	layer.queue_redraw()
@@ -27,6 +28,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
 	horn_button.visible = is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	var has_weapon := not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
+	if is_instance_valid(combat_button):
+		combat_button.text = "SHOOT" if has_weapon else "MELEE"
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
