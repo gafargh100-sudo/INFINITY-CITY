@@ -23,7 +23,7 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Parked-car lock state and theft timer: a locked parked car is protected; an unlocked parked car can be stolen after being left unattended.
 - Persistent save data for money, bank balance, health, energy, mood, career, education, inventory, relationships, vehicle ownership/security and mission progress.
 - Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
-- Basic looping road traffic, sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
+- Scheduled civilian commuter traffic with named drivers, work destinations and homebound evening journeys; sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
 
 ## Rigged human characters (Android-friendly setup)
 
@@ -79,6 +79,16 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - The selected route is shown on both the full map and the always-visible minimap. Player-selected destinations take priority over automatic mission GPS until the player clears the route.
 - On-screen GPS guidance reports the destination, remaining route distance and a relative next direction. The road route follows the connected city street grid and finishes at the exact selected coordinate.
 - This is an in-city navigation system for the current playable map, not an internet map service. Route guidance, touch accuracy, road access and driving behaviour must be validated in Godot and on a Samsung device.
+
+## Resident daily life, commuter vehicles and taxi service
+
+- Twelve named residents now have assigned home locations, occupations, shift routines, relationship/family context, personal goals, evening leisure activities and a vehicle-ownership profile.
+- Residents follow a simple in-game daily schedule: home overnight, morning errands, work during the day, leisure after work, then return home. They travel between their assigned locations using the pedestrian navigation mesh and stop at their destination rather than wandering endlessly.
+- Resident conversations can reveal their occupation, home, relationship/family situation, personal goal, transport choice and current daily activity.
+- Four named commuter cars are linked to resident drivers. They leave their home areas for their assigned workplaces at shift start, remain parked during work, and return home after their shift. The driver characters are seated in the vehicles.
+- Three marked yellow taxis are placed around the city with visible drivers and roof signs. Walk close and use the interaction control to board. The city map opens so the passenger can select a named location or drop a custom GPS pin.
+- The taxi quotes a distance-based fare before payment. The player must confirm the quoted amount; the fare is deducted from cash, and the taxi follows the city road grid to the nearest road junction for the selected destination. The passenger can exit after arrival.
+- These are the first simulation schedules and taxi routes. Full individual household interiors, richer family schedules, needs simulation, resident-owned vehicle variety, traffic signals, congestion-aware rerouting, and broader taxi dispatch remain future work.
 
 ## Run in Godot 4
 
