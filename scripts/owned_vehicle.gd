@@ -284,7 +284,12 @@ func _build_vehicle() -> void:
 func _select_vehicle_asset() -> String:
 	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
 		return "suv"
-	return "city-car"
+	if vehicle_id in ["city_micro", "economy_hatch"]:
+		return "city-car"
+	# Use the dedicated saloon model for the broad sedan/wagon/GT catalogue.
+	# Previously every non-SUV silently received the compact city-car model,
+	# making owned cars look undersized beside the boardable taxis.
+	return "saloon"
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
