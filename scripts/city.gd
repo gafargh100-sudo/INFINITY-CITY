@@ -2566,7 +2566,7 @@ func _interact_with_nearest_npc() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		if kind in ["home", "taxi"]:
+		if kind == "taxi":
 			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
 		elif kind not in ["plaza", "park", "atm"]:
 			_enter_destination_building(nearest_location)
