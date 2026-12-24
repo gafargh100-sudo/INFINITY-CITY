@@ -426,7 +426,7 @@ func _create_street_objects() -> void:
 	var parking_paint := StandardMaterial3D.new()
 	parking_paint.albedo_color = Color(0.88, 0.84, 0.66)
 	parking_paint.roughness = 0.9
-	for side_x in [86.5, 89.5]:
+	for side_x in [87.0, 90.0]:
 		var line := MeshInstance3D.new()
 		var line_mesh := BoxMesh.new()
 		line_mesh.size = Vector3(0.12, 0.025, 6.0)
@@ -439,7 +439,7 @@ func _create_street_objects() -> void:
 	end_mesh.size = Vector3(3.0, 0.025, 0.12)
 	end_line.mesh = end_mesh
 	end_line.material_override = parking_paint
-	end_line.position = Vector3(88.0, 0.035, -18.0)
+	end_line.position = Vector3(88.5, 0.035, -18.0)
 	add_child(end_line)
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
@@ -2151,7 +2151,7 @@ func _sync_owned_vehicle() -> void:
 		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
 		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
 		# Dedicated forecourt bay east of the dealership footprint, clear of the avenue.
-		owned_vehicle.position = Vector3(88.0, 0.0, -15.0)
+		owned_vehicle.position = Vector3(88.5, 0.0, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
