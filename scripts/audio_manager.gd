@@ -10,6 +10,7 @@ var voice_player: AudioStreamPlayer
 var sfx_pool: Array[AudioStreamPlayer] = []
 var sfx_cursor := 0
 var footstep_cooldown := 0.0
+var npc_footstep_cooldown := 0.0
 var master_enabled := true
 var interior_active := false
 var _music_stream: AudioStreamWAV
@@ -190,8 +191,11 @@ func play_footstep() -> void:
 	_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -8.0)
 
 func play_npc_footstep() -> void:
-	if _rng.randf() < 0.55:
-		_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -15.0)
+	if npc_footstep_cooldown > 0.0:
+		return
+	npc_footstep_cooldown = 0.16
+	if _rng.randf() < 0.65:
+		_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -16.0)
 
 func play_dialogue(npc_id: String, line_id: String = "greeting") -> void:
 	for extension in ["ogg", "mp3", "wav"]:
@@ -309,6 +313,7 @@ func _make_tone(frequency: float, duration: float, amplitude: float = 0.22) -> A
 
 func _process(delta: float) -> void:
 	footstep_cooldown = maxf(0.0, footstep_cooldown - delta)
+	npc_footstep_cooldown = maxf(0.0, npc_footstep_cooldown - delta)
 
 func set_audio_enabled(enabled: bool) -> void:
 	master_enabled = enabled
