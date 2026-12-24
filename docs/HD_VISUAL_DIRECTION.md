@@ -29,6 +29,14 @@ The visual language should be believable modern West African urban life: locally
 
 The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering. The latest city pass adds a warmer physically motivated sun/sky balance, softer directional shadows, subtle distance haze, controlled bloom, roughness variation on facade/asphalt/ground surfaces, darker asphalt, transparent architectural glazing, and three window bays per building elevation instead of one central placeholder window. Anisotropic texture filtering is raised to 8x for oblique road and facade surfaces. These are still procedural improvements; they do not replace authored high-resolution PBR asset sets or a complete environment art pass.
 
+### Current environment and vehicle-detail pass
+
+The latest procedural art pass adds ground-floor commercial frontage to the generic city blocks: tinted shop glazing, framed mullions, a distinct entrance, a projecting canopy, individual fascia colours and readable shop signs. Street trees now use several overlapping foliage masses with varied green values rather than one spherical crown. These additions use shared low-cost primitive meshes and standard materials so the existing GL Compatibility mobile renderer remains in place.
+
+The shared vehicle cockpit now has additional driver-facing instrument dials, metallic gauge rings, small vent slats, a glovebox, rear-view mirror and sun visors. These details are positioned around the existing first-person windscreen camera and are intended to make the cabin more legible while driving. They are still procedural geometry; they are not a substitute for scanned or artist-authored vehicle interiors.
+
+**Mobile budget:** keep the Compatibility renderer, avoid per-object real-time lights, favour shared materials and static geometry, keep texture sizes modest, and profile frame time, memory and thermal behaviour on the Samsung target before increasing scene density. Any future higher-quality renderer profile must be optional and benchmarked rather than replacing the mobile-safe default.
+
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
 
 
