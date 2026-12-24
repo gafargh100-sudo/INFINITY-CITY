@@ -1106,8 +1106,10 @@ func _refresh_city_environment() -> void:
 		if model == null:
 			continue
 		model.name = node_name
-		model.position = item.position
-		model.rotation.y = float(item.rotation)
+		var prop_position: Vector3 = item.get("position", Vector3.ZERO)
+		var prop_rotation := float(item.get("rotation", 0.0))
+		model.position = prop_position
+		model.rotation.y = prop_rotation
 		add_child(model)
 
 func _replace_placeholder_building(placeholder_name: String, imported_name: String, model_id: String, ground_position: Vector3, dimensions: Vector3) -> void:
