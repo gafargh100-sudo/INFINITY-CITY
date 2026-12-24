@@ -151,6 +151,7 @@ func exit_vehicle() -> void:
 		return
 	var player := driver
 	driver = null
+	_on_vehicle_assets_updated()
 	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 	if player.has_method("set_vehicle_camera_mode"):
 		player.call("set_vehicle_camera_mode", false)
