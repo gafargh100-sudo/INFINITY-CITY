@@ -514,15 +514,12 @@ func talk_to_npc(npc: Node3D) -> void:
 	elif npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
-			mission_stage = 1
-			mission_time_remaining = 180.0
 			notice = "Maya: Hey, excuse me. Have you got a minute? I've misplaced a parcel near the eastern plaza. Could you help me look for it?"
 		elif mission_stage == 1:
 			notice = "Maya: Please look for the parcel near the eastern plaza."
 		elif mission_stage == 4:
-			mission_stage = 1
-			mission_time_remaining = 180.0
-			notice = "Maya: I'll give you another chance. Please hurry this time."
+			mission_contact = npc
+			notice = "Maya: I'll give you another chance. Would you be willing to help me look again?"
 		elif mission_stage == 2:
 			mission_stage = 3
 			var reward := 100 if mission_penalty else 150
@@ -539,8 +536,6 @@ func talk_to_npc(npc: Node3D) -> void:
 		if npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
-				side_mission_stage = 1
-				side_mission_time_remaining = 150.0
 				notice = "Daniel: I lost my phone near the south footbridge. Can you find it before I have to leave?"
 			elif side_mission_stage == 1:
 				notice = "Daniel: Please look near the south footbridge. I need my phone back."
@@ -589,13 +584,13 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"encourage","label":"OFFER ENCOURAGEMENT","player_line":"Keep your head up. You can make a better start when you get out."},
 			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Take care. I'll see you around."}
 		]
-	elif dialogue_npc_id == "maya" and mission_stage == 1:
+	elif dialogue_npc_id == "maya" and mission_stage in [0, 1, 4]:
 		dialogue_choices = [
 			{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find the parcel. Where should I start?"},
 			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
 			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
 		]
-	elif dialogue_npc_id == "stranger_1" and side_mission_stage == 1:
+	elif dialogue_npc_id == "stranger_1" and mission_stage == 3 and side_mission_stage in [0, 1, 3]:
 		dialogue_choices = [
 			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
 			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"When and where did you last have it?"},
@@ -618,8 +613,14 @@ func respond_to_dialogue(choice_index: int) -> void:
 	match choice_id:
 		"accept_help":
 			if dialogue_npc_id == "maya":
+				if mission_stage == 0 or mission_stage == 4:
+					mission_stage = 1
+					mission_time_remaining = 180.0
 				reply = "Maya: Thank you. I last had it near the eastern plaza. Please look around the benches and market stalls."
 			elif dialogue_npc_id == "stranger_1":
+				if side_mission_stage == 0 or side_mission_stage == 3:
+					side_mission_stage = 1
+					side_mission_time_remaining = 150.0
 				reply = "Daniel: I was near the south footbridge when I noticed it was missing. I'll wait here for you."
 			else:
 				reply = "%s: I appreciate that. It means a lot when someone is willing to help." % dialogue_npc_name
