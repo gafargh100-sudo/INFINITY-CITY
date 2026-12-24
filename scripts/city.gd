@@ -68,7 +68,10 @@ func _ready() -> void:
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
+	VehicleAssets.assets_updated.connect(_refresh_showroom_vehicle_assets)
+	VehicleAssets.download_status_changed.connect(_on_vehicle_asset_status)
 	_refresh_hud()
+	_refresh_showroom_vehicle_assets()
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
@@ -1062,9 +1065,9 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			var showroom_floor := StandardMaterial3D.new()
 			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
 			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
-			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
-			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72))
-			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
+			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09), "rear_engine_sports_coupe")
+			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72), "executive_sedan")
+			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42), "luxury_suv")
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
 	_add_interior_finishings(building, kind, width, depth, height, floor_y)
@@ -1307,11 +1310,15 @@ func _add_premium_storefront(building: StaticBody3D, kind: String, width: float,
 		planter.position = Vector3(side*(width*0.5+1.1),-height*0.5+0.38,depth*0.5+0.8)
 		building.add_child(planter)
 
-func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -> void:
+func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color, asset_id: String = "executive_sedan") -> void:
 	var vehicle := Node3D.new()
 	vehicle.name = "ShowroomVehicle"
 	vehicle.position = origin
+	vehicle.add_to_group("showroom_vehicle")
+	vehicle.set_meta("vehicle_asset_id", asset_id)
 	parent.add_child(vehicle)
+	if _install_showroom_glb(vehicle, asset_id, body_color):
+		return
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = body_color
 	paint.metallic = 0.55
@@ -1320,34 +1327,51 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 	glass.albedo_color = Color(0.055,0.12,0.16)
 	glass.metallic = 0.25
 	glass.roughness = 0.12
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.025,0.03,0.035)
 	VehicleVisuals.add_vehicle_shell(vehicle, paint, glass, 2.15, 4.25, "sedan")
-	for x in [-1.12,1.12]:
-		for z in [-1.35,1.35]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.42
-			wheel_mesh.bottom_radius = 0.42
-			wheel_mesh.height = 0.28
-			wheel.mesh = wheel_mesh
-			wheel.material_override = rubber
-			wheel.rotation.z = PI*0.5
-			wheel.position = Vector3(x,0.48,z)
-			vehicle.add_child(wheel)
-	var headlamp := StandardMaterial3D.new()
-	headlamp.albedo_color = Color(0.92,0.95,0.88)
-	headlamp.emission_enabled = true
-	headlamp.emission = Color(0.7,0.75,0.65)
-	for x in [-0.72,0.72]:
-		var lamp := MeshInstance3D.new()
-		var lamp_mesh := BoxMesh.new()
-		lamp_mesh.size = Vector3(0.42,0.18,0.08)
-		lamp.mesh = lamp_mesh
-		lamp.material_override = headlamp
-		lamp.position = Vector3(x,0.88,2.16)
-		vehicle.add_child(lamp)
-	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
+	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25, true)
+
+
+func _install_showroom_glb(vehicle: Node3D, asset_id: String, body_color: Color) -> bool:
+	if not VehicleAssets.has_vehicle(asset_id):
+		return false
+	var model := VehicleAssets.get_vehicle_model(asset_id)
+	if not is_instance_valid(model):
+		return false
+	model.name = "HighDetailShowroomCar"
+	match asset_id:
+		"executive_sedan", "luxury_suv":
+			model.scale = Vector3.ONE * 0.85
+		"rear_engine_sports_coupe":
+			model.scale = Vector3.ONE * 0.98
+		"retro_city_car":
+			model.scale = Vector3.ONE * 1.05
+	VehicleAssets.apply_vehicle_paint(model, body_color)
+	vehicle.add_child(model)
+	vehicle.set_meta("high_detail_loaded", true)
+	return true
+
+
+func _refresh_showroom_vehicle_assets() -> void:
+	for vehicle in get_tree().get_nodes_in_group("showroom_vehicle"):
+		if not vehicle is Node3D or bool(vehicle.get_meta("high_detail_loaded", false)):
+			continue
+		var asset_id := str(vehicle.get_meta("vehicle_asset_id", "executive_sedan"))
+		if not VehicleAssets.has_vehicle(asset_id):
+			continue
+		var body_color := Color(0.12, 0.3, 0.65)
+		if asset_id == "rear_engine_sports_coupe":
+			body_color = Color(0.72, 0.12, 0.09)
+		elif asset_id == "luxury_suv":
+			body_color = Color(0.76, 0.68, 0.42)
+		for child in vehicle.get_children():
+			vehicle.remove_child(child)
+			child.queue_free()
+		_install_showroom_glb(vehicle, asset_id, body_color)
+
+
+func _on_vehicle_asset_status(message: String) -> void:
+	if message.contains("Downloading"):
+		GameState.set_notice(message)
 
 func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
