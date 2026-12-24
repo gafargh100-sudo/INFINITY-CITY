@@ -18,8 +18,8 @@ var horn_timer: float = 0.0
 var rng := RandomNumberGenerator.new()
 var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
-var wheel_base_transforms: Array[Transform3D] = []
-var wheel_front_flags: Array[bool] = []
+var wheel_base_facing: Array[float] = []
+var wheel_roll_signs: Array[float] = []
 var loaded_asset_id := ""
 var using_high_detail_model: bool = false
 
@@ -74,8 +74,8 @@ func _build_vehicle_visuals() -> void:
 	for child in visual_root.get_children():
 		child.queue_free()
 	wheel_nodes.clear()
-	wheel_base_transforms.clear()
-	wheel_front_flags.clear()
+	wheel_base_facing.clear()
+	wheel_roll_signs.clear()
 	loaded_asset_id = ""
 	using_high_detail_model = false
 	var asset_id := _traffic_asset_id()
@@ -121,9 +121,10 @@ func _asset_scale(asset_id: String) -> float:
 
 func _collect_wheels(root: Node) -> void:
 	for wheel in VehicleAssets.collect_vehicle_wheels(root):
+		wheel.rotation_order = Node3D.EULER_ORDER_YXZ
 		wheel_nodes.append(wheel)
-		wheel_base_transforms.append(wheel.transform)
-		wheel_front_flags.append(str(wheel.name).contains("_F"))
+		wheel_base_facing.append(wheel.rotation.y)
+		wheel_roll_signs.append(-1.0 if str(wheel.name).ends_with("_FR") or str(wheel.name).ends_with("_RR") else 1.0)
 
 func _update_wheels(delta: float) -> void:
 	if not wheel_nodes.is_empty():
@@ -132,12 +133,7 @@ func _update_wheels(delta: float) -> void:
 			var wheel := wheel_nodes[index]
 			if not is_instance_valid(wheel):
 				continue
-			var base_transform := wheel_base_transforms[index]
-			var wheel_basis := base_transform.basis
-			if wheel_front_flags[index]:
-				wheel_basis = Basis(Vector3.UP, 0.0) * wheel_basis
-			wheel_basis = wheel_basis * Basis(Vector3.RIGHT, roll_angle)
-			wheel.transform = Transform3D(wheel_basis, base_transform.origin)
+			wheel.rotation = Vector3(roll_angle * wheel_roll_signs[index], wheel_base_facing[index], 0.0)
 		return
 	for visual in visual_root.get_children():
 		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
