@@ -2505,7 +2505,7 @@ func _update_interaction_prompt() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "home", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
 		_set_interaction_prompt(prompt, true)
 	else:
 		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
