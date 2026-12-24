@@ -14,6 +14,7 @@ var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
 var wheel_base_transforms: Array[Transform3D] = []
 var loaded_asset_id := ""
+var using_high_detail_model: bool = false
 
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
@@ -67,6 +68,11 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 5.0 * delta)
 	move_and_slide()
+	var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 50.0
+	if player_near and not using_high_detail_model and VehicleAssets.has_vehicle("executive_sedan"):
+		_build_car_visuals()
+	elif not player_near and using_high_detail_model:
+		_build_car_visuals()
 	_update_wheels(delta, move_speed)
 	AudioManager.update_vehicle_engine(self, move_speed, true)
 	var siren_active := GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
@@ -93,12 +99,12 @@ func _build_car() -> void:
 	red_light = OmniLight3D.new()
 	red_light.light_color = Color(1,0.04,0.03)
 	red_light.omni_range = 7
-	red_light.position = Vector3(-0.28, 1.58, 0.0)
+	red_light.position = Vector3(-0.28, 1.48, 0.0)
 	add_child(red_light)
 	blue_light = OmniLight3D.new()
 	blue_light.light_color = Color(0.04,0.2,1)
 	blue_light.omni_range = 7
-	blue_light.position = Vector3(0.28, 1.58, 0.0)
+	blue_light.position = Vector3(0.28, 1.48, 0.0)
 	add_child(blue_light)
 
 func _build_car_visuals() -> void:
@@ -107,8 +113,10 @@ func _build_car_visuals() -> void:
 	wheel_nodes.clear()
 	wheel_base_transforms.clear()
 	loaded_asset_id = ""
+	using_high_detail_model = false
 	var white := Color(0.88, 0.9, 0.92)
-	var model := VehicleAssets.get_vehicle_model("executive_sedan")
+	var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 50.0
+	var model := VehicleAssets.get_vehicle_model("executive_sedan") if player_near else null
 	if is_instance_valid(model):
 		model.name = "HighDetailPoliceCruiser"
 		model.scale = Vector3.ONE * 0.85
@@ -118,6 +126,7 @@ func _build_car_visuals() -> void:
 			wheel_nodes.append(wheel)
 			wheel_base_transforms.append(wheel.transform)
 		loaded_asset_id = "executive_sedan"
+		using_high_detail_model = true
 	else:
 		var paint := StandardMaterial3D.new()
 		paint.albedo_color = white
@@ -144,7 +153,7 @@ func _build_car_visuals() -> void:
 	lightbar_mesh.size = Vector3(0.94, 0.12, 0.22)
 	lightbar.mesh = lightbar_mesh
 	lightbar.material_override = dark
-	lightbar.position = Vector3(0.0, 1.43, 0.0)
+	lightbar.position = Vector3(0.0, 1.34, 0.0)
 	visual_root.add_child(lightbar)
 	for side in [-1.0, 1.0]:
 		var lens := MeshInstance3D.new()
@@ -156,7 +165,7 @@ func _build_car_visuals() -> void:
 		lens_material.emission_enabled = true
 		lens_material.emission = lens_material.albedo_color
 		lens.material_override = lens_material
-		lens.position = Vector3(side * 0.28, 1.45, 0.0)
+		lens.position = Vector3(side * 0.28, 1.36, 0.0)
 		visual_root.add_child(lens)
 
 func _update_wheels(delta: float, speed: float) -> void:
@@ -175,5 +184,5 @@ func _update_wheels(delta: float, speed: float) -> void:
 			visual.rotation.x += speed * delta / 0.40
 
 func _on_vehicle_assets_updated() -> void:
-	if loaded_asset_id != "executive_sedan" and VehicleAssets.has_vehicle("executive_sedan"):
+	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 50.0 and not using_high_detail_model and VehicleAssets.has_vehicle("executive_sedan"):
 		_build_car_visuals()
