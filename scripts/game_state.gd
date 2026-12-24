@@ -775,12 +775,16 @@ func respond_to_dialogue(choice_index: int) -> void:
 	dialogue_text = reply
 	# Persist the subject and the player's actual words for future encounters.
 	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id + ": " + dialogue_player_text)
-	# Keep the conversation open and offer natural follow-up turns.
-	dialogue_choices = [
-		{"id":"ask_memory","label":"WHAT DO YOU REMEMBER?","player_line":"What do you remember about our previous conversations?"},
-		{"id":"ask_wellbeing","label":"HOW HAVE YOU BEEN?","player_line":"How have you been since we last spoke?"},
-		{"id":"goodbye","label":"END CONVERSATION","player_line":"It was good talking to you. See you around."}
-	]
+	# Keep the conversation open with natural follow-ups, unless the player ends it.
+	if choice_id == "goodbye":
+		dialogue_choices.clear()
+	else:
+		dialogue_choices = [
+			{"id":"ask_memory","label":"WHAT DO YOU REMEMBER?","player_line":"What do you remember about our previous conversations?"},
+			{"id":"ask_wellbeing","label":"HOW HAVE YOU BEEN?","player_line":"How have you been since we last spoke?"},
+			{"id":"ask_work","label":"WHAT ARE YOU WORKING ON?","player_line":"What have you been busy with lately?"},
+			{"id":"goodbye","label":"END CONVERSATION","player_line":"It was good talking to you. See you around."}
+		]
 	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
