@@ -1095,9 +1095,10 @@ func _refresh_city_environment() -> void:
 		{"id":"billboard","position":Vector3(35,0,-75),"rotation":0.0},
 		{"id":"manhole-cover","position":Vector3(0,0,4),"rotation":0.0}
 	]
-	for item in placements:
+	for index in range(placements.size()):
+		var item: Dictionary = placements[index]
 		var model_id := str(item.id)
-		var node_name := "VinishProp_" + model_id.replace("-", "_") + "_" + str(item.position)
+		var node_name := "VinishProp_%02d_%s" % [index, model_id.replace("-", "_")]
 		if get_node_or_null(node_name) != null:
 			continue
 		var model := GameZoneAssets.get_environment_model(model_id)
