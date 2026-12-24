@@ -775,7 +775,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Brad: Good. I will head over now. Do not keep me waiting, Franklin. We have a lot to discuss."
 		"friend_delivery_offer":
 			friend_mission_stage = 1
-			friend_mission_target = Vector3(54.0, 0.0, -28.0)
+			friend_mission_target = Vector3(-70.0, 0.0, -45.0)
 			npc_promises["stranger_1"] = {"status":"active","type":"friend_mission","day":world_day,"detail":"You promised Daniel to deliver his work documents to Amina."}
 			reply = "Daniel: I appreciate you coming through for me again. I do vehicle sourcing for a small transport operator, and Amina handles their bookings. These documents need to reach her before the afternoon planning meeting. She works near the north business block. If this goes well, she may have regular work for us. Please do not leave her waiting like I was left waiting for my phone."
 		"friend_delivery_receive":
