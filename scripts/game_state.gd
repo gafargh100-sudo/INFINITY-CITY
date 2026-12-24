@@ -148,6 +148,9 @@ var side_mission_penalty: bool = false
 var is_in_prison: bool = false
 var prison_days_remaining: int = 0
 var world_day: int = 1
+var game_time_minutes: float = 8.0 * 60.0
+const GAME_MINUTES_PER_REAL_SECOND := 1.0
+const GAME_DAY_MINUTES := 1440.0
 var wanted_level: int = 0
 var police_response_timer: float = 0.0
 var last_crime_reason: String = ""
@@ -162,6 +165,7 @@ func _ready() -> void:
 	_apply_active_protagonist_profile()
 
 func _process(delta: float) -> void:
+	_advance_game_clock(delta)
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
 		_update_wanted_escape(delta)
@@ -708,12 +712,20 @@ func home_action(action: String) -> void:
 		return
 	match action:
 		"sleep":
-			advance_world_day()
+			_advance_game_hours(8.0)
 			energy = 100
 			if hunger >= 50:
 				health = mini(100, health + 5)
 			mood = mini(100, mood + 10)
-			notice = "You slept in your bed. Energy restored." if hunger < 50 else "You slept after eating. Energy restored and health slightly improved."
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "sleep", 3.0)
+			notice = "You slept for 8 in-game hours. Energy restored; the city clock advanced naturally."
+		"sit":
+			energy = mini(100, energy + 3)
+			mood = mini(100, mood + 3)
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "sit", 12.0)
+			notice = "You sat down to rest for a moment."
 		"cook":
 			if wallet < 15:
 				notice = "You need $15 for groceries before cooking."
@@ -725,6 +737,8 @@ func home_action(action: String) -> void:
 		"relax":
 			energy = mini(100, energy + 10)
 			mood = mini(100, mood + 20)
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "relax", 10.0)
 			notice = "You relaxed at home. Your mood and energy improved."
 		_:
 			notice = "Choose sleep, cook or relax."
@@ -1155,6 +1169,17 @@ func _update_brad_independent_life() -> void:
 
 func advance_world_day() -> void:
 	world_day += 1
+	if is_in_prison:
+		prison_days_remaining = maxi(0, prison_days_remaining - 1)
+		days_without_food = 0
+		hunger = 100
+		energy = 100
+		mood = maxi(0, mood - 3)
+		health = mini(100, health + 2)
+		if prison_days_remaining <= 0:
+			release_from_prison()
+		else:
+			notice = "PRISON DAY ENDED. %d in-game day(s) remain. Your sentence advances only with the game clock." % prison_days_remaining
 	if active_protagonist_id == "franklin":
 		_update_brad_independent_life()
 	if not is_in_prison:
@@ -1311,26 +1336,62 @@ func _finish_hospital_recovery() -> void:
 		hud_updated.emit()
 
 func serve_prison_day() -> void:
+	# Kept as a safe compatibility entry point: tapping a button cannot skip a sentence day.
+	prison_activity("routine")
+
+func prison_activity(activity: String) -> void:
 	if not is_in_prison:
-		notice = "You are not serving a prison sentence."
+		notice = "You are not in the correctional facility."
 		hud_updated.emit()
 		return
-	if prison_days_remaining <= 0:
-		release_from_prison()
-		return
-	advance_world_day()
-	days_without_food = 0
-	hunger = 100
-	prison_days_remaining -= 1
-	energy = 100
-	mood = maxi(0, mood - 3)
-	health = mini(100, health + 2)
-	if prison_days_remaining > 0:
-		notice = "INMATE DAY COMPLETE: Meals, yard time and lock-up finished. %d prison day(s) remaining." % prison_days_remaining
-	else:
-		release_from_prison()
+	match activity:
+		"sit":
+			energy = mini(100, energy + 3)
+			mood = mini(100, mood + 2)
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "sit", 15.0)
+			notice = "You sit on the cell bench. Your sentence continues on the game clock."
+		"sleep":
+			_advance_game_hours(8.0)
+			energy = 100
+			hunger = maxi(0, hunger - 8)
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "sleep", 3.0)
+			notice = "You sleep for 8 in-game hours. The prison clock continues normally."
+		"relax":
+			energy = mini(100, energy + 5)
+			mood = mini(100, mood + 5)
+			if is_instance_valid(player) and player.has_method("play_activity"):
+				player.call("play_activity", "relax", 12.0)
+			notice = "You take time to relax in the cell. The sentence is not skipped."
+		_:
+			notice = "Your sentence advances with the in-game clock: one real minute equals one in-game hour."
 	save_game()
 	hud_updated.emit()
+
+func _advance_game_clock(delta: float) -> void:
+	game_time_minutes += delta * GAME_MINUTES_PER_REAL_SECOND
+	while game_time_minutes >= GAME_DAY_MINUTES:
+		game_time_minutes -= GAME_DAY_MINUTES
+		advance_world_day()
+
+func _advance_game_hours(hours: float) -> void:
+	game_time_minutes += hours * 60.0
+	while game_time_minutes >= GAME_DAY_MINUTES:
+		game_time_minutes -= GAME_DAY_MINUTES
+		advance_world_day()
+	save_game()
+	hud_updated.emit()
+
+func get_game_clock_text() -> String:
+	var total_minutes := int(floor(game_time_minutes)) % int(GAME_DAY_MINUTES)
+	var hour_24 := total_minutes / 60
+	var minute := total_minutes % 60
+	var suffix := "AM" if hour_24 < 12 else "PM"
+	var hour_12 := hour_24 % 12
+	if hour_12 == 0:
+		hour_12 = 12
+	return "%02d:%02d %s" % [hour_12, minute, suffix]
 
 func release_from_prison() -> void:
 	is_in_prison = false
@@ -1446,6 +1507,7 @@ func save_game() -> void:
 	config.set_value("justice", "last_crime_reason", last_crime_reason)
 	config.set_value("justice", "hospital_recovery_timer", hospital_recovery_timer)
 	config.set_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital)
+	config.set_value("world", "game_time_minutes", game_time_minutes)
 	config.set_value("justice", "npc_prisoners", npc_prisoners)
 	config.set_value("justice", "npc_release_queue", npc_release_queue)
 	var error := config.save(SAVE_PATH)
@@ -1530,6 +1592,7 @@ func load_game() -> void:
 	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
 	hospital_recovery_timer = float(config.get_value("justice", "hospital_recovery_timer", hospital_recovery_timer))
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
+	game_time_minutes = float(config.get_value("world", "game_time_minutes", game_time_minutes))
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
 	active_protagonist_id = str(config.get_value("protagonists", "active_id", active_protagonist_id))
