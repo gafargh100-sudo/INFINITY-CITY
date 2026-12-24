@@ -874,7 +874,7 @@ func _update_prison_schedule(delta: float) -> void:
 		_set_prison_gates_open(true)
 	else:
 		# Keep cell gates open while inmates walk back from recreation.
-		prison_gate_close_timer = 12.0
+		prison_gate_close_timer = 18.0
 	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 		if not bool(inmate.get("is_inmate")):
 			continue
