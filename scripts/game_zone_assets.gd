@@ -4,6 +4,7 @@ signal assets_updated
 signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://game_zone/taxis"
+const TAXI_IDS := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "black-suv-cab", "electric-taxi", "crossover-taxi"]
 const TAXIS := {
 	"yellow-city-cab": "https://vinish-models.pages.dev/taxis/yellow-city-cab.glb",
 	"cream-saloon-taxi": "https://vinish-models.pages.dev/taxis/cream-saloon-taxi.glb",
@@ -25,7 +26,7 @@ func _ready() -> void:
 	_http.timeout = 60.0
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
-	for taxi_id in TAXIS:
+	for taxi_id in TAXI_IDS:
 		if not FileAccess.file_exists(_cache_path(taxi_id)):
 			_queue.append(taxi_id)
 		else:
@@ -68,10 +69,9 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 	_download_next()
 
 func get_taxi_model(taxi_index: int = 0) -> Node3D:
-	var taxi_ids := TAXIS.keys()
-	if taxi_ids.is_empty():
+	if TAXI_IDS.is_empty():
 		return null
-	var taxi_id := str(taxi_ids[posmod(taxi_index, taxi_ids.size())])
+	var taxi_id := str(TAXI_IDS[posmod(taxi_index, TAXI_IDS.size())])
 	var path := _cache_path(taxi_id)
 	if not FileAccess.file_exists(path):
 		return null
