@@ -12,11 +12,17 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
-      - name: Install Godot
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.3.0
-      - name: Import and parse project
+
+      - name: Install Godot 4.3
+        run: |
+          curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+          sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Import project and parse scripts
         run: godot --headless --editor --path . --quit
+
       - name: Smoke-test main scene startup
         run: godot --headless --path . --quit-after 5
