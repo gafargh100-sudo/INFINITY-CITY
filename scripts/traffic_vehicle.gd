@@ -22,9 +22,8 @@ var _wheel_nodes: Array[Node3D] = []
 func _ready() -> void:
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
-	if is_taxi:
-		GameZoneAssets.assets_updated.connect(_refresh_taxi_model)
-		_refresh_taxi_model()
+	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
+	_refresh_vehicle_model()
 
 func _physics_process(delta: float) -> void:
 	var target := route[waypoint_index]
@@ -39,7 +38,7 @@ func _physics_process(delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
 	for wheel in _wheel_nodes:
 		if is_instance_valid(wheel):
 			wheel.rotate_object_local(Vector3.RIGHT, cruise_speed * delta / 0.34)
@@ -91,15 +90,15 @@ func _build_vehicle() -> void:
 	collision.position.y = 0.8
 	_procedural_root.add_child(collision)
 
-func _refresh_taxi_model() -> void:
-	if not is_taxi or is_instance_valid(_taxi_model):
+func _refresh_vehicle_model() -> void:
+	if is_instance_valid(_taxi_model):
 		return
-	var model := GameZoneAssets.get_taxi_model(route_offset)
+	var model := GameZoneAssets.get_taxi_model(route_offset) if is_taxi else GameZoneAssets.get_traffic_model(route_offset)
 	if model == null:
 		return
 	_taxi_model = model
 	_taxi_model.name = "VinishTaxiModel"
-	_taxi_model.rotation.y = PI
+	_taxi_model.rotation.y = 0.0
 	add_child(_taxi_model)
 	_collect_wheels(_taxi_model)
 	if is_instance_valid(_procedural_root):
