@@ -1153,29 +1153,37 @@ func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "
 			nearest_npc = candidate
 	return nearest_npc
 
+func _set_interaction_prompt(prompt: String) -> void:
+	if not is_instance_valid(interaction_button):
+		return
+	var should_show := not prompt.is_empty()
+	# Do not toggle visibility every frame: that cancels an in-progress touch press on Android.
+	if interaction_button.text != prompt:
+		interaction_button.text = prompt
+	if interaction_button.visible != should_show:
+		interaction_button.visible = should_show
+
 func _update_interaction_prompt() -> void:
 	if not is_instance_valid(interaction_button):
 		return
-	interaction_button.visible = false
 	if GameState.is_in_prison:
+		_set_interaction_prompt("")
 		return
 	if not current_building_id.is_empty():
-		interaction_button.text = "EXIT BUILDING"
-		interaction_button.visible = true
+		_set_interaction_prompt("EXIT BUILDING")
 		return
 	if not is_instance_valid(GameState.player):
+		_set_interaction_prompt("")
 		return
 	# Returning Maya's parcel must target Maya specifically, not whichever NPC happens to be closest.
 	if GameState.mission_stage == 2:
 		var maya := _find_nearest_talkable_npc(5.0, "maya")
 		if is_instance_valid(maya):
-			interaction_button.text = "GIVE PARCEL TO MAYA"
-			interaction_button.visible = true
+			_set_interaction_prompt("GIVE PARCEL TO MAYA")
 			return
 	var nearest_npc := _find_nearest_talkable_npc(4.5)
 	if is_instance_valid(nearest_npc):
-		interaction_button.text = "TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper()
-		interaction_button.visible = true
+		_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper())
 		return
 	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var nearest_location: Dictionary = {}
@@ -1188,8 +1196,10 @@ func _update_interaction_prompt() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		interaction_button.text = "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
-		interaction_button.visible = true
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
+		_set_interaction_prompt(prompt)
+	else:
+		_set_interaction_prompt("")
 
 func _interact_with_nearest_npc() -> void:
 	if not current_building_id.is_empty():
