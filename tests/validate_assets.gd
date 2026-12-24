@@ -8,6 +8,7 @@ const TAXI_IDS := [
 	"yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi",
 	"black-suv-cab", "electric-taxi", "crossover-taxi"
 ]
+const TAXI_PROP_IDS := ["taxi-roof-sign", "taxi-meter", "taxi-rank-sign", "taxi-call-box", "taxi-rank-shelter", "taxi-rank"]
 const TRAFFIC_IDS := [
 	"race-car-01", "sports-car-01", "sedan-01", "taxi-01",
 	"police-car-01", "hatchback-01", "rally-car-01", "suv-01",
@@ -59,12 +60,12 @@ func _run_validation() -> void:
 	if failures.is_empty():
 		print("PASS Godot import: eight character models and Idle/Walk/Run clips")
 
-	for model_id in TAXI_IDS + TRAFFIC_IDS:
+	for model_id in TAXI_IDS + TAXI_PROP_IDS + TRAFFIC_IDS:
 		var model := _load_glb("res://assets/game_zone/" + model_id + ".glb")
 		if model == null:
 			_fail("Could not import vehicle " + model_id)
 			continue
-		if _count_wheels(model) < 4:
+		if model_id in TAXI_IDS + TRAFFIC_IDS and _count_wheels(model) < 4:
 			_fail(model_id + " has fewer than four wheel nodes")
 		model.free()
 	if failures.is_empty():
