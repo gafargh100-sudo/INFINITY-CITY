@@ -51,7 +51,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Controls
 
-- On-screen analog joystick: push slightly to walk, push farther to move faster, and push fully to run. Direction and speed respond continuously to the stick.
+- On-screen analog joystick: push slightly to walk, push farther to move faster, and push fully to run. Direction and speed respond continuously to the stick. The movement zone and action buttons use larger, phone-friendly touch targets.
 - Drag the right side of the screen: rotate camera.
 - JUMP: jump.
 - TALK: speak to a nearby pedestrian or use a nearby destination.
@@ -86,10 +86,9 @@ Do not treat this repository as a finished or release-tested game until the Andr
 
 ## Justice and prison — first implementation
 
-- The map includes City Correctional Facility in the Civic District, with a basic secured interior and cell bunks.
-- Defeating a pedestrian during combat reports a serious assault and starts a wanted response timer. When the police response timer expires, the current first-pass justice system apprehends the player automatically. There is not yet a physical pursuit or evasion mechanic.
-- Arrest begins a seven in-game-day sentence. The player is moved into the prison, movement is locked while incarcerated, and the sentence/status are saved.
-- Use PHONE → PRISON — COMPLETE ONE INMATE DAY to complete the inmate routine (meals, yard time and lock-up). Each completed routine advances one in-game day. After day seven the player is released outside the facility.
+- The current City Correctional Facility is an early secured compound with a basic cell block and exercise yard; a larger standalone prison district, additional blocks and full prison services are still in production.
+- Arrest begins a seven in-game-day sentence. The player is moved into the prison and movement is locked while incarcerated. The sentence now advances automatically with the world clock: one real minute equals one game hour, so one game day takes 24 real minutes.
+- Prison routines follow the in-game clock. The phone displays the game time and remaining sentence; it no longer offers an instant day-skip action.
 - This is an early system: visible police patrols, pursuit AI, court hearings, bail, prison staff/inmate social AI, detailed prison schedules and job/relationship consequences still need development. The current arrest timer represents police apprehension; it is not yet a physical police chase.
 
 
