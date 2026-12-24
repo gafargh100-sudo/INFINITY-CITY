@@ -21,6 +21,7 @@ var wheel_nodes: Array[Node3D] = []
 var wheel_base_transforms: Array[Transform3D] = []
 var wheel_front_flags: Array[bool] = []
 var loaded_asset_id := ""
+var using_high_detail_model: bool = false
 
 func _ready() -> void:
 	rng.randomize()
@@ -42,6 +43,11 @@ func _physics_process(delta: float) -> void:
 	direction = direction.normalized()
 	velocity = direction * cruise_speed
 	move_and_slide()
+	var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 45.0
+	if player_near and not using_high_detail_model and VehicleAssets.has_vehicle(_traffic_asset_id()):
+		_build_vehicle_visuals()
+	elif not player_near and using_high_detail_model:
+		_build_vehicle_visuals()
 	AudioManager.update_vehicle_engine(self, cruise_speed, true)
 	_update_wheels(delta)
 	horn_timer -= delta
@@ -71,8 +77,10 @@ func _build_vehicle_visuals() -> void:
 	wheel_base_transforms.clear()
 	wheel_front_flags.clear()
 	loaded_asset_id = ""
+	using_high_detail_model = false
 	var asset_id := _traffic_asset_id()
-	var model := VehicleAssets.get_vehicle_model(asset_id)
+	var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 45.0
+	var model := VehicleAssets.get_vehicle_model(asset_id) if player_near else null
 	if is_instance_valid(model):
 		model.name = "HighDetailTrafficModel"
 		model.scale = Vector3.ONE * _asset_scale(asset_id)
@@ -80,6 +88,7 @@ func _build_vehicle_visuals() -> void:
 		VehicleAssets.apply_vehicle_paint(model, _traffic_paint())
 		_collect_wheels(model)
 		loaded_asset_id = asset_id
+		using_high_detail_model = true
 		return
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = _traffic_paint()
@@ -136,5 +145,5 @@ func _update_wheels(delta: float) -> void:
 
 func _on_vehicle_assets_updated() -> void:
 	var asset_id := _traffic_asset_id()
-	if asset_id != loaded_asset_id and VehicleAssets.has_vehicle(asset_id):
+	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 45.0 and asset_id != loaded_asset_id and VehicleAssets.has_vehicle(asset_id):
 		_build_vehicle_visuals()
