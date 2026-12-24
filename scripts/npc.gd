@@ -17,6 +17,7 @@ var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
 var loaded_character_asset_id: String = ""
 var loaded_character_from_cache: bool = false
+var model_load_attempted: bool = false
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
@@ -37,10 +38,17 @@ func _ready() -> void:
 	wait_time = rng.randf_range(0.5, 3.0)
 	crime_event_timer = rng.randf_range(100.0, 180.0)
 	_find_animations(self)
-	CharacterAssets.assets_updated.connect(_load_character_model)
-	_load_character_model()
+	CharacterAssets.asset_ready.connect(_on_character_asset_ready)
+	if not is_instance_valid(GameState.player) or global_position.distance_to(GameState.player.global_position) <= max_visible_distance:
+		_load_character_model()
+
+func _on_character_asset_ready(asset_id: String) -> void:
+	if asset_id == character_asset_id:
+		_load_character_model()
 
 func _load_character_model() -> void:
+	model_load_attempted = true
+	CharacterAssets.request_character_model(character_asset_id)
 	var existing_character := get_node_or_null("HumanCharacter")
 	if is_instance_valid(existing_character) and loaded_character_asset_id == character_asset_id:
 		if loaded_character_from_cache or not CharacterAssets.has_character(character_asset_id):
@@ -97,6 +105,8 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 			return
 		visible = true
+	if not model_load_attempted:
+		_load_character_model()
 	if is_meeting:
 		var meeting_offset := meeting_target - global_position
 		meeting_offset.y = 0.0
