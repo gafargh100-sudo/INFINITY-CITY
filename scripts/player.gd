@@ -148,7 +148,7 @@ func play_activity(activity: String, duration: float = 8.0) -> void:
 			target_position.y -= 0.38
 			target_rotation.x += 0.08
 		elif activity == "sleep":
-			target_position.y -= 0.72
+			target_position.y += 0.85
 			target_rotation.z = PI * 0.5
 		var tween := create_tween()
 		tween.tween_property(visual_root, "position", target_position, 0.35)
