@@ -1034,20 +1034,7 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 	glass.roughness = 0.12
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.025,0.03,0.035)
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.15,0.72,4.25)
-	body.mesh = body_mesh
-	body.material_override = paint
-	body.position.y = 0.78
-	vehicle.add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.65,0.72,2.05)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0,1.43,-0.15)
-	vehicle.add_child(cabin)
+	VehicleVisuals.add_vehicle_shell(vehicle, paint, glass, 2.15, 4.25, "sedan")
 	for x in [-1.12,1.12]:
 		for z in [-1.35,1.35]:
 			var wheel := MeshInstance3D.new()
