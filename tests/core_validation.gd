@@ -16,6 +16,7 @@ func _ready() -> void:
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
+	_test_friend_network_mission(failures)
 	_test_vehicle_presentation(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
@@ -124,6 +125,94 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	GameState.dialogue_choices = previous_choices
 	GameState.mission_stage = previous_mission_stage
 	GameState.mission_time_remaining = previous_mission_timer
+	GameState.relationships = previous_relationships
+	GameState.relationship_status = previous_status
+	GameState.npc_promises = previous_promises
+	GameState.social_memories = previous_memories
+
+
+func _test_friend_network_mission(failures: Array[String]) -> void:
+	var previous_active: bool = GameState.dialogue_active
+	var previous_player_text: String = GameState.dialogue_player_text
+	var previous_dialogue_text: String = GameState.dialogue_text
+	var previous_npc_id: String = GameState.dialogue_npc_id
+	var previous_npc_name: String = GameState.dialogue_npc_name
+	var previous_npc_life: Dictionary = GameState.dialogue_npc_life.duplicate(true)
+	var previous_choices: Array[Dictionary] = GameState.dialogue_choices.duplicate(true)
+	var previous_friend_stage: int = GameState.friend_mission_stage
+	var previous_friend_target: Vector3 = GameState.friend_mission_target
+	var previous_side_stage: int = GameState.side_mission_stage
+	var previous_story_stage: int = GameState.story_stage
+	var previous_wallet: int = GameState.wallet
+	var previous_experience: int = GameState.experience
+	var previous_level: int = GameState.player_level
+	var previous_notice: String = GameState.notice
+	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
+	var previous_status: Dictionary = GameState.relationship_status.duplicate(true)
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	var previous_memories: Dictionary = GameState.social_memories.duplicate(true)
+
+	GameState.dialogue_active = true
+	GameState.story_stage = 0
+	GameState.dialogue_npc_id = "stranger_1"
+	GameState.dialogue_npc_name = "Daniel"
+	GameState.dialogue_npc_life = {}
+	GameState.dialogue_choices = [{"id":"friend_delivery_offer","label":"HELP","player_line":"I can deliver the documents."}]
+	GameState.friend_mission_stage = 0
+	GameState.side_mission_stage = 4
+	GameState.friend_mission_target = Vector3.ZERO
+	GameState.relationships = previous_relationships.duplicate(true)
+	GameState.relationships["stranger_1"] = 1
+	GameState.relationship_status = previous_status.duplicate(true)
+	GameState.npc_promises = previous_promises.duplicate(true)
+	GameState.social_memories = previous_memories.duplicate(true)
+	GameState.wallet = 1000
+	GameState.experience = 0
+	GameState.player_level = 1
+
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.friend_mission_stage == 1, "Daniel's remembered relationship unlocks his delivery opportunity", failures)
+	_expect(GameState.friend_mission_target == Vector3(-70.0, 0.0, -45.0), "the delivery GPS target matches Amina's workplace", failures)
+	_expect(str(GameState.npc_promises.get("stranger_1", {}).get("status", "")) == "active", "accepting the delivery records a new promise to Daniel", failures)
+
+	GameState.friend_mission_stage = 2
+	GameState.dialogue_npc_id = "stranger_2"
+	GameState.dialogue_npc_name = "Amina"
+	GameState.dialogue_choices = [{"id":"friend_delivery_receive","label":"HAND OVER","player_line":"Here are Daniel's documents."}]
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.friend_mission_stage == 3, "Amina's handover advances the mission to its report-back stage", failures)
+	_expect(not GameState.social_memories.get("stranger_2", []).is_empty(), "Amina remembers the introduction and successful handover", failures)
+
+	GameState.dialogue_npc_id = "stranger_1"
+	GameState.dialogue_npc_name = "Daniel"
+	GameState.dialogue_choices = [{"id":"friend_delivery_report","label":"REPORT BACK","player_line":"Amina received the documents."}]
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.friend_mission_stage == 4, "reporting back to Daniel completes the friend-driven mission", failures)
+	_expect(GameState.wallet == 1450, "the completed delivery pays the promised $450", failures)
+	_expect(str(GameState.npc_promises.get("stranger_1", {}).get("status", "")) == "completed", "the completed delivery closes Daniel's promise", failures)
+
+	GameState.dialogue_npc_id = "maya"
+	GameState.dialogue_npc_name = "Maya"
+	GameState.npc_promises["maya"] = {"status":"broken","type":"mission","day":1,"detail":"You missed the parcel deadline."}
+	GameState.dialogue_choices = [{"id":"check_promise","label":"CHECK","player_line":"I know I let you down."}]
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.dialogue_text.contains("did not come through"), "NPCs explicitly confront the player about broken promises", failures)
+
+	GameState.dialogue_active = previous_active
+	GameState.dialogue_player_text = previous_player_text
+	GameState.dialogue_text = previous_dialogue_text
+	GameState.dialogue_npc_id = previous_npc_id
+	GameState.dialogue_npc_name = previous_npc_name
+	GameState.dialogue_npc_life = previous_npc_life
+	GameState.dialogue_choices = previous_choices
+	GameState.friend_mission_stage = previous_friend_stage
+	GameState.friend_mission_target = previous_friend_target
+	GameState.side_mission_stage = previous_side_stage
+	GameState.story_stage = previous_story_stage
+	GameState.wallet = previous_wallet
+	GameState.experience = previous_experience
+	GameState.player_level = previous_level
+	GameState.notice = previous_notice
 	GameState.relationships = previous_relationships
 	GameState.relationship_status = previous_status
 	GameState.npc_promises = previous_promises
