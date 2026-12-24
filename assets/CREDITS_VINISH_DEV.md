@@ -37,3 +37,21 @@ Credit: "Low Poly Car 3D Models" by vinish.dev (https://vinish.dev/free-3d-model
 ## UI design reference
 Vinish.dev free game UI kits and icons: https://vinish.dev/free-game-ui-kits-and-icons
 The Infinity City interface is rebuilt with native Godot controls, Theme, StyleBoxFlat, and touch controls. The web UI components are not embedded in the game.
+
+## City kit
+Selected city kit models from https://vinish.dev/free-3d-models/city-kit/
+- Street Light
+- Traffic Signal
+- Fire Hydrant
+- Apartment Block 01
+- Apartment Block 02
+Credit: "City Kit 3D Models" by vinish.dev (https://vinish.dev/free-3d-models/city-kit/), CC BY 4.0.
+
+## Street props
+Selected models from https://vinish.dev/free-3d-models/street-props/
+- Bus Stop, Wheelie Bin, Dumpster, Litter Bin, Parking Meter
+- Stop Sign, Yield Sign, Speed Limit Sign, Street Name Sign
+- Road Works Sign, Road Barrier, Street Bollard, Bike Rack
+- Bicycle, Kick Scooter, Vending Machine, Food Cart
+- Utility Pole, Billboard, Manhole Cover
+Credit: "Street Prop 3D Models" by vinish.dev (https://vinish.dev/free-3d-models/street-props/), CC BY 4.0.
