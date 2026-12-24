@@ -1028,6 +1028,7 @@ func _create_npcs() -> void:
 			if str(prison_npc.get("npc_id")) == prison_npc_id:
 				prison_npc.set("wander_radius", 3.5 if prison_npc_id.begins_with("guard") else 5.5)
 				prison_npc.set("wander_speed", 1.0 if prison_npc_id.begins_with("guard") else 1.2)
+				prison_npc.set("is_in_prison", true)
 				prison_npc.set("crime_event_timer", 99999.0)
 				break
 
