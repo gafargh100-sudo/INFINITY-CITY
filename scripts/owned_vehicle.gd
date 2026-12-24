@@ -94,7 +94,7 @@ func exit_vehicle() -> void:
 	var player := driver
 	driver = null
 	AudioManager.play_door()
-	var exit_position := global_position + global_transform.basis.x * 1.65
+	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
 	player.global_position = exit_position
 	player.rotation.y = rotation.y
