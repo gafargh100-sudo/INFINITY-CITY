@@ -405,13 +405,13 @@ func talk_to_npc(npc: Node3D) -> void:
 		return
 	var npc_id := str(npc.get("npc_id"))
 	var npc_name := str(npc.get("npc_name"))
+	var maya_first_meeting := npc_id == "maya" and mission_stage == 0
 	# Make the character visibly acknowledge the player before replying.
 	if is_instance_valid(player):
 		var to_player := player.global_position - npc.global_position
 		to_player.y = 0.0
 		if to_player.length_squared() > 0.01:
 			npc.rotation.y = atan2(-to_player.x, -to_player.z)
-	AudioManager.play_dialogue(npc_id, "greeting")
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	var affinity := int(relationships[npc_id])
 	if bool(npc.get("is_attendant")):
@@ -436,7 +436,7 @@ func talk_to_npc(npc: Node3D) -> void:
 			mission_contact = npc
 			mission_stage = 1
 			mission_time_remaining = 180.0
-			notice = "Maya: I lost a parcel near the eastern plaza. Could you help me?"
+			notice = "Maya: Hey, excuse me. Have you got a minute? I've misplaced a parcel near the eastern plaza. Could you help me look for it?"
 		elif mission_stage == 1:
 			notice = "Maya: Please look for the parcel near the eastern plaza."
 		elif mission_stage == 4:
@@ -453,6 +453,8 @@ func talk_to_npc(npc: Node3D) -> void:
 			_check_level_up()
 		else:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
+	elif npc_id == "brad":
+		notice = "Brad: Franklin, good to see you. I've got a few things moving today. If you're free later, meet me downtown. We need to talk business."
 	else:
 		if npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
@@ -473,6 +475,10 @@ func talk_to_npc(npc: Node3D) -> void:
 				notice = "Daniel: Thanks again for finding my phone."
 		else:
 			notice = "%s: %s" % [npc_name, "It's good to see you again!" if affinity > 1 else "Nice to meet you. Maybe we can become friends."]
+	if npc_id == "maya" and not maya_first_meeting:
+		AudioManager.play_interaction()
+	else:
+		AudioManager.play_dialogue(npc_id, "greeting")
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
