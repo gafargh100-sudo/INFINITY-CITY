@@ -106,6 +106,8 @@ func _draw() -> void:
 		var target_map := _world_to_map(target, world_center, center)
 		draw_circle(target_map, 8.0, Color(1.0,0.68,0.16))
 		draw_circle(target_map, 3.0, Color(0.06,0.08,0.09))
+		if not mini_mode:
+			draw_string(ThemeDB.fallback_font, target_map + Vector2(10, 16), str(destination.get("name", "Dropped Pin")), HORIZONTAL_ALIGNMENT_LEFT, 190, 13, Color(1.0,0.82,0.35))
 
 	for location in LOCATIONS:
 		var p := _world_to_map(location.position, world_center, center)
@@ -192,10 +194,10 @@ func _gui_input(event: InputEvent) -> void:
 	var tap_position := Vector2.ZERO
 	if event is InputEventScreenTouch and event.pressed:
 		tapped = true
-		tap_position = event.position
+		tap_position = make_input_local(event).position
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		tapped = true
-		tap_position = event.position
+		tap_position = make_input_local(event).position
 	if not tapped or size.x <= 0.0 or size.y <= 0.0:
 		return
 	# Convert the tapped map pixel into the same world X/Z coordinates used by
