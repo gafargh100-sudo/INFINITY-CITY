@@ -99,6 +99,13 @@ func _load_template(asset_id: String) -> bool:
 	var scene := document.generate_scene(state) as Node3D
 	if scene == null:
 		return false
+	var animation_player := find_animation_player(scene)
+	if is_instance_valid(animation_player):
+		for animation_name in animation_player.get_animation_list():
+			var lower := str(animation_name).to_lower()
+			if lower == "wheel-roll" or lower == "beacon-spin":
+				var animation := animation_player.get_animation(str(animation_name))
+				animation.loop_mode = Animation.LOOP_LINEAR
 	_templates[asset_id] = scene
 	return true
 
