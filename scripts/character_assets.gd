@@ -30,8 +30,8 @@ const PEOPLE := {
 
 var _http: HTTPRequest
 var _queue: Array[String] = []
+var _queued: Dictionary = {}
 var _active_id := ""
-var _finished := false
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
@@ -39,46 +39,50 @@ func _ready() -> void:
 	_http.timeout = 45.0
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
-	for character_id in PEOPLE:
-		var path := _cache_path(character_id)
-		if not FileAccess.file_exists(path):
-			_queue.append(character_id)
-	_finished = _queue.is_empty()
-	if _finished:
-		assets_updated.emit()
-	else:
-		download_status_changed.emit("Preparing character models…")
-		_download_next()
+
+func request_character_model(character_id: String) -> void:
+	if not PEOPLE.has(character_id) or FileAccess.file_exists(_cache_path(character_id)) or bool(_queued.get(character_id, false)) or _active_id == character_id:
+		return
+	_queue.append(character_id)
+	_queued[character_id] = true
+	download_status_changed.emit("Preparing character model: " + character_id)
+	if _active_id == "":
+		call_deferred("_download_next")
 
 func _cache_path(character_id: String) -> String:
 	return CACHE_DIR + "/" + character_id + ".glb"
 
 func _download_next() -> void:
-	if _queue.is_empty():
-		_finished = true
-		download_status_changed.emit("Character models ready.")
-		assets_updated.emit()
+	if _active_id != "" or _queue.is_empty():
 		return
 	_active_id = _queue.pop_front()
-	download_status_changed.emit("Downloading human models…")
 	var error := _http.request(str(PEOPLE[_active_id]))
 	if error != OK:
-		push_warning("Could not start character download: " + _active_id)
+		var failed_id := _active_id
+		_active_id = ""
+		_queued.erase(failed_id)
+		push_warning("Could not start character model download: " + failed_id)
+		download_status_changed.emit("Character model unavailable: " + failed_id)
 		call_deferred("_download_next")
 
 func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var finished_id := _active_id
+	_active_id = ""
+	_queued.erase(finished_id)
 	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and body.size() > 10000:
-		var file := FileAccess.open(_cache_path(_active_id), FileAccess.WRITE)
+		var file := FileAccess.open(_cache_path(finished_id), FileAccess.WRITE)
 		if file != null:
 			file.store_buffer(body)
 			file.close()
-			asset_ready.emit(_active_id)
+			asset_ready.emit(finished_id)
 			assets_updated.emit()
+			download_status_changed.emit("Character model ready: " + finished_id)
 		else:
-			push_warning("Could not cache character model: " + _active_id)
+			push_warning("Could not cache character model: " + finished_id)
 	else:
-		push_warning("Character download failed (%s): result=%d, HTTP=%d" % [_active_id, result, response_code])
-	_download_next()
+		push_warning("Character download failed (%s): result=%d, HTTP=%d" % [finished_id, result, response_code])
+		download_status_changed.emit("Character model download failed: " + finished_id)
+	call_deferred("_download_next")
 
 func has_character(character_id: String) -> bool:
 	return FileAccess.file_exists(_cache_path(character_id))
