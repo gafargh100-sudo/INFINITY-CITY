@@ -114,6 +114,8 @@ func _update_stick(position: Vector2) -> void:
 	if distance > JOYSTICK_RADIUS:
 		offset = offset.normalized() * JOYSTICK_RADIUS
 	var raw_vector := offset / JOYSTICK_RADIUS
+	if _driving_mode:
+		raw_vector.y = 0.0
 	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
 	var layer := get_child(0) as Control
 	if is_instance_valid(layer):
