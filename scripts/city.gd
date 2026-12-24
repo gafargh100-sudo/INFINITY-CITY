@@ -975,18 +975,18 @@ func _create_npcs() -> void:
 
 	# Additional everyday residents use the same rig-compatible locomotion pipeline.
 	# Each entry selects a distinct licensed character outfit/model from CharacterAssets.
-	_add_npc("resident_01", "Chika", Vector3(-35, 0, 12), Color.WHITE, "casual-woman")
-	_add_npc("resident_02", "Yusuf", Vector3(35, 0, -12), Color.WHITE, "casual-man")
-	_add_npc("resident_03", "Tunde", Vector3(12, 0, 35), Color.WHITE, "business-man")
-	_add_npc("resident_04", "Zara", Vector3(-12, 0, -35), Color.WHITE, "business-woman")
-	_add_npc("resident_05", "Samuel", Vector3(-55, 0, 10), Color.WHITE, "casual-man")
-	_add_npc("resident_06", "Fatima", Vector3(55, 0, -10), Color.WHITE, "casual-woman")
-	_add_npc("resident_07", "Kemi", Vector3(10, 0, 55), Color.WHITE, "runner-woman")
-	_add_npc("resident_08", "Emeka", Vector3(-10, 0, -55), Color.WHITE, "construction-worker")
-	_add_npc("resident_09", "Aisha", Vector3(30, 0, 35), Color.WHITE, "business-woman")
-	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, "doctor")
-	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, "casual-woman")
-	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, "business-man")
+	_add_npc("resident_01", "Chika", Vector3(-35, 0, 12), Color.WHITE, "woman-summer-dress")
+	_add_npc("resident_02", "Yusuf", Vector3(35, 0, -12), Color.WHITE, "man-hoodie")
+	_add_npc("resident_03", "Tunde", Vector3(12, 0, 35), Color.WHITE, "man-flannel-shirt")
+	_add_npc("resident_04", "Zara", Vector3(-12, 0, -35), Color.WHITE, "woman-denim-jacket")
+	_add_npc("resident_05", "Samuel", Vector3(-55, 0, 10), Color.WHITE, "man-with-backpack")
+	_add_npc("resident_06", "Fatima", Vector3(55, 0, -10), Color.WHITE, "woman-puffer-jacket")
+	_add_npc("resident_07", "Kemi", Vector3(10, 0, 55), Color.WHITE, "woman-tracksuit")
+	_add_npc("resident_08", "Emeka", Vector3(-10, 0, -55), Color.WHITE, "man-shorts-cap")
+	_add_npc("resident_09", "Aisha", Vector3(30, 0, 35), Color.WHITE, "woman-dungarees")
+	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, "man-polo-shirt")
+	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, "woman-oversized-sweater")
+	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, "older-man-cardigan")
 
 	# Prison residents and officers populate the separate correctional campus.
 	_add_npc("guard_01", "Officer Bello", Vector3(-25, 0, 132), Color.WHITE, "soldier")
