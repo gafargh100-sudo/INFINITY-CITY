@@ -2533,11 +2533,7 @@ func _set_navigation_destination(location: Dictionary) -> void:
 			confirmation.queue_free()
 		)
 		confirmation.canceled.connect(func(): confirmation.queue_free())
-		if is_instance_valid(hud_layer):
-			hud_layer.add_child(confirmation)
-		else:
-			add_child(confirmation)
-		confirmation.z_index = 250
+		get_tree().root.add_child(confirmation)
 		confirmation.popup_centered()
 		return
 	_toggle_map()
