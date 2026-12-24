@@ -316,6 +316,7 @@ func _process(delta: float) -> void:
 			npc_promises["stranger_6"] = {"status":"broken","type":"patient_transport","day":world_day,"detail":"You agreed to take Grace to her hospital appointment but abandoned the trip."}
 			relationships["stranger_6"] = maxi(0, int(relationships.get("stranger_6", 0)) - 1)
 			notice = "PROMISE BROKEN: Grace missed her appointment. She will remember that you left her waiting."
+			record_social_memory("stranger_6", "broken_patient_transport_promise", "I will get you to the hospital safely.", "Grace: You left me waiting and I missed my appointment. I cannot rely on you right now.", {})
 			save_game()
 			hud_updated.emit()
 	if side_mission_stage == 1:
@@ -330,6 +331,7 @@ func _process(delta: float) -> void:
 			npc_promises["stranger_1"] = {"status":"broken","type":"mission","day":world_day,"detail":"You promised to find Daniel's missing phone but missed the deadline."}
 			relationships["stranger_1"] = maxi(0, int(relationships.get("stranger_1", 0)) - 1)
 			notice = "Daniel waited, then had to leave. He remembers the broken promise; rebuilding trust will take more than an apology."
+			record_social_memory("stranger_1", "broken_promise", "I said I would find your phone.", "Daniel: I waited for you, but you never came back. I cannot rely on that promise.", {})
 			save_game()
 			hud_updated.emit()
 	if mission_stage == 1 and mission_time_remaining > 0.0:
@@ -341,6 +343,7 @@ func _process(delta: float) -> void:
 			mission_penalty = true
 			relationships["maya"] = maxi(0, int(relationships.get("maya", 0)) - 1)
 			notice = "Maya waited too long and left. Talk to her again to rebuild trust; the reward will be lower."
+			record_social_memory("maya", "broken_promise", "I said I would return your parcel.", "Maya: I waited, but you did not come back. I need to know I can count on you.", {})
 			save_game()
 			hud_updated.emit()
 	if contract_stage == 1 and is_instance_valid(player):
