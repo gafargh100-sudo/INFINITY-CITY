@@ -68,7 +68,7 @@ func _process(_delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_release_stick()
 		for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back"]:
 			Input.action_release(action)
