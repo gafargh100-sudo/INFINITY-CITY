@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          mkdir -p /tmp/vinish-packs assets/characters assets/game_zone assets/ui assets/vfx
+          mkdir -p /tmp/vinish-packs assets/characters assets/game_zone assets/ui assets/vfx assets/audio
           curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/people/people.zip -o /tmp/vinish-packs/people.zip
           curl -fL --retry 3 --retry-all-errors https://vinish-models.pages.dev/taxis/taxis.zip -o /tmp/vinish-packs/taxis.zip
           curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/city-kit/city-kit.zip -o /tmp/vinish-packs/city-kit.zip
@@ -43,11 +43,19 @@ jobs:
                           output.write_bytes(archive.read(member))
           PY
           curl -fL --retry 3 --retry-all-errors https://vinish-vfx.pages.dev/vehicle-fx/exhaust_backfire_sheet_512.png -o assets/vfx/exhaust_backfire_sheet_512.png
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/ambient-places/city_traffic_loop.ogg -o assets/audio/city_traffic_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/car-engine-loops/engine_idle_loop.ogg -o assets/audio/engine_idle_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/car-engine-loops/engine_cruise_loop.ogg -o assets/audio/engine_cruise_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_horn.ogg -o assets/audio/car_horn.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_door_open.ogg -o assets/audio/car_door_open.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_door_close.ogg -o assets/audio/car_door_close.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/engine_start.ogg -o assets/audio/engine_start.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/engine_turn_off.ogg -o assets/audio/engine_turn_off.ogg
           for icon in home coin calendar chat map; do
             curl -fL --retry 3 --retry-all-errors "https://vinish-sprites.pages.dev/p/line-icons/${icon}.png" -o "assets/ui/${icon}.png"
           done
           python tests/validate_game_assets.py
-          find assets/characters assets/game_zone assets/ui assets/vfx -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
+          find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
           cat asset_manifest.txt
 
       - name: Install Godot 4.3
