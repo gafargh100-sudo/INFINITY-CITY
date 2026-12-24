@@ -2134,20 +2134,6 @@ func _create_hud() -> void:
 	clear_route_button.custom_minimum_size = Vector2(0, 40)
 	clear_route_button.pressed.connect(_clear_navigation_destination)
 	map_actions.add_child(clear_route_button)
-	var map_help := Label.new()
-	map_help.text = "TAP ANYWHERE ON THE MAP TO DROP A PIN  •  OR CHOOSE A NAMED PLACE"
-	map_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	map_help.add_theme_font_size_override("font_size", 12)
-	map_column.add_child(map_help)
-	var map_actions := HBoxContainer.new()
-	map_column.add_child(map_actions)
-	var clear_route_button := Button.new()
-	clear_route_button.text = "CLEAR GPS ROUTE"
-	clear_route_button.custom_minimum_size = Vector2(0, 40)
-	clear_route_button.pressed.connect(_clear_navigation_destination)
-	map_actions.add_child(clear_route_button)
-	map_view = Control.new()
-	map_view.set_script(load("res://scripts/map_view.gd"))
 	var map_content := HBoxContainer.new()
 	map_column.add_child(map_content)
 	map_view = Control.new()
