@@ -791,8 +791,8 @@ func respond_to_dialogue(choice_index: int) -> void:
 			wallet += 450
 			experience += 35
 			_check_level_up()
-			reply = "Daniel: You actually got it there. Thank you. Amina has already messaged me; she says she wants to put us on the local booking list. Here is $450 for the run. I remember you came back for my phone, and now you have helped me build something useful. I will call when the first paid booking is ready."
-			notice = "FRIEND NETWORK OPPORTUNITY UNLOCKED: Amina added you to the local vehicle booking contact list. Daniel paid you $450."
+			reply = "Daniel: You actually got it there. Thank you. Amina has already messaged me; she says she can refer us for patient-transport runs at the hospital. Here is $450 for the delivery. I remember you came back for my phone, and now you have helped me build something useful. Keep your word and there could be regular paid work for us."
+			notice = "FRIEND NETWORK OPPORTUNITY UNLOCKED: Amina can refer you for paid patient-transport runs. Daniel paid you $450."
 		"accept_help":
 			if dialogue_npc_id == "maya":
 				if mission_stage == 0 or mission_stage == 4:
@@ -1416,7 +1416,7 @@ func get_mission_text() -> String:
 	if friend_mission_stage == 3:
 		return "FRIEND OPPORTUNITY: Return to Daniel and report back"
 	if friend_mission_stage == 4:
-		return "FRIEND OPPORTUNITY COMPLETE: Amina's booking work unlocked"
+		return "FRIEND OPPORTUNITY COMPLETE: Amina's patient-transport referrals unlocked"
 	if side_mission_stage == 1:
 		return "SIDE MISSION: Find Daniel's phone — %ds remaining" % maxi(0, roundi(side_mission_time_remaining))
 	if side_mission_stage == 2:
