@@ -2288,6 +2288,22 @@ func _set_interaction_prompt(prompt: String, enabled: bool) -> void:
 	interaction_button.disabled = not enabled
 	interaction_button.modulate = Color(1.0, 1.0, 1.0, 1.0) if enabled else Color(0.72, 0.76, 0.82, 0.78)
 
+func _find_nearest_taxi(max_distance: float = 4.5) -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var nearest: Node3D
+	var best_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("can_board"):
+			continue
+		if not bool(candidate.call("can_board", GameState.player)):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	return nearest
+
 func _update_interaction_prompt() -> void:
 	if not is_instance_valid(interaction_button):
 		return
@@ -2299,6 +2315,14 @@ func _update_interaction_prompt() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		_set_interaction_prompt("INTERACT", false)
+		return
+	if is_instance_valid(boarded_taxi):
+		var taxi_moving := bool(boarded_taxi.get("trip_active"))
+		_set_interaction_prompt("TAXI EN ROUTE" if taxi_moving else "EXIT TAXI", not taxi_moving)
+		return
+	var nearby_taxi := _find_nearest_taxi()
+	if is_instance_valid(nearby_taxi):
+		_set_interaction_prompt("BOARD TAXI • CHOOSE DESTINATION", true)
 		return
 	# Mission delivery takes priority over ordinary conversation.
 	if GameState.mission_stage == 2:
@@ -2349,6 +2373,19 @@ func _interact_with_nearest_npc() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		return
+	if is_instance_valid(boarded_taxi):
+		if bool(boarded_taxi.get("trip_active")):
+			GameState.set_notice("The taxi is still travelling. You can exit when it reaches your destination.")
+		else:
+			boarded_taxi.call("exit_passenger")
+			boarded_taxi = null
+		return
+	var taxi := _find_nearest_taxi()
+	if is_instance_valid(taxi):
+		if bool(taxi.call("board", GameState.player, self)):
+			boarded_taxi = taxi as CharacterBody3D
+			_toggle_map()
+		return
 	if GameState.mission_stage == 2:
 		var maya := _find_nearest_talkable_npc(5.0, "maya")
 		if is_instance_valid(maya):
@@ -2389,6 +2426,9 @@ func _set_navigation_destination(location: Dictionary) -> void:
 	if is_instance_valid(mini_map_view):
 		mini_map_view.set_destination(navigation_destination)
 	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
+	if is_instance_valid(boarded_taxi):
+		if not bool(boarded_taxi.call("start_trip", navigation_destination)):
+			return
 	_toggle_map()
 
 func _clear_navigation_destination() -> void:
