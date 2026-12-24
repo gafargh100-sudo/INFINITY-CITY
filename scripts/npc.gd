@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
 @export var character_asset_id: String = "casual-woman"
@@ -14,6 +16,7 @@ var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
+var run_animation := ""
 var max_health: int = 100
 var health: int = 100
 var defeated: bool = false
@@ -57,16 +60,12 @@ func _load_character_model() -> void:
 	_find_animations(character)
 
 func _find_animations(node: Node) -> void:
-	if node is AnimationPlayer:
-		animation_player = node
-		for animation_name in animation_player.get_animation_list():
-			var lower := str(animation_name).to_lower()
-			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
-				idle_animation = str(animation_name)
-			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
-				walk_animation = str(animation_name)
-	for child in node.get_children():
-		_find_animations(child)
+	animation_player = HUMANOID_ANIMATION.find_animation_player(node)
+	if not is_instance_valid(animation_player):
+		return
+	idle_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["idle", "stand"])
+	walk_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["walk"])
+	run_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["run", "jog", "sprint"])
 
 func take_bullet_hit(damage: int = 25) -> void:
 	if defeated:
@@ -166,8 +165,5 @@ func _physics_process(delta: float) -> void:
 	_play_animation(true)
 
 func _play_animation(walking: bool) -> void:
-	if not is_instance_valid(animation_player):
-		return
-	var clip := walk_animation if walking and walk_animation != "" else idle_animation
-	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip)
+	var speed_ratio := velocity.length() / 5.0 if walking else 0.0
+	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio)
