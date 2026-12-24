@@ -858,18 +858,34 @@ func _create_player() -> void:
 
 func _spawn_released_npcs() -> void:
 	for record in GameState.take_released_npcs():
-		var restored_position: Vector3 = record.get("position", Vector3(0, 0, 0))
-		var npc_id := str(record.get("id", "released_resident"))
-		var npc_name := str(record.get("name", "Former inmate"))
-		var asset_id := str(record.get("asset", "casual-woman"))
-		_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
-		var residents := get_tree().get_nodes_in_group("talkable_npcs")
-		if not residents.is_empty():
-			var restored: Node = residents.back()
-			restored.set("character_asset_id", asset_id)
-			restored.set("is_companion", bool(record.get("companion", false)))
-			if restored.has_method("_load_character_model"):
-				restored.call("_load_character_model")
+		_spawn_released_npc_record(record)
+	# Rebuild recruited companions from the save file after a game restart.
+	for recruit in GameState.npc_crew:
+		var recruit_id := str(recruit.get("id", ""))
+		var already_spawned := false
+		for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(resident.get("npc_id")) == recruit_id:
+				already_spawned = true
+				break
+		if not already_spawned:
+			_spawn_released_npc_record(recruit)
+
+func _spawn_released_npc_record(record: Dictionary) -> void:
+	var restored_position: Vector3 = record.get("position", Vector3(8.0, 0.2, 75.0))
+	var npc_id := str(record.get("id", "released_resident"))
+	var npc_name := str(record.get("name", "Former inmate"))
+	var asset_id := str(record.get("asset", "casual-woman"))
+	_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
+	var residents := get_tree().get_nodes_in_group("talkable_npcs")
+	if not residents.is_empty():
+		var restored: Node = residents.back()
+		restored.set("character_asset_id", asset_id)
+		restored.set("is_companion", bool(record.get("companion", false)))
+		if restored.has_method("_load_character_model"):
+			restored.call("_load_character_model")
+	if bool(record.get("companion", false)):
+		GameState.set_notice("%s has been released and recruited to your crew. They are following you." % npc_name)
+	else:
 		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
 
 func _create_npcs() -> void:
