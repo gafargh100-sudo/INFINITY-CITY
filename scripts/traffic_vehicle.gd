@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 @export var cruise_speed: float = 5.5
 @export var route_offset: int = 0
+@export var is_taxi: bool = false
 
 var route: Array[Vector3] = [
 	Vector3(-60.0, 0.0, -3.0),
@@ -14,12 +15,18 @@ var route: Array[Vector3] = [
 	Vector3(-60.0, 0.0, -60.0)
 ]
 var waypoint_index: int = 0
+var _procedural_root: Node3D
+var _taxi_model: Node3D
+var _wheel_nodes: Array[Node3D] = []
 
 func _ready() -> void:
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
+	if is_taxi:
+		GameZoneAssets.assets_updated.connect(_refresh_taxi_model)
+		_refresh_taxi_model()
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var target := route[waypoint_index]
 	var direction := target - global_position
 	direction.y = 0.0
@@ -32,9 +39,15 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * get_physics_process_delta_time())
+		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 4.0 * delta)
+	for wheel in _wheel_nodes:
+		if is_instance_valid(wheel):
+			wheel.rotate_object_local(Vector3.RIGHT, cruise_speed * delta / 0.34)
 
 func _build_vehicle() -> void:
+	_procedural_root = Node3D.new()
+	_procedural_root.name = "ProceduralFallback"
+	add_child(_procedural_root)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = [Color(0.72,0.12,0.1),Color(0.12,0.3,0.65),Color(0.78,0.68,0.22),Color(0.16,0.17,0.19)][posmod(route_offset,4)]
 	paint.metallic = 0.35
@@ -49,14 +62,14 @@ func _build_vehicle() -> void:
 	chassis.mesh = chassis_mesh
 	chassis.material_override = paint
 	chassis.position.y = 0.75
-	add_child(chassis)
+	_procedural_root.add_child(chassis)
 	var cabin := MeshInstance3D.new()
 	var cabin_mesh := BoxMesh.new()
 	cabin_mesh.size = Vector3(1.65,0.72,1.9)
 	cabin.mesh = cabin_mesh
 	cabin.material_override = glass
 	cabin.position = Vector3(0,1.38,-0.15)
-	add_child(cabin)
+	_procedural_root.add_child(cabin)
 	for side in [-1.0,1.0]:
 		for axle in [-1.25,1.25]:
 			var wheel := MeshInstance3D.new()
@@ -70,10 +83,31 @@ func _build_vehicle() -> void:
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
 			wheel.position = Vector3(side * 1.0,0.42,axle)
-			add_child(wheel)
+			_procedural_root.add_child(wheel)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0,1.5,4.0)
 	collision.shape = shape
 	collision.position.y = 0.8
-	add_child(collision)
+	_procedural_root.add_child(collision)
+
+func _refresh_taxi_model() -> void:
+	if not is_taxi or is_instance_valid(_taxi_model):
+		return
+	var model := GameZoneAssets.get_taxi_model(route_offset)
+	if model == null:
+		return
+	_taxi_model = model
+	_taxi_model.name = "VinishTaxiModel"
+	_taxi_model.rotation.y = PI
+	add_child(_taxi_model)
+	_collect_wheels(_taxi_model)
+	if is_instance_valid(_procedural_root):
+		_procedural_root.queue_free()
+		_procedural_root = null
+
+func _collect_wheels(node: Node) -> void:
+	for child in node.get_children():
+		if child is Node3D and str(child.name).to_lower().begins_with("wheel"):
+			_wheel_nodes.append(child as Node3D)
+		_collect_wheels(child)
