@@ -16,11 +16,16 @@ var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
 var visual_root: Node3D
 var _last_steer: float = 0.0
+var _vehicle_asset_id := "saloon"
+var _using_imported_vehicle := false
 var impact_cooldowns: Dictionary = {}
 
 func _ready() -> void:
 	_build_vehicle()
 	add_to_group("owned_player_vehicle")
+	_vehicle_asset_id = _select_vehicle_asset()
+	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
+	VehicleAssets.request_vehicle(_vehicle_asset_id)
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
@@ -65,17 +70,28 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(visual_root):
 		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, -gas * 0.025 + brake * 0.018, minf(1.0, delta * 4.0))
-		for visual in visual_root.get_children():
-			if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
-				visual.rotation.x += current_speed * delta / 0.43
-			if str(visual.name).begins_with("FrontTyre_"):
-				visual.rotation.y = _last_steer * 0.34
+		if _using_imported_vehicle:
+			VehicleAssets.update_wheel_motion(visual_root, current_speed, 5.5)
+			var front_left := visual_root.find_child("wheel-front-left", true, false) as Node3D
+			var front_right := visual_root.find_child("wheel-front-right", true, false) as Node3D
+			if is_instance_valid(front_left):
+				front_left.rotation.y = _last_steer * 0.34
+			if is_instance_valid(front_right):
+				front_right.rotation.y = _last_steer * 0.34
+		else:
+			for visual in visual_root.get_children():
+				if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
+					visual.rotation.x += current_speed * delta / 0.43
+				if str(visual.name).begins_with("FrontTyre_"):
+					visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
 			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
+		if not is_instance_valid(steering_wheel):
+			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
 		if is_instance_valid(steering_wheel):
 			steering_wheel.rotation.z = -_last_steer * 0.52
 
@@ -106,6 +122,8 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	driver = player
 	city_root = world
 	AudioManager.play_door()
+	_play_vehicle_clip("door-open")
+	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
 	AudioManager.update_vehicle_engine(self, 0.0, true)
 	parked = false
 	GameState.car_is_parked = false
@@ -144,6 +162,8 @@ func exit_vehicle() -> void:
 	if is_instance_valid(camera):
 		camera.fov = 70.0
 	AudioManager.play_door()
+	_play_vehicle_clip("door-open")
+	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
 	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
 	player.global_position = exit_position
@@ -228,9 +248,9 @@ func _build_vehicle() -> void:
 		add_child(lamp)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 1.45, 4.1)
+	shape.size = Vector3(2.05, 1.55, 4.95)
 	collision.shape = shape
-	collision.position.y = 0.75
+	collision.position.y = 0.78
 	add_child(collision)
 	VehicleVisuals.add_exterior_details(visual_root, 2.05, 4.25)
 	vehicle_marker = Label3D.new()
@@ -241,3 +261,28 @@ func _build_vehicle() -> void:
 	vehicle_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	vehicle_marker.modulate = Color(1.0, 0.78, 0.28)
 	add_child(vehicle_marker)
+
+
+func _select_vehicle_asset() -> String:
+	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
+		return "suv"
+	return "saloon"
+
+
+func _on_vehicle_asset_ready(asset_id: String) -> void:
+	if asset_id != _vehicle_asset_id or not is_instance_valid(visual_root):
+		return
+	var model := VehicleAssets.instantiate_vehicle(asset_id)
+	if model == null:
+		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "ImportedVehicleModel"
+	visual_root.add_child(model)
+	_using_imported_vehicle = true
+
+
+func _play_vehicle_clip(clip_name: String) -> void:
+	if _using_imported_vehicle and is_instance_valid(visual_root):
+		VehicleAssets.play_clip(visual_root, clip_name)
