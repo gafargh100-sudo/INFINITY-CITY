@@ -55,17 +55,19 @@ jobs:
             exit 1
           fi
 
-      - name: Package clean source project
+      - name: Stage clean Godot project
         shell: bash
         run: |
-          mkdir -p dist
-          zip -r dist/INFINITY-CITY-godot-4.8.zip . \
-            -x ".git/*" ".godot/*" "dist/*"
+          mkdir -p dist/INFINITY-CITY
+          rsync -a ./ dist/INFINITY-CITY/ \
+            --exclude='.git/' \
+            --exclude='.godot/' \
+            --exclude='dist/'
 
-      - name: Upload updated project ZIP
+      - name: Upload import-ready Godot project
         uses: actions/upload-artifact@v4
         with:
-          name: INFINITY-CITY-godot-4.8
-          path: dist/INFINITY-CITY-godot-4.8.zip
+          name: INFINITY-CITY-godot-4.8-project
+          path: dist/INFINITY-CITY/**
           if-no-files-found: error
           retention-days: 30
