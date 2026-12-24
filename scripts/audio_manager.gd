@@ -22,6 +22,8 @@ var _siren_stream: AudioStreamWAV
 var _horn_stream: AudioStreamWAV
 var _door_stream: AudioStreamWAV
 var _footstep_streams: Array[AudioStreamWAV] = []
+var _melee_swing_stream: AudioStreamWAV
+var _melee_impact_stream: AudioStreamWAV
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -39,6 +41,8 @@ func _ready() -> void:
 	_horn_stream = _make_horn()
 	_door_stream = _make_door()
 	_footstep_streams = [_make_footstep(0), _make_footstep(1), _make_footstep(2)]
+	_melee_swing_stream = _make_melee_swing()
+	_melee_impact_stream = _make_melee_impact()
 	music_player.stream = _music_stream
 	ambience_player.stream = _ambience_stream
 	music_player.play()
@@ -140,6 +144,35 @@ func _make_door() -> AudioStreamWAV:
 		data.encode_s16(i * 2, int(clampf((thump + latch) * envelope, -0.8, 0.8) * 32767.0))
 	return _wav(data, false)
 
+func _make_melee_swing() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.24)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var filtered_noise := 0.0
+	for i in range(count):
+		var t := float(i) / SAMPLE_RATE
+		filtered_noise = lerpf(filtered_noise, _rng.randf_range(-1.0, 1.0), 0.22)
+		var sweep := sin(TAU * lerpf(420.0, 150.0, t / 0.24) * t) * 0.08
+		var envelope := sin(PI * t / 0.24)
+		var sample := (filtered_noise * 0.16 + sweep) * envelope
+		data.encode_s16(i * 2, int(clampf(sample, -0.8, 0.8) * 32767.0))
+	return _wav(data, false)
+
+
+func _make_melee_impact() -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * 0.20)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / SAMPLE_RATE
+		var envelope := exp(-24.0 * t)
+		var thump := sin(TAU * 78.0 * t) * 0.42
+		var crack := sin(TAU * 680.0 * t) * exp(-48.0 * t) * 0.13
+		var sample := (thump + crack) * envelope
+		data.encode_s16(i * 2, int(clampf(sample, -0.8, 0.8) * 32767.0))
+	return _wav(data, false)
+
+
 func _make_footstep(variant: int) -> AudioStreamWAV:
 	var seconds := 0.12
 	var count := int(SAMPLE_RATE * seconds)
@@ -179,6 +212,14 @@ func play_ui() -> void:
 
 func play_interaction() -> void:
 	_play_sfx(_make_tone(620.0, 0.13, 0.12), -9.0)
+
+
+func play_melee_swing() -> void:
+	_play_sfx(_melee_swing_stream, -3.5)
+
+
+func play_melee_impact() -> void:
+	_play_sfx(_melee_impact_stream, -2.0)
 
 func play_door() -> void:
 	_play_sfx(_door_stream, -4.0)
