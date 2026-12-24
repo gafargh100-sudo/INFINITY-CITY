@@ -195,6 +195,8 @@ func _test_friend_network_mission(failures: Array[String]) -> void:
 	GameState.dialogue_npc_id = "maya"
 	GameState.dialogue_npc_name = "Maya"
 	GameState.npc_promises["maya"] = {"status":"broken","type":"mission","day":1,"detail":"You missed the parcel deadline."}
+	GameState.social_memories["maya"] = []
+	_expect(GameState.get_social_memory_summary("maya").contains("broken promise"), "contact summaries surface a broken promise even without earlier dialogue history", failures)
 	GameState.dialogue_choices = [{"id":"check_promise","label":"CHECK","player_line":"I know I let you down."}]
 	GameState.respond_to_dialogue(0)
 	_expect(GameState.dialogue_text.contains("did not come through"), "NPCs explicitly confront the player about broken promises", failures)
