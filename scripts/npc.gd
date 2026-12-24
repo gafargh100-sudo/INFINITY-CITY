@@ -7,6 +7,7 @@ const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 @export var character_asset_id: String = "casual-woman"
 @export var wander_radius: float = 7.0
 @export var wander_speed: float = 1.15
+@export var max_visible_distance: float = 72.0
 
 var home_position: Vector3
 var destination: Vector3
@@ -80,6 +81,13 @@ func take_bullet_hit(damage: int = 25) -> void:
 		queue_free()
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(GameState.player):
+		var player_distance := global_position.distance_to(GameState.player.global_position)
+		if player_distance > max_visible_distance:
+			visible = false
+			velocity = Vector3.ZERO
+			return
+		visible = true
 	if is_meeting:
 		var meeting_offset := meeting_target - global_position
 		meeting_offset.y = 0.0
