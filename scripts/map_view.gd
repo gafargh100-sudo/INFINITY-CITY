@@ -21,7 +21,16 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"}
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"},
+	{"id":"home_west_market","name":"West Market Apartments","district":"West Market District","category":"Resident Home","position":Vector2(-78, 17),"building_position":Vector2(-78,12),"building_type":"home"},
+	{"id":"home_financial_quarter","name":"Financial Quarter Flats","district":"Financial Quarter","category":"Resident Home","position":Vector2(78, -7),"building_position":Vector2(78,-12),"building_type":"home"},
+	{"id":"home_riverside","name":"Riverside Family House","district":"Riverside District","category":"Resident Home","position":Vector2(48, 83),"building_position":Vector2(48,78),"building_type":"home"},
+	{"id":"home_old_town","name":"Old Town Terrace","district":"Old Town","category":"Resident Home","position":Vector2(-12, -73),"building_position":Vector2(-12,-78),"building_type":"home"},
+	{"id":"home_central","name":"Central District Apartments","district":"Central District","category":"Resident Home","position":Vector2(78, 47),"building_position":Vector2(78,42),"building_type":"home"},
+	{"id":"home_university","name":"University Staff Housing","district":"University District","category":"Resident Home","position":Vector2(-78, 47),"building_position":Vector2(-78,42),"building_type":"home"},
+	{"id":"taxi_rank_central","name":"Central Taxi Rank","district":"Central District","category":"Transport","position":Vector2(3, 14),"building_position":Vector2(3,14),"building_type":"taxi"},
+	{"id":"taxi_rank_west","name":"West Market Taxi Rank","district":"West Market District","category":"Transport","position":Vector2(-58, 9),"building_position":Vector2(-58,9),"building_type":"taxi"},
+	{"id":"taxi_rank_financial","name":"Financial Quarter Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(58, -9),"building_position":Vector2(58,-9),"building_type":"taxi"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -80,8 +89,10 @@ func _draw() -> void:
 		var building_position: Vector2 = location.building_position
 		var footprint_center := _world_to_map(building_position, world_center, center)
 		var footprint_size := Vector2(14.0,12.0)
-		if kind == "atm":
+		if kind == "atm" or kind == "taxi":
 			footprint_size = Vector2(4.0,3.0)
+		elif kind == "home":
+			footprint_size = Vector2(9.0,7.5)
 		elif kind == "weapons":
 			footprint_size = Vector2(17.0,14.0)
 		elif kind == "dealership":
@@ -106,6 +117,8 @@ func _draw() -> void:
 		var target_map := _world_to_map(target, world_center, center)
 		draw_circle(target_map, 8.0, Color(1.0,0.68,0.16))
 		draw_circle(target_map, 3.0, Color(0.06,0.08,0.09))
+		if not mini_mode:
+			draw_string(ThemeDB.fallback_font, target_map + Vector2(10, 16), str(destination.get("name", "Dropped Pin")), HORIZONTAL_ALIGNMENT_LEFT, 190, 13, Color(1.0,0.82,0.35))
 
 	for location in LOCATIONS:
 		var p := _world_to_map(location.position, world_center, center)
@@ -185,8 +198,51 @@ func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vec
 func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return map_center + (world_pos - world_center) * zoom
 
-func _gui_input(_event: InputEvent) -> void:
-	# The map is a fixed HUD instrument, not a draggable window or canvas.
-	# GPS remains player-centred and the map panel stays in its screen slot.
-	pan = Vector2.ZERO
-	queue_redraw()
+func _gui_input(event: InputEvent) -> void:
+	if mini_mode:
+		return
+	var tapped := false
+	var tap_position := Vector2.ZERO
+	if event is InputEventScreenTouch and event.pressed:
+		tapped = true
+		var local_touch := make_input_local(event) as InputEventScreenTouch
+		tap_position = local_touch.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tapped = true
+		var local_mouse := make_input_local(event) as InputEventMouseButton
+		tap_position = local_mouse.position
+	if not tapped or size.x <= 0.0 or size.y <= 0.0:
+		return
+	# Convert the tapped map pixel into the same world X/Z coordinates used by
+	# the city. Clamp to the playable city bounds, then retain the exact pin.
+	var player_pos := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var center := size * 0.5 + pan
+	var world_center := player_pos - pan / zoom
+	var world_target := _map_to_world(tap_position, world_center, center)
+	world_target.x = clampf(world_target.x, -88.0, 88.0)
+	world_target.y = clampf(world_target.y, -88.0, 88.0)
+	var matched_location: Dictionary = {}
+	var nearest_pin_distance := 7.0 / maxf(zoom, 0.1)
+	for location in LOCATIONS:
+		var pin_position: Vector2 = location.position
+		var pin_distance := pin_position.distance_to(world_target)
+		if pin_distance <= nearest_pin_distance:
+			nearest_pin_distance = pin_distance
+			matched_location = location
+	if matched_location.is_empty():
+		matched_location = {
+			"id": "custom_pin",
+			"name": "Dropped Pin",
+			"district": "Custom Destination",
+			"category": "Waypoint",
+			"position": world_target,
+			"building_position": world_target,
+			"building_type": "custom"
+		}
+	destination_selected.emit(matched_location)
+	accept_event()
+
+func _map_to_world(map_position: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
+	return world_center + (map_position - map_center) / zoom

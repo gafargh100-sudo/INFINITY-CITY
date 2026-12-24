@@ -67,6 +67,7 @@ const VEHICLE_CATALOG := {
 }
 
 var player: Node3D
+var player_inside_home: bool = false
 var active_protagonist_id: String = "franklin"
 var protagonist_profiles: Dictionary = {}
 var brad_profile: Dictionary = {"cash":1200,"bank":18500,"home":"Riverside Apartment","job":"Independent Vehicle Broker","daily_income":950,"daily_expenses":260,"ambition":"Build an executive transport company","relationship":"Single","relationship_trust":65,"health":100,"energy":85,"mood":78,"hunger":90,"location":Vector3(3.0,0.2,13.0)}
@@ -99,7 +100,15 @@ var notice: String = "Explore Central District. Meet people and discover opportu
 var dialogue_speaker: String = ""
 var dialogue_text: String = ""
 var dialogue_active: bool = false
+var dialogue_player_text: String = ""
+var dialogue_npc_id: String = ""
+var dialogue_npc_name: String = ""
+var dialogue_npc_role: String = ""
+var dialogue_npc_life: Dictionary = {}
+var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
+var social_memories: Dictionary = {}
+var social_event_completed_day: int = -1
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
 var completed_jobs: int = 0
@@ -474,6 +483,7 @@ func talk_to_npc(npc: Node3D) -> void:
 		if to_player.length_squared() > 0.01:
 			npc.rotation.y = atan2(-to_player.x, -to_player.z)
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
+	record_social_memory(npc_id, "conversation")
 	var affinity := int(relationships[npc_id])
 	if bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
@@ -509,15 +519,12 @@ func talk_to_npc(npc: Node3D) -> void:
 	elif npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
-			mission_stage = 1
-			mission_time_remaining = 180.0
 			notice = "Maya: Hey, excuse me. Have you got a minute? I've misplaced a parcel near the eastern plaza. Could you help me look for it?"
 		elif mission_stage == 1:
 			notice = "Maya: Please look for the parcel near the eastern plaza."
 		elif mission_stage == 4:
-			mission_stage = 1
-			mission_time_remaining = 180.0
-			notice = "Maya: I'll give you another chance. Please hurry this time."
+			mission_contact = npc
+			notice = "Maya: I'll give you another chance. Would you be willing to help me look again?"
 		elif mission_stage == 2:
 			mission_stage = 3
 			var reward := 100 if mission_penalty else 150
@@ -531,11 +538,21 @@ func talk_to_npc(npc: Node3D) -> void:
 	elif npc_id == "brad":
 		notice = "Brad: Franklin, good to see you. I've got a few things moving today. If you're free later, meet me downtown. We need to talk business."
 	else:
-		if npc_id == "stranger_1" and mission_stage == 3:
+		if bool(npc.get("life_enabled")):
+			var profile: Dictionary = npc.get("life_profile")
+			var relationship := str(profile.get("relationship", "Private"))
+			var goal := str(profile.get("goal", "Make a better life"))
+			var home_name := str(profile.get("home_name", "a home nearby"))
+			var family := str(profile.get("family", "keeps personal life private"))
+			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
+			var activity_value: Variant = npc.get("life_activity")
+			var activity := str(activity_value) if activity_value != null else "living my day"
+			var task_text := str(profile.get("work_action", "handling my daily responsibilities"))
+			var current_routine := "Right now I'm %s." % task_text if activity == "working" else "Right now I'm %s." % activity
+			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text, current_routine]
+		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
-				side_mission_stage = 1
-				side_mission_time_remaining = 150.0
 				notice = "Daniel: I lost my phone near the south footbridge. Can you find it before I have to leave?"
 			elif side_mission_stage == 1:
 				notice = "Daniel: Please look near the south footbridge. I need my phone back."
@@ -561,6 +578,128 @@ func talk_to_npc(npc: Node3D) -> void:
 	var response_prefix := npc_name + ": "
 	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
 	dialogue_active = true
+	dialogue_player_text = ""
+	_prepare_dialogue_choices(npc)
+	save_game()
+	hud_updated.emit()
+
+
+func _prepare_dialogue_choices(npc: Node3D) -> void:
+	dialogue_npc_id = str(npc.get("npc_id"))
+	dialogue_npc_name = str(npc.get("npc_name"))
+	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else (str(npc.get("life_profile").get("job", "")) if bool(npc.get("life_enabled")) else "")
+	dialogue_npc_life = npc.get("life_profile").duplicate(true) if bool(npc.get("life_enabled")) else {}
+	if not dialogue_npc_life.is_empty():
+		var activity_value: Variant = npc.get("life_activity")
+		dialogue_npc_life["activity"] = str(activity_value) if activity_value != null else "living my day"
+	dialogue_choices.clear()
+	if bool(npc.get("is_attendant")):
+		dialogue_choices = [
+			{"id":"ask_services","label":"ASK ABOUT SERVICES","player_line":"What services can I use here?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"Are there any work opportunities available?"},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Thanks. I'll take a look around."}
+		]
+	elif bool(npc.get("is_inmate")):
+		dialogue_choices = [
+			{"id":"ask_story","label":"ASK THEIR STORY","player_line":"How did you end up here?"},
+			{"id":"encourage","label":"OFFER ENCOURAGEMENT","player_line":"Keep your head up. You can make a better start when you get out."},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Take care. I'll see you around."}
+		]
+	elif dialogue_npc_id == "maya" and mission_stage in [0, 1, 4]:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find the parcel. Where should I start?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	elif dialogue_npc_id == "stranger_1" and mission_stage == 3 and side_mission_stage in [0, 1, 3]:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"When and where did you last have it?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	else:
+		dialogue_choices = [
+			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How are you doing today?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
+			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
+		]
+
+func respond_to_dialogue(choice_index: int) -> void:
+	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
+		return
+	var choice: Dictionary = dialogue_choices[choice_index]
+	var choice_id := str(choice.get("id", ""))
+	dialogue_player_text = str(choice.get("player_line", ""))
+	var reply := "Thanks for stopping to talk. Maybe we'll meet again."
+	match choice_id:
+		"accept_help":
+			if dialogue_npc_id == "maya":
+				if mission_stage == 0 or mission_stage == 4:
+					mission_stage = 1
+					mission_time_remaining = 180.0
+				reply = "Maya: Thank you. I last had it near the eastern plaza. Please look around the benches and market stalls."
+			elif dialogue_npc_id == "stranger_1":
+				if side_mission_stage == 0 or side_mission_stage == 3:
+					side_mission_stage = 1
+					side_mission_time_remaining = 150.0
+				reply = "Daniel: I was near the south footbridge when I noticed it was missing. I'll wait here for you."
+			else:
+				reply = "%s: I appreciate that. It means a lot when someone is willing to help." % dialogue_npc_name
+		"ask_location":
+			if dialogue_npc_id == "maya":
+				reply = "Maya: The eastern plaza, close to the benches. I was carrying shopping bags and may have left it there."
+			elif dialogue_npc_id == "stranger_1":
+				reply = "Daniel: The south footbridge, close to the riverside path. That's the last place I remember using it."
+			else:
+				reply = "%s: I'll show you the place if I get a chance." % dialogue_npc_name
+		"ask_services":
+			match dialogue_npc_role:
+				"bank":
+					reply = "%s: Use the Banking app to deposit or withdraw cash and review your account." % dialogue_npc_name
+				"hospital":
+					reply = "%s: The Hospital app explains treatment and available care. If you're hurt, I can help you check in." % dialogue_npc_name
+				"market":
+					reply = "%s: Open the Market app to browse food and daily essentials." % dialogue_npc_name
+				"cafe":
+					reply = "%s: You can order coffee through the Café app. Take a moment to relax." % dialogue_npc_name
+				"dealership":
+					reply = "%s: Browse the Vehicles app for the showroom catalogue and your owned cars." % dialogue_npc_name
+				"university":
+					reply = "%s: The Education app has course information, tuition and enrolment." % dialogue_npc_name
+				_:
+					reply = "%s: Check the services on your phone. I can guide you if you need help." % dialogue_npc_name
+		"ask_work":
+			if not dialogue_npc_role.is_empty() and not dialogue_npc_life.is_empty():
+				reply = "%s: I work as a %s. I'm trying to %s. My usual shift is during the day." % [dialogue_npc_name, dialogue_npc_role, str(dialogue_npc_life.get("goal", "build a better future"))]
+			elif not dialogue_npc_role.is_empty():
+				reply = "%s: I work here. For vacancies, check the Careers app or speak to the careers office." % dialogue_npc_name
+			else:
+				reply = "%s: There are opportunities around the city. Check the Careers app and speak to people at local businesses." % dialogue_npc_name
+		"ask_story":
+			reply = "%s: Everyone has a story. Mine is complicated, but I'm trying to make better choices from here." % dialogue_npc_name
+		"encourage":
+			reply = "%s: Thanks for saying that. It's good to hear someone speak to me like a person." % dialogue_npc_name
+		"ask_wellbeing":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: I'm doing alright. I'm currently %s. In my free time I enjoy %s. I'm also focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("leisure_activity", "spending time with friends")), str(dialogue_npc_life.get("goal", "my family and future"))]
+			else:
+				reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
+		"offer_help":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: Thank you. I'm trying to %s. It helps to know people around here look out for each other." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "make a better life"))]
+			else:
+				reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
+		"goodbye":
+			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
+	if choice_id in ["accept_help", "encourage", "offer_help"]:
+		relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
+		var affinity := int(relationships[dialogue_npc_id])
+		if affinity >= 3 and str(relationship_status.get(dialogue_npc_id, "")) == "":
+			relationship_status[dialogue_npc_id] = "Friend"
+			reply += " I'm glad we're becoming friends."
+	dialogue_text = reply
+	dialogue_choices.clear()
+	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
 
@@ -826,7 +965,7 @@ func home_action(action: String) -> void:
 		notice = "You are in custody. Use the inmate routine to serve your sentence."
 		hud_updated.emit()
 		return
-	if not _is_near_store(Vector2(63.5, 75.0)):
+	if not player_inside_home and not _is_near_store(Vector2(63.5, 75.0)):
 		notice = "Go to your home in the Residential District to use these facilities."
 		hud_updated.emit()
 		return
@@ -1642,6 +1781,8 @@ func save_game() -> void:
 	config.set_value("education", "college_course", college_course)
 	config.set_value("education", "college_credits", college_credits)
 	config.set_value("social", "relationships", relationships)
+	config.set_value("social", "memories", social_memories)
+	config.set_value("social", "event_completed_day", social_event_completed_day)
 	config.set_value("social", "relationship_status", relationship_status)
 	config.set_value("social", "family_members", family_members)
 	config.set_value("inventory", "items", inventory)
@@ -1732,6 +1873,8 @@ func load_game() -> void:
 	college_course = str(config.get_value("education", "college_course", college_course))
 	college_credits = int(config.get_value("education", "college_credits", college_credits))
 	relationships = config.get_value("social", "relationships", relationships)
+	social_memories = config.get_value("social", "memories", social_memories)
+	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
 	family_members = config.get_value("social", "family_members", family_members)
 	inventory = config.get_value("inventory", "items", inventory)
@@ -1782,3 +1925,49 @@ func load_game() -> void:
 	brad_call_cooldown_days = int(config.get_value("protagonists", "brad_call_cooldown_days", brad_call_cooldown_days))
 	if active_protagonist_id not in ["franklin","brad"]:
 		active_protagonist_id = "franklin"
+
+
+func record_social_memory(npc_id: String, interaction: String) -> void:
+	if npc_id.is_empty():
+		return
+	var memories: Array = social_memories.get(npc_id, [])
+	memories.append({"day":world_day,"hour":game_hour,"type":interaction})
+	while memories.size() > 12:
+		memories.pop_front()
+	social_memories[npc_id] = memories
+	save_game()
+
+func get_social_memory_summary(npc_id: String) -> String:
+	var memories: Array = social_memories.get(npc_id, [])
+	if memories.is_empty():
+		return "You have not built a history with this person yet."
+	var latest: Dictionary = memories.back()
+	return "%d shared moment(s). Last interaction: %s on day %d." % [memories.size(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day))]
+
+func attend_social_event() -> void:
+	if social_event_completed_day == world_day:
+		return
+	social_event_completed_day = world_day
+	mood = mini(100, mood + 10)
+	energy = maxi(0, energy - 5)
+	var nearest_id := ""
+	var nearest_distance := 14.0
+	if is_instance_valid(player):
+		for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if not is_instance_valid(candidate) or not candidate.has_method("get_life_summary"):
+				continue
+			var distance := player.global_position.distance_to(candidate.global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_id = str(candidate.get("npc_id"))
+	if not nearest_id.is_empty():
+		relationships[nearest_id] = int(relationships.get(nearest_id, 0)) + 3
+		record_social_memory(nearest_id, "riverside_community_event")
+	notice = "You joined the Riverside community gathering. Mood improved and you made time for the people around you."
+	hud_updated.emit()
+	save_game()
+
+func expire_daily_social_event() -> void:
+	if social_event_completed_day != world_day and game_hour >= 22:
+		notice = "The Riverside community gathering has ended for today. Another event will take place tomorrow."
+		hud_updated.emit()

@@ -248,8 +248,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var actual_speed := Vector2(velocity.x, velocity.z).length()
 	_update_model_animation(actual_speed / 7.2)
-	if is_on_floor() and actual_speed > 0.8:
-		AudioManager.play_footstep()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
