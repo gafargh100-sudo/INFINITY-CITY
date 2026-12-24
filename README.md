@@ -41,6 +41,16 @@ The installer retrieves individual GLB files from the model author’s official 
 These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
 "Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
 
+## Vinish.dev Game Zone asset integration
+
+- The existing character installer downloads eight selected rigged character GLBs into the Android-writable `user://characters/` cache.
+- A separate first-launch installer now downloads six licensed taxi GLBs sequentially into `user://game_zone/taxis/`. Two of the city traffic vehicles use the imported taxi models; the remaining traffic vehicles retain the lightweight fallback until the general road-vehicle pack is integrated.
+- Taxi models are loaded from cache at runtime and are not committed as large binary files. An internet connection is needed for the first download; failed downloads are skipped safely and can be retried on a later launch.
+- The main HUD, map/phone shell and mobile buttons now share a native Godot theme using the dark-glass, teal and warm-gold visual direction. This is an engine-native adaptation of the Vinish.dev game UI kit approach, not an embedded web UI.
+- The taxi pack and UI kit assets are licensed for game use under the terms shown on Vinish.dev. Keep the attribution record in `assets/CREDITS_VINISH_DEV.md`.
+
+**Still outstanding:** importing the broader road-car, building, street-prop, sound, VFX and icon collections; using full vehicle models for every traffic car; and completing the boardable taxi service with destination selection, fare calculation and payment. This integration is a first asset milestone, not a claim that the entire library has been imported or that the game is release-ready.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
