@@ -155,6 +155,7 @@ var hospital_recovery_timer: float = 0.0
 var pending_prison_after_hospital: bool = false
 var npc_prisoners: Array[Dictionary] = []
 var npc_release_queue: Array[Dictionary] = []
+var npc_crew: Array[Dictionary] = []
 
 func _ready() -> void:
 	load_game()
@@ -1128,7 +1129,8 @@ func record_npc_arrest(npc: Node3D) -> void:
 		"name": str(npc.get("npc_name")),
 		"asset": str(npc.get("character_asset_id")),
 		"position": npc.global_position,
-		"days": 7
+		"days": 7,
+		"bail_fee": randi_range(500, 1500)
 	}
 	for existing in npc_prisoners:
 		if str(existing.get("id", "")) == str(record.id):
@@ -1138,6 +1140,47 @@ func record_npc_arrest(npc: Node3D) -> void:
 	npc.remove_from_group("talkable_npcs")
 	npc.queue_free()
 	notice = "%s was arrested and transferred to City Correctional Facility." % record.name
+	save_game()
+	hud_updated.emit()
+
+func bail_and_recruit_prisoner(prisoner_id: String) -> void:
+	if is_in_prison:
+		notice = "You cannot recruit anyone while serving your own sentence."
+		hud_updated.emit()
+		return
+	if not _is_near_store(Vector2(8.0, 75.0)):
+		notice = "Visit City Correctional Facility in person to arrange bail."
+		hud_updated.emit()
+		return
+	if npc_crew.size() >= 3:
+		notice = "Your crew is full. You can recruit up to three former inmates at a time."
+		hud_updated.emit()
+		return
+	var prisoner_index := -1
+	for i in range(npc_prisoners.size()):
+		if str(npc_prisoners[i].get("id", "")) == prisoner_id:
+			prisoner_index = i
+			break
+	if prisoner_index < 0:
+		notice = "That inmate is no longer available for bail."
+		hud_updated.emit()
+		return
+	var record: Dictionary = npc_prisoners[prisoner_index].duplicate(true)
+	var fee := int(record.get("bail_fee", 750))
+	if wallet < fee:
+		notice = "%s's bail is $%d. You only have $%d cash. Withdraw cash at Infinity ATM first." % [str(record.get("name", "The inmate")), fee, wallet]
+		hud_updated.emit()
+		return
+	wallet -= fee
+	npc_prisoners.remove_at(prisoner_index)
+	record.erase("days")
+	record["position"] = Vector3(8.0, 0.2, 75.0)
+	record["companion"] = true
+	record["wage"] = 100
+	record["recruited_day"] = world_day
+	npc_crew.append(record.duplicate(true))
+	npc_release_queue.append(record)
+	notice = "BAIL PAID: %s was released for $%d and agreed to join your crew. They will follow you around the city." % [str(record.get("name", "Your new recruit")), fee]
 	save_game()
 	hud_updated.emit()
 
@@ -1459,6 +1502,7 @@ func save_game() -> void:
 	config.set_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital)
 	config.set_value("justice", "npc_prisoners", npc_prisoners)
 	config.set_value("justice", "npc_release_queue", npc_release_queue)
+	config.set_value("justice", "npc_crew", npc_crew)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -1543,6 +1587,7 @@ func load_game() -> void:
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
+	npc_crew = config.get_value("justice", "npc_crew", npc_crew)
 	active_protagonist_id = str(config.get_value("protagonists", "active_id", active_protagonist_id))
 	protagonist_profiles = config.get_value("protagonists", "profiles", protagonist_profiles)
 	brad_pending_call = config.get_value("protagonists", "brad_pending_call", brad_pending_call)
