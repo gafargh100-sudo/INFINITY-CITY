@@ -51,6 +51,7 @@ func refresh_character_model() -> void:
 	var asset_id := GameState.get_active_character_asset_id()
 	var model: Node3D = CharacterAssets.get_character_model(asset_id)
 	if model == null:
+		CharacterAssets.request_character_model(asset_id)
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
 				var packed := load(model_path) as PackedScene
