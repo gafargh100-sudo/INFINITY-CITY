@@ -35,6 +35,8 @@ var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
 var interaction_button: Button
+var navigation_region: NavigationRegion3D
+var navigation_ready: bool = false
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -47,8 +49,8 @@ func _ready() -> void:
 	_create_police_patrols()
 	_create_buildings()
 	_create_destination_buildings()
+	_setup_navigation_world()
 	_create_player()
-	_create_npcs()
 	_create_objective_marker()
 	_create_mobile_controls()
 	_create_title_marker()
@@ -952,6 +954,8 @@ func _create_player() -> void:
 	GameState.set_player(player)
 
 func _spawn_released_npcs() -> void:
+	if not navigation_ready:
+		return
 	for record in GameState.take_released_npcs():
 		_spawn_released_npc_record(record)
 	# Rebuild recruited companions from the save file after a game restart; keep their saved release position.
@@ -982,6 +986,46 @@ func _spawn_released_npc_record(record: Dictionary) -> void:
 		GameState.set_notice("%s has been released and recruited to your crew. They are following you." % npc_name)
 	else:
 		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
+
+func _setup_navigation_world() -> void:
+	# Bake from the real static collision geometry so walls and building footprints
+	# become non-walkable areas. Keep the bake bounded to this compact city block.
+	navigation_region = NavigationRegion3D.new()
+	navigation_region.name = "WorldNavigationRegion"
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
+	nav_mesh.agent_radius = 0.42
+	nav_mesh.agent_height = 1.8
+	nav_mesh.agent_max_climb = 0.3
+	nav_mesh.agent_max_slope = 38.0
+	nav_mesh.cell_size = 0.35
+	nav_mesh.cell_height = 0.2
+	nav_mesh.filter_walkable_low_height_spans = true
+	navigation_region.navigation_mesh = nav_mesh
+	add_child(navigation_region)
+
+	# NavigationRegion3D bakes its own descendants. Move the already-built world
+	# geometry under it without changing local transforms (both parents are identity).
+	var world_children := get_children()
+	for child in world_children:
+		if child == navigation_region:
+			continue
+		remove_child(child)
+		navigation_region.add_child(child)
+
+	navigation_region.bake_finished.connect(_on_navigation_bake_finished)
+	navigation_region.bake_navigation_mesh(true)
+
+func _on_navigation_bake_finished() -> void:
+	# Let the NavigationServer synchronize the freshly baked map before agents query it.
+	await get_tree().physics_frame
+	var baked_mesh: NavigationMesh = navigation_region.navigation_mesh
+	if baked_mesh == null or baked_mesh.get_polygon_count() == 0:
+		GameState.set_notice("City navigation could not be built. Pedestrians are paused to prevent wall-walking.")
+		return
+	navigation_ready = true
+	_create_npcs()
 
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
@@ -1042,6 +1086,8 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	if npc_id == "brad" and GameState.brad_meeting_arrived:
 		npc.position = GameState.brad_meeting_target
 	add_child(npc)
+	if navigation_ready:
+		npc.call_deferred("set_navigation_ready")
 	if npc_id == "brad" and GameState.active_protagonist_id == "brad":
 		npc.visible = false
 		npc.set_physics_process(false)
