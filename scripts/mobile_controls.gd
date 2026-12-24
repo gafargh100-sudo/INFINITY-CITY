@@ -8,6 +8,7 @@ var _stick_vector := Vector2.ZERO
 var _touch_index := -1
 var _mouse_active := false
 var _active := false
+var horn_button: Button
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -19,7 +20,13 @@ func _ready() -> void:
 	_stick_center = _get_default_center()
 	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
 	_make_button(layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
+	horn_button = _make_button(layer, "HORN", "horn", 0.86, 0.64, Vector2(112, 54))
+	horn_button.visible = false
 	layer.queue_redraw()
+
+func _process(_delta: float) -> void:
+	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
+	horn_button.visible = is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
@@ -87,7 +94,7 @@ func _release_stick() -> void:
 	if is_instance_valid(layer):
 		layer.queue_redraw()
 
-func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> void:
+func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
@@ -105,3 +112,4 @@ func _make_button(parent: Control, caption: String, action: String, x_anchor: fl
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
+	return button
