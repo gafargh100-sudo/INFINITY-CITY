@@ -105,6 +105,16 @@ def main() -> None:
     if not vfx.is_file() or vfx.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
         fail("missing or invalid exhaust backfire sprite sheet")
     print("PASS vehicle VFX: 8x8 transparent exhaust backfire sheet")
+    audio_files = [
+        "city_traffic_loop", "engine_idle_loop", "engine_cruise_loop",
+        "car_horn", "car_door_open", "car_door_close",
+        "engine_start", "engine_turn_off",
+    ]
+    for sound in audio_files:
+        audio_path = ROOT / "assets/audio" / f"{sound}.ogg"
+        if not audio_path.is_file() or audio_path.read_bytes()[:4] != b"OggS":
+            fail(f"missing or invalid OGG audio file: {sound}")
+    print("PASS vehicle/city audio: 8 OGG streams; no footstep audio included")
     print("ALL CURATED ASSET CHECKS PASSED")
 
 if __name__ == "__main__":
