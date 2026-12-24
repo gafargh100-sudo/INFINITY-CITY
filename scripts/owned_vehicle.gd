@@ -16,6 +16,7 @@ var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
 var visual_root: Node3D
 var _last_steer: float = 0.0
+var impact_cooldowns: Dictionary = {}
 
 func _ready() -> void:
 	_build_vehicle()
@@ -57,6 +58,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
+	_process_pedestrian_impacts(delta)
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if is_instance_valid(visual_root):
 		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
@@ -66,6 +68,21 @@ func _physics_process(delta: float) -> void:
 				visual.rotation.x += current_speed * delta / 0.43
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
+
+func _process_pedestrian_impacts(delta: float) -> void:
+	for key in impact_cooldowns.keys():
+		impact_cooldowns[key] = maxf(0.0, float(impact_cooldowns[key]) - delta)
+	for collision_index in range(get_slide_collision_count()):
+		var collision := get_slide_collision(collision_index)
+		var pedestrian := collision.get_collider() as Node3D
+		if not is_instance_valid(pedestrian) or not pedestrian.is_in_group("talkable_npcs"):
+			continue
+		var instance_key := str(pedestrian.get_instance_id())
+		if float(impact_cooldowns.get(instance_key, 0.0)) > 0.0:
+			continue
+		if pedestrian.has_method("take_vehicle_hit"):
+			pedestrian.call("take_vehicle_hit", absf(current_speed), self)
+			impact_cooldowns[instance_key] = 1.0
 
 func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	if not is_instance_valid(player) or player.global_position.distance_to(global_position) > 4.5:
