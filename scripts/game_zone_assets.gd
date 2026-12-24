@@ -3,15 +3,28 @@ extends Node
 signal assets_updated
 signal download_status_changed(message: String)
 
-const CACHE_DIR := "user://game_zone/taxis"
+const CACHE_DIR := "user://game_zone"
 const TAXI_IDS := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "black-suv-cab", "electric-taxi", "crossover-taxi"]
-const TAXIS := {
+const TRAFFIC_IDS := ["race-car-01", "sports-car-01", "sedan-01", "taxi-01", "police-car-01", "hatchback-01", "rally-car-01", "suv-01", "pickup-truck-01", "delivery-van-01", "box-truck-01", "city-bus-01"]
+const MODEL_URLS := {
 	"yellow-city-cab": "https://vinish-models.pages.dev/taxis/yellow-city-cab.glb",
 	"cream-saloon-taxi": "https://vinish-models.pages.dev/taxis/cream-saloon-taxi.glb",
 	"hybrid-taxi": "https://vinish-models.pages.dev/taxis/hybrid-taxi.glb",
 	"black-suv-cab": "https://vinish-models.pages.dev/taxis/black-suv-cab.glb",
 	"electric-taxi": "https://vinish-models.pages.dev/taxis/electric-taxi.glb",
-	"crossover-taxi": "https://vinish-models.pages.dev/taxis/crossover-taxi.glb"
+	"crossover-taxi": "https://vinish-models.pages.dev/taxis/crossover-taxi.glb",
+	"race-car-01": "https://models.vinish.dev/low-poly-cars/race-car-01.glb",
+	"sports-car-01": "https://models.vinish.dev/low-poly-cars/sports-car-01.glb",
+	"sedan-01": "https://models.vinish.dev/low-poly-cars/sedan-01.glb",
+	"taxi-01": "https://models.vinish.dev/low-poly-cars/taxi-01.glb",
+	"police-car-01": "https://models.vinish.dev/low-poly-cars/police-car-01.glb",
+	"hatchback-01": "https://models.vinish.dev/low-poly-cars/hatchback-01.glb",
+	"rally-car-01": "https://models.vinish.dev/low-poly-cars/rally-car-01.glb",
+	"suv-01": "https://models.vinish.dev/low-poly-cars/suv-01.glb",
+	"pickup-truck-01": "https://models.vinish.dev/low-poly-cars/pickup-truck-01.glb",
+	"delivery-van-01": "https://models.vinish.dev/low-poly-cars/delivery-van-01.glb",
+	"box-truck-01": "https://models.vinish.dev/low-poly-cars/box-truck-01.glb",
+	"city-bus-01": "https://models.vinish.dev/low-poly-cars/city-bus-01.glb"
 }
 
 var _http: HTTPRequest
@@ -19,39 +32,42 @@ var _queue: Array[String] = []
 var _active_id := ""
 var _finished := false
 var _downloaded := 0
+var _total := 0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
 	_http = HTTPRequest.new()
 	_http.timeout = 60.0
+	_http.download_file = ""
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
-	for taxi_id in TAXI_IDS:
-		if not FileAccess.file_exists(_cache_path(taxi_id)):
-			_queue.append(taxi_id)
+	_total = MODEL_URLS.size()
+	for model_id in MODEL_URLS:
+		if not FileAccess.file_exists(_cache_path(model_id)):
+			_queue.append(model_id)
 		else:
 			_downloaded += 1
 	_finished = _queue.is_empty()
 	if _finished:
 		assets_updated.emit()
 	else:
-		download_status_changed.emit("Preparing licensed taxi models…")
+		download_status_changed.emit("Preparing city vehicles (%d/%d cached)…" % [_downloaded, _total])
 		_download_next()
 
-func _cache_path(taxi_id: String) -> String:
-	return CACHE_DIR + "/" + taxi_id + ".glb"
+func _cache_path(model_id: String) -> String:
+	return CACHE_DIR + "/" + model_id + ".glb"
 
 func _download_next() -> void:
 	if _queue.is_empty():
 		_finished = true
-		download_status_changed.emit("Taxi models ready (%d/6)." % _downloaded)
+		download_status_changed.emit("City vehicle models ready (%d/%d)." % [_downloaded, _total])
 		assets_updated.emit()
 		return
 	_active_id = _queue.pop_front()
-	download_status_changed.emit("Downloading taxi models (%d/6)…" % _downloaded)
-	var error := _http.request(str(TAXIS[_active_id]))
+	download_status_changed.emit("Downloading city vehicles (%d/%d)…" % [_downloaded, _total])
+	var error := _http.request(str(MODEL_URLS[_active_id]))
 	if error != OK:
-		push_warning("Could not start taxi model download: " + _active_id)
+		push_warning("Could not start model download: " + _active_id)
 		call_deferred("_download_next")
 
 func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -63,27 +79,34 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 			_downloaded += 1
 			assets_updated.emit()
 		else:
-			push_warning("Could not cache taxi model: " + _active_id)
+			push_warning("Could not cache model: " + _active_id)
 	else:
-		push_warning("Taxi model download failed (%s): result=%d, HTTP=%d" % [_active_id, result, response_code])
+		push_warning("Model download failed (%s): result=%d, HTTP=%d" % [_active_id, result, response_code])
 	_download_next()
 
-func get_taxi_model(taxi_index: int = 0) -> Node3D:
-	if TAXI_IDS.is_empty():
-		return null
-	var taxi_id := str(TAXI_IDS[posmod(taxi_index, TAXI_IDS.size())])
-	var path := _cache_path(taxi_id)
+func _load_model(model_id: String) -> Node3D:
+	var path := _cache_path(model_id)
 	if not FileAccess.file_exists(path):
 		return null
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
 	if error != OK:
-		push_warning("Could not import taxi model %s (error %d)." % [taxi_id, error])
+		push_warning("Could not import cached model %s (error %d)." % [model_id, error])
 		return null
 	return document.generate_scene(state)
 
+func get_taxi_model(taxi_index: int = 0) -> Node3D:
+	if TAXI_IDS.is_empty():
+		return null
+	return _load_model(TAXI_IDS[posmod(taxi_index, TAXI_IDS.size())])
+
+func get_traffic_model(model_index: int = 0) -> Node3D:
+	if TRAFFIC_IDS.is_empty():
+		return null
+	return _load_model(TRAFFIC_IDS[posmod(model_index, TRAFFIC_IDS.size())])
+
 func get_status() -> String:
 	if _finished:
-		return "Taxi models ready"
-	return "Downloading taxi models (%d/6)" % _downloaded
+		return "Vehicle models ready (%d/%d)" % [_downloaded, _total]
+	return "Downloading city vehicles (%d/%d)" % [_downloaded, _total]
