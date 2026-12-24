@@ -1,9 +1,9 @@
 extends CharacterBody3D
 
 @export var max_speed: float = 22.0
-@export var acceleration: float = 5.5
-@export var braking: float = 8.5
-@export var steering_rate: float = 1.0
+@export var acceleration: float = 8.0
+@export var braking: float = 16.0
+@export var steering_rate: float = 1.25
 
 var vehicle_id: String = ""
 var display_name: String = "Owned Car"
@@ -14,6 +14,8 @@ var locked: bool = true
 var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
+var visual_root: Node3D
+var _last_steer: float = 0.0
 
 func _ready() -> void:
 	_build_vehicle()
@@ -24,30 +26,31 @@ func _physics_process(delta: float) -> void:
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
 		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
-	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# Driving controls are deliberately separated: left/right steers, GAS accelerates,
+	# BRAKE slows the car and only selects reverse once the car has stopped.
+	var steer := Input.get_axis("move_left", "move_right")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
 		var analog: Vector2 = joystick.get_move_vector()
-		# Combine joystick steering/throttle with separate touch GAS and BRAKE buttons.
-		# A horizontal joystick input must not cancel the digital accelerator.
-		if absf(analog.x) > 0.01:
-			input_vector.x = analog.x
-		if absf(analog.y) > 0.01:
-			input_vector.y = analog.y
-	var throttle := clampf(-input_vector.y, -1.0, 1.0)
-	var steer := clampf(input_vector.x, -1.0, 1.0)
-	if throttle > 0.08:
-		current_speed = move_toward(current_speed, max_speed, acceleration * delta)
-	elif throttle < -0.08:
-		# Brake to a stop before engaging reverse, rather than instantly changing direction.
+		steer = clampf(steer + analog.x, -1.0, 1.0)
+	var gas := Input.get_action_strength("move_forward")
+	var brake := Input.get_action_strength("move_back")
+	if gas > 0.05 and brake <= 0.05:
+		current_speed = move_toward(current_speed, max_speed, acceleration * gas * delta)
+	elif brake > 0.05:
 		if current_speed > 0.35:
-			current_speed = move_toward(current_speed, 0.0, braking * delta)
+			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
+		elif current_speed < -0.35:
+			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
 		else:
-			current_speed = move_toward(current_speed, -max_speed * 0.38, acceleration * 0.55 * delta)
+			current_speed = move_toward(current_speed, -max_speed * 0.34, acceleration * 0.48 * brake * delta)
 	else:
-		current_speed = move_toward(current_speed, 0.0, 2.4 * delta)
+		var rolling_resistance := 1.8 + absf(current_speed) * 0.10
+		current_speed = move_toward(current_speed, 0.0, rolling_resistance * delta)
+	var speed_ratio := clampf(absf(current_speed) / 8.0, 0.0, 1.0)
 	if absf(current_speed) > 0.25:
-		rotation.y += steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
+		rotation.y += steer * steering_rate * delta * signf(current_speed) * lerpf(0.18, 1.0, speed_ratio)
+	_last_steer = steer
 	# The front lamps and hood are on the positive-Z end of this vehicle model.
 	var forward := global_transform.basis.z
 	velocity.x = forward.x * current_speed
@@ -55,6 +58,12 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, current_speed, true)
+	if is_instance_valid(visual_root):
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, -gas * 0.025 + brake * 0.018, minf(1.0, delta * 4.0))
+		for visual in visual_root.get_children():
+			if visual.name == "AlloyWheel":
+				visual.rotation.x += current_speed * delta / 0.43
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 
@@ -142,20 +151,19 @@ func _build_vehicle() -> void:
 	glass.roughness = 0.16
 	var rubber := StandardMaterial3D.new()
 	rubber.albedo_color = Color(0.018, 0.02, 0.025)
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.05, 0.7, 4.25)
-	body.mesh = body_mesh
-	body.material_override = paint
-	body.position.y = 0.78
-	add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.65, 0.78, 2.0)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0, 1.48, -0.18)
-	add_child(cabin)
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisualRoot"
+	add_child(visual_root)
+	var style := "sedan"
+	if vehicle_id in ["premium_suv", "offroad_4x4", "luxury_suv"]:
+		style = "suv" if vehicle_id != "offroad_4x4" else "offroad"
+	elif vehicle_id in ["sport_coupe", "performance_coupe", "grand_tourer", "hypercar", "ultra_luxury_gt"]:
+		style = "coupe"
+	elif vehicle_id == "delivery_van":
+		style = "van"
+	elif vehicle_id == "city_micro":
+		style = "micro"
+	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.05, 4.25, style)
 	for side in [-1.0, 1.0]:
 		for axle in [-1.35, 1.35]:
 			var wheel := MeshInstance3D.new()
@@ -167,7 +175,7 @@ func _build_vehicle() -> void:
 			wheel.material_override = rubber
 			wheel.rotation.z = PI * 0.5
 			wheel.position = Vector3(side * 1.04, 0.43, axle)
-			add_child(wheel)
+			visual_root.add_child(wheel)
 	var lights := StandardMaterial3D.new()
 	lights.albedo_color = Color(0.95, 0.92, 0.72)
 	lights.emission_enabled = true
@@ -186,7 +194,7 @@ func _build_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = 0.75
 	add_child(collision)
-	VehicleVisuals.add_exterior_details(self, 2.05, 4.25)
+	VehicleVisuals.add_exterior_details(visual_root, 2.05, 4.25)
 	vehicle_marker = Label3D.new()
 	vehicle_marker.name = "VehicleMarker"
 	vehicle_marker.text = "YOUR CAR"
