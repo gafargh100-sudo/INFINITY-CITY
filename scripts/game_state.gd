@@ -2380,6 +2380,8 @@ func get_social_memory_summary(npc_id: String) -> String:
 			promise_text = " There is still an unfinished promise: %s." % str(promise.get("detail", "you said you would help"))
 		elif promise_status == "completed":
 			promise_text = " You kept your promise: %s." % str(promise.get("detail", "you helped them"))
+		elif promise_status == "broken":
+			promise_text = " There is a broken promise between you: %s. Trust has been affected." % str(promise.get("detail", "you did not follow through"))
 	var last_reply := _get_last_npc_reply(npc_id)
 	var reply_text := " I last told you: %s." % last_reply if not last_reply.is_empty() else ""
 	return "%d shared moment(s) so far. We are %s. Our last interaction was %s on day %d.%s%s" % [memories.size(), friendship.to_lower(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day)), promise_text, reply_text]
