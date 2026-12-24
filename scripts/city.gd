@@ -2086,7 +2086,7 @@ func _create_hud() -> void:
 	notice_label.position = Vector2(16, 132)
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud_layer.add_child(notice_label)
+	layer.add_child(notice_label)
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
