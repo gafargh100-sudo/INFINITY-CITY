@@ -765,6 +765,23 @@ func respond_to_dialogue(choice_index: int) -> void:
 				reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
 		"ask_memory":
 			reply = "%s: I remember. %s" % [dialogue_npc_name, get_social_memory_summary(dialogue_npc_id)]
+		"ask_followup":
+			var remembered_topic := _get_last_dialogue_topic(dialogue_npc_id)
+			if not remembered_topic.is_empty():
+				reply = "%s: The last time we spoke, you asked me about %s. I have had more time to think about it since then. Things do not always change overnight, but I am still working on it. What about you? How have things been going on your side?" % [dialogue_npc_name, remembered_topic]
+			elif not dialogue_npc_life.is_empty():
+				reply = "%s: Most days are a balancing act between work, family and trying to get ahead. I am still focused on %s. I appreciate you taking an interest." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "building a better future"))]
+			else:
+				reply = "%s: There is quite a bit happening. I am taking things one day at a time, but it is good to have someone to talk to." % dialogue_npc_name
+		"check_promise":
+			var current_promise: Dictionary = npc_promises.get(dialogue_npc_id, {})
+			var promise_detail := str(current_promise.get("detail", "the help you offered"))
+			if dialogue_npc_id == "maya" and mission_stage in [1, 2]:
+				reply = "Maya: I remember you offered to help me find my parcel. " + ("I am still waiting for you to bring it back." if mission_stage == 1 else "You found it. Please come and see me so we can finish this properly.")
+			elif dialogue_npc_id == "stranger_1" and side_mission_stage in [1, 2]:
+				reply = "Daniel: I have not forgotten your promise about my phone. " + ("I am still waiting near the footbridge." if side_mission_stage == 1 else "You found it! Bring it back and I will make it right.")
+			else:
+				reply = "%s: I remember. You told me %s. I have not forgotten that. I will let you know when I need your help." % [dialogue_npc_name, promise_detail]
 		"goodbye":
 			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
 	if choice_id == "offer_help":
@@ -788,8 +805,12 @@ func respond_to_dialogue(choice_index: int) -> void:
 			{"id":"ask_memory","label":"REMEMBER US","player_line":"What do you remember about our previous conversations?"},
 			{"id":"ask_wellbeing","label":"WHAT'S NEW?","player_line":"How have you been since we last spoke?"},
 			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What have you been busy with lately?"},
+			{"id":"ask_followup","label":"TELL ME MORE","player_line":"You mentioned what has been happening in your life. Tell me more about that."},
 			{"id":"goodbye","label":"END CONVERSATION","player_line":"It was good talking to you. See you around."}
 		]
+		var promise_state := str(npc_promises.get(dialogue_npc_id, {}).get("status", ""))
+		if promise_state in ["open", "active"]:
+			dialogue_choices.insert(0, {"id":"check_promise","label":"CHECK OUR PROMISE","player_line":"I remember I said I would help. Is there anything you need from me now?"})
 	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
@@ -2033,6 +2054,18 @@ func record_social_memory(npc_id: String, interaction: String) -> void:
 		memories.pop_front()
 	social_memories[npc_id] = memories
 	save_game()
+
+
+func _get_last_dialogue_topic(npc_id: String) -> String:
+	var memories: Array = social_memories.get(npc_id, [])
+	for index in range(memories.size() - 1, -1, -1):
+		var memory: Dictionary = memories[index]
+		var memory_type := str(memory.get("type", ""))
+		if memory_type.begins_with("dialogue_"):
+			var separator := memory_type.find(": ")
+			var topic := memory_type.substr(9, separator - 9) if separator >= 0 else memory_type.substr(9)
+			return topic.replace("_", " ").strip_edges()
+	return ""
 
 func get_social_memory_summary(npc_id: String) -> String:
 	var memories: Array = social_memories.get(npc_id, [])
