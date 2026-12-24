@@ -275,7 +275,7 @@ func active_protagonist_name() -> String:
 	return "Brad" if active_protagonist_id == "brad" else "Franklin"
 
 func get_active_character_asset_id() -> String:
-	return "business-man" if active_protagonist_id == "brad" else "casual-man"
+	return "man-polo-shirt" if active_protagonist_id == "brad" else "man-hoodie"
 
 func _make_profile_from_current_state() -> Dictionary:
 	return {"name":"Franklin","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"days_without_food":days_without_food,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
