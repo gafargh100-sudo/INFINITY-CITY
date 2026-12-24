@@ -1116,6 +1116,9 @@ func _refresh_city_environment() -> void:
 	_replace_placeholder_building("Building_00", "VinishApartmentBlock01", "apartment-block-01", Vector3(-22.0, 0.0, -22.0), Vector3(14.72, 23.18, 13.61))
 	_replace_placeholder_building("Building_01", "VinishApartmentBlock02", "apartment-block-02", Vector3(22.0, 0.0, -22.0), Vector3(11.22, 19.98, 12.61))
 	var placements := [
+		{"id":"road-t-junction","position":Vector3(30,0,30),"rotation":0.0},
+		{"id":"road-bend","position":Vector3(-60,0,-60),"rotation":PI * 0.5},
+		{"id":"sidewalk-block","position":Vector3(35,0,35),"rotation":0.0},
 		{"id":"street-light","position":Vector3(-30,0,-8),"rotation":0.0},
 		{"id":"traffic-signal","position":Vector3(7,0,7),"rotation":PI},
 		{"id":"fire-hydrant","position":Vector3(-5,0,10),"rotation":0.0},
