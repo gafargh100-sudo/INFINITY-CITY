@@ -1080,7 +1080,35 @@ func _create_hud() -> void:
 	add_child(taxi_confirmation_dialog)
 	_layout_hud()
 
+func _refresh_city_roads() -> void:
+	if get_node_or_null("VinishRoadCrossroads") != null:
+		return
+	var crossroads := GameZoneAssets.get_environment_model("road-crossroads")
+	if crossroads != null:
+		crossroads.name = "VinishRoadCrossroads"
+		crossroads.position = Vector3(0.0, 0.025, 0.0)
+		add_child(crossroads)
+	var straight_template := GameZoneAssets.get_environment_model("road-straight")
+	if straight_template == null:
+		return
+	straight_template.name = "VinishRoadStraight_EW_00"
+	straight_template.position = Vector3(-80.0, 0.025, 0.0)
+	add_child(straight_template)
+	var horizontal_offsets := [-64.0, -48.0, -32.0, -16.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+	for index in range(horizontal_offsets.size()):
+		var horizontal_tile := straight_template.duplicate() as Node3D
+		horizontal_tile.name = "VinishRoadStraight_EW_%02d" % index
+		horizontal_tile.position = Vector3(horizontal_offsets[index], 0.025, 0.0)
+		add_child(horizontal_tile)
+	for index in range(10):
+		var vertical_tile := straight_template.duplicate() as Node3D
+		vertical_tile.name = "VinishRoadStraight_NS_%02d" % index
+		vertical_tile.position = Vector3(0.0, 0.025, -80.0 + float(index) * 16.0)
+		vertical_tile.rotation.y = PI * 0.5
+		add_child(vertical_tile)
+
 func _refresh_city_environment() -> void:
+	_refresh_city_roads()
 	_replace_placeholder_building("Building_00", "VinishApartmentBlock01", "apartment-block-01", Vector3(-22.0, 0.0, -22.0), Vector3(14.72, 23.18, 13.61))
 	_replace_placeholder_building("Building_01", "VinishApartmentBlock02", "apartment-block-02", Vector3(22.0, 0.0, -22.0), Vector3(11.22, 19.98, 12.61))
 	var placements := [
@@ -1147,15 +1175,18 @@ func _replace_placeholder_building(placeholder_name: String, imported_name: Stri
 	building.add_child(model)
 
 func _refresh_taxi_rank() -> void:
-	if is_instance_valid(taxi_rank_model):
-		return
-	var model := GameZoneAssets.get_taxi_prop_model("taxi-rank")
-	if model == null:
-		return
-	taxi_rank_model = model
-	taxi_rank_model.name = "VinishCentralTaxiRank"
-	taxi_rank_model.position = Vector3(65.0, 0.0, -20.0)
-	add_child(taxi_rank_model)
+	if not is_instance_valid(taxi_rank_model):
+		taxi_rank_model = GameZoneAssets.get_taxi_prop_model("taxi-rank")
+		if is_instance_valid(taxi_rank_model):
+			taxi_rank_model.name = "VinishCentralTaxiRank"
+			taxi_rank_model.position = Vector3(65.0, 0.0, -20.0)
+			add_child(taxi_rank_model)
+	if not is_instance_valid(taxi_shelter_model):
+		taxi_shelter_model = GameZoneAssets.get_taxi_prop_model("taxi-rank-shelter")
+		if is_instance_valid(taxi_shelter_model):
+			taxi_shelter_model.name = "VinishCentralTaxiShelter"
+			taxi_shelter_model.position = Vector3(69.0, 0.0, -20.0)
+			add_child(taxi_shelter_model)
 
 func _layout_hud() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
