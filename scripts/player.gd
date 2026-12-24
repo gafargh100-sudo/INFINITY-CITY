@@ -41,6 +41,9 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 		if is_instance_valid(spring):
 			spring.spring_length = 5.6
 			spring.margin = 0.18
+			var vehicle_parent := get_parent() as CollisionObject3D
+			if is_instance_valid(vehicle_parent):
+				spring.add_excluded_object(vehicle_parent.get_rid())
 		if is_instance_valid(camera):
 			camera.position = Vector3.ZERO
 			camera.rotation = Vector3.ZERO
@@ -50,6 +53,7 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
 		camera_pivot.rotation = Vector3.ZERO
 		if is_instance_valid(spring):
+			spring.clear_excluded_objects()
 			spring.spring_length = 5.2
 		if is_instance_valid(camera):
 			camera.position = Vector3.ZERO
