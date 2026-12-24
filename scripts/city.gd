@@ -40,6 +40,9 @@ var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
 var brad_building_visit_timer: float = 65.0
 var brad_building_visit_index: int = 0
+var prison_schedule_timer: float = 9.0
+var prison_yard_active: bool = false
+var prison_schedule_started: bool = false
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -92,6 +95,7 @@ func _process(delta: float) -> void:
 	_sync_owned_vehicle()
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
+	_update_prison_schedule(delta)
 	_update_aim_marker()
 	if is_instance_valid(GameState.player) and GameState.player.has_method("set_combat_stance"):
 		var stance := ""
@@ -725,6 +729,101 @@ func _create_destination_buildings() -> void:
 		_create_destination_interior(building, kind, width, depth, height)
 		_add_destination_architecture(building, kind, width, depth, height)
 		_create_location_entrance(location)
+	_create_prison_yard()
+
+
+func _create_prison_yard() -> void:
+	var yard := StaticBody3D.new()
+	yard.name = "PrisonExerciseYard"
+	yard.position = Vector3(26.0, 0.0, 75.0)
+	yard.add_to_group("prison_yard")
+	add_child(yard)
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.31, 0.34, 0.35)
+	concrete.roughness = 0.96
+	var fence := StandardMaterial3D.new()
+	fence.albedo_color = Color(0.12, 0.17, 0.20)
+	fence.metallic = 0.65
+	fence.roughness = 0.38
+	var court := StandardMaterial3D.new()
+	court.albedo_color = Color(0.22, 0.27, 0.28)
+	_add_destination_piece(yard, Vector3(24.0, 0.28, 26.0), Vector3.ZERO, concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -13.0), concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 13.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 26.0), Vector3(12.0, 2.4, 0.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 9.5), Vector3(-12.0, 2.4, -8.25), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 9.5), Vector3(-12.0, 2.4, 8.25), concrete, true)
+	for wall_z in [-13.0, 13.0]:
+		for x in range(-11, 12, 2):
+			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
+		_add_destination_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
+	for wall_x in [-12.0, 12.0]:
+		for z in range(-12, 13, 2):
+			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(wall_x, 5.0, float(z)), fence, false)
+		_add_destination_piece(yard, Vector3(0.10, 0.10, 26.0), Vector3(wall_x, 6.1, 0.0), fence, false)
+	_add_destination_piece(yard, Vector3(12.0, 0.025, 7.0), Vector3(0.0, 0.16, 0.0), court, false)
+	for line_x in [-6.0, 6.0]:
+		_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(line_x, 0.19, 0.0), fence, false)
+	_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(0.0, 0.19, 0.0), fence, false)
+	for bench_x in [-7.5, 7.5]:
+		_add_destination_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -7.5), fence, true)
+		_add_destination_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -7.8), fence, true)
+	for bar_x in [-3.0, 0.0, 3.0]:
+		_add_destination_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 8.0), fence, true)
+		_add_destination_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 8.0), fence, true)
+	var tower_material := StandardMaterial3D.new()
+	tower_material.albedo_color = Color(0.16, 0.19, 0.21)
+	for tower_x in [-10.5, 10.5]:
+		for tower_z in [-11.5, 11.5]:
+			_add_destination_piece(yard, Vector3(1.0, 7.0, 1.0), Vector3(tower_x, 3.5, tower_z), tower_material, true)
+			_add_destination_piece(yard, Vector3(2.6, 0.2, 2.6), Vector3(tower_x, 7.0, tower_z), fence, true)
+			var warning_light := OmniLight3D.new()
+			warning_light.position = Vector3(tower_x, 7.8, tower_z)
+			warning_light.light_color = Color(1.0, 0.22, 0.16)
+			warning_light.light_energy = 0.65
+			warning_light.omni_range = 7.0
+			yard.add_child(warning_light)
+	var sign := Label3D.new()
+	sign.text = "CORRECTIONAL FACILITY  •  EXERCISE YARD"
+	sign.position = Vector3(0.0, 3.5, -12.45)
+	sign.font_size = 22
+	sign.modulate = Color(0.84, 0.88, 0.9)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	yard.add_child(sign)
+
+
+func _set_prison_gates_open(open: bool) -> void:
+	for gate in get_tree().get_nodes_in_group("prison_cell_gates"):
+		if not gate is Node3D:
+			continue
+		var cell_gate := gate as Node3D
+		var closed_position: Vector3 = cell_gate.get_meta("closed_position", cell_gate.position)
+		var direction := -1.0 if cell_gate.name.ends_with("Left") else 1.0
+		var target := closed_position + Vector3(direction * 3.2, 0.0, 0.0) if open else closed_position
+		cell_gate.position = cell_gate.position.lerp(target, 0.35)
+
+
+func _update_prison_schedule(delta: float) -> void:
+	if not navigation_ready:
+		return
+	if not prison_schedule_started:
+		prison_schedule_started = true
+		_set_prison_gates_open(false)
+		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if bool(inmate.get("is_inmate")):
+				inmate.call("set_prison_yard_mode", false)
+	prison_schedule_timer -= delta
+	if prison_schedule_timer > 0.0:
+		return
+	prison_yard_active = not prison_yard_active
+	prison_schedule_timer = 65.0 if prison_yard_active else 45.0
+	_set_prison_gates_open(prison_yard_active)
+	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not bool(inmate.get("is_inmate")):
+			continue
+		var yard_position: Vector3 = inmate.get("prison_yard_position")
+		inmate.call("set_prison_yard_mode", prison_yard_active, yard_position)
+	GameState.set_notice("PRISON ROUTINE: %s. %s" % ["YARD RECREATION" if prison_yard_active else "CELL LOCK-UP", "Inmates are moving to the exercise yard." if prison_yard_active else "Inmates are returning to their assigned cells."])
 
 
 func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
@@ -839,15 +938,35 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 		"prison":
 			var steel := StandardMaterial3D.new()
-			steel.albedo_color = Color(0.22,0.26,0.29)
+			steel.albedo_color = Color(0.19, 0.23, 0.27)
+			steel.metallic = 0.72
+			steel.roughness = 0.32
+			var concrete := StandardMaterial3D.new()
+			concrete.albedo_color = Color(0.34, 0.37, 0.38)
+			concrete.roughness = 0.94
 			var mattress := StandardMaterial3D.new()
-			mattress.albedo_color = Color(0.42,0.46,0.43)
-			for cell_x in [-5.0,5.0]:
-				_add_destination_piece(building, Vector3(3.2,0.35,5.0), Vector3(cell_x,floor_y+0.3,-2.0), mattress, true)
-				_add_destination_piece(building, Vector3(3.2,0.18,0.25), Vector3(cell_x,floor_y+0.62,-4.4), steel, true)
-				for bar_x in [-1.25,-0.65,0.0,0.65,1.25]:
-					_add_destination_piece(building, Vector3(0.09,2.6,0.09), Vector3(cell_x+bar_x,floor_y+1.3,1.2), steel, false)
-			_add_destination_piece(building, Vector3(2.0,0.7,1.0), Vector3(0,floor_y+0.35,-4.8), steel, true)
+			mattress.albedo_color = Color(0.42, 0.46, 0.43)
+			for cell_index in range(2):
+				var cell_x := -5.0 if cell_index == 0 else 5.0
+				_add_destination_piece(building, Vector3(4.8, 3.3, 0.28), Vector3(cell_x, floor_y + 1.65, -7.75), concrete, true)
+				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x - 2.4, floor_y + 1.65, -5.0), concrete, true)
+				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x + 2.4, floor_y + 1.65, -5.0), concrete, true)
+				_add_destination_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.28, -6.1), mattress, true)
+				_add_destination_piece(building, Vector3(3.25, 0.16, 0.22), Vector3(cell_x - 0.65, floor_y + 0.53, -7.9), steel, false)
+				_add_destination_piece(building, Vector3(0.72, 0.62, 0.72), Vector3(cell_x + 1.45, floor_y + 0.31, -4.9), concrete, true)
+				var gate := Node3D.new()
+				gate.name = "PrisonCellGate_%s" % ("Left" if cell_index == 0 else "Right")
+				gate.position = Vector3(cell_x, floor_y, -2.3)
+				gate.add_to_group("prison_cell_gates")
+				gate.set_meta("closed_position", gate.position)
+				building.add_child(gate)
+				for bar_index in range(9):
+					var bar_x := -2.0 + float(bar_index) * 0.5
+					_add_destination_piece(gate, Vector3(0.075, 3.0, 0.075), Vector3(bar_x, 1.5, 0.0), steel, false)
+				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 2.95, 0), steel, false)
+				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 0.08, 0), steel, false)
+			_add_destination_piece(building, Vector3(0.32, 3.3, 5.4), Vector3(0, floor_y + 1.65, -5.0), concrete, true)
+			_add_destination_piece(building, Vector3(4.0, 0.8, 1.1), Vector3(0, floor_y + 0.4, -0.3), steel, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
 			_add_destination_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
@@ -1394,17 +1513,19 @@ func _create_prison_population() -> void:
 	# A small, distinct population is always present inside the correctional facility.
 	# Their wander targets are bounded by NPC.is_inmate so they cannot leave the prison.
 	var inmates := [
-		{"id":"inmate_01","name":"Marcus","position":Vector3(-5.0,0.2,71.5),"asset":"casual-man"},
-		{"id":"inmate_02","name":"Tunde","position":Vector3(-1.5,0.2,78.0),"asset":"construction-worker"},
-		{"id":"inmate_03","name":"Andre","position":Vector3(2.5,0.2,71.8),"asset":"business-man"},
-		{"id":"inmate_04","name":"Kelvin","position":Vector3(5.0,0.2,78.5),"asset":"soldier"}
+		{"id":"inmate_01","name":"Marcus","position":Vector3(-5.8,0.2,69.6),"cell":Vector3(-5.8,0.2,69.6),"yard":Vector3(20.0,0.2,70.0),"asset":"casual-man"},
+		{"id":"inmate_02","name":"Tunde","position":Vector3(-4.2,0.2,70.8),"cell":Vector3(-4.2,0.2,70.8),"yard":Vector3(23.0,0.2,79.0),"asset":"construction-worker"},
+		{"id":"inmate_03","name":"Andre","position":Vector3(4.2,0.2,69.6),"cell":Vector3(4.2,0.2,69.6),"yard":Vector3(29.0,0.2,70.0),"asset":"business-man"},
+		{"id":"inmate_04","name":"Kelvin","position":Vector3(5.8,0.2,70.8),"cell":Vector3(5.8,0.2,70.8),"yard":Vector3(32.0,0.2,79.0),"asset":"soldier"}
 	]
 	for record in inmates:
 		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
 		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 			if str(inmate.get("npc_id")) == str(record.id):
 				inmate.set("is_inmate", true)
-				inmate.set("wander_radius", 3.5)
+				inmate.set("prison_cell_position", record.cell)
+				inmate.set("prison_yard_position", record.yard)
+				inmate.set("wander_radius", 0.0)
 				break
 
 
