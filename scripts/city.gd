@@ -18,6 +18,8 @@ var map_panel: PanelContainer
 var map_view: Control
 var minimap_view: Control
 var minimap_refresh_timer: float = 0.0
+var world_clock_label: Label
+var world_clock_refresh_timer: float = 0.0
 var places_scroll_touch_index: int = -1
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
@@ -55,6 +57,10 @@ func _ready() -> void:
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
+	world_clock_refresh_timer -= delta
+	if world_clock_refresh_timer <= 0.0 and is_instance_valid(world_clock_label):
+		world_clock_label.text = "DAY %02d  •  %s" % [GameState.world_day, GameState.get_game_clock_text()]
+		world_clock_refresh_timer = 1.0
 	minimap_refresh_timer -= delta
 	if minimap_refresh_timer <= 0.0 and is_instance_valid(minimap_view):
 		minimap_view.queue_redraw()
@@ -1118,6 +1124,13 @@ func _create_hud() -> void:
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
 	layer.add_child(combat_status_label)
+	world_clock_label = Label.new()
+	world_clock_label.position = Vector2(1000, 650)
+	world_clock_label.custom_minimum_size = Vector2(250, 34)
+	world_clock_label.text = "DAY %02d  •  %s" % [GameState.world_day, GameState.get_game_clock_text()]
+	world_clock_label.add_theme_font_size_override("font_size", 16)
+	world_clock_label.add_theme_color_override("font_color", Color(0.94, 0.82, 0.52))
+	layer.add_child(world_clock_label)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.position = Vector2(1080, 18)
