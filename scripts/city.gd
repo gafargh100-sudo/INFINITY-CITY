@@ -16,6 +16,7 @@ var facade_noise_texture: NoiseTexture2D
 var mission_label: Label
 var notice_label: Label
 var dialogue_panel: PanelContainer
+var hud_layer: CanvasLayer
 var dialogue_speaker_label: Label
 var dialogue_text_label: Label
 var dialogue_player_label: Label
@@ -1955,13 +1956,13 @@ func _create_objective_marker() -> void:
 	objective_marker.add_child(tag)
 
 func _create_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "GameHUD"
-	add_child(layer)
+	hud_layer = CanvasLayer.new()
+	hud_layer.name = "GameHUD"
+	add_child(hud_layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	layer.add_child(top)
+	hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -2440,7 +2441,11 @@ func _set_navigation_destination(location: Dictionary) -> void:
 			confirmation.queue_free()
 		)
 		confirmation.canceled.connect(func(): confirmation.queue_free())
-		add_child(confirmation)
+		if is_instance_valid(hud_layer):
+			hud_layer.add_child(confirmation)
+		else:
+			add_child(confirmation)
+		confirmation.z_index = 250
 		confirmation.popup_centered()
 		return
 	_toggle_map()
