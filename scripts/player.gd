@@ -34,7 +34,7 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
 	if enabled:
 		# Driver eye point: look forward through the windscreen, not over the roof.
-		camera_pivot.position = Vector3(0.0, 0.76, 0.58)
+		camera_pivot.position = Vector3(0.0, 0.86, 0.58)
 		camera_pivot.rotation = Vector3.ZERO
 		if is_instance_valid(spring):
 			spring.spring_length = 0.0
