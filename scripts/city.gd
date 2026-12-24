@@ -7,6 +7,7 @@ const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
+const TAXI_SERVICE_SCRIPT = preload("res://scripts/taxi_service_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
@@ -34,6 +35,12 @@ var hud_map_button: Button
 var hud_viewport_size := Vector2.ZERO
 var map_places_scroll: ScrollContainer
 var taxi_rank_model: Node3D
+var taxi_shelter_model: Node3D
+var taxi_service_vehicle: CharacterBody3D
+var taxi_confirmation_dialog: ConfirmationDialog
+var taxi_pending_destination: Dictionary = {}
+var taxi_pending_fare: int = 0
+var taxi_ride_pending: bool = false
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -43,6 +50,7 @@ func _ready() -> void:
 	_create_roads()
 	_create_city_furniture()
 	_create_traffic()
+	_create_taxi_service_vehicle()
 	_create_police_patrols()
 	_create_buildings()
 	_create_destination_buildings()
@@ -1065,6 +1073,11 @@ func _create_hud() -> void:
 	phone_panel.visible = false
 	ui_root.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
+	taxi_confirmation_dialog = ConfirmationDialog.new()
+	taxi_confirmation_dialog.title = "INFINITY TAXI"
+	taxi_confirmation_dialog.confirmed.connect(_confirm_taxi_ride)
+	taxi_confirmation_dialog.canceled.connect(_cancel_taxi_ride)
+	add_child(taxi_confirmation_dialog)
 	_layout_hud()
 
 func _refresh_city_environment() -> void:
@@ -1200,6 +1213,9 @@ func _interact_with_nearest_npc() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		return
+	if GameState.player.global_position.distance_to(Vector3(65.0, 0.0, -20.0)) <= 6.5:
+		_request_taxi_ride()
+		return
 	var nearest_npc: Node3D
 	var npc_distance := 3.5
 	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
@@ -1227,7 +1243,68 @@ func _interact_with_nearest_npc() -> void:
 		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
 
+func _create_taxi_service_vehicle() -> void:
+	taxi_service_vehicle = CharacterBody3D.new()
+	taxi_service_vehicle.name = "InfinityTaxiService"
+	taxi_service_vehicle.set_script(TAXI_SERVICE_SCRIPT)
+	taxi_service_vehicle.position = Vector3(60.0, 0.0, -15.0)
+	add_child(taxi_service_vehicle)
+
+func _request_taxi_ride() -> void:
+	if not is_instance_valid(taxi_service_vehicle) or not taxi_service_vehicle.call("is_available"):
+		GameState.set_notice("The taxi is currently away. Please wait for it to return to Central Taxi Rank.")
+		return
+	taxi_ride_pending = true
+	if is_instance_valid(phone_panel):
+		phone_panel.visible = false
+	if is_instance_valid(map_panel):
+		map_panel.visible = true
+		if is_instance_valid(map_view):
+			map_view.queue_redraw()
+	GameState.set_notice("Choose your destination on the map. The fare will be shown before you confirm.")
+
+func _confirm_taxi_ride() -> void:
+	if taxi_pending_destination.is_empty() or not is_instance_valid(taxi_service_vehicle):
+		return
+	if GameState.wallet < taxi_pending_fare:
+		GameState.set_notice("You need $%s for this taxi ride. Your cash balance is $%s." % [_format_money(taxi_pending_fare), _format_money(GameState.wallet)])
+		taxi_pending_destination.clear()
+		return
+	GameState.wallet -= taxi_pending_fare
+	GameState.save_game()
+	GameState.hud_updated.emit()
+	navigation_destination = taxi_pending_destination
+	if is_instance_valid(map_view):
+		map_view.set_destination(navigation_destination)
+	var started: bool = taxi_service_vehicle.call("start_ride", GameState.player, taxi_pending_destination, self)
+	if not started:
+		GameState.wallet += taxi_pending_fare
+		GameState.save_game()
+		GameState.hud_updated.emit()
+		GameState.set_notice("Taxi could not start the trip. Your fare has been refunded.")
+	else:
+		GameState.set_notice("Taxi booked. $%s paid. Destination: %s." % [_format_money(taxi_pending_fare), str(taxi_pending_destination.get("name", "destination"))])
+	taxi_pending_destination.clear()
+	taxi_pending_fare = 0
+
+func _cancel_taxi_ride() -> void:
+	taxi_pending_destination.clear()
+	taxi_pending_fare = 0
+
+func _format_money(amount: int) -> String:
+	return "%d" % amount
+
 func _set_navigation_destination(location: Dictionary) -> void:
+	if taxi_ride_pending:
+		taxi_ride_pending = false
+		taxi_pending_destination = location
+		var target: Vector2 = location.get("position", Vector2.ZERO)
+		var distance := GameState.player.global_position.distance_to(Vector3(target.x, 0.0, target.y)) if is_instance_valid(GameState.player) else 0.0
+		taxi_pending_fare = maxi(75, int(distance * 3.0) + 50)
+		if is_instance_valid(taxi_confirmation_dialog):
+			taxi_confirmation_dialog.dialog_text = "Take an Infinity Taxi to %s, %s?\n\nEstimated fare: $%s" % [str(location.get("name", "your destination")), str(location.get("district", "the city")), _format_money(taxi_pending_fare)]
+			taxi_confirmation_dialog.popup_centered()
+		return
 	navigation_destination = location
 	if is_instance_valid(map_view):
 		map_view.set_destination(location)
@@ -1480,6 +1557,7 @@ func _sync_owned_vehicle() -> void:
 		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
 		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
 		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
+		owned_vehicle.set("model_index", posmod(vehicle_index, 12))
 		owned_vehicle.position = Vector3(58.0, 0.0, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
 		add_child(owned_vehicle)
