@@ -26,6 +26,7 @@ var commuter_hour: int = -1
 var commute_active: bool = false
 var commute_points: PackedVector3Array = PackedVector3Array()
 var commute_index: int = 0
+var commute_destination: Vector3 = Vector3.ZERO
 var _router
 var driver_model: Node3D
 
@@ -42,6 +43,7 @@ func _ready() -> void:
 func configure_commuter(profile: Dictionary) -> void:
 	commuter_profile = profile.duplicate(true)
 	commuter_enabled = true
+	add_to_group("commuter_vehicles")
 	commuter_hour = -1
 	if is_instance_valid(visual_root):
 		var driver_tag := Label3D.new()
@@ -56,6 +58,28 @@ func configure_commuter(profile: Dictionary) -> void:
 	CharacterAssets.request_character_model(asset_id)
 	_update_commute_schedule(true)
 
+func sync_resident_state() -> void:
+	var resident_id := str(commuter_profile.get("resident_id", ""))
+	if resident_id.is_empty():
+		return
+	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+		if str(resident.get("npc_id")) != resident_id:
+			continue
+		if commute_active:
+			resident.visible = false
+			resident.set_physics_process(false)
+			resident.set_process(false)
+			if is_instance_valid(driver_model):
+				driver_model.visible = true
+		else:
+			resident.global_position = commute_destination
+			resident.visible = true
+			resident.set_physics_process(true)
+			resident.set_process(true)
+			if is_instance_valid(driver_model):
+				driver_model.visible = false
+		return
+
 func _update_commute_schedule(force: bool = false) -> void:
 	if not commuter_enabled:
 		return
@@ -69,11 +93,13 @@ func _update_commute_schedule(force: bool = false) -> void:
 	if hour >= start_hour and hour < end_hour:
 		target = commuter_profile.get("work", global_position)
 	var start := Vector2(global_position.x, global_position.z)
+	commute_destination = target
 	var finish := Vector2(target.x, target.z)
 	if start.distance_to(finish) < 3.0:
 		commute_active = false
 		commute_points.clear()
 		current_speed = 0.0
+		sync_resident_state()
 		return
 	var road_route: PackedVector2Array = _router._build_road_route(start, finish)
 	commute_points = PackedVector3Array()
@@ -81,6 +107,7 @@ func _update_commute_schedule(force: bool = false) -> void:
 		commute_points.append(Vector3(point.x, 0.0, point.y))
 	commute_index = 1 if commute_points.size() > 1 else 0
 	commute_active = commute_points.size() > 0
+	sync_resident_state()
 
 func _physics_process(delta: float) -> void:
 	var direction := Vector3.ZERO
@@ -94,6 +121,7 @@ func _physics_process(delta: float) -> void:
 				commute_index += 1
 				if commute_index >= commute_points.size():
 					commute_active = false
+					sync_resident_state()
 					direction = Vector3.ZERO
 				else:
 					target = commute_points[commute_index]
@@ -165,6 +193,7 @@ func _on_driver_asset_ready(asset_id: String) -> void:
 	driver_model.scale = Vector3.ONE * 0.58
 	driver_model.rotation.y = PI
 	driver_model.position = Vector3(0.42, 0.34, -0.48)
+	driver_model.visible = commute_active
 	add_child(driver_model)
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
