@@ -636,6 +636,91 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
 			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
+	_add_interior_finishings(building, kind, width, depth, height, floor_y)
+
+
+func _add_interior_finishings(building: StaticBody3D, kind: String, width: float, depth: float, height: float, floor_y: float) -> void:
+	# Shared finishing pass: floor rugs, wall art, ceiling lights and plants
+	# make every destination feel furnished without obstructing the doorway.
+	var rug_material := StandardMaterial3D.new()
+	rug_material.albedo_color = Color(0.16, 0.28, 0.31) if kind in ["bank", "office", "hospital"] else Color(0.43, 0.24, 0.15)
+	rug_material.roughness = 0.94
+	_add_destination_piece(building, Vector3(minf(width - 2.0, 7.0), 0.045, minf(depth - 2.0, 4.0)), Vector3(0.0, floor_y - 0.43, 1.0), rug_material, false)
+
+	var trim_material := StandardMaterial3D.new()
+	trim_material.albedo_color = Color(0.72, 0.57, 0.32)
+	var art_material := StandardMaterial3D.new()
+	art_material.albedo_color = Color(0.12, 0.32, 0.38)
+	# Framed wall panels on the rear wall.
+	for art_x in [-width * 0.24, width * 0.24]:
+		_add_destination_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), trim_material, false)
+		_add_destination_piece(building, Vector3(1.72, 1.08, 0.08), Vector3(art_x, 1.1, -depth * 0.5 + 0.24), art_material, false)
+
+	var lamp_material := StandardMaterial3D.new()
+	lamp_material.albedo_color = Color(1.0, 0.82, 0.55)
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color(0.8, 0.55, 0.28)
+	for lamp_x in [-width * 0.25, width * 0.25]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(1.0, 0.12, 0.7)
+		lamp.mesh = lamp_mesh
+		lamp.material_override = lamp_material
+		lamp.position = Vector3(lamp_x, height * 0.5 - 0.45, 0.0)
+		building.add_child(lamp)
+		var light := OmniLight3D.new()
+		light.position = Vector3(lamp_x, height * 0.5 - 0.75, 0.0)
+		light.light_color = Color(1.0, 0.82, 0.63) if kind not in ["hospital", "prison"] else Color(0.78, 0.88, 1.0)
+		light.light_energy = 0.65
+		light.omni_range = 9.0
+		building.add_child(light)
+
+	# Potted greenery in the rear corners; meshes have no collision.
+	for plant_x in [-width * 0.5 + 1.4, width * 0.5 - 1.4]:
+		var pot := MeshInstance3D.new()
+		var pot_mesh := CylinderMesh.new()
+		pot_mesh.top_radius = 0.42
+		pot_mesh.bottom_radius = 0.32
+		pot_mesh.height = 0.7
+		pot.mesh = pot_mesh
+		var pot_material := StandardMaterial3D.new()
+		pot_material.albedo_color = Color(0.36, 0.22, 0.13)
+		pot.material_override = pot_material
+		pot.position = Vector3(plant_x, floor_y - 0.08, -depth * 0.5 + 1.5)
+		building.add_child(pot)
+		var leaves := MeshInstance3D.new()
+		var leaves_mesh := SphereMesh.new()
+		leaves_mesh.radius = 0.72
+		leaves_mesh.height = 1.6
+		leaves.mesh = leaves_mesh
+		var leaf_material := StandardMaterial3D.new()
+		leaf_material.albedo_color = Color(0.16, 0.38, 0.2)
+		leaves.material_override = leaf_material
+		leaves.position = Vector3(plant_x, floor_y + 0.78, -depth * 0.5 + 1.5)
+		building.add_child(leaves)
+
+	# Distinct finishing details by venue type.
+	match kind:
+		"bank":
+			_add_destination_piece(building, Vector3(0.18, 1.6, 0.18), Vector3(-2.8, floor_y + 0.8, -1.6), trim_material, false)
+			_add_destination_piece(building, Vector3(0.18, 1.6, 0.18), Vector3(2.8, floor_y + 0.8, -1.6), trim_material, false)
+		"cafe":
+			for chair_x in [-4.3, -1.7, 1.7, 4.3]:
+				_add_destination_piece(building, Vector3(0.9, 0.85, 0.9), Vector3(chair_x, floor_y + 0.42, 0.3), rug_material, false)
+		"office":
+			for desk_x in [-3.0, 3.0]:
+				_add_destination_piece(building, Vector3(1.1, 0.12, 0.75), Vector3(desk_x, floor_y + 1.02, -2.0), art_material, false)
+		"hospital":
+			for bed_x in [-3.0, 3.0]:
+				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(bed_x, floor_y + 0.9, 0.0), art_material, false)
+		"market":
+			for shelf_x in [-4.0, 0.0, 4.0]:
+				_add_destination_piece(building, Vector3(0.5, 0.5, 0.5), Vector3(shelf_x, floor_y + 1.35, -2.0), trim_material, false)
+		"player_home":
+			_add_destination_piece(building, Vector3(1.2, 0.7, 0.08), Vector3(2.8, floor_y + 2.1, 5.5), art_material, false)
+			_add_destination_piece(building, Vector3(0.8, 0.8, 0.8), Vector3(-6.8, floor_y + 0.4, 3.0), trim_material, false)
+		"prison":
+			_add_destination_piece(building, Vector3(5.0, 0.08, 0.12), Vector3(0.0, floor_y + 2.0, -5.7), trim_material, false)
 
 
 func _add_premium_storefront(building: StaticBody3D, kind: String, width: float, height: float, depth: float) -> void:
