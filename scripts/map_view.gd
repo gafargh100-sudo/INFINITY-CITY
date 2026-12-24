@@ -21,7 +21,16 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"}
+	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"},
+	{"id":"home_west_market","name":"West Market Apartments","district":"West Market District","category":"Resident Home","position":Vector2(-78, 17),"building_position":Vector2(-78,12),"building_type":"home"},
+	{"id":"home_financial_quarter","name":"Financial Quarter Flats","district":"Financial Quarter","category":"Resident Home","position":Vector2(78, -7),"building_position":Vector2(78,-12),"building_type":"home"},
+	{"id":"home_riverside","name":"Riverside Family House","district":"Riverside District","category":"Resident Home","position":Vector2(48, 83),"building_position":Vector2(48,78),"building_type":"home"},
+	{"id":"home_old_town","name":"Old Town Terrace","district":"Old Town","category":"Resident Home","position":Vector2(-12, -73),"building_position":Vector2(-12,-78),"building_type":"home"},
+	{"id":"home_central","name":"Central District Apartments","district":"Central District","category":"Resident Home","position":Vector2(78, 47),"building_position":Vector2(78,42),"building_type":"home"},
+	{"id":"home_university","name":"University Staff Housing","district":"University District","category":"Resident Home","position":Vector2(-78, 47),"building_position":Vector2(-78,42),"building_type":"home"},
+	{"id":"taxi_rank_central","name":"Central Taxi Rank","district":"Central District","category":"Transport","position":Vector2(3, 14),"building_position":Vector2(3,14),"building_type":"taxi"},
+	{"id":"taxi_rank_west","name":"West Market Taxi Rank","district":"West Market District","category":"Transport","position":Vector2(-58, 9),"building_position":Vector2(-58,9),"building_type":"taxi"},
+	{"id":"taxi_rank_financial","name":"Financial Quarter Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(58, -9),"building_position":Vector2(58,-9),"building_type":"taxi"}
 ]
 
 const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
@@ -80,8 +89,10 @@ func _draw() -> void:
 		var building_position: Vector2 = location.building_position
 		var footprint_center := _world_to_map(building_position, world_center, center)
 		var footprint_size := Vector2(14.0,12.0)
-		if kind == "atm":
+		if kind == "atm" or kind == "taxi":
 			footprint_size = Vector2(4.0,3.0)
+		elif kind == "home":
+			footprint_size = Vector2(9.0,7.5)
 		elif kind == "weapons":
 			footprint_size = Vector2(17.0,14.0)
 		elif kind == "dealership":
