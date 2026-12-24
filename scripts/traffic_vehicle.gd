@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 @export var cruise_speed: float = 5.5
 @export var route_offset: int = 0
+@export var model_index: int = 0
 @export var is_taxi: bool = false
 
 var route: Array[Vector3] = [
@@ -93,7 +94,7 @@ func _build_vehicle() -> void:
 func _refresh_vehicle_model() -> void:
 	if is_instance_valid(_taxi_model):
 		return
-	var model := GameZoneAssets.get_taxi_model(route_offset) if is_taxi else GameZoneAssets.get_traffic_model(route_offset)
+	var model := GameZoneAssets.get_taxi_model(route_offset) if is_taxi else GameZoneAssets.get_traffic_model(model_index)
 	if model == null:
 		return
 	_taxi_model = model
