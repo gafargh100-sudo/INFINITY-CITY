@@ -9,6 +9,7 @@ const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 @export var wander_speed: float = 1.15
 @export var is_attendant: bool = false
 @export var attendant_role: String = ""
+@export var is_inmate: bool = false
 
 var home_position: Vector3
 var destination: Vector3
@@ -297,6 +298,10 @@ func _choose_wander_destination() -> void:
 			0.0,
 			rng.randf_range(-wander_radius, wander_radius)
 		)
+		if is_inmate:
+			# Keep inmates within the correctional facility's secure interior.
+			candidate.x = clampf(candidate.x, -7.0, 7.0)
+			candidate.z = clampf(candidate.z, 68.0, 82.0)
 		var map := navigation_agent.get_navigation_map()
 		if not map.is_valid():
 			return
