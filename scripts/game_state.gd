@@ -415,6 +415,10 @@ func _apply_active_protagonist_profile() -> void:
 				body.velocity = Vector3.ZERO
 	var brad_npc := get_tree().get_first_node_in_group("brad")
 	if is_instance_valid(brad_npc):
+		if active_protagonist_id != "brad":
+			var saved_brad_position: Variant = brad_profile.get("location", brad_npc.global_position)
+			if saved_brad_position is Vector3:
+				brad_npc.global_position = saved_brad_position
 		brad_npc.visible = active_protagonist_id != "brad"
 		brad_npc.set_physics_process(active_protagonist_id != "brad")
 		brad_npc.set_process(active_protagonist_id != "brad")
@@ -615,7 +619,8 @@ func talk_to_npc(npc: Node3D) -> void:
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
 	if not previous_encounters.is_empty():
-		notice += " I remember our earlier conversations. %s" % get_social_memory_summary(npc_id)
+		var last_encounter: Dictionary = previous_encounters.back()
+		notice += " I remember we last spoke about %s on day %d." % [str(last_encounter.get("type", "our lives")).replace("_", " "), int(last_encounter.get("day", world_day))]
 	dialogue_speaker = npc_name
 	var response_prefix := npc_name + ": "
 	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
