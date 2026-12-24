@@ -16,12 +16,14 @@ var _driver: CharacterBody3D
 var _city_root: Node3D
 var _ride_active: bool = false
 var _destination_name: String = ""
+var _engine_audio: AudioStreamPlayer3D
 
 func _ready() -> void:
 	_build_fallback()
 	global_position = TAXI_RANK_POSITION
 	GameZoneAssets.assets_updated.connect(_refresh_taxi_model)
 	_refresh_taxi_model()
+	_create_engine_audio()
 
 func is_available() -> bool:
 	return not _ride_active and not is_instance_valid(_driver)
@@ -33,6 +35,8 @@ func start_ride(player: CharacterBody3D, destination: Dictionary, city_root: Nod
 	var destination_3d := Vector3(destination_2d.x, 0.0, destination_2d.y)
 	_destination_name = str(destination.get("name", "your destination"))
 	_route_points = _build_road_route(global_position, destination_3d)
+	_play_vehicle_sound("car_door_open")
+	_play_vehicle_sound("engine_start")
 	_route_index = 0
 	_driver = player
 	_city_root = city_root
@@ -61,6 +65,10 @@ func _physics_process(delta: float) -> void:
 		_ride_active = false
 		_route_points.clear()
 		return
+	if is_instance_valid(_engine_audio):
+		if not _engine_audio.playing:
+			_engine_audio.play()
+		_engine_audio.pitch_scale = clampf(0.9 + cruise_speed / 35.0, 0.9, 1.35)
 	if _route_index >= _route_points.size():
 		_finish_ride()
 		return
@@ -114,6 +122,10 @@ func _nearest_road(value: float) -> float:
 	return selected
 
 func _finish_ride() -> void:
+	_play_vehicle_sound("car_door_close")
+	_play_vehicle_sound("engine_turn_off")
+	if is_instance_valid(_engine_audio):
+		_engine_audio.stop()
 	if is_instance_valid(_driver):
 		var player := _driver
 		_driver = null
@@ -197,3 +209,35 @@ func _collect_wheels(node: Node) -> void:
 		if child is Node3D and str(child.name).to_lower().begins_with("wheel"):
 			_wheel_nodes.append(child as Node3D)
 		_collect_wheels(child)
+
+
+func _create_engine_audio() -> void:
+	var engine_path := "res://assets/audio/engine_idle_loop.ogg"
+	if not ResourceLoader.exists(engine_path):
+		return
+	var engine_stream := load(engine_path) as AudioStreamOggVorbis
+	if engine_stream == null:
+		return
+	engine_stream.loop = true
+	_engine_audio = AudioStreamPlayer3D.new()
+	_engine_audio.name = "TaxiEngineLoop"
+	_engine_audio.stream = engine_stream
+	_engine_audio.volume_db = -16.0
+	_engine_audio.max_distance = 45.0
+	add_child(_engine_audio)
+
+func _play_vehicle_sound(sound_id: String) -> void:
+	var sound_path := "res://assets/audio/" + sound_id + ".ogg"
+	if not ResourceLoader.exists(sound_path):
+		return
+	var stream := load(sound_path) as AudioStream
+	if stream == null:
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.name = "TaxiSound_" + sound_id
+	player.stream = stream
+	player.volume_db = -7.0
+	player.max_distance = 48.0
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
