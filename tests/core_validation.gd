@@ -103,7 +103,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(GameState.dialogue_player_text == "I'll help you find it.", "the selected player response is displayed in the conversation", failures)
 	_expect(GameState.dialogue_text.contains("eastern plaza"), "the NPC replies to the selected response with a useful clue", failures)
 	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
-	_expect(str(GameState.npc_promises.get("maya", {}).get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
+	var maya_promise: Dictionary = GameState.npc_promises.get("maya", {})
+	_expect(str(maya_promise.get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
 	_expect(GameState.dialogue_choices.size() == 4, "NPC conversations provide four follow-up choices", failures)
 	_expect(str(GameState.dialogue_choices[0].get("id", "")) == "ask_memory", "NPC conversations offer a memory-based follow-up", failures)
 	GameState.mission_stage = 0
