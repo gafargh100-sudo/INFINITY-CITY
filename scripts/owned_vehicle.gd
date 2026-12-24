@@ -233,7 +233,7 @@ func _animate_wheels(delta: float, steer: float) -> void:
 		var wheel := wheel_nodes[index]
 		if not is_instance_valid(wheel):
 			continue
-		wheel.rotation.x += wheel_roll * (1.0 if index % 2 == 0 else -1.0)
+		wheel.rotation.x += current_speed * delta / 0.34 * (1.0 if index % 2 == 0 else -1.0)
 	for wheel in front_wheel_nodes:
 		if is_instance_valid(wheel):
 			wheel.rotation.y = steer * 0.34
