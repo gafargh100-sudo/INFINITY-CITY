@@ -10,6 +10,9 @@ var _mouse_active := false
 var _active := false
 var horn_button: Button
 var combat_button: Button
+var jump_button: Button
+var vehicle_accelerate_button: Button
+var vehicle_brake_button: Button
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -19,17 +22,26 @@ func _ready() -> void:
 	layer.draw.connect(_draw_joystick.bind(layer))
 	add_child(layer)
 	_stick_center = _get_default_center()
-	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
+	jump_button = _make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
 	combat_button = _make_button(layer, "MELEE", "shoot", 0.86, 0.46, Vector2(112, 62))
 	horn_button = _make_button(layer, "HORN", "horn", 0.86, 0.64, Vector2(112, 54))
 	horn_button.visible = false
+	vehicle_accelerate_button = _make_button(layer, "GAS", "move_forward", 0.84, 0.74, Vector2(112, 52))
+	vehicle_brake_button = _make_button(layer, "BRAKE / REV", "move_back", 0.84, 0.84, Vector2(132, 52))
+	vehicle_accelerate_button.visible = false
+	vehicle_brake_button.visible = false
 	layer.queue_redraw()
 
 func _process(_delta: float) -> void:
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
-	horn_button.visible = is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	horn_button.visible = driving
+	vehicle_accelerate_button.visible = driving
+	vehicle_brake_button.visible = driving
+	jump_button.visible = not driving
 	var has_weapon := not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
 	if is_instance_valid(combat_button):
+		combat_button.visible = not driving
 		combat_button.text = "SHOOT" if has_weapon else "MELEE"
 
 func _get_default_center() -> Vector2:
