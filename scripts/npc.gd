@@ -58,6 +58,7 @@ var life_profile: Dictionary = {}
 var life_enabled: bool = false
 var life_last_hour: int = -1
 var life_activity: String = "idle"
+var life_target: Vector3 = Vector3.ZERO
 var life_arrived: bool = false
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
@@ -371,11 +372,18 @@ func _physics_process(delta: float) -> void:
 			_face_position(GameState.player.global_position, delta)
 			_play_animation(false)
 			return
-		if life_arrived or navigation_agent.is_navigation_finished():
-			life_arrived = true
+		if life_arrived:
 			_stop_and_slide(delta)
 			_play_animation(false)
 			return
+		if navigation_agent.is_navigation_finished():
+			if global_position.distance_to(life_target) <= 2.5:
+				life_arrived = true
+				_stop_and_slide(delta)
+				_play_animation(false)
+				return
+			_set_navigation_target(life_target)
+			next_path_position = navigation_agent.get_next_path_position()
 		_follow_navigation_path(wander_speed * 1.25, delta, next_path_position)
 		return
 
@@ -533,6 +541,16 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 	building_visit_active = true
 	return true
 
+static func activity_for_hour(hour: int) -> String:
+	var normalized_hour := posmod(hour, 24)
+	if normalized_hour >= 7 and normalized_hour < 17:
+		return "working"
+	if normalized_hour >= 17 and normalized_hour < 21:
+		return "leisure"
+	if normalized_hour >= 6 and normalized_hour < 7:
+		return "morning errands"
+	return "home"
+
 func configure_daily_life(profile: Dictionary) -> void:
 	life_profile = profile.duplicate(true)
 	life_enabled = true
@@ -551,18 +569,14 @@ func _update_life_schedule(force: bool = false) -> void:
 	if not force and hour == life_last_hour:
 		return
 	life_last_hour = hour
+	var activity := activity_for_hour(hour)
 	var target: Vector3 = life_profile.get("home", home_position)
-	var activity := "home"
-	if hour >= 7 and hour < 17:
+	if activity == "working":
 		target = life_profile.get("work", home_position)
-		activity = "working"
-	elif hour >= 17 and hour < 21:
+	elif activity == "leisure" or activity == "morning errands":
 		target = life_profile.get("leisure", life_profile.get("home", home_position))
-		activity = "leisure"
-	elif hour >= 6 and hour < 7:
-		target = life_profile.get("leisure", life_profile.get("home", home_position))
-		activity = "morning errands"
 	life_activity = activity
+	life_target = target
 	life_arrived = false
 	if not _set_navigation_target(target):
 		life_arrived = true
