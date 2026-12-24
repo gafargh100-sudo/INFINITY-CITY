@@ -409,8 +409,8 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 	sill.roughness = 0.68
 	for floor_index in range(1, int(size.y / 3.0)):
 		var window_y := float(floor_index) * 3.0 - size.y * 0.5
-		for side_index in range(2):
-			var window_x := -2.5 + float(side_index) * 5.0
+		for side_index in range(1):
+			var window_x := 0.0
 			for face in [-1.0, 1.0]:
 				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_x, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
 			for face in [-1.0, 1.0]:
@@ -422,13 +422,9 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 
 
 func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
-	_add_destination_piece(parent, pane_size, at, glass, false)
-	var horizontal_size := Vector3(pane_size.x + 0.12, 0.09, pane_size.z + 0.12)
-	var vertical_size := Vector3(0.09, pane_size.y + 0.12, 0.12)
-	_add_destination_piece(parent, horizontal_size, at + Vector3(0, pane_size.y * 0.5 + 0.05, 0), frame, false)
-	_add_destination_piece(parent, horizontal_size, at - Vector3(0, pane_size.y * 0.5 + 0.05, 0), sill, false)
-	_add_destination_piece(parent, vertical_size, at + Vector3(pane_size.x * 0.5 + 0.05, 0, 0), frame, false)
-	_add_destination_piece(parent, vertical_size, at - Vector3(pane_size.x * 0.5 + 0.05, 0, 0), frame, false)
+	var frame_size := pane_size + Vector3(0.18, 0.18, 0.16)
+	_add_destination_piece(parent, frame_size, at, frame, false)
+	_add_destination_piece(parent, pane_size, at + Vector3(0, 0, 0.035) if pane_size.z < pane_size.x else at + Vector3(0.035, 0, 0), glass, false)
 
 
 
