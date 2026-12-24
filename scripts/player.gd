@@ -29,12 +29,16 @@ func _ready() -> void:
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
 	add_child(visual_root)
-	CharacterAssets.assets_updated.connect(_load_player_model)
+	CharacterAssets.asset_ready.connect(_on_character_asset_ready)
 	_load_player_model()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _load_player_model() -> void:
 	refresh_character_model()
+
+func _on_character_asset_ready(asset_id: String) -> void:
+	if asset_id == GameState.get_active_character_asset_id():
+		refresh_character_model()
 
 func refresh_character_model() -> void:
 	for child in visual_root.get_children():
