@@ -9,6 +9,10 @@ const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pivot: Node3D
+var spring_arm: SpringArm3D
+var vehicle_mode: bool = false
+var default_camera_position := Vector3(0, 1.55, 0)
+var default_spring_length: float = 5.2
 var visual_root: Node3D
 var animation_player: AnimationPlayer
 var idle_animation := ""
@@ -21,6 +25,7 @@ var activity_home_rotation := Vector3.ZERO
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
+	spring_arm = get_node("CameraPivot/SpringArm3D") as SpringArm3D
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
 	add_child(visual_root)
@@ -164,3 +169,18 @@ func _end_activity_pose() -> void:
 		tween.tween_property(visual_root, "position", activity_home_position, 0.35)
 		tween.parallel().tween_property(visual_root, "rotation", activity_home_rotation, 0.35)
 	activity_animation_name = ""
+
+func set_vehicle_mode(enabled: bool) -> void:
+	vehicle_mode = enabled
+	if not is_instance_valid(camera_pivot) or not is_instance_valid(spring_arm):
+		return
+	if enabled:
+		# Driver eye point: low enough to sit behind the dashboard, forward enough
+		# to see the windscreen and road instead of the roof or a chase camera.
+		camera_pivot.position = Vector3(0.0, 0.5, 0.42)
+		camera_pivot.rotation = Vector3.ZERO
+		spring_arm.spring_length = 0.0
+	else:
+		camera_pivot.position = default_camera_position
+		camera_pivot.rotation = Vector3.ZERO
+		spring_arm.spring_length = default_spring_length
