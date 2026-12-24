@@ -68,16 +68,9 @@ func _load_player_model() -> void:
 	refresh_character_model()
 
 func refresh_character_model() -> void:
-	for child in visual_root.get_children():
-		visual_root.remove_child(child)
-		child.queue_free()
-	animation_player = null
-	idle_animation = ""
-	walk_animation = ""
-	run_animation = ""
 	var asset_id := GameState.get_active_character_asset_id()
-	# Brad uses a higher-detail, fully rigged CC0 character when its cached GLB
-	# is available. Until the first download completes, retain the existing model.
+	# Build the replacement first. If an optional character asset is unavailable,
+	# keep the currently visible model instead of deleting it and leaving the player invisible.
 	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" and CharacterAssets.has_character("brad") else asset_id
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	if model == null:
@@ -88,7 +81,19 @@ func refresh_character_model() -> void:
 					model = packed.instantiate()
 					break
 	if model == null:
+		push_warning("Character model unavailable for %s; keeping the current player model." % GameState.active_protagonist_id)
 		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	animation_player = null
+	idle_animation = ""
+	walk_animation = ""
+	run_animation = ""
+	combat_model = null
+	combat_skeleton = null
+	combat_bones.clear()
+	combat_base_rotations.clear()
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
 	# The downloaded rig faces +Z; Godot character movement faces -Z.
