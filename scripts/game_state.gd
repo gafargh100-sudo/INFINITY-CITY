@@ -1224,7 +1224,7 @@ func arrest_player() -> void:
 	if is_in_prison:
 		return
 	is_in_prison = true
-	prison_days_remaining = 7
+	prison_days_remaining = 2
 	wanted_level = 0
 	police_response_timer = 0.0
 	police_nearby = false
@@ -1237,7 +1237,7 @@ func arrest_player() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "BUSTED: You were caught for %s. Your sentence is 7 in-game days. Report to the cell routine each day." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	notice = "BUSTED: You were caught for %s. Your sentence is 2 in-game days. Follow the prison routine until release." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
 	save_game()
 	hud_updated.emit()
 
@@ -1573,7 +1573,7 @@ func release_from_prison() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "RELEASED: Your 7-day sentence is complete. You are free to return to city life."
+	notice = "RELEASED: Your 2-day sentence is complete. You are free to return to city life."
 	save_game()
 	hud_updated.emit()
 
