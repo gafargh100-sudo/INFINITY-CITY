@@ -93,6 +93,9 @@ var mission_stage: int = 0
 var mission_contact: Node3D
 var objective_position: Vector3 = Vector3(37.0, 0.0, 25.0)
 var notice: String = "Explore Central District. Meet people and discover opportunities."
+var dialogue_speaker: String = ""
+var dialogue_text: String = ""
+var dialogue_active: bool = false
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
@@ -450,6 +453,9 @@ func talk_to_npc(npc: Node3D) -> void:
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
+	dialogue_speaker = npc_name
+	dialogue_text = notice
+	dialogue_active = true
 	save_game()
 	hud_updated.emit()
 
