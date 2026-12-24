@@ -58,6 +58,8 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
+	if is_on_wall() and absf(current_speed) > 0.5:
+		current_speed *= 0.32
 	_process_pedestrian_impacts(delta)
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if is_instance_valid(visual_root):
@@ -68,6 +70,9 @@ func _physics_process(delta: float) -> void:
 				visual.rotation.x += current_speed * delta / 0.43
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
+		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+		if is_instance_valid(camera):
+			camera.fov = lerpf(camera.fov, 70.0 + speed_ratio * 7.0, minf(1.0, delta * 2.5))
 
 func _process_pedestrian_impacts(delta: float) -> void:
 	for key in impact_cooldowns.keys():
@@ -115,14 +120,20 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		player_visual.visible = false
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(true)
-	GameState.set_notice("Driving %s. Push the joystick forward to accelerate and left or right to steer. Tap EXIT CAR to leave." % display_name)
+	GameState.set_notice("Driving %s. LEFT JOYSTICK = STEER • GAS = ACCELERATE • BRAKE = SLOW / REVERSE AFTER STOP. Stop before exiting." % display_name)
 	return true
 
 func exit_vehicle() -> void:
 	if not is_instance_valid(driver):
 		return
+	if absf(current_speed) > 0.8:
+		GameState.set_notice("Bring the car to a complete stop before getting out.")
+		return
 	var player := driver
 	driver = null
+	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if is_instance_valid(camera):
+		camera.fov = 70.0
 	AudioManager.play_door()
 	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
