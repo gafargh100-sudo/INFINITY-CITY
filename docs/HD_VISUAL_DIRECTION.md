@@ -30,3 +30,16 @@ The visual language should be believable modern West African urban life: locally
 The current project still contains procedural placeholder geometry and downloaded character GLBs. The recent visual foundation pass improves material response, street markings, building façade/roof detail, vehicle exterior fittings, lighting balance, anti-aliasing and texture filtering.
 
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
+
+
+## Character identity and wardrobe implementation
+
+Named residents use the available distinct human model set rather than one shared crowd mesh: casual man/woman, business man/woman, doctor, construction worker, runner woman and soldier. Franklin and Brad have separate protagonist model identities. Maya, Daniel, Amina, David, Sarah, Ibrahim, Grace, Leo and the six service attendants have explicit model assignments. A wardrobe pass applies identity-specific clothing tints when imported material names identify fabric/clothing surfaces and attaches small role accessories to matching skeleton bones where those bones exist.
+
+This is an improvement over one generic model, but it is not yet a complete character-creation pipeline. Production character work still requires individually authored faces, hair, skin, clothing meshes, footwear, body proportions, rigged animation sets and quality review for every named character. Reusing the same base GLB for two residents is not considered a finished distinct character.
+
+## Audio implementation and outstanding voice work
+
+The audio manager now has layered city music/ambience, interior room tones, pooled overlapping sound effects, varied footsteps, traffic engine loops with speed-linked pitch, occasional positional traffic horns, vehicle engine audio, police sirens, door sounds and UI/interaction cues. The sound system remains lightweight and uses generated PCM loops so the prototype does not need large audio downloads to start.
+
+**Spoken character dialogue is a separate requirement.** The current game still displays dialogue text; it does not yet have a full recorded voice cast. The audio manager supports per-character greeting recordings under `res://audio/voices/<npc_id>/greeting.ogg`, `.mp3` or `.wav`, but those recordings must be produced and added. Do not mistake an interaction tone for a spoken line. A production sound pass still needs recorded dialogue with distinct Nigerian-English character voices, layered ambience for each district, indoor crowd/room sounds, footsteps by surface, vehicle pass-bys, tyre/brake sounds, horns, police radio/siren, doors, phones and mission stingers.
