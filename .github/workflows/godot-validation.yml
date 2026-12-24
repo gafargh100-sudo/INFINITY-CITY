@@ -36,6 +36,8 @@ jobs:
           test -f scenes/main.tscn
           test -f scripts/game_state.gd
           test -f scripts/city.gd
+          test -f scripts/vehicle_assets.gd
+          test -f docs/3D_ASSET_PIPELINE.md
 
       - name: Import project and parse scripts
         shell: bash
