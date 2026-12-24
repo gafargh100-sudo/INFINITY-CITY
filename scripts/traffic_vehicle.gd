@@ -55,20 +55,7 @@ func _build_vehicle() -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.2
-	var chassis := MeshInstance3D.new()
-	var chassis_mesh := BoxMesh.new()
-	chassis_mesh.size = Vector3(2.0,0.65,4.0)
-	chassis.mesh = chassis_mesh
-	chassis.material_override = paint
-	chassis.position.y = 0.75
-	add_child(chassis)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.65,0.72,1.9)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = glass
-	cabin.position = Vector3(0,1.38,-0.15)
-	add_child(cabin)
+	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, "sedan")
 	for side in [-1.0,1.0]:
 		for axle in [-1.25,1.25]:
 			var wheel := MeshInstance3D.new()
