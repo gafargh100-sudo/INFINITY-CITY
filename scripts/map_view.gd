@@ -29,6 +29,7 @@ var pan := Vector2.ZERO
 var dragging := false
 var last_pointer := Vector2.ZERO
 var destination: Dictionary = {}
+var mini_mode: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -45,18 +46,20 @@ func _draw() -> void:
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var world_center := player_pos - pan / zoom
-	_draw_districts(world_center, center)
+	if not mini_mode:
+		_draw_districts(world_center, center)
 
 	for road_x in ROAD_GRID:
 		_draw_world_rect(Vector2(road_x, 0), Vector2(5.5, 180), world_center, center, Color(0.17,0.23,0.27))
 	for road_z in ROAD_GRID:
 		_draw_world_rect(Vector2(0, road_z), Vector2(180, 5.5), world_center, center, Color(0.17,0.23,0.27))
-	for x in range(-90, 91, 15):
-		var p := _world_to_map(Vector2(x, -90), world_center, center)
-		draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
-	for z in range(-90, 91, 15):
-		var p := _world_to_map(Vector2(-90, z), world_center, center)
-		draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
+	if not mini_mode:
+		for x in range(-90, 91, 15):
+			var p := _world_to_map(Vector2(x, -90), world_center, center)
+			draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
+		for z in range(-90, 91, 15):
+			var p := _world_to_map(Vector2(-90, z), world_center, center)
+			draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
 
 	# Existing generic building footprints.
 	for lot in [Vector2(-22,-22),Vector2(22,-22),Vector2(-22,22),Vector2(22,22),Vector2(-48,-18),Vector2(48,-18),Vector2(-48,18),Vector2(48,18),Vector2(-18,-48),Vector2(18,-48),Vector2(-18,48),Vector2(18,48)]:
@@ -96,16 +99,21 @@ func _draw() -> void:
 		var p := _world_to_map(location.position, world_center, center)
 		var is_target: bool = not destination.is_empty() and str(location.get("id", "")) == str(destination.get("id", ""))
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
-		if zoom >= 2.0:
+		if not mini_mode and zoom >= 2.0:
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
 
-	for npc in get_tree().get_nodes_in_group("talkable_npcs"):
-		if is_instance_valid(npc):
-			draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
+	if not mini_mode:
+		for npc in get_tree().get_nodes_in_group("talkable_npcs"):
+			if is_instance_valid(npc):
+				draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
 	draw_circle(center, 8.0, Color(0.18,0.65,1.0))
-	draw_line(center, center + Vector2(0,-16), Color.WHITE, 3.0)
-	draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
-	draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
+	if is_instance_valid(GameState.player):
+		var forward := -GameState.player.global_transform.basis.z
+		var heading := Vector2(forward.x, forward.z).normalized()
+		draw_colored_polygon(PackedVector2Array([center + heading * 15.0, center + heading.rotated(2.45) * 10.0, center + heading.rotated(-2.45) * 10.0]), Color.WHITE)
+	if not mini_mode:
+		draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
+		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
 
 func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	var start_road := Vector2(_nearest_road(start.x), _nearest_road(start.y))
