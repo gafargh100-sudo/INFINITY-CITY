@@ -24,7 +24,8 @@ func _ready() -> void:
 	_stick_center = _get_default_center()
 	jump_button = _make_right_button(layer, "JUMP", "jump", 0.82, Vector2(108, 62))
 	combat_button = _make_right_button(layer, "MELEE", "shoot", 0.53, Vector2(112, 60))
-	horn_button = _make_right_button(layer, "HORN", "horn", 0.53, Vector2(96, 52))	horn_button.visible = false
+	horn_button = _make_right_button(layer, "HORN", "horn", 0.53, Vector2(96, 52))
+	horn_button.visible = false
 	vehicle_accelerate_button = _make_right_button(layer, "GAS", "move_forward", 0.68, Vector2(116, 68))
 	vehicle_brake_button = _make_right_button(layer, "BRAKE", "move_back", 0.82, Vector2(116, 68))
 	vehicle_accelerate_button.visible = false
