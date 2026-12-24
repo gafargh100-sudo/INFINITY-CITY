@@ -31,15 +31,20 @@ func _physics_process(delta: float) -> void:
 			input_vector = analog
 	var throttle := clampf(-input_vector.y, -1.0, 1.0)
 	var steer := clampf(input_vector.x, -1.0, 1.0)
-	if throttle > 0.0:
-		current_speed = move_toward(current_speed, throttle * max_speed, acceleration * delta)
-	elif throttle < 0.0:
-		current_speed = move_toward(current_speed, throttle * max_speed * 0.38, braking * delta)
+	if throttle > 0.08:
+		current_speed = move_toward(current_speed, max_speed, acceleration * delta)
+	elif throttle < -0.08:
+		# Brake to a stop before engaging reverse, rather than instantly changing direction.
+		if current_speed > 0.35:
+			current_speed = move_toward(current_speed, 0.0, braking * delta)
+		else:
+			current_speed = move_toward(current_speed, -max_speed * 0.38, acceleration * 0.55 * delta)
 	else:
 		current_speed = move_toward(current_speed, 0.0, 2.4 * delta)
 	if absf(current_speed) > 0.25:
-		rotation.y -= steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
-	var forward := -global_transform.basis.z
+		rotation.y += steer * steering_rate * delta * signf(current_speed) * clampf(absf(current_speed) / 5.0, 0.25, 1.0)
+	# The front lamps and hood are on the positive-Z end of this vehicle model.
+	var forward := global_transform.basis.z
 	velocity.x = forward.x * current_speed
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
@@ -49,6 +54,9 @@ func _physics_process(delta: float) -> void:
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 
 func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
+	if not is_instance_valid(player) or player.global_position.distance_to(global_position) > 4.5:
+		GameState.set_notice("Move closer to the driver's door to enter your car.")
+		return false
 	if locked:
 		GameState.set_notice("Your car is locked. Unlock it on your phone first.")
 		return false
