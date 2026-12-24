@@ -722,7 +722,10 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 		]
 	dialogue_choices.append({"id":"ask_memory","label":"OUR LAST CHAT","player_line":"Do you remember our previous conversation?"})
 	if int(relationships.get(dialogue_npc_id, 0)) >= 3 and dialogue_npc_id != "brad":
-		dialogue_choices.append({"id":"invite_hangout","label":"WALK TOGETHER","player_line":"We get along well. Want to walk around the city together for a while?"})
+		if bool(npc.get("is_companion")):
+			dialogue_choices.append({"id":"end_hangout","label":"LET THEM GO HOME","player_line":"Thanks for spending time with me. You can head back to your day now."})
+		else:
+			dialogue_choices.append({"id":"invite_hangout","label":"WALK TOGETHER","player_line":"We get along well. Want to walk around the city together for a while?"})
 
 func respond_to_dialogue(choice_index: int) -> void:
 	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
@@ -847,9 +850,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 			var departing_npc := _find_talkable_npc(dialogue_npc_id)
 			if is_instance_valid(departing_npc):
 				departing_npc.set("is_companion", false)
-				if departing_npc.get("life_enabled"):
+				if bool(departing_npc.get("life_enabled")):
 					departing_npc.set("life_last_hour", -1)
-					reply = "%s: I had a good time. I should get back to my own plans now. See you soon." % dialogue_npc_name
+				reply = "%s: I had a good time. I should get back to my own plans now. See you soon." % dialogue_npc_name
 				record_social_memory(dialogue_npc_id, "ended_hangout")
 			else:
 				reply = "%s: I should get going. See you around." % dialogue_npc_name
