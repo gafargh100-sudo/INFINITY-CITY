@@ -253,7 +253,7 @@ func set_player(value: Node3D) -> void:
 	player = value
 	if is_instance_valid(player):
 		if is_in_prison and active_protagonist_id == "franklin":
-			player.global_position = Vector3(0.0, 0.2, 75.0)
+			player.global_position = Vector3(0.0, 0.2, 135.0)
 		elif protagonist_profiles.has(active_protagonist_id):
 			player.global_position = protagonist_profiles[active_protagonist_id].get("location", player.global_position)
 		if player.has_method("refresh_character_model"):
@@ -1115,7 +1115,7 @@ func arrest_player() -> void:
 	shift_active = false
 	job_delivery_stage = 0
 	if is_instance_valid(player):
-		player.global_position = Vector3(0.0, 0.2, 75.0)
+		player.global_position = Vector3(0.0, 0.2, 135.0)
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
@@ -1398,7 +1398,7 @@ func release_from_prison() -> void:
 	prison_days_remaining = 0
 	last_crime_reason = ""
 	if is_instance_valid(player):
-		player.global_position = Vector3(8.0, 0.2, 75.0)
+		player.global_position = Vector3(8.0, 0.2, 135.0)
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
