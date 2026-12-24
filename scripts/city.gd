@@ -46,6 +46,7 @@ var brad_building_visit_index: int = 0
 var prison_schedule_timer: float = 9.0
 var prison_yard_active: bool = false
 var prison_schedule_started: bool = false
+var prison_gate_close_timer: float = 0.0
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -788,34 +789,34 @@ func _create_prison_yard() -> void:
 	fence.roughness = 0.38
 	var court := StandardMaterial3D.new()
 	court.albedo_color = Color(0.22, 0.27, 0.28)
-	_add_destination_piece(yard, Vector3(24.0, 0.28, 26.0), Vector3.ZERO, concrete, true)
-	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -13.0), concrete, true)
-	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 13.0), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 26.0), Vector3(12.0, 2.4, 0.0), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 9.5), Vector3(-12.0, 2.4, -8.25), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 9.5), Vector3(-12.0, 2.4, 8.25), concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 0.28, 22.0), Vector3.ZERO, concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -11.0), concrete, true)
+	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 11.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 22.0), Vector3(12.0, 2.4, 0.0), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, -7.25), concrete, true)
+	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, 7.25), concrete, true)
 	for wall_z in [-13.0, 13.0]:
-		for x in range(-11, 12, 2):
+		for x in range(-10, 11, 2):
 			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
 		_add_destination_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
 	for wall_x in [-12.0, 12.0]:
-		for z in range(-12, 13, 2):
+		for z in range(-10, 11, 2):
 			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(wall_x, 5.0, float(z)), fence, false)
-		_add_destination_piece(yard, Vector3(0.10, 0.10, 26.0), Vector3(wall_x, 6.1, 0.0), fence, false)
+		_add_destination_piece(yard, Vector3(0.10, 0.10, 22.0), Vector3(wall_x, 6.1, 0.0), fence, false)
 	_add_destination_piece(yard, Vector3(12.0, 0.025, 7.0), Vector3(0.0, 0.16, 0.0), court, false)
 	for line_x in [-6.0, 6.0]:
 		_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(line_x, 0.19, 0.0), fence, false)
 	_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(0.0, 0.19, 0.0), fence, false)
 	for bench_x in [-7.5, 7.5]:
-		_add_destination_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -7.5), fence, true)
-		_add_destination_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -7.8), fence, true)
+		_add_destination_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -6.5), fence, true)
+		_add_destination_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -6.8), fence, true)
 	for bar_x in [-3.0, 0.0, 3.0]:
-		_add_destination_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 8.0), fence, true)
-		_add_destination_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 8.0), fence, true)
+		_add_destination_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 7.0), fence, true)
+		_add_destination_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 7.0), fence, true)
 	var tower_material := StandardMaterial3D.new()
 	tower_material.albedo_color = Color(0.16, 0.19, 0.21)
 	for tower_x in [-10.5, 10.5]:
-		for tower_z in [-11.5, 11.5]:
+		for tower_z in [-9.5, 9.5]:
 			_add_destination_piece(yard, Vector3(1.0, 7.0, 1.0), Vector3(tower_x, 3.5, tower_z), tower_material, true)
 			_add_destination_piece(yard, Vector3(2.6, 0.2, 2.6), Vector3(tower_x, 7.0, tower_z), fence, true)
 			var warning_light := OmniLight3D.new()
@@ -826,7 +827,7 @@ func _create_prison_yard() -> void:
 			yard.add_child(warning_light)
 	var sign := Label3D.new()
 	sign.text = "CORRECTIONAL FACILITY  •  EXERCISE YARD"
-	sign.position = Vector3(0.0, 3.5, -12.45)
+	sign.position = Vector3(0.0, 3.5, -10.45)
 	sign.font_size = 22
 	sign.modulate = Color(0.84, 0.88, 0.9)
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -854,12 +855,20 @@ func _update_prison_schedule(delta: float) -> void:
 		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 			if bool(inmate.get("is_inmate")):
 				inmate.call("set_prison_yard_mode", false)
+	if prison_gate_close_timer > 0.0:
+		prison_gate_close_timer -= delta
+		if prison_gate_close_timer <= 0.0:
+			_set_prison_gates_open(false)
 	prison_schedule_timer -= delta
 	if prison_schedule_timer > 0.0:
 		return
 	prison_yard_active = not prison_yard_active
 	prison_schedule_timer = 65.0 if prison_yard_active else 45.0
-	_set_prison_gates_open(prison_yard_active)
+	if prison_yard_active:
+		_set_prison_gates_open(true)
+	else:
+		# Keep cell gates open while inmates walk back from recreation.
+		prison_gate_close_timer = 12.0
 	for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 		if not bool(inmate.get("is_inmate")):
 			continue
