@@ -958,7 +958,7 @@ func _create_hud() -> void:
 	ui_root.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	layer.add_child(ui_root)
 	hud_top_panel = PanelContainer.new()
-	hud_top_panel.custom_minimum_size = Vector2(250, 104)
+	hud_top_panel.custom_minimum_size = Vector2(180, 104)
 	ui_root.add_child(hud_top_panel)
 	var top := hud_top_panel
 	var top_column := VBoxContainer.new()
