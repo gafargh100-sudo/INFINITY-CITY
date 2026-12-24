@@ -25,6 +25,8 @@ var owned_vehicle: CharacterBody3D
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
+var horn_button: Button
+var city_ambience_player: AudioStreamPlayer
 var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
@@ -67,6 +69,7 @@ func _ready() -> void:
 	GameZoneAssets.assets_updated.connect(_refresh_city_environment)
 	_refresh_taxi_rank()
 	_refresh_city_environment()
+	_start_city_ambience()
 	_refresh_hud()
 	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
@@ -1017,6 +1020,12 @@ func _create_hud() -> void:
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	ui_root.add_child(exit_vehicle_button)
+	horn_button = Button.new()
+	horn_button.text = "HORN"
+	horn_button.custom_minimum_size = Vector2(132, 44)
+	horn_button.visible = false
+	horn_button.pressed.connect(_press_vehicle_horn)
+	ui_root.add_child(horn_button)
 	hud_map_button = Button.new()
 	hud_map_button.text = "⌖  MAP"
 	if ResourceLoader.exists("res://assets/ui/map.png"):
@@ -1210,6 +1219,8 @@ func _layout_hud() -> void:
 		drive_button.position = Vector2(width - 144.0, 124.0)
 	if is_instance_valid(exit_vehicle_button):
 		exit_vehicle_button.position = Vector2(width - 144.0, 124.0)
+	if is_instance_valid(horn_button):
+		horn_button.position = Vector2(width - 144.0, 174.0)
 	if is_instance_valid(notice_label):
 		notice_label.position = Vector2(16.0, 124.0)
 		notice_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 48.0)
@@ -1234,6 +1245,27 @@ func _layout_hud() -> void:
 			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 190.0)))
 		if is_instance_valid(map_places_scroll):
 			map_places_scroll.custom_minimum_size.x = clampf(width * 0.28, 104.0, 220.0)
+
+
+
+func _start_city_ambience() -> void:
+	var ambience_path := "res://assets/audio/city_traffic_loop.ogg"
+	if not ResourceLoader.exists(ambience_path):
+		return
+	var stream := load(ambience_path) as AudioStreamOggVorbis
+	if stream == null:
+		return
+	stream.loop = true
+	city_ambience_player = AudioStreamPlayer.new()
+	city_ambience_player.name = "CityTrafficAmbience"
+	city_ambience_player.stream = stream
+	city_ambience_player.volume_db = -25.0
+	add_child(city_ambience_player)
+	city_ambience_player.play()
+
+func _press_vehicle_horn() -> void:
+	if is_instance_valid(owned_vehicle) and owned_vehicle.has_method("play_horn"):
+		owned_vehicle.call("play_horn")
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -1582,6 +1614,8 @@ func _sync_owned_vehicle() -> void:
 			owned_vehicle.queue_free()
 		owned_vehicle = null
 		spawned_vehicle_id = ""
+		if is_instance_valid(horn_button):
+			horn_button.visible = false
 		return
 	if is_instance_valid(owned_vehicle) and spawned_vehicle_id != GameState.active_vehicle_id:
 		owned_vehicle.queue_free()
@@ -1606,6 +1640,7 @@ func _sync_owned_vehicle() -> void:
 		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 7.0 if is_instance_valid(GameState.player) else false
 		drive_button.visible = close_to_car and not driving
 		exit_vehicle_button.visible = driving
+		horn_button.visible = driving
 
 func _toggle_vehicle_entry() -> void:
 	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
