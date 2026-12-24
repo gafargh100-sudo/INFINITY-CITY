@@ -54,6 +54,11 @@ var building_visit_inside: bool = false
 var building_visit_exit: Vector3 = Vector3.ZERO
 var building_visit_interior: Vector3 = Vector3.ZERO
 var building_visit_timer: float = 0.0
+var life_profile: Dictionary = {}
+var life_enabled: bool = false
+var life_last_hour: int = -1
+var life_activity: String = "idle"
+var life_arrived: bool = false
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
@@ -94,6 +99,8 @@ func set_navigation_ready() -> void:
 		return
 	if is_meeting:
 		_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
+	elif life_enabled:
+		_update_life_schedule(true)
 	else:
 		_choose_wander_destination()
 
@@ -357,6 +364,21 @@ func _physics_process(delta: float) -> void:
 		_follow_navigation_path(5.0, delta, next_path_position)
 		return
 
+	if life_enabled:
+		_update_life_schedule(false)
+		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
+			_stop_and_slide(delta)
+			_face_position(GameState.player.global_position, delta)
+			_play_animation(false)
+			return
+		if life_arrived or navigation_agent.is_navigation_finished():
+			life_arrived = true
+			_stop_and_slide(delta)
+			_play_animation(false)
+			return
+		_follow_navigation_path(wander_speed * 1.25, delta, next_path_position)
+		return
+
 	if is_companion and is_instance_valid(GameState.player):
 		var follow_offset := GameState.player.global_position - global_position
 		follow_offset.y = 0.0
@@ -510,6 +532,46 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 		return false
 	building_visit_active = true
 	return true
+
+func configure_daily_life(profile: Dictionary) -> void:
+	life_profile = profile.duplicate(true)
+	life_enabled = true
+	life_last_hour = -1
+	life_arrived = false
+	wander_speed = 1.55
+	var home: Vector3 = life_profile.get("home", global_position)
+	home_position = home
+	if is_instance_valid(navigation_agent) and navigation_ready:
+		_update_life_schedule(true)
+
+func _update_life_schedule(force: bool = false) -> void:
+	if not life_enabled or not navigation_ready or not is_instance_valid(navigation_agent):
+		return
+	var hour := GameState.game_hour
+	if not force and hour == life_last_hour:
+		return
+	life_last_hour = hour
+	var target: Vector3 = life_profile.get("home", home_position)
+	var activity := "home"
+	if hour >= 7 and hour < 17:
+		target = life_profile.get("work", home_position)
+		activity = "working"
+	elif hour >= 17 and hour < 21:
+		target = life_profile.get("leisure", life_profile.get("home", home_position))
+		activity = "leisure"
+	elif hour >= 6 and hour < 7:
+		target = life_profile.get("leisure", life_profile.get("home", home_position))
+		activity = "morning errands"
+	life_activity = activity
+	life_arrived = false
+	if not _set_navigation_target(target):
+		life_arrived = true
+		wait_time = 0.0
+
+func get_life_summary() -> String:
+	if not life_enabled:
+		return "No daily schedule"
+	return "%s • %s • %s" % [str(life_profile.get("job", "Resident")), life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:
