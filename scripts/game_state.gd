@@ -129,6 +129,7 @@ var brad_meeting_active: bool = false
 var brad_meeting_arrived: bool = false
 var brad_crew_ready: bool = false
 var brad_meeting_target: Vector3 = Vector3.ZERO
+var brad_meeting_entrance: Vector3 = Vector3.ZERO
 var brad_earnings: int = 0
 var contract_is_team_job: bool = false
 var wanted_escape_timer: float = 0.0
@@ -1040,27 +1041,31 @@ func collect_contract_payment() -> void:
 	hud_updated.emit()
 
 func call_brad_to_meeting(location_id: String) -> void:
-	# Meeting targets must be on the public pavement outside each landmark.
-	# The previous bank/hospital targets were inside the building collision,
-	# so Brad could walk into the wall and never reach the exact target.
+	# The map's published entrance coordinates are authoritative. Brad walks
+	# to the doorway, then enters the agreed bank/hospital interior.
 	var locations := {
-		"plaza": Vector3(0.0, 0.0, 0.0),
-		"bank": Vector3(66.0, 0.0, -45.0),
-		"hospital": Vector3(-66.0, 0.0, -45.0)
+		"plaza": {"entrance": Vector3(0.0, 0.0, 0.0), "target": Vector3(0.0, 0.0, 0.0)},
+		"bank": {"entrance": Vector3(70.0, 0.0, -45.0), "target": Vector3(74.0, 0.2, -45.0)},
+		"hospital": {"entrance": Vector3(-70.0, 0.0, -45.0), "target": Vector3(-74.0, 0.2, -45.0)}
 	}
 	if not locations.has(location_id):
 		return
-	brad_meeting_target = locations[location_id]
+	var meeting: Dictionary = locations[location_id]
+	brad_meeting_entrance = meeting.entrance
+	brad_meeting_target = meeting.target
 	brad_meeting_active = true
 	brad_meeting_arrived = false
 	brad_crew_ready = false
 	brad_is_companion = false
 	var brad := get_tree().get_first_node_in_group("brad")
 	if is_instance_valid(brad):
-		brad.set("is_meeting", true)
-		brad.set("meeting_target", brad_meeting_target)
+		if brad.has_method("set_meeting_route"):
+			brad.call("set_meeting_route", brad_meeting_entrance, brad_meeting_target)
+		else:
+			brad.set("is_meeting", true)
+			brad.set("meeting_target", brad_meeting_target)
 		brad.set("is_companion", false)
-		notice = "Brad answered. He is heading to %s. Meet him there or wait for his arrival." % str({"plaza":"Central Plaza","bank":"Infinity City Bank","hospital":"Old Town Hospital"}[location_id])
+		notice = "Brad is heading to %s. He will enter the venue and meet you inside." % str({"plaza":"Central Plaza","bank":"Infinity City Bank","hospital":"Old Town Hospital"}[location_id])
 	else:
 		notice = "Brad is unavailable right now. Try calling again when he is in the city."
 		brad_meeting_active = false
