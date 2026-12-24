@@ -91,6 +91,12 @@ func _draw() -> void:
 			var b := _world_to_map(route_points[i + 1], world_center, center)
 			draw_line(a, b, Color(0.035,0.045,0.05), 8.0, true)
 			draw_line(a, b, Color(1.0,0.68,0.16), 4.0, true)
+		if route_points.size() > 1:
+			var first_a := _world_to_map(route_points[0], world_center, center)
+			var first_b := _world_to_map(route_points[1], world_center, center)
+			var route_direction := (first_b - first_a).normalized()
+			var arrow_tip := first_a + route_direction * 24.0
+			draw_colored_polygon(PackedVector2Array([arrow_tip, arrow_tip - route_direction.rotated(0.58) * 13.0, arrow_tip - route_direction.rotated(-0.58) * 13.0]), Color(1.0,0.82,0.28))
 		var target_map := _world_to_map(target, world_center, center)
 		draw_circle(target_map, 8.0, Color(1.0,0.68,0.16))
 		draw_circle(target_map, 3.0, Color(0.06,0.08,0.09))
