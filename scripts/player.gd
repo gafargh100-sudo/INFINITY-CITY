@@ -34,15 +34,17 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 	var spring := camera_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
 	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
 	if enabled:
-		# Driver eye point: look forward through the windscreen, not over the roof.
-		camera_pivot.position = Vector3(0.0, 0.76, 0.58)
-		camera_pivot.rotation = Vector3.ZERO
+		# Third-person chase view: keep the whole car and the road ahead visible.
+		# The spring arm also shortens automatically when a wall is behind the car.
+		camera_pivot.position = Vector3(0.0, 1.72, 0.05)
+		camera_pivot.rotation = Vector3(-0.055, 0.0, 0.0)
 		if is_instance_valid(spring):
-			spring.spring_length = 0.0
+			spring.spring_length = 5.6
+			spring.margin = 0.18
 		if is_instance_valid(camera):
 			camera.position = Vector3.ZERO
-			camera.rotation = Vector3(0.0, PI, 0.0)
-			camera.fov = 76.0
+			camera.rotation = Vector3.ZERO
+			camera.fov = 74.0
 			camera.current = true
 	else:
 		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
