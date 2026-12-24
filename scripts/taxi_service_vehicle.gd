@@ -151,6 +151,7 @@ func _finish_ride() -> void:
 	_route_points.clear()
 	global_position = TAXI_RANK_POSITION
 	rotation = Vector3.ZERO
+	_cycle_taxi_model()
 	GameState.set_notice("You arrived at %s. Thank you for using Infinity Taxi." % _destination_name)
 	_destination_name = ""
 
@@ -185,6 +186,16 @@ func _build_fallback() -> void:
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
+
+
+func _cycle_taxi_model() -> void:
+	if is_instance_valid(_model):
+		_model.queue_free()
+	_model = null
+	_taxi_meter = null
+	_wheel_nodes.clear()
+	taxi_model_index = posmod(taxi_model_index + 1, 6)
+	_refresh_taxi_model()
 
 func _refresh_taxi_model() -> void:
 	if not is_instance_valid(_model):
