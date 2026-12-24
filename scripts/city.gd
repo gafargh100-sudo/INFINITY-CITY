@@ -2427,8 +2427,21 @@ func _set_navigation_destination(location: Dictionary) -> void:
 		mini_map_view.set_destination(navigation_destination)
 	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
 	if is_instance_valid(boarded_taxi):
-		if not bool(boarded_taxi.call("start_trip", navigation_destination)):
-			return
+		var selected_destination := navigation_destination.duplicate(true)
+		var fare := int(boarded_taxi.call("quote_fare", selected_destination))
+		var confirmation := ConfirmationDialog.new()
+		confirmation.title = "CONFIRM TAXI JOURNEY"
+		confirmation.dialog_text = "Destination: %s\nEstimated fare: $%d\nYour cash balance: $%d\n\nPay the fare and start the journey?" % [str(selected_destination.get("name", "Dropped Pin")), fare, GameState.wallet]
+		confirmation.ok_button_text = "PAY $%d AND RIDE" % fare
+		confirmation.confirmed.connect(func():
+			if is_instance_valid(boarded_taxi) and bool(boarded_taxi.call("start_trip", selected_destination)):
+				_toggle_map()
+			confirmation.queue_free()
+		)
+		confirmation.canceled.connect(func(): confirmation.queue_free())
+		add_child(confirmation)
+		confirmation.popup_centered()
+		return
 	_toggle_map()
 
 func _clear_navigation_destination() -> void:
