@@ -17,6 +17,7 @@ var current_speed: float = 0.0
 var available: bool = true
 var _using_imported_vehicle := false
 var _router: Node
+var driver_model: Node3D
 
 func _ready() -> void:
 	add_to_group("city_taxis")
@@ -24,6 +25,8 @@ func _ready() -> void:
 	_build_taxi()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle("city-car")
+	CharacterAssets.asset_ready.connect(_on_driver_asset_ready)
+	CharacterAssets.request_character_model("business-man")
 	AudioManager.attach_vehicle_engine(self, -10.0)
 
 func _physics_process(delta: float) -> void:
@@ -96,8 +99,11 @@ func start_trip(location: Dictionary) -> bool:
 	if not is_instance_valid(passenger) or trip_active:
 		return false
 	var target: Vector2 = location.get("position", Vector2.ZERO)
+	# Drop passengers at the nearest road junction rather than trying to drive
+	# through the final building footprint.
+	var road_dropoff := Vector2(_router._nearest_road(target.x), _router._nearest_road(target.y))
 	var start := Vector2(global_position.x, global_position.z)
-	var route: PackedVector2Array = _router._build_road_route(start, target)
+	var route: PackedVector2Array = _router._build_road_route(start, road_dropoff)
 	var distance := 0.0
 	for i in range(route.size() - 1):
 		distance += route[i].distance_to(route[i + 1])
@@ -122,7 +128,7 @@ func _finish_trip() -> void:
 	current_speed = 0.0
 	velocity = Vector3.ZERO
 	AudioManager.update_vehicle_engine(self, 0.0, false)
-	GameState.set_notice("Arrived at %s. Your $%d taxi fare is paid. Tap EXIT TAXI to leave." % [destination_name, fare_quote])
+	GameState.set_notice("Arrived near %s. Your $%d taxi fare is paid. Tap EXIT TAXI to leave." % [destination_name, fare_quote])
 
 func exit_passenger() -> void:
 	if not is_instance_valid(passenger):
@@ -180,14 +186,14 @@ func _build_taxi() -> void:
 	sign_material.emission = Color(0.5, 0.45, 0.25)
 	sign_mesh.material_override = sign_material
 	sign_mesh.position = Vector3(0.0, 1.72, -0.15)
-	visual_root.add_child(sign_mesh)
+	add_child(sign_mesh)
 	var label := Label3D.new()
 	label.text = "TAXI"
 	label.font_size = 30
 	label.position = Vector3(0.0, 1.92, -0.15)
 	label.modulate = Color(0.12, 0.12, 0.10)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	visual_root.add_child(label)
+	add_child(label)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.9, 1.6, 3.9)
@@ -201,6 +207,19 @@ func _build_taxi() -> void:
 	marker.modulate = Color(1.0, 0.82, 0.28)
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(marker)
+
+func _on_driver_asset_ready(asset_id: String) -> void:
+	if asset_id != "business-man" or is_instance_valid(driver_model):
+		return
+	var model := CharacterAssets.get_character_model(asset_id)
+	if model == null:
+		return
+	driver_model = model
+	driver_model.name = "TaxiDriver"
+	driver_model.scale = Vector3.ONE * 0.62
+	driver_model.rotation.y = PI
+	driver_model.position = Vector3(0.42, 0.34, -0.48)
+	add_child(driver_model)
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
 	if asset_id != "city-car" or _using_imported_vehicle or not is_instance_valid(visual_root):
