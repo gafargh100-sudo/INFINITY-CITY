@@ -1327,6 +1327,10 @@ func send_money_to_contact(contact_id: String, amount: int) -> void:
 	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
 	if not contact_names.has(contact_id) or amount <= 0:
 		return
+	if contact_id == active_protagonist_id:
+		notice = "You cannot transfer money to your own account."
+		hud_updated.emit()
+		return
 	if bank_balance < amount:
 		notice = "Transfer declined. Your bank account does not have enough funds."
 		hud_updated.emit()
@@ -1352,7 +1356,7 @@ func send_money_to_contact(contact_id: String, amount: int) -> void:
 func send_message_to_contact(contact_id: String, message_text: String) -> void:
 	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
 	var clean_message := message_text.strip_edges()
-	if not contact_names.has(contact_id) or clean_message.is_empty():
+	if not contact_names.has(contact_id) or clean_message.is_empty() or contact_id == active_protagonist_id:
 		return
 	clean_message = clean_message.substr(0, 240)
 	var recipient_name := str(contact_names[contact_id])
