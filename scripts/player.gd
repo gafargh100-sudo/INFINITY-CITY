@@ -21,7 +21,37 @@ var combat_skeleton: Skeleton3D
 var combat_model: Node3D
 var combat_bones: Dictionary = {}
 var combat_base_rotations: Dictionary = {}
+var vehicle_camera_mode: bool = false
 
+
+func set_vehicle_camera_mode(enabled: bool) -> void:
+	vehicle_camera_mode = enabled
+	if not is_instance_valid(camera_pivot):
+		camera_pivot = get_node_or_null("CameraPivot") as Node3D
+	if not is_instance_valid(camera_pivot):
+		return
+	var spring := camera_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
+	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
+	if enabled:
+		# Driver eye point: look forward through the windscreen, not over the roof.
+		camera_pivot.position = Vector3(0.0, 0.76, 0.58)
+		camera_pivot.rotation = Vector3.ZERO
+		if is_instance_valid(spring):
+			spring.spring_length = 0.0
+		if is_instance_valid(camera):
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3(0.0, PI, 0.0)
+			camera.fov = 76.0
+			camera.current = true
+	else:
+		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
+		camera_pivot.rotation = Vector3.ZERO
+		if is_instance_valid(spring):
+			spring.spring_length = 5.2
+		if is_instance_valid(camera):
+			camera.position = Vector3.ZERO
+			camera.rotation = Vector3.ZERO
+			camera.fov = 70.0
 
 func _ready() -> void:
 	process_priority = 100
