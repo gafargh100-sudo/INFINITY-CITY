@@ -241,7 +241,8 @@ func play_npc_footstep() -> void:
 		_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -16.0)
 
 func play_dialogue(npc_id: String, line_id: String = "greeting") -> void:
-	for extension in ["ogg", "mp3", "wav"]:
+	# Prefer the in-repository open-source WAV dialogue over older compressed assets.
+	for extension in ["wav", "ogg", "mp3"]:
 		var voice_path := "res://audio/voices/%s/%s.%s" % [npc_id, line_id, extension]
 		if ResourceLoader.exists(voice_path):
 			var voice := load(voice_path) as AudioStream
