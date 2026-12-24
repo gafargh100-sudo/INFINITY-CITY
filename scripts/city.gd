@@ -1194,16 +1194,24 @@ func _create_hud() -> void:
 	map_view.custom_minimum_size = Vector2(430, 430)
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
+	var places_scroll := ScrollContainer.new()
+	places_scroll.name = "DiscoverPlacesScroll"
+	places_scroll.custom_minimum_size = Vector2(220, 430)
+	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	map_content.add_child(places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size = Vector2(220, 0)
-	map_content.add_child(places_column)
+	places_column.custom_minimum_size.x = 220
+	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	places_scroll.add_child(places_column)
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
 	for location in MAP_SCRIPT.LOCATIONS:
 		var place_button := Button.new()
 		place_button.text = "%s  ·  %s" % [location.name, location.district]
-		place_button.custom_minimum_size.y = 38
+		place_button.custom_minimum_size.y = 42
+		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		place_button.pressed.connect(_set_navigation_destination.bind(location))
 		places_column.add_child(place_button)
 	var map_close := Button.new()
