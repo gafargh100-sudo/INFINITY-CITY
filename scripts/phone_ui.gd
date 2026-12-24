@@ -451,6 +451,23 @@ func _build_justice() -> void:
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
 	_action("COMPLETE TODAY'S INMATE ROUTINE", GameState.serve_prison_day)
+	_section("BAIL & RECRUIT")
+	_note("Visit City Correctional Facility in person. Pay an inmate's bail and, if they agree, they will be released and join your crew. Recruits follow you through the city. Crew limit: 3.")
+	if GameState.npc_prisoners.is_empty():
+		_note("No arrested residents are currently being held here. Wanted people may be arrested as city events occur.")
+	else:
+		for prisoner in GameState.npc_prisoners:
+			var prisoner_id := str(prisoner.get("id", ""))
+			var prisoner_name := str(prisoner.get("name", "Former resident"))
+			var bail_fee := int(prisoner.get("bail_fee", 750))
+			var days_left := int(prisoner.get("days", 7))
+			_action("BAIL & RECRUIT %s  •  $%d\n%d day(s) remaining" % [prisoner_name, bail_fee, days_left], GameState.bail_and_recruit_prisoner.bind(prisoner_id), GameState.npc_crew.size() >= 3 or GameState.wallet < bail_fee)
+	_section("YOUR CREW  •  %d / 3" % GameState.npc_crew.size())
+	if GameState.npc_crew.is_empty():
+		_note("You have not recruited anyone yet.")
+	else:
+		for recruit in GameState.npc_crew:
+			_note("%s  •  CREW MEMBER\nWage: $%d per day (planned crew upkeep)" % [str(recruit.get("name", "Crew member")), int(recruit.get("wage", 100))])
 	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
