@@ -17,6 +17,7 @@ var notice_label: Label
 var dialogue_panel: PanelContainer
 var dialogue_speaker_label: Label
 var dialogue_text_label: Label
+var dialogue_choice_buttons: Array[Button] = []
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
@@ -1942,24 +1943,39 @@ func _create_hud() -> void:
 	dialogue_panel.offset_bottom = 0
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
-	dialogue_panel.custom_minimum_size = Vector2(0, 165)
+	dialogue_panel.anchor_top = 0.58
+	dialogue_panel.custom_minimum_size = Vector2(0, 245)
 	layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
 	dialogue_panel.add_child(dialogue_column)
 	dialogue_speaker_label = Label.new()
-	dialogue_speaker_label.add_theme_font_size_override("font_size", 22)
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 20)
 	dialogue_speaker_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
 	dialogue_column.add_child(dialogue_speaker_label)
 	dialogue_text_label = Label.new()
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_text_label.custom_minimum_size = Vector2(0, 84)
+	dialogue_text_label.custom_minimum_size = Vector2(0, 94)
 	dialogue_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dialogue_text_label.add_theme_font_size_override("font_size", 18)
+	dialogue_text_label.add_theme_font_size_override("font_size", 17)
 	dialogue_column.add_child(dialogue_text_label)
+	var choice_row := HBoxContainer.new()
+	choice_row.add_theme_constant_override("separation", 6)
+	dialogue_column.add_child(choice_row)
+	var choice_labels := ["ASK ABOUT THEIR DAY", "SHARE SOMETHING", "MAKE A JOKE"]
+	var choice_ids := ["ask_day", "share", "joke"]
+	for index in range(choice_ids.size()):
+		var choice_button := Button.new()
+		choice_button.text = choice_labels[index]
+		choice_button.custom_minimum_size = Vector2(0, 46)
+		choice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice_button.add_theme_font_size_override("font_size", 12)
+		choice_button.pressed.connect(_on_dialogue_choice.bind(choice_ids[index]))
+		choice_row.add_child(choice_button)
+		dialogue_choice_buttons.append(choice_button)
 	var dialogue_close_button := Button.new()
-	dialogue_close_button.text = "CONTINUE"
-	dialogue_close_button.custom_minimum_size.y = 44
+	dialogue_close_button.text = "END CONVERSATION"
+	dialogue_close_button.custom_minimum_size.y = 42
 	dialogue_close_button.pressed.connect(_close_character_dialogue)
 	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
@@ -2104,6 +2120,8 @@ func _refresh_hud() -> void:
 		notice_label.text = GameState.notice
 	if is_instance_valid(dialogue_panel):
 		dialogue_panel.visible = GameState.dialogue_active
+		for choice_button in dialogue_choice_buttons:
+			choice_button.disabled = not GameState.dialogue_active
 		if GameState.dialogue_active:
 			dialogue_speaker_label.text = GameState.dialogue_speaker
 			dialogue_text_label.text = GameState.dialogue_text
@@ -2113,8 +2131,10 @@ func _refresh_hud() -> void:
 		phone_panel.call("refresh")
 
 func _close_character_dialogue() -> void:
-	GameState.dialogue_active = false
-	GameState.hud_updated.emit()
+	GameState.end_dialogue()
+
+func _on_dialogue_choice(choice_id: String) -> void:
+	GameState.reply_to_npc(choice_id)
 
 func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "") -> Node3D:
 	if not is_instance_valid(GameState.player):
