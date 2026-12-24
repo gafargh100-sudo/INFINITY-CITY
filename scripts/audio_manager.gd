@@ -262,6 +262,21 @@ func update_vehicle_engine(vehicle: Node3D, speed: float, active: bool = true) -
 	player.pitch_scale = clampf(0.82 + absf(speed) * 0.035, 0.78, 1.65)
 	player.volume_db = lerpf(-17.0, -6.0, clampf(absf(speed) / 18.0, 0.0, 1.0))
 
+func play_horn_at(vehicle: Node3D) -> void:
+	if not master_enabled:
+		return
+	var player := vehicle.get_node_or_null("VehicleHornAudio") as AudioStreamPlayer3D
+	if not is_instance_valid(player):
+		player = AudioStreamPlayer3D.new()
+		player.name = "VehicleHornAudio"
+		player.stream = _horn_stream
+		player.volume_db = -1.0
+		player.max_distance = 38.0
+		player.unit_size = 6.0
+		vehicle.add_child(player)
+	player.play()
+
+
 func attach_police_siren(vehicle: Node3D) -> AudioStreamPlayer3D:
 	var existing := vehicle.get_node_or_null("PoliceSirenAudio") as AudioStreamPlayer3D
 	if is_instance_valid(existing):
