@@ -34,7 +34,7 @@ jobs:
           python -m pip install --upgrade pip
           # Kokoro's English G2P stack needs the standard PyTorch JIT API.
           # Pin a known-good CPU wheel; do not pull the much larger CUDA build.
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.5.1+cpu"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
           python -m pip install "kokoro==0.9.4" soundfile
 
       - name: Generate American English character voices
