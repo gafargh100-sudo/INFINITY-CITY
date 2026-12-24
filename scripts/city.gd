@@ -736,7 +736,7 @@ func _add_destination_architecture(building: StaticBody3D, kind: String, width: 
 
 func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	var kiosk := StaticBody3D.new()
-	kiosk.name = "Infinity_ATM_Kiosk"
+	kiosk.name = "Infinity_ATM_" + str(location.get("id", "public"))
 	kiosk.position = Vector3(centre.x, 1.35, centre.y)
 	kiosk.add_to_group("city_locations")
 	add_child(kiosk)
@@ -767,7 +767,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	screen.position = Vector3(0.0, 0.25, 1.25)
 	kiosk.add_child(screen)
 	var label := Label3D.new()
-	label.text = "INFINITY ATM"
+	label.text = str(location.get("name", "INFINITY ATM")).to_upper()
 	label.font_size = 28
 	label.position = Vector3(0.0, 1.0, 1.26)
 	label.modulate = Color(0.45, 0.95, 0.86)
