@@ -1,10 +1,13 @@
 extends Node
 
 func _ready() -> void:
+	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
+	var save_backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if save_existed else PackedByteArray()
 	var failures: Array[String] = []
 	_test_game_clock(failures)
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
+	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
 		get_tree().quit(0)
@@ -56,3 +59,14 @@ func _test_protagonist_switching(failures: Array[String]) -> void:
 		GameState.switch_protagonist("brad")
 	GameState.is_in_prison = previous_prison_state
 	GameState.hospital_recovery_timer = previous_hospital_timer
+
+func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
+	if save_existed:
+		var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_buffer(save_backup)
+			file.close()
+	else:
+		var absolute_path := ProjectSettings.globalize_path(GameState.SAVE_PATH)
+		if FileAccess.file_exists(GameState.SAVE_PATH):
+			DirAccess.remove_absolute(absolute_path)
