@@ -394,7 +394,7 @@ func _build_properties() -> void:
 	_section("CITY PROPERTY LISTINGS")
 	for property_id in GameState.PROPERTY_CATALOG:
 		var property: Dictionary = GameState.PROPERTY_CATALOG[property_id]
-		var owned := property_id in GameState.owned_properties
+		var owned: bool = GameState.owned_properties.has(property_id)
 		var rent := int(property.get("income", 0))
 		var label := "%s\n%s  •  %s" % [property.name, "OWNED" if owned else "$"+_money(property.price), ("$%s / day" % _money(rent)) if rent > 0 else "Personal residence"]
 		_action(label, GameState.purchase_property.bind(str(property_id)), owned)
@@ -408,13 +408,13 @@ func _build_garage() -> void:
 	_section("VEHICLE SHOWROOM")
 	for vehicle_id in GameState.VEHICLE_CATALOG:
 		var vehicle: Dictionary = GameState.VEHICLE_CATALOG[vehicle_id]
-		var owned := vehicle_id in GameState.owned_vehicles
+		var owned: bool = GameState.owned_vehicles.has(vehicle_id)
 		_action("%s  •  $%s" % [vehicle.name, _money(vehicle.price)], GameState.purchase_vehicle.bind(str(vehicle_id)), owned)
 	_section("WEAPON STORAGE")
 	for weapon_id in GameState.WEAPON_CATALOG:
 		var weapon: Dictionary = GameState.WEAPON_CATALOG[weapon_id]
 		var owned := int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
-		var selected := GameState.equipped_weapon_id == weapon_id
+		var selected: bool = GameState.equipped_weapon_id == weapon_id
 		_action("%s  •  %s" % [weapon.name, "EQUIPPED" if selected else ("OWNED" if owned else "$"+_money(weapon.price))], GameState.equip_weapon.bind(str(weapon_id)) if owned else GameState.purchase_weapon.bind(str(weapon_id)), selected)
 
 func _build_lifestyle() -> void:
