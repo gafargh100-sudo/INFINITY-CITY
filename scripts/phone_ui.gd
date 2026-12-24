@@ -90,12 +90,18 @@ func _build_shell() -> void:
 	dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock.add_theme_constant_override("h_separation", 5)
 	outer.add_child(dock)
-	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
+	for item in [{"id":"home","icon":"⌂","asset":"home","name":"HOME"},{"id":"wallet","icon":"$","asset":"coin","name":"MONEY"},{"id":"jobs","icon":"✦","asset":"calendar","name":"WORK"},{"id":"social","icon":"◎","asset":"chat","name":"PEOPLE"}]:
 		var button := Button.new()
-		button.text = "%s\\n%s" % [item.icon, item.name]
+		button.text = "%s\n%s" % [item.icon, item.name]
 		button.custom_minimum_size = Vector2(0, 48)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.focus_mode = Control.FOCUS_NONE
+		var icon_path := "res://assets/ui/" + str(item.asset) + ".png"
+		if ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path) as Texture2D
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.add_theme_color_override("icon_normal_color", ACCENT)
+			button.add_theme_color_override("icon_hover_color", WHITE)
 		button.pressed.connect(_open_page.bind(str(item.id)))
 		dock_buttons[str(item.id)] = button
 		_style_button(button, CARD_ALT, ACCENT)
