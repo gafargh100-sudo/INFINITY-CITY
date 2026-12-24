@@ -56,6 +56,7 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		return false
 	driver = player
 	city_root = world
+	AudioManager.play_door()
 	AudioManager.update_vehicle_engine(self, 0.0, true)
 	parked = false
 	GameState.car_is_parked = false
@@ -83,6 +84,7 @@ func exit_vehicle() -> void:
 		return
 	var player := driver
 	driver = null
+	AudioManager.play_door()
 	var exit_position := global_position + global_transform.basis.x * 2.1
 	player.reparent(city_root, true)
 	player.global_position = exit_position
