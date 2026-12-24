@@ -574,7 +574,7 @@ func _create_traffic() -> void:
 		vehicle.call_deferred("configure_commuter", commuter_profiles[i])
 
 func _create_taxis() -> void:
-	var taxi_positions := [Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0), Vector3(9.0, 0.0, 58.0)]
+	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0)]
 	for index in range(taxi_positions.size()):
 		var taxi := CharacterBody3D.new()
 		taxi.name = "CityTaxi_%02d" % (index + 1)
@@ -2440,7 +2440,7 @@ func _update_interaction_prompt() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "home", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
 		_set_interaction_prompt(prompt, true)
 	else:
 		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
@@ -2501,7 +2501,9 @@ func _interact_with_nearest_npc() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		if kind not in ["plaza", "park", "atm"]:
+		if kind in ["home", "taxi"]:
+			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
+		elif kind not in ["plaza", "park", "atm"]:
 			_enter_destination_building(nearest_location)
 		else:
 			GameState.interact_with_location(str(nearest_location.id))
