@@ -109,7 +109,8 @@ func _process(delta: float) -> void:
 		elif GameState.friend_mission_stage in [1, 2]:
 			objective_marker.position = GameState.friend_mission_target
 		elif GameState.friend_mission_stage == 3:
-			objective_marker.position = Vector3(-8.0, 0.0, 7.0)
+			var daniel_npc := GameState.call("_find_talkable_npc", "stranger_1") as Node3D
+			objective_marker.position = daniel_npc.global_position if is_instance_valid(daniel_npc) else Vector3(-8.0, 0.0, 7.0)
 		elif GameState.side_mission_stage == 1:
 			objective_marker.position = GameState.side_mission_target
 		else:
@@ -2698,7 +2699,11 @@ func _sync_objective_navigation() -> void:
 	elif GameState.friend_mission_stage in [1, 2]:
 		next_destination = {"id":"friend_delivery_am","name":"Amina's Workplace","district":"Old Town","position":Vector2(GameState.friend_mission_target.x,GameState.friend_mission_target.z)}
 	elif GameState.friend_mission_stage == 3:
-		next_destination = {"id":"friend_delivery_daniel","name":"Return to Daniel","district":"Central District","position":Vector2(-8.0,7.0)}
+		var daniel_position := Vector2(-8.0,7.0)
+		var daniel_npc := GameState.call("_find_talkable_npc", "stranger_1") as Node3D
+		if is_instance_valid(daniel_npc):
+			daniel_position = Vector2(daniel_npc.global_position.x, daniel_npc.global_position.z)
+		next_destination = {"id":"friend_delivery_daniel","name":"Return to Daniel","district":"Central District","position":daniel_position}
 	elif GameState.side_mission_stage == 1:
 		next_destination = {"id":"daniel_phone","name":"Daniel's Lost Phone","district":"Central District","position":Vector2(GameState.side_mission_target.x,GameState.side_mission_target.z)}
 	elif GameState.side_mission_stage == 2:
