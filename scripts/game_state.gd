@@ -1592,7 +1592,10 @@ func _release_patient_passenger(at_hospital: bool) -> void:
 	patient_passenger_npc = null
 
 func _is_patient_transport_arrival_valid() -> bool:
-	return patient_transport_stage == 3 and is_instance_valid(player) and is_instance_valid(patient_passenger_npc) and player.global_position.distance_to(patient_transport_destination) < 4.0
+	if patient_transport_stage != 3 or not is_instance_valid(player) or not is_instance_valid(patient_passenger_npc):
+		return false
+	var passenger_vehicle := patient_passenger_npc.get_parent()
+	return is_instance_valid(passenger_vehicle) and player.get_parent() == passenger_vehicle and player.global_position.distance_to(patient_transport_destination) < 4.0
 
 func accept_high_value_contract(contract_id: String, with_brad: bool = false) -> void:
 	if not CONTRACT_CATALOG.has(contract_id):
