@@ -130,7 +130,7 @@ func _build_car_visuals() -> void:
 		visual_root.add_child(model)
 		VehicleAssets.apply_vehicle_paint(model, white)
 		for wheel in VehicleAssets.collect_vehicle_wheels(model):
-			wheel.rotation_order = Node3D.EULER_ORDER_YXZ
+			wheel.rotation_order = EULER_ORDER_YXZ
 			wheel_nodes.append(wheel)
 			wheel_base_facing.append(wheel.rotation.y)
 			wheel_roll_signs.append(-1.0 if str(wheel.name).ends_with("_FR") or str(wheel.name).ends_with("_RR") else 1.0)
