@@ -25,6 +25,7 @@ func _ready() -> void:
 	_build_vehicle()
 	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
 	_refresh_vehicle_model()
+	_create_exhaust_effect()
 
 func _physics_process(delta: float) -> void:
 	var target := route[waypoint_index]
@@ -43,6 +44,37 @@ func _physics_process(delta: float) -> void:
 	for wheel in _wheel_nodes:
 		if is_instance_valid(wheel):
 			wheel.rotate_object_local(Vector3.RIGHT, cruise_speed * delta / 0.34)
+
+func _create_exhaust_effect() -> void:
+	var exhaust := GPUParticles3D.new()
+	exhaust.name = "ExhaustPuffs"
+	exhaust.amount = 8
+	exhaust.lifetime = 1.4
+	exhaust.explosiveness = 0.0
+	exhaust.emitting = true
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	particle_material.emission_box_extents = Vector3(0.14, 0.08, 0.08)
+	particle_material.direction = Vector3(0.0, 0.0, -1.0)
+	particle_material.spread = 14.0
+	particle_material.initial_velocity_min = 0.15
+	particle_material.initial_velocity_max = 0.45
+	particle_material.gravity = Vector3(0.0, 0.12, 0.0)
+	particle_material.scale_min = 0.06
+	particle_material.scale_max = 0.14
+	particle_material.color = Color(0.72, 0.76, 0.8, 0.16)
+	exhaust.process_material = particle_material
+	var puff := SphereMesh.new()
+	puff.radius = 0.065
+	puff.height = 0.13
+	var puff_material := StandardMaterial3D.new()
+	puff_material.albedo_color = Color(0.72, 0.76, 0.8, 0.16)
+	puff_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puff_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material = puff_material
+	exhaust.draw_pass_1 = puff
+	exhaust.position = Vector3(0.0, 0.62, -2.0)
+	add_child(exhaust)
 
 func _build_vehicle() -> void:
 	_procedural_root = Node3D.new()
