@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-const JOYSTICK_RADIUS := 76.0
-const DEAD_ZONE := 0.10
+const JOYSTICK_RADIUS := 88.0
+const DEAD_ZONE := 0.075
 
 var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
@@ -17,14 +17,14 @@ func _ready() -> void:
 	layer.draw.connect(_draw_joystick.bind(layer))
 	add_child(layer)
 	_stick_center = _get_default_center()
-	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
-	_make_button(layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
-	_make_button(layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
+	_make_button(layer, "JUMP", "jump", 0.86, 0.81, Vector2(132, 82))
+	_make_button(layer, "TALK", "interact", 0.86, 0.62, Vector2(132, 72))
+	_make_button(layer, "SHOOT", "shoot", 0.86, 0.43, Vector2(112, 62))
 	layer.queue_redraw()
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
-	return Vector2(112.0, size.y - 118.0)
+	return Vector2(124.0, size.y - 132.0)
 
 func _draw_joystick(layer: Control) -> void:
 	if not _active:
@@ -92,6 +92,8 @@ func _make_button(parent: Control, caption: String, action: String, x_anchor: fl
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.z_index = 10
 	button.custom_minimum_size = custom_size
 	button.anchor_left = x_anchor
 	button.anchor_top = y_anchor
