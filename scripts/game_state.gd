@@ -546,6 +546,11 @@ func talk_to_npc(npc: Node3D) -> void:
 		elif mission_stage == 2:
 			mission_stage = 3
 			story_stage = maxi(story_stage, 2)
+			var maya_promise: Dictionary = npc_promises.get("maya", {})
+			if not maya_promise.is_empty():
+				maya_promise["status"] = "completed"
+				maya_promise["detail"] = "You found Maya's missing parcel."
+				npc_promises["maya"] = maya_promise
 			var reward := 100 if mission_penalty else 150
 			wallet += reward
 			experience += 50
@@ -587,6 +592,11 @@ func talk_to_npc(npc: Node3D) -> void:
 			elif side_mission_stage == 2:
 				side_mission_stage = 4
 				story_stage = maxi(story_stage, 3)
+				var daniel_promise: Dictionary = npc_promises.get("stranger_1", {})
+				if not daniel_promise.is_empty():
+					daniel_promise["status"] = "completed"
+					daniel_promise["detail"] = "You helped Daniel recover his phone."
+					npc_promises["stranger_1"] = daniel_promise
 				var side_reward := 40 if side_mission_penalty else 80
 				wallet += side_reward
 				experience += 30
