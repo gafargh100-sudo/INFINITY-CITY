@@ -1,6 +1,7 @@
 extends Node
 
 signal assets_updated
+signal asset_ready(character_id: String)
 signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://characters"
@@ -71,6 +72,7 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 		if file != null:
 			file.store_buffer(body)
 			file.close()
+			asset_ready.emit(_active_id)
 			assets_updated.emit()
 		else:
 			push_warning("Could not cache character model: " + _active_id)
