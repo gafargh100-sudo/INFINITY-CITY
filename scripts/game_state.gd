@@ -149,6 +149,7 @@ var is_in_prison: bool = false
 var prison_days_remaining: int = 0
 var world_day: int = 1
 var game_time_minutes: float = 8.0 * 60.0
+var sleep_time_remaining: float = 0.0
 const GAME_MINUTES_PER_REAL_SECOND := 1.0
 const GAME_DAY_MINUTES := 1440.0
 var wanted_level: int = 0
@@ -166,6 +167,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_advance_game_clock(delta)
+	if sleep_time_remaining > 0.0:
+		sleep_time_remaining = maxf(0.0, sleep_time_remaining - delta)
+		if sleep_time_remaining <= 0.0:
+			energy = 100
+			mood = mini(100, mood + 10)
+			if hunger >= 50:
+				health = mini(100, health + 5)
+			notice = "You woke after 8 in-game hours of sleep. The city clock advanced at its normal rate."
+			save_game()
+			hud_updated.emit()
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
 		_update_wanted_escape(delta)
@@ -702,6 +713,10 @@ func unlock_owned_car() -> void:
 	hud_updated.emit()
 
 func home_action(action: String) -> void:
+	if sleep_time_remaining > 0.0:
+		notice = "You are asleep. Wait until you wake before using other activities."
+		hud_updated.emit()
+		return
 	if is_in_prison:
 		notice = "You are in custody. Use the inmate routine to serve your sentence."
 		hud_updated.emit()
@@ -712,14 +727,13 @@ func home_action(action: String) -> void:
 		return
 	match action:
 		"sleep":
-			_advance_game_hours(8.0)
-			energy = 100
-			if hunger >= 50:
-				health = mini(100, health + 5)
-			mood = mini(100, mood + 10)
-			if is_instance_valid(player) and player.has_method("play_activity"):
-				player.call("play_activity", "sleep", 3.0)
-			notice = "You slept for 8 in-game hours. Energy restored; the city clock advanced naturally."
+			if sleep_time_remaining > 0.0:
+				notice = "You are already sleeping. Let the 8 in-game hours pass on the normal clock."
+			else:
+				sleep_time_remaining = 480.0
+				if is_instance_valid(player) and player.has_method("play_activity"):
+					player.call("play_activity", "sleep", sleep_time_remaining)
+				notice = "You went to bed. Sleep lasts 8 in-game hours (8 real minutes); the clock is not accelerated."
 		"sit":
 			energy = mini(100, energy + 3)
 			mood = mini(100, mood + 3)
@@ -1340,6 +1354,10 @@ func serve_prison_day() -> void:
 	prison_activity("routine")
 
 func prison_activity(activity: String) -> void:
+	if sleep_time_remaining > 0.0:
+		notice = "You are asleep. Let the game clock run until you wake."
+		hud_updated.emit()
+		return
 	if not is_in_prison:
 		notice = "You are not in the correctional facility."
 		hud_updated.emit()
@@ -1352,12 +1370,13 @@ func prison_activity(activity: String) -> void:
 				player.call("play_activity", "sit", 15.0)
 			notice = "You sit on the cell bench. Your sentence continues on the game clock."
 		"sleep":
-			_advance_game_hours(8.0)
-			energy = 100
-			hunger = maxi(0, hunger - 8)
-			if is_instance_valid(player) and player.has_method("play_activity"):
-				player.call("play_activity", "sleep", 3.0)
-			notice = "You sleep for 8 in-game hours. The prison clock continues normally."
+			if sleep_time_remaining > 0.0:
+				notice = "You are already sleeping. Your sentence continues on the normal clock."
+			else:
+				sleep_time_remaining = 480.0
+				if is_instance_valid(player) and player.has_method("play_activity"):
+					player.call("play_activity", "sleep", sleep_time_remaining)
+				notice = "You went to sleep in your cell. Eight in-game hours take eight real minutes; your sentence is not skipped."
 		"relax":
 			energy = mini(100, energy + 5)
 			mood = mini(100, mood + 5)
