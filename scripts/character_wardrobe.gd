@@ -24,7 +24,12 @@ static func _palette(identity_id: String, asset_id: String) -> Color:
 		"attendant_market": Color(0.96, 0.76, 0.52),
 		"attendant_cafe": Color(0.92, 0.72, 0.62),
 		"attendant_dealership": Color(0.74, 0.82, 0.94),
-		"attendant_university": Color(0.82, 0.78, 0.96)
+		"attendant_university": Color(0.82, 0.78, 0.96),
+		"attendant_prison": Color(0.28, 0.34, 0.42),
+		"inmate_01": Color(0.92, 0.62, 0.28),
+		"inmate_02": Color(0.92, 0.62, 0.28),
+		"inmate_03": Color(0.92, 0.62, 0.28),
+		"inmate_04": Color(0.92, 0.62, 0.28)
 	}
 	return palettes.get(identity_id, Color(0.9, 0.9, 0.9))
 
