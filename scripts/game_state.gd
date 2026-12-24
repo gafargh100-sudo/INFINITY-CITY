@@ -2383,11 +2383,13 @@ func _get_last_npc_reply(npc_id: String) -> String:
 
 func get_social_memory_summary(npc_id: String) -> String:
 	var memories: Array = social_memories.get(npc_id, [])
-	if memories.is_empty():
-		return "We have only just met, so there is not much history between us yet."
-	var latest: Dictionary = memories.back()
 	var friendship := str(relationship_status.get(npc_id, "acquaintance"))
 	var promise: Dictionary = npc_promises.get(npc_id, {})
+	if memories.is_empty():
+		if str(promise.get("status", "")) == "broken":
+			return "We have only just met, but there is a broken promise between you: %s. Trust has been affected." % str(promise.get("detail", "you did not follow through"))
+		return "We have only just met, so there is not much history between us yet."
+	var latest: Dictionary = memories.back()
 	var promise_text := ""
 	if not promise.is_empty():
 		var promise_status := str(promise.get("status", ""))
