@@ -10,6 +10,10 @@ const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 @export var is_attendant: bool = false
 @export var attendant_role: String = ""
 @export var is_inmate: bool = false
+var prison_cell_position: Vector3 = Vector3.ZERO
+var prison_yard_position: Vector3 = Vector3(26.0, 0.2, 75.0)
+var prison_yard_mode: bool = false
+var prison_returning_to_cell: bool = false
 
 var home_position: Vector3
 var destination: Vector3
@@ -78,6 +82,12 @@ func set_navigation_ready() -> void:
 	if navigation_ready or not is_instance_valid(navigation_agent):
 		return
 	navigation_ready = true
+	if is_inmate:
+		if prison_yard_mode:
+			_set_navigation_target(prison_yard_position)
+		else:
+			_set_navigation_target(prison_cell_position if prison_cell_position != Vector3.ZERO else home_position)
+		return
 	if is_meeting:
 		_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
 	else:
@@ -248,6 +258,19 @@ func _physics_process(delta: float) -> void:
 	# including frames where this pedestrian is waiting or facing the player.
 	var next_path_position := navigation_agent.get_next_path_position()
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
+	if is_inmate and not prison_yard_mode:
+		if prison_returning_to_cell:
+			if navigation_agent.is_navigation_finished() and global_position.distance_to(prison_cell_position) <= 1.25:
+				prison_returning_to_cell = false
+				_stop_and_slide(delta)
+				_play_animation(false)
+				return
+			_follow_navigation_path(1.35, delta, next_path_position)
+		else:
+			_stop_and_slide(delta)
+			_play_animation(false)
+		return
+
 	if is_attendant:
 		_stop_and_slide(delta)
 		if is_instance_valid(GameState.player):
@@ -366,6 +389,24 @@ func _set_navigation_target(raw_target: Vector3) -> bool:
 	avoidance_velocity_ready = false
 	return true
 
+func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(26.0, 0.2, 75.0)) -> void:
+	if not is_inmate:
+		return
+	prison_yard_mode = enabled
+	prison_returning_to_cell = not enabled
+	if enabled:
+		prison_yard_position = yard_position
+		home_position = yard_position
+		wander_radius = 6.0
+		if navigation_ready:
+			_set_navigation_target(prison_yard_position)
+	else:
+		home_position = prison_cell_position
+		wander_radius = 0.0
+		if navigation_ready:
+			_set_navigation_target(prison_cell_position)
+
+
 func _choose_wander_destination() -> void:
 	if not navigation_ready:
 		return
@@ -376,9 +417,11 @@ func _choose_wander_destination() -> void:
 			rng.randf_range(-wander_radius, wander_radius)
 		)
 		if is_inmate:
-			# Keep inmates within the correctional facility's secure interior.
-			candidate.x = clampf(candidate.x, -7.0, 7.0)
-			candidate.z = clampf(candidate.z, 68.0, 82.0)
+			if not prison_yard_mode:
+				return
+			# Yard wandering is bounded by the secure outer exercise compound.
+			candidate.x = clampf(candidate.x, 16.5, 35.5)
+			candidate.z = clampf(candidate.z, 64.5, 85.5)
 		var map := navigation_agent.get_navigation_map()
 		if not map.is_valid():
 			return
