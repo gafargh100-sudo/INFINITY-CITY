@@ -15,17 +15,12 @@ static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, wi
 		[rear, half * 0.82, 0.52, 0.92]
 	]
 	_add_loft(root, "PaintedBodyShell", body_sections, paint)
-	var cabin_bottom := 1.08
-	var cabin_top := 1.86
 	var cabin_half := half * 0.75
 	if style == "suv" or style == "offroad" or style == "van":
-		cabin_top = 2.02
 		cabin_half = half * 0.79
 	if style == "coupe":
-		cabin_top = 1.68
 		cabin_half = half * 0.70
 	if style == "micro":
-		cabin_top = 1.72
 		cabin_half = half * 0.74
 	# Keep the roof as solid painted bodywork, but leave the cabin sides and ends
 	# open. The window panes and A/B/C pillars are added by add_exterior_details().
