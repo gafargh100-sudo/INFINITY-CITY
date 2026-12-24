@@ -107,6 +107,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(str(maya_promise.get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
 	_expect(GameState.dialogue_choices.size() == 4, "NPC conversations provide four follow-up choices", failures)
 	_expect(str(GameState.dialogue_choices[0].get("id", "")) == "ask_memory", "NPC conversations offer a memory-based follow-up", failures)
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.dialogue_text.contains("unfinished promise"), "NPC memory recalls the player's unfinished promise", failures)
 	GameState.mission_stage = 0
 	GameState.mission_time_remaining = 0.0
 	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
