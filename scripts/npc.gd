@@ -60,6 +60,7 @@ var life_last_hour: int = -1
 var life_activity: String = "idle"
 var life_target: Vector3 = Vector3.ZERO
 var life_arrived: bool = false
+var life_activity_label: Label3D
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
@@ -555,7 +556,16 @@ static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17
 
 func configure_daily_life(profile: Dictionary) -> void:
 	life_profile = profile.duplicate(true)
+	life_profile["work_action"] = str(life_profile.get("work_action", CityLifeDirector.work_action_for(str(life_profile.get("job", "")))))
 	life_enabled = true
+	if not is_instance_valid(life_activity_label):
+		life_activity_label = Label3D.new()
+		life_activity_label.name = "DailyActivityLabel"
+		life_activity_label.position.y = 2.25
+		life_activity_label.font_size = 15
+		life_activity_label.modulate = Color(0.82, 0.91, 0.96)
+		life_activity_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(life_activity_label)
 	add_to_group("resident_life_npcs")
 	life_last_hour = -1
 	life_arrived = false
@@ -583,6 +593,12 @@ func _update_life_schedule(force: bool = false) -> void:
 	elif activity == "leisure" or activity == "morning errands":
 		target = life_profile.get("leisure", life_profile.get("home", home_position))
 	life_activity = activity
+	if is_instance_valid(life_activity_label):
+		life_activity_label.visible = activity == "working" or activity == "leisure"
+		if activity == "working":
+			life_activity_label.text = str(life_profile.get("work_action", "Working")).to_upper()
+		elif activity == "leisure":
+			life_activity_label.text = "PERSONAL TIME"
 	life_target = target
 	life_arrived = false
 	if not _set_navigation_target(target):
@@ -592,7 +608,7 @@ func _update_life_schedule(force: bool = false) -> void:
 func get_life_summary() -> String:
 	if not life_enabled:
 		return "No daily schedule"
-	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
+	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), str(life_profile.get("work_action", life_activity.capitalize())) if life_activity == "working" else life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:
