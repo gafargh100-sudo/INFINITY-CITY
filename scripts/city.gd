@@ -68,6 +68,7 @@ func _ready() -> void:
 	_create_taxis()
 	_create_police_patrols()
 	_create_buildings()
+	_create_residential_homes()
 	_create_destination_buildings()
 	_setup_navigation_world()
 	_create_player()
@@ -596,6 +597,76 @@ func _create_buildings() -> void:
 	for i in range(lots.size()):
 		var height := 9.0 + float((i * 7) % 5) * 4.0
 		_add_building(lots[i], Vector3(10.0, height, 10.0), i)
+
+func _create_residential_homes() -> void:
+	var homes := [
+		{"name":"WEST MARKET APARTMENTS","position":Vector3(-78,0,12),"color":Color(0.72,0.56,0.38)},
+		{"name":"FINANCIAL QUARTER FLATS","position":Vector3(78,0,-12),"color":Color(0.58,0.68,0.74)},
+		{"name":"RIVERSIDE FAMILY HOUSE","position":Vector3(12,0,78),"color":Color(0.72,0.66,0.48)},
+		{"name":"OLD TOWN TERRACE","position":Vector3(-12,0,-78),"color":Color(0.62,0.58,0.52)},
+		{"name":"CENTRAL DISTRICT APARTMENTS","position":Vector3(78,0,42),"color":Color(0.62,0.68,0.58)},
+		{"name":"UNIVERSITY STAFF HOUSING","position":Vector3(-78,0,42),"color":Color(0.58,0.62,0.72)}
+	]
+	for index in range(homes.size()):
+		var home: Dictionary = homes[index]
+		var building := StaticBody3D.new()
+		building.name = "ResidentialHome_%02d" % index
+		building.position = home.position
+		add_child(building)
+		var wall_material := StandardMaterial3D.new()
+		wall_material.albedo_color = home.color
+		wall_material.roughness = 0.86
+		var walls := MeshInstance3D.new()
+		var wall_mesh := BoxMesh.new()
+		wall_mesh.size = Vector3(9.0, 5.2, 7.5)
+		walls.mesh = wall_mesh
+		walls.material_override = wall_material
+		walls.position.y = 2.6
+		building.add_child(walls)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(9.0, 5.2, 7.5)
+		collision.shape = shape
+		collision.position.y = 2.6
+		building.add_child(collision)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = Vector3(9.6, 0.38, 8.1)
+		roof.mesh = roof_mesh
+		var roof_material := StandardMaterial3D.new()
+		roof_material.albedo_color = Color(0.18, 0.21, 0.24)
+		roof_material.roughness = 0.72
+		roof.material_override = roof_material
+		roof.position.y = 5.35
+		building.add_child(roof)
+		var door := MeshInstance3D.new()
+		var door_mesh := BoxMesh.new()
+		door_mesh.size = Vector3(1.05, 2.15, 0.12)
+		door.mesh = door_mesh
+		var door_material := StandardMaterial3D.new()
+		door_material.albedo_color = Color(0.20, 0.12, 0.08)
+		door.material_override = door_material
+		door.position = Vector3(0, 1.08, 3.82)
+		building.add_child(door)
+		var window_material := StandardMaterial3D.new()
+		window_material.albedo_color = Color(0.12, 0.28, 0.34)
+		window_material.metallic = 0.22
+		window_material.roughness = 0.2
+		for window_x in [-2.65, 2.65]:
+			var window := MeshInstance3D.new()
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(1.65, 1.35, 0.10)
+			window.mesh = window_mesh
+			window.material_override = window_material
+			window.position = Vector3(window_x, 3.0, 3.82)
+			building.add_child(window)
+		var sign := Label3D.new()
+		sign.text = str(home.name)
+		sign.position = Vector3(0, 6.1, 0)
+		sign.font_size = 22
+		sign.modulate = Color(0.96, 0.84, 0.58)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		building.add_child(sign)
 
 func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	var building := StaticBody3D.new()
