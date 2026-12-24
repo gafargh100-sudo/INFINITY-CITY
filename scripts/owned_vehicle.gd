@@ -71,7 +71,8 @@ func _physics_process(delta: float) -> void:
 			if str(visual.name).begins_with("FrontTyre_"):
 				visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
-		driver.global_position = global_position + Vector3(0, 0.95, 0)
+		# The driver is a child of the vehicle; preserve the driver's seat offset
+		# so the first-person camera remains behind the steering wheel.
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
 			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
