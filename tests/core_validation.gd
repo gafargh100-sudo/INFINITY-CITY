@@ -23,12 +23,18 @@ func _expect(condition: bool, description: String, failures: Array[String]) -> v
 		failures.append(description)
 
 func _test_game_clock(failures: Array[String]) -> void:
-	var previous_time: float = GameState.game_time_minutes
+	var previous_hour: int = GameState.game_hour
+	var previous_minute: int = GameState.game_minute
+	var previous_accumulator: float = GameState.game_minute_accumulator
 	var previous_day: int = GameState.world_day
-	GameState.game_time_minutes = 8.0 * 60.0
-	GameState._advance_game_clock(60.0)
-	_expect(is_equal_approx(GameState.game_time_minutes, 9.0 * 60.0), "one real minute advances one in-game hour", failures)
-	GameState.game_time_minutes = previous_time
+	GameState.game_hour = 8
+	GameState.game_minute = 0
+	GameState.game_minute_accumulator = 0.0
+	GameState._update_game_clock(60.0)
+	_expect(GameState.game_hour == 9 and GameState.game_minute == 0, "60 real seconds advance one in-game hour", failures)
+	GameState.game_hour = previous_hour
+	GameState.game_minute = previous_minute
+	GameState.game_minute_accumulator = previous_accumulator
 	GameState.world_day = previous_day
 
 func _test_prison_sentence_clock(failures: Array[String]) -> void:
