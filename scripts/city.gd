@@ -850,7 +850,22 @@ func _create_npcs() -> void:
 	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 
-func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
+	# Additional everyday residents use the same rig-compatible locomotion pipeline.
+	# Each entry selects a distinct licensed character outfit/model from CharacterAssets.
+	_add_npc("resident_01", "Chika", Vector3(-35, 0, 12), Color.WHITE, "casual-woman")
+	_add_npc("resident_02", "Yusuf", Vector3(35, 0, -12), Color.WHITE, "casual-man")
+	_add_npc("resident_03", "Tunde", Vector3(12, 0, 35), Color.WHITE, "business-man")
+	_add_npc("resident_04", "Zara", Vector3(-12, 0, -35), Color.WHITE, "business-woman")
+	_add_npc("resident_05", "Samuel", Vector3(-55, 0, 10), Color.WHITE, "casual-man")
+	_add_npc("resident_06", "Fatima", Vector3(55, 0, -10), Color.WHITE, "casual-woman")
+	_add_npc("resident_07", "Kemi", Vector3(10, 0, 55), Color.WHITE, "runner-woman")
+	_add_npc("resident_08", "Emeka", Vector3(-10, 0, -55), Color.WHITE, "construction-worker")
+	_add_npc("resident_09", "Aisha", Vector3(30, 0, 35), Color.WHITE, "business-woman")
+	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, "doctor")
+	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, "casual-woman")
+	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, "business-man")
+
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, character_asset_override: String = "") -> void:
 	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
@@ -873,6 +888,8 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 			character_id = "runner-woman"
 		"stranger_7":
 			character_id = "soldier"
+	if not character_asset_override.is_empty():
+		character_id = character_asset_override
 	npc.set("character_asset_id", character_id)
 	if npc_id == "brad":
 		npc.set("is_companion", GameState.brad_is_companion)
