@@ -407,9 +407,24 @@ func _build_social() -> void:
 		message_row.add_child(send_button)
 		var account_balance := int(GameState.brad_profile.get("bank", 0)) if contact_id == "brad" else int(GameState.contact_account_balances.get(contact_id, 0))
 		var account_label := Label.new()
-		account_label.text = "RECIPIENT ACCOUNT  $%s" % _money(account_balance)
+		account_label.text = "YOUR BANK  $%s   •   RECIPIENT ACCOUNT  $%s" % [_money(GameState.bank_balance), _money(account_balance)]
 		account_label.add_theme_color_override("font_color", MUTED)
 		chat_body.add_child(account_label)
+		var transfer_amount_row := HBoxContainer.new()
+		chat_body.add_child(transfer_amount_row)
+		var transfer_amount := SpinBox.new()
+		transfer_amount.min_value = 1
+		transfer_amount.max_value = maxf(1.0, float(GameState.bank_balance))
+		transfer_amount.step = 50
+		transfer_amount.value = minf(250.0, maxf(1.0, float(GameState.bank_balance)))
+		transfer_amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		transfer_amount_row.add_child(transfer_amount)
+		var transfer_now := Button.new()
+		transfer_now.text = "SEND FROM BANK"
+		transfer_now.disabled = GameState.bank_balance <= 0
+		transfer_now.pressed.connect(func(): GameState.send_money_to_contact(contact_id, int(transfer_amount.value)))
+		_style_button(transfer_now, CARD_ALT, GOLD)
+		transfer_amount_row.add_child(transfer_now)
 		var transfer_row := HBoxContainer.new()
 		chat_body.add_child(transfer_row)
 		for amount in [100, 250, 500, 1000]:
