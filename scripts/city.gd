@@ -31,6 +31,7 @@ var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
+var interaction_button: Button
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -85,6 +86,7 @@ func _process(delta: float) -> void:
 		_fire_at_aimed_target()
 	_sync_objective_navigation()
 	_update_navigation_guidance()
+	_update_interaction_prompt()
 	if is_instance_valid(mini_map_view):
 		mini_map_view.queue_redraw()
 	performance_refresh_timer -= delta
@@ -1028,6 +1030,22 @@ func _create_hud() -> void:
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
 	layer.add_child(combat_status_label)
+	interaction_button = Button.new()
+	interaction_button.name = "ContextInteractionButton"
+	interaction_button.text = "INTERACT"
+	interaction_button.visible = false
+	interaction_button.focus_mode = Control.FOCUS_NONE
+	interaction_button.anchor_left = 0.5
+	interaction_button.anchor_right = 0.5
+	interaction_button.anchor_top = 0.82
+	interaction_button.anchor_bottom = 0.82
+	interaction_button.offset_left = -175
+	interaction_button.offset_top = 0
+	interaction_button.offset_right = 175
+	interaction_button.offset_bottom = 58
+	interaction_button.add_theme_font_size_override("font_size", 20)
+	interaction_button.pressed.connect(_interact_with_nearest_npc)
+	layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.position = Vector2(1080, 18)
@@ -1119,6 +1137,60 @@ func _refresh_hud() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.call("refresh")
 
+func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "") -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var nearest_npc: Node3D = null
+	var nearest_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
+		if not is_instance_valid(candidate):
+			continue
+		if not required_npc_id.is_empty() and str(candidate.get("npc_id")) != required_npc_id:
+			continue
+		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			nearest_npc = candidate
+	return nearest_npc
+
+func _update_interaction_prompt() -> void:
+	if not is_instance_valid(interaction_button):
+		return
+	interaction_button.visible = false
+	if GameState.is_in_prison:
+		return
+	if not current_building_id.is_empty():
+		interaction_button.text = "EXIT BUILDING"
+		interaction_button.visible = true
+		return
+	if not is_instance_valid(GameState.player):
+		return
+	# Returning Maya's parcel must target Maya specifically, not whichever NPC happens to be closest.
+	if GameState.mission_stage == 2:
+		var maya := _find_nearest_talkable_npc(5.0, "maya")
+		if is_instance_valid(maya):
+			interaction_button.text = "GIVE PARCEL TO MAYA"
+			interaction_button.visible = true
+			return
+	var nearest_npc := _find_nearest_talkable_npc(4.5)
+	if is_instance_valid(nearest_npc):
+		interaction_button.text = "TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper()
+		interaction_button.visible = true
+		return
+	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var nearest_location: Dictionary = {}
+	var nearest_distance := 5.5
+	for location in MAP_SCRIPT.LOCATIONS:
+		var target: Vector2 = location.position
+		var distance := player_position.distance_to(target)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_location = location
+	if not nearest_location.is_empty():
+		var kind := str(nearest_location.get("building_type", ""))
+		interaction_button.text = "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
+		interaction_button.visible = true
+
 func _interact_with_nearest_npc() -> void:
 	if not current_building_id.is_empty():
 		_exit_destination_building()
@@ -1128,16 +1200,13 @@ func _interact_with_nearest_npc() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		return
-	var nearest_npc: Node3D
-	var npc_distance := 3.5
-	for candidate in get_tree().get_nodes_in_group("talkable_npcs"):
-		if not is_instance_valid(candidate):
-			continue
-		var distance: float = candidate.global_position.distance_to(GameState.player.global_position)
-		if distance < npc_distance:
-			npc_distance = distance
-			nearest_npc = candidate
-	if nearest_npc:
+	if GameState.mission_stage == 2:
+		var maya := _find_nearest_talkable_npc(5.0, "maya")
+		if is_instance_valid(maya):
+			GameState.talk_to_npc(maya)
+			return
+	var nearest_npc := _find_nearest_talkable_npc(4.5)
+	if is_instance_valid(nearest_npc):
 		GameState.talk_to_npc(nearest_npc)
 		return
 	var nearest_location: Dictionary = {}
