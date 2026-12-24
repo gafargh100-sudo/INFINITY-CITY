@@ -15,42 +15,18 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
-      - name: Download and validate optional official Vinish.dev asset packs
-        id: assets
+      - name: Download official Vinish.dev asset packs
         shell: bash
         run: |
-          set -uo pipefail
+          set -euxo pipefail
           exec > >(tee -a asset-download.log) 2>&1
           mkdir -p /tmp/vinish-packs assets/characters assets/game_zone assets/ui assets/vfx assets/audio
-          ASSET_READY=true
-          download_asset() {
-            local url="$1"
-            local output="$2"
-            if [ "$ASSET_READY" != true ]; then return 0; fi
-            if ! curl -fL --connect-timeout 10 --max-time 90 --retry 2 --retry-all-errors "$url" -o "$output"; then
-              echo "::warning::Optional asset unavailable: $url"
-              ASSET_READY=false
-            fi
-          }
-          download_asset https://models.vinish.dev/people/people.zip /tmp/vinish-packs/people.zip
-          download_asset https://vinish-models.pages.dev/taxis/taxis.zip /tmp/vinish-packs/taxis.zip
-          download_asset https://models.vinish.dev/city-kit/city-kit.zip /tmp/vinish-packs/city-kit.zip
-          download_asset https://models.vinish.dev/street/street.zip /tmp/vinish-packs/street.zip
-          download_asset https://models.vinish.dev/low-poly-cars/low-poly-cars.zip /tmp/vinish-packs/low-poly-cars.zip
-          download_asset https://vinish-vfx.pages.dev/vehicle-fx/exhaust_backfire_sheet_512.png assets/vfx/exhaust_backfire_sheet_512.png
-          download_asset https://vinish-sounds.pages.dev/ambient-places/city_traffic_loop.ogg assets/audio/city_traffic_loop.ogg
-          download_asset https://vinish-sounds.pages.dev/car-engine-loops/engine_idle_loop.ogg assets/audio/engine_idle_loop.ogg
-          download_asset https://vinish-sounds.pages.dev/car-engine-loops/engine_cruise_loop.ogg assets/audio/engine_cruise_loop.ogg
-          download_asset https://vinish-sounds.pages.dev/vehicle-extras/car_horn.ogg assets/audio/car_horn.ogg
-          download_asset https://vinish-sounds.pages.dev/vehicle-extras/car_door_open.ogg assets/audio/car_door_open.ogg
-          download_asset https://vinish-sounds.pages.dev/vehicle-extras/car_door_close.ogg assets/audio/car_door_close.ogg
-          download_asset https://vinish-sounds.pages.dev/vehicle-extras/engine_start.ogg assets/audio/engine_start.ogg
-          download_asset https://vinish-sounds.pages.dev/vehicle-extras/engine_turn_off.ogg assets/audio/engine_turn_off.ogg
-          for icon in home coin calendar chat map; do
-            download_asset "https://vinish-sprites.pages.dev/p/line-icons/${icon}.png" "assets/ui/${icon}.png"
-          done
-          if [ "$ASSET_READY" = true ]; then
-            if ! python - <<'PY'
+          curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/people/people.zip -o /tmp/vinish-packs/people.zip
+          curl -fL --retry 3 --retry-all-errors https://vinish-models.pages.dev/taxis/taxis.zip -o /tmp/vinish-packs/taxis.zip
+          curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/city-kit/city-kit.zip -o /tmp/vinish-packs/city-kit.zip
+          curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/street/street.zip -o /tmp/vinish-packs/street.zip
+          curl -fL --retry 3 --retry-all-errors https://models.vinish.dev/low-poly-cars/low-poly-cars.zip -o /tmp/vinish-packs/low-poly-cars.zip
+          python - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
           packs = [
@@ -65,22 +41,24 @@ jobs:
               with ZipFile(archive_path) as archive:
                   for member in archive.namelist():
                       if member.lower().endswith(".glb"):
-                          (target / Path(member).name).write_bytes(archive.read(member))
+                          output = target / Path(member).name
+                          output.write_bytes(archive.read(member))
           PY
-            then
-              ASSET_READY=false
-            elif ! python tests/validate_game_assets.py; then
-              ASSET_READY=false
-            fi
-          fi
-          if [ "$ASSET_READY" = true ]; then
-            find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
-            echo "Official asset packs downloaded and validated."
-          else
-            echo "::warning::External asset host unavailable or incomplete. GDScript, gameplay regression and startup validation will still run; imported-asset checks are skipped."
-            printf '%s\n' "External asset download incomplete; imported asset tests skipped." > asset_manifest.txt
-          fi
-          echo "assets_ready=$ASSET_READY" >> "$GITHUB_OUTPUT"
+          curl -fL --retry 3 --retry-all-errors https://vinish-vfx.pages.dev/vehicle-fx/exhaust_backfire_sheet_512.png -o assets/vfx/exhaust_backfire_sheet_512.png
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/ambient-places/city_traffic_loop.ogg -o assets/audio/city_traffic_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/car-engine-loops/engine_idle_loop.ogg -o assets/audio/engine_idle_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/car-engine-loops/engine_cruise_loop.ogg -o assets/audio/engine_cruise_loop.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_horn.ogg -o assets/audio/car_horn.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_door_open.ogg -o assets/audio/car_door_open.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/car_door_close.ogg -o assets/audio/car_door_close.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/engine_start.ogg -o assets/audio/engine_start.ogg
+          curl -fL --retry 3 --retry-all-errors https://vinish-sounds.pages.dev/vehicle-extras/engine_turn_off.ogg -o assets/audio/engine_turn_off.ogg
+          for icon in home coin calendar chat map; do
+            curl -fL --retry 3 --retry-all-errors "https://vinish-sprites.pages.dev/p/line-icons/${icon}.png" -o "assets/ui/${icon}.png"
+          done
+          python tests/validate_game_assets.py
+          find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
+          cat asset_manifest.txt
 
       - name: Install Godot 4.8
         shell: bash
@@ -100,7 +78,6 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
 
       - name: Test character animations and imported vehicle/environment scenes
-        if: steps.assets.outputs.assets_ready == 'true'
         shell: bash
         run: |
           set -o pipefail
