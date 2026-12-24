@@ -37,6 +37,8 @@ var combat_status_label: Label
 var interaction_button: Button
 var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
+var brad_building_visit_timer: float = 65.0
+var brad_building_visit_index: int = 0
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -85,6 +87,7 @@ func _process(delta: float) -> void:
 		_toggle_phone()
 	_sync_owned_vehicle()
 	_spawn_released_npcs()
+	_update_brad_building_routine(delta)
 	_update_aim_marker()
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
 	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
@@ -1037,6 +1040,70 @@ func _create_npcs() -> void:
 	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
 	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
+	_create_building_attendants()
+
+
+func _create_building_attendants() -> void:
+	# Staff are real talkable characters placed at the service side of each interior.
+	var staff := [
+		{"id":"attendant_bank","name":"Nadia","asset":"business-woman","location":"city_bank","role":"bank"},
+		{"id":"attendant_hospital","name":"Nurse Amara","asset":"doctor","location":"old_town_hospital","role":"hospital"},
+		{"id":"attendant_market","name":"Samuel","asset":"business-man","location":"riverside_market","role":"market"},
+		{"id":"attendant_cafe","name":"Zara","asset":"casual-woman","location":"old_town_cafe","role":"cafe"},
+		{"id":"attendant_dealership","name":"Michael","asset":"business-man","location":"car_dealership","role":"dealership"},
+		{"id":"attendant_university","name":"Dr. Bello","asset":"business-man","location":"university","role":"university"}
+	]
+	for record in staff:
+		var location: Dictionary = {}
+		for candidate in MAP_SCRIPT.LOCATIONS:
+			if str(candidate.id) == str(record.location):
+				location = candidate
+				break
+		if location.is_empty():
+			continue
+		var centre: Vector2 = location.building_position
+		var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+		if is_zero_approx(centre.x):
+			inside_x = 2.5
+		var spawn := Vector3(inside_x, 0.2, centre.y - 2.0)
+		_add_npc(str(record.id), str(record.name), spawn, Color.WHITE)
+		for attendant in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(attendant.get("npc_id")) == str(record.id):
+				attendant.set("character_asset_id", str(record.asset))
+				attendant.set("is_attendant", true)
+				attendant.set("attendant_role", str(record.role))
+				attendant.set("wander_radius", 0.0)
+				break
+
+
+func _update_brad_building_routine(delta: float) -> void:
+	if not navigation_ready or GameState.active_protagonist_id == "brad" or GameState.is_in_prison:
+		return
+	brad_building_visit_timer -= delta
+	if brad_building_visit_timer > 0.0:
+		return
+	brad_building_visit_timer = 95.0
+	var brad: Node = null
+	for candidate in get_tree().get_nodes_in_group("brad"):
+		if is_instance_valid(candidate):
+			brad = candidate
+			break
+	if not is_instance_valid(brad) or not brad.has_method("start_building_visit"):
+		return
+	var destinations := ["city_bank", "riverside_market", "old_town_cafe", "old_town_hospital", "university", "car_dealership"]
+	var wanted_id: String = destinations[brad_building_visit_index % destinations.size()]
+	brad_building_visit_index += 1
+	for location in MAP_SCRIPT.LOCATIONS:
+		if str(location.id) != wanted_id:
+			continue
+		var centre: Vector2 = location.building_position
+		var entrance: Vector3 = Vector3(location.position.x, 0.2, location.position.y)
+		var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+		var interior := Vector3(inside_x, 0.2, centre.y + 1.5)
+		if is_zero_approx(centre.x):
+			interior.x = 2.5
+		brad.call("start_building_visit", entrance, interior)
+		return
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
 	for prisoner in GameState.npc_prisoners:
