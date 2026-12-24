@@ -145,3 +145,8 @@ The prison destination has been moved into an expanded correctional district wit
 ## Android performance policy
 
 High-detail vehicles are used only for the player-owned close-up car. Low-poly traffic and police assets are used for the surrounding simulation. Vehicle GLBs are downloaded only when required and cached in `user://vehicles/`; a download failure leaves a working fallback model. Actual device profiling and visual validation on the target Samsung phone are still required.
+
+
+## Expanded civilian asset collection
+
+The original eight rigged character assets are now supplemented by twelve everyday civilian models with different faces, hairstyles, clothing and body proportions. The added models range from about 13,900 to 18,100 triangles, carry textured clothing, and share the same 17-bone humanoid skeleton with Idle, Walk and Run clips. This gives the city a broader set of actual character meshes rather than just additional names assigned to repeated models. NPC visibility and simulation are distance-culled to help Android performance. These are detailed game-ready stylized-realistic assets, not photogrammetry scans or a claim of photorealism.
