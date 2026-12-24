@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: open-source-voices-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   generate-voices:
     runs-on: ubuntu-latest
@@ -71,8 +75,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/voices
+          git stash push --staged -m "generated Kokoro voice assets"
           git fetch origin "${{ github.ref_name }}"
           git rebase "origin/${{ github.ref_name }}"
+          git stash pop
           git add audio/voices
           if git diff --cached --quiet; then
             echo "No generated voice changes to commit."
