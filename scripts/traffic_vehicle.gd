@@ -52,7 +52,7 @@ func configure_commuter(profile: Dictionary) -> void:
 		driver_tag.font_size = 18
 		driver_tag.modulate = Color(0.94, 0.88, 0.65)
 		driver_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		visual_root.add_child(driver_tag)
+		add_child(driver_tag)
 	CharacterAssets.asset_ready.connect(_on_driver_asset_ready)
 	var asset_id := str(commuter_profile.get("asset", "business-man"))
 	CharacterAssets.request_character_model(asset_id)
