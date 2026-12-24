@@ -1025,7 +1025,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set("npc_name", npc_name)
 	var character_id := "casual-woman"
 	if npc_id == "brad":
-		character_id = "casual-man"
+		character_id = "man-polo-shirt"
 	match npc_id:
 		"stranger_1":
 			character_id = "casual-man"
