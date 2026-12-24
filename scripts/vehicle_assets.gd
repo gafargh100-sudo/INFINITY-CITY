@@ -80,3 +80,31 @@ func get_status() -> String:
 	if _finished:
 		return "High-detail vehicle models ready"
 	return "Downloading realistic vehicle models"
+
+
+func collect_vehicle_wheels(root: Node) -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	_collect_vehicle_wheels_recursive(root, result)
+	return result
+
+
+func _collect_vehicle_wheels_recursive(node: Node, result: Array[Node3D]) -> void:
+	if node is Node3D and str(node.name).begins_with("Wheel_"):
+		result.append(node as Node3D)
+	for child in node.get_children():
+		_collect_vehicle_wheels_recursive(child, result)
+
+
+func apply_vehicle_paint(root: Node, tint: Color) -> void:
+	if root is MeshInstance3D:
+		var mesh_instance := root as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source_material := mesh_instance.get_active_material(surface_index)
+				if source_material != null and source_material.resource_name.to_lower().contains("paint"):
+					var paint_material := source_material.duplicate() as StandardMaterial3D
+					if paint_material != null:
+						paint_material.albedo_color = tint
+						mesh_instance.set_surface_override_material(surface_index, paint_material)
+	for child in root.get_children():
+		apply_vehicle_paint(child, tint)
