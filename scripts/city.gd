@@ -5,8 +5,11 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var road_surface_material: StandardMaterial3D
@@ -34,6 +37,10 @@ var navigation_user_selected: bool = false
 var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
+var boarded_taxi: CharacterBody3D
+var current_home_interior: Node3D
+var home_interior_counter: int = 0
+var city_life_director: Node
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
@@ -62,8 +69,14 @@ func _ready() -> void:
 	_create_city_furniture()
 	_create_street_objects()
 	_create_traffic()
+	_create_traffic_signals()
+	_create_taxis()
+	city_life_director = CITY_LIFE_DIRECTOR_SCRIPT.new()
+	city_life_director.name = "CityLifeDirector"
+	add_child(city_life_director)
 	_create_police_patrols()
 	_create_buildings()
+	_create_residential_homes()
 	_create_destination_buildings()
 	_setup_navigation_world()
 	_create_player()
@@ -546,19 +559,47 @@ func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: 
 	parent.add_child(mesh)
 
 func _create_traffic() -> void:
+	# These cars belong to named residents and leave their home areas for real shifts.
 	var traffic_positions := [
-		Vector3(-60.0, 0.0, -3.0),
-		Vector3(60.0, 0.0, -60.0),
-		Vector3(60.0, 0.0, 3.0),
-		Vector3(-60.0, 0.0, 60.0)
+		Vector3(80.0, 0.0, -7.0),
+		Vector3(-14.0, 0.0, -73.0),
+		Vector3(50.0, 0.0, 83.0),
+		Vector3(-80.0, 0.0, 47.0)
+	]
+	var commuter_profiles := [
+		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"start_hour":8,"end_hour":17},
+		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"start_hour":7,"end_hour":16},
+		{"driver":"TUNDE","resident_id":"resident_03","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"start_hour":9,"end_hour":18},
+		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"business-man","home":traffic_positions[3],"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"start_hour":8,"end_hour":17}
 	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
-		vehicle.name = "CityTraffic_%02d" % i
+		vehicle.name = "CommuterVehicle_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
+		vehicle.call("configure_commuter", commuter_profiles[i])
+
+func _create_traffic_signals() -> void:
+	var intersections := [Vector3(0,0,0), Vector3(0,0,60), Vector3(60,0,0), Vector3(-60,0,0)]
+	for index in range(intersections.size()):
+		var signal_node := Node3D.new()
+		signal_node.name = "TrafficSignal_%02d" % index
+		signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+		signal_node.position = intersections[index] + Vector3(2.0, 0.0, 2.0)
+		signal_node.set("phase_offset", float(index) * 2.5)
+		add_child(signal_node)
+
+func _create_taxis() -> void:
+	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0)]
+	for index in range(taxi_positions.size()):
+		var taxi := CharacterBody3D.new()
+		taxi.name = "CityTaxi_%02d" % (index + 1)
+		taxi.set_script(TAXI_SCRIPT)
+		taxi.set("taxi_id", index + 1)
+		taxi.position = taxi_positions[index]
+		add_child(taxi)
 
 func _create_police_patrols() -> void:
 	for i in range(2):
@@ -574,6 +615,76 @@ func _create_buildings() -> void:
 	for i in range(lots.size()):
 		var height := 9.0 + float((i * 7) % 5) * 4.0
 		_add_building(lots[i], Vector3(10.0, height, 10.0), i)
+
+func _create_residential_homes() -> void:
+	var homes := [
+		{"name":"WEST MARKET APARTMENTS","position":Vector3(-78,0,12),"color":Color(0.72,0.56,0.38)},
+		{"name":"FINANCIAL QUARTER FLATS","position":Vector3(78,0,-12),"color":Color(0.58,0.68,0.74)},
+		{"name":"RIVERSIDE FAMILY HOUSE","position":Vector3(48,0,78),"color":Color(0.72,0.66,0.48)},
+		{"name":"OLD TOWN TERRACE","position":Vector3(-12,0,-78),"color":Color(0.62,0.58,0.52)},
+		{"name":"CENTRAL DISTRICT APARTMENTS","position":Vector3(78,0,42),"color":Color(0.62,0.68,0.58)},
+		{"name":"UNIVERSITY STAFF HOUSING","position":Vector3(-78,0,42),"color":Color(0.58,0.62,0.72)}
+	]
+	for index in range(homes.size()):
+		var home: Dictionary = homes[index]
+		var building := StaticBody3D.new()
+		building.name = "ResidentialHome_%02d" % index
+		building.position = home.position
+		add_child(building)
+		var wall_material := StandardMaterial3D.new()
+		wall_material.albedo_color = home.color
+		wall_material.roughness = 0.86
+		var walls := MeshInstance3D.new()
+		var wall_mesh := BoxMesh.new()
+		wall_mesh.size = Vector3(9.0, 5.2, 7.5)
+		walls.mesh = wall_mesh
+		walls.material_override = wall_material
+		walls.position.y = 2.6
+		building.add_child(walls)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(9.0, 5.2, 7.5)
+		collision.shape = shape
+		collision.position.y = 2.6
+		building.add_child(collision)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = Vector3(9.6, 0.38, 8.1)
+		roof.mesh = roof_mesh
+		var roof_material := StandardMaterial3D.new()
+		roof_material.albedo_color = Color(0.18, 0.21, 0.24)
+		roof_material.roughness = 0.72
+		roof.material_override = roof_material
+		roof.position.y = 5.35
+		building.add_child(roof)
+		var door := MeshInstance3D.new()
+		var door_mesh := BoxMesh.new()
+		door_mesh.size = Vector3(1.05, 2.15, 0.12)
+		door.mesh = door_mesh
+		var door_material := StandardMaterial3D.new()
+		door_material.albedo_color = Color(0.20, 0.12, 0.08)
+		door.material_override = door_material
+		door.position = Vector3(0, 1.08, 3.82)
+		building.add_child(door)
+		var window_material := StandardMaterial3D.new()
+		window_material.albedo_color = Color(0.12, 0.28, 0.34)
+		window_material.metallic = 0.22
+		window_material.roughness = 0.2
+		for window_x in [-2.65, 2.65]:
+			var window := MeshInstance3D.new()
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(1.65, 1.35, 0.10)
+			window.mesh = window_mesh
+			window.material_override = window_material
+			window.position = Vector3(window_x, 3.0, 3.82)
+			building.add_child(window)
+		var sign := Label3D.new()
+		sign.text = str(home.name)
+		sign.position = Vector3(0, 6.1, 0)
+		sign.font_size = 22
+		sign.modulate = Color(0.96, 0.84, 0.58)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		building.add_child(sign)
 
 func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	var building := StaticBody3D.new()
@@ -786,6 +897,10 @@ func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
+		# Resident homes are built as individual residential structures above;
+		# taxi ranks are open kerbside stands occupied by the taxi vehicles.
+		if kind == "taxi" or str(location.get("id", "")).begins_with("home_"):
+			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
 			continue
@@ -1590,14 +1705,20 @@ func _enter_destination_building(location: Dictionary) -> void:
 	if is_zero_approx(centre.x):
 		inside_x = 2.5
 	current_building_id = str(location.id)
+	GameState.player_inside_home = kind == "player_home"
 	current_building_exit = Vector3(location.position.x, 0.2, location.position.y)
-	if is_instance_valid(GameState.player):
-		GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
-		if GameState.player is CharacterBody3D:
-			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	if kind in ["home", "player_home"]:
+		var interior_spawn := _create_home_interior(str(location.get("name", "Home")))
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = interior_spawn
+	else:
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
+	if is_instance_valid(GameState.player) and GameState.player is CharacterBody3D:
+		(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	AudioManager.set_interior_audio(true, kind)
 	GameState.interact_with_location(current_building_id)
-	GameState.set_notice("Inside %s. Explore the interior; tap TALK near the exit to leave." % str(location.name))
+	GameState.set_notice("Inside %s. Explore the furnished interior; use INTERACT to leave." % str(location.name))
 
 func _exit_destination_building() -> void:
 	AudioManager.play_door()
@@ -1608,6 +1729,10 @@ func _exit_destination_building() -> void:
 			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	var exited_id := current_building_id
 	current_building_id = ""
+	GameState.player_inside_home = false
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+		current_home_interior = null
 	GameState.set_notice("You left %s." % exited_id.replace("_", " ").capitalize())
 
 func _create_player() -> void:
@@ -1693,25 +1818,99 @@ func _on_navigation_bake_finished() -> void:
 func _create_npcs() -> void:
 	_add_npc("maya", "Maya", Vector3(5, 0, 9), Color(0.82, 0.36, 0.52))
 	_add_npc("stranger_1", "Daniel", Vector3(-8, 0, 7), Color(0.25, 0.58, 0.82))
-	_add_npc("stranger_2", "Amina", Vector3(9, 0, -8), Color(0.72, 0.62, 0.28))
-	_add_npc("stranger_3", "David", Vector3(-12, 0, -9), Color(0.36, 0.72, 0.48))
-	_add_npc("stranger_4", "Sarah", Vector3(16, 0, 12), Color(0.76, 0.42, 0.64))
-	_add_npc("stranger_5", "Ibrahim", Vector3(-18, 0, 14), Color(0.34, 0.58, 0.74))
-	_add_npc("stranger_6", "Grace", Vector3(14, 0, -18), Color(0.68, 0.54, 0.3))
-	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
+	_add_npc("stranger_2", "Amina", Vector3(-80, 0, 49), Color(0.72, 0.62, 0.28))
+	_add_npc("stranger_3", "David", Vector3(-80, 0, 21), Color(0.36, 0.72, 0.48))
+	_add_npc("stranger_4", "Sarah", Vector3(82, 0, -7), Color(0.76, 0.42, 0.64))
+	_add_npc("stranger_5", "Ibrahim", Vector3(82, 0, 49), Color(0.34, 0.58, 0.74))
+	_add_npc("stranger_6", "Grace", Vector3(52, 0, 83), Color(0.68, 0.54, 0.3))
+	_add_npc("stranger_7", "Leo", Vector3(-8, 0, -73), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
-	_add_npc("resident_01", "Chika", Vector3(-35, 0, 12), Color.WHITE, false, "woman-summer-dress")
-	_add_npc("resident_02", "Yusuf", Vector3(35, 0, -12), Color.WHITE, false, "man-hoodie")
-	_add_npc("resident_03", "Tunde", Vector3(12, 0, 35), Color.WHITE, false, "man-flannel-shirt")
-	_add_npc("resident_04", "Zara", Vector3(-12, 0, -35), Color.WHITE, false, "woman-denim-jacket")
-	_add_npc("resident_05", "Samuel", Vector3(-55, 0, 10), Color.WHITE, false, "man-with-backpack")
-	_add_npc("resident_06", "Fatima", Vector3(55, 0, -10), Color.WHITE, false, "woman-puffer-jacket")
-	_add_npc("resident_07", "Kemi", Vector3(10, 0, 55), Color.WHITE, false, "woman-tracksuit")
-	_add_npc("resident_08", "Emeka", Vector3(-10, 0, -55), Color.WHITE, false, "man-shorts-cap")
-	_add_npc("resident_09", "Aisha", Vector3(30, 0, 35), Color.WHITE, false, "woman-dungarees")
-	_add_npc("resident_10", "Peter", Vector3(-30, 0, -35), Color.WHITE, false, "man-polo-shirt")
-	_add_npc("resident_11", "Hauwa", Vector3(35, 0, -30), Color.WHITE, false, "woman-oversized-sweater")
-	_add_npc("resident_12", "Kunle", Vector3(-35, 0, 30), Color.WHITE, false, "older-man-cardigan")
+	_add_npc("resident_01", "Chika", Vector3(-78, 0, 17), Color.WHITE, false, "woman-summer-dress")
+	_add_npc("resident_02", "Yusuf", Vector3(78, 0, -7), Color.WHITE, false, "man-hoodie")
+	_add_npc("resident_03", "Tunde", Vector3(48, 0, 83), Color.WHITE, false, "man-flannel-shirt")
+	_add_npc("resident_04", "Zara", Vector3(-12, 0, -73), Color.WHITE, false, "woman-denim-jacket")
+	_add_npc("resident_05", "Samuel", Vector3(-76, 0, 19), Color.WHITE, false, "man-with-backpack")
+	_add_npc("resident_06", "Fatima", Vector3(80, 0, -7), Color.WHITE, false, "woman-puffer-jacket")
+	_add_npc("resident_07", "Kemi", Vector3(-76, 0, 47), Color.WHITE, false, "woman-tracksuit")
+	_add_npc("resident_08", "Emeka", Vector3(80, 0, 49), Color.WHITE, false, "man-shorts-cap")
+	_add_npc("resident_09", "Aisha", Vector3(50, 0, 83), Color.WHITE, false, "woman-dungarees")
+	_add_npc("resident_10", "Peter", Vector3(-10, 0, -73), Color.WHITE, false, "man-polo-shirt")
+	_add_npc("resident_11", "Hauwa", Vector3(80, 0, 45), Color.WHITE, false, "woman-oversized-sweater")
+	_add_npc("resident_12", "Kunle", Vector3(-80, 0, 47), Color.WHITE, false, "older-man-cardigan")
+	var resident_profiles := {
+		"stranger_2": {"home":Vector3(-78,0,47),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,60),"job":"Hospital doctor","owns_vehicle":false,"relationship":"Single","goal":"Become a senior consultant"},
+		"stranger_3": {"home":Vector3(-78,0,17),"work":Vector3(30,0,30),"leisure":Vector3(0,0,0),"job":"Construction worker","owns_vehicle":false,"relationship":"Married","goal":"Build a family home"},
+		"stranger_4": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank teller","owns_vehicle":false,"relationship":"Single","goal":"Save for a postgraduate course"},
+		"stranger_5": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Logistics planner","owns_vehicle":false,"relationship":"Married","goal":"Start a family business"},
+		"stranger_6": {"home":Vector3(48,0,83),"work":Vector3(0,0,0),"leisure":Vector3(45,0,64),"job":"Cafe barista","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a coffee shop"},
+		"stranger_7": {"home":Vector3(-12,0,-73),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":false,"relationship":"Single","goal":"Buy a home of his own"},
+		"resident_01": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
+		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
+		"resident_03": {"home":Vector3(48,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
+		"resident_04": {"home":Vector3(-12,0,-73),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
+		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":false,"relationship":"Married","goal":"Expand the family shop"},
+		"resident_06": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
+		"resident_07": {"home":Vector3(-78,0,47),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
+		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":false,"relationship":"Married","goal":"Spend more time with family"},
+		"resident_09": {"home":Vector3(48,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
+		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":false,"relationship":"Married","goal":"Open a repair garage"},
+		"resident_11": {"home":Vector3(78,0,47),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
+		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
+	}
+	var resident_personal_lives := {
+		"stranger_2":{"home_name":"University Staff Housing","family":"single and regularly checks on her grandmother","leisure_activity":"walking through the riverside park"},
+		"stranger_3":{"home_name":"West Market Apartments","family":"married and raising a young son","leisure_activity":"watching football with neighbours"},
+		"stranger_4":{"home_name":"Financial Quarter Flats","family":"single and close to her older brother","leisure_activity":"reading at a quiet cafe"},
+		"stranger_5":{"home_name":"Central District Apartments","family":"married and supporting his parents","leisure_activity":"playing basketball with friends"},
+		"stranger_6":{"home_name":"Riverside Family House","family":"lives with her partner","leisure_activity":"trying new food places"},
+		"stranger_7":{"home_name":"Old Town Terrace","family":"single and saving to move closer to work","leisure_activity":"playing chess at the community centre"},
+		"resident_01":{"home_name":"West Market Apartments","family":"lives with her husband and young daughter","leisure_activity":"taking her daughter to the park"},
+		"resident_02":{"home_name":"Financial Quarter Flats","family":"single and saving for his own place","leisure_activity":"meeting friends at the cafe"},
+		"resident_03":{"home_name":"Riverside Family House","family":"engaged and helping to support his parents","leisure_activity":"playing football with friends"},
+		"resident_04":{"home_name":"Old Town Terrace","family":"single and close to her younger sister","leisure_activity":"visiting the riverside walkway"},
+		"resident_05":{"home_name":"West Market Apartments","family":"lives with his wife and son","leisure_activity":"watching local football"},
+		"resident_06":{"home_name":"Financial Quarter Flats","family":"married with one child","leisure_activity":"shopping with her family"},
+		"resident_07":{"home_name":"University Staff Housing","family":"single and regularly visits her parents","leisure_activity":"reading at the city park"},
+		"resident_08":{"home_name":"Central District Apartments","family":"married and raising two children","leisure_activity":"having dinner with his family"},
+		"resident_09":{"home_name":"Riverside Family House","family":"single and supporting her mother","leisure_activity":"meeting friends after work"},
+		"resident_10":{"home_name":"Old Town Terrace","family":"married and sharing a home with his wife","leisure_activity":"working on cars at a friend's garage"},
+		"resident_11":{"home_name":"Central District Apartments","family":"lives with her partner","leisure_activity":"trying new restaurants"},
+		"resident_12":{"home_name":"University Staff Housing","family":"married and lives close to his parents","leisure_activity":"playing chess with neighbours"}
+	}
+	for profile_id in resident_personal_lives:
+		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
+	var resident_shifts := {
+		"stranger_2":{"work_start":7,"work_end":16},
+		"stranger_3":{"work_start":7,"work_end":17},
+		"stranger_4":{"work_start":8,"work_end":17},
+		"stranger_5":{"work_start":8,"work_end":18},
+		"stranger_6":{"work_start":10,"work_end":18},
+		"stranger_7":{"work_start":9,"work_end":17},
+		"resident_01":{"work_start":8,"work_end":16},
+		"resident_02":{"work_start":8,"work_end":17},
+		"resident_03":{"work_start":9,"work_end":18},
+		"resident_04":{"work_start":7,"work_end":16},
+		"resident_05":{"work_start":6,"work_end":15},
+		"resident_06":{"work_start":9,"work_end":18},
+		"resident_07":{"work_start":8,"work_end":16},
+		"resident_08":{"work_start":7,"work_end":17},
+		"resident_09":{"work_start":8,"work_end":16},
+		"resident_10":{"work_start":9,"work_end":18},
+		"resident_11":{"work_start":7,"work_end":16},
+		"resident_12":{"work_start":8,"work_end":17}
+	}
+	for profile_id in resident_shifts:
+		resident_profiles[profile_id].merge(resident_shifts[profile_id], true)
+	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+		var resident_id := str(resident.get("npc_id"))
+		if resident_profiles.has(resident_id):
+			resident.call("configure_daily_life", resident_profiles[resident_id])
+			var tag := resident.get_node_or_null("Label3D") as Label3D
+			if is_instance_valid(tag):
+				tag.text = "%s\n%s" % [str(resident.get("npc_name")), str(resident_profiles[resident_id].job)]
+	for commuter in get_tree().get_nodes_in_group("commuter_vehicles"):
+		if is_instance_valid(commuter) and commuter.has_method("sync_resident_state"):
+			commuter.call("sync_resident_state")
 	_create_building_attendants()
 	_create_prison_population()
 
@@ -1913,13 +2112,13 @@ func _create_objective_marker() -> void:
 	objective_marker.add_child(tag)
 
 func _create_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "GameHUD"
-	add_child(layer)
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "GameHUD"
+	add_child(hud_layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	layer.add_child(top)
+	hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -1934,7 +2133,7 @@ func _create_hud() -> void:
 	notice_label.position = Vector2(16, 132)
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(notice_label)
+	hud_layer.add_child(notice_label)
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
@@ -1958,7 +2157,7 @@ func _create_hud() -> void:
 	dialogue_style.content_margin_top = 10.0
 	dialogue_style.content_margin_bottom = 10.0
 	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
-	layer.add_child(dialogue_panel)
+	hud_layer.add_child(dialogue_panel)
 	var dialogue_column := VBoxContainer.new()
 	dialogue_column.add_theme_constant_override("separation", 8)
 	dialogue_panel.add_child(dialogue_column)
@@ -1998,17 +2197,17 @@ func _create_hud() -> void:
 	navigation_label.position = Vector2(16, 205)
 	navigation_label.custom_minimum_size = Vector2(340, 44)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(navigation_label)
+	hud_layer.add_child(navigation_label)
 	performance_label = Label.new()
 	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
 	performance_label.add_theme_font_size_override("font_size", 13)
-	layer.add_child(performance_label)
+	hud_layer.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
-	layer.add_child(combat_status_label)
+	hud_layer.add_child(combat_status_label)
 	interaction_button = Button.new()
 	interaction_button.name = "ContextInteractionButton"
 	interaction_button.text = "INTERACT"
@@ -2029,7 +2228,7 @@ func _create_hud() -> void:
 	# Use the Button's pressed signal so mouse and Android touch share
 	# the same reliable activation path.
 	interaction_button.pressed.connect(_interact_with_nearest_npc)
-	layer.add_child(interaction_button)
+	hud_layer.add_child(interaction_button)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.anchor_left = 1.0
@@ -2040,7 +2239,7 @@ func _create_hud() -> void:
 	phone_button.offset_bottom = 64
 	phone_button.custom_minimum_size = Vector2(130, 52)
 	phone_button.pressed.connect(_toggle_phone)
-	layer.add_child(phone_button)
+	hud_layer.add_child(phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
 	drive_button.anchor_left = 1.0
@@ -2052,7 +2251,7 @@ func _create_hud() -> void:
 	drive_button.custom_minimum_size = Vector2(130, 52)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
-	layer.add_child(drive_button)
+	hud_layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
 	exit_vehicle_button.anchor_left = 1.0
@@ -2064,7 +2263,7 @@ func _create_hud() -> void:
 	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
-	layer.add_child(exit_vehicle_button)
+	hud_layer.add_child(exit_vehicle_button)
 	vehicle_speed_label = Label.new()
 	vehicle_speed_label.anchor_left = 1.0
 	vehicle_speed_label.anchor_right = 1.0
@@ -2077,7 +2276,7 @@ func _create_hud() -> void:
 	vehicle_speed_label.add_theme_font_size_override("font_size", 22)
 	vehicle_speed_label.text = "D  •  0 km/h"
 	vehicle_speed_label.visible = false
-	layer.add_child(vehicle_speed_label)
+	hud_layer.add_child(vehicle_speed_label)
 	var map_button := Button.new()
 	map_button.text = "MAP"
 	map_button.anchor_left = 1.0
@@ -2088,7 +2287,7 @@ func _create_hud() -> void:
 	map_button.offset_bottom = 122
 	map_button.custom_minimum_size = Vector2(130, 52)
 	map_button.pressed.connect(_toggle_map)
-	layer.add_child(map_button)
+	hud_layer.add_child(map_button)
 	mini_map_view = Control.new()
 	mini_map_view.name = "AlwaysVisibleMiniMap"
 	mini_map_view.set_script(load("res://scripts/map_view.gd"))
@@ -2102,7 +2301,7 @@ func _create_hud() -> void:
 	mini_map_view.custom_minimum_size = Vector2(224, 174)
 	mini_map_view.size = Vector2(224, 174)
 	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(mini_map_view)
+	hud_layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
 	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_panel.anchor_left = 0.025
@@ -2115,7 +2314,7 @@ func _create_hud() -> void:
 	map_panel.offset_bottom = 0
 	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
-	layer.add_child(map_panel)
+	hud_layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
@@ -2174,6 +2373,7 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
+	phone_panel.set("city_node", self)
 	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	phone_panel.offset_left = -390
 	phone_panel.offset_right = -12
@@ -2181,7 +2381,7 @@ func _create_hud() -> void:
 	phone_panel.offset_bottom = 160
 	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
-	layer.add_child(phone_panel)
+	hud_layer.add_child(phone_panel)
 	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
 	phone_panel.position.y = 0
@@ -2247,6 +2447,22 @@ func _set_interaction_prompt(prompt: String, enabled: bool) -> void:
 	interaction_button.disabled = not enabled
 	interaction_button.modulate = Color(1.0, 1.0, 1.0, 1.0) if enabled else Color(0.72, 0.76, 0.82, 0.78)
 
+func _find_nearest_taxi(max_distance: float = 4.5) -> Node3D:
+	if not is_instance_valid(GameState.player):
+		return null
+	var nearest: Node3D
+	var best_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("can_board"):
+			continue
+		if not bool(candidate.call("can_board", GameState.player)):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	return nearest
+
 func _update_interaction_prompt() -> void:
 	if not is_instance_valid(interaction_button):
 		return
@@ -2258,6 +2474,14 @@ func _update_interaction_prompt() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		_set_interaction_prompt("INTERACT", false)
+		return
+	if is_instance_valid(boarded_taxi):
+		var taxi_moving := bool(boarded_taxi.get("trip_active"))
+		_set_interaction_prompt("TAXI EN ROUTE" if taxi_moving else "EXIT TAXI", not taxi_moving)
+		return
+	var nearby_taxi := _find_nearest_taxi()
+	if is_instance_valid(nearby_taxi):
+		_set_interaction_prompt("BOARD TAXI • CHOOSE DESTINATION", true)
 		return
 	# Mission delivery takes priority over ordinary conversation.
 	if GameState.mission_stage == 2:
@@ -2283,7 +2507,7 @@ func _update_interaction_prompt() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
 		_set_interaction_prompt(prompt, true)
 	else:
 		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
@@ -2308,6 +2532,19 @@ func _interact_with_nearest_npc() -> void:
 		return
 	if not is_instance_valid(GameState.player):
 		return
+	if is_instance_valid(boarded_taxi):
+		if bool(boarded_taxi.get("trip_active")):
+			GameState.set_notice("The taxi is still travelling. You can exit when it reaches your destination.")
+		else:
+			boarded_taxi.call("exit_passenger")
+			boarded_taxi = null
+		return
+	var taxi := _find_nearest_taxi()
+	if is_instance_valid(taxi):
+		if bool(taxi.call("board", GameState.player, self)):
+			boarded_taxi = taxi as CharacterBody3D
+			_toggle_map()
+		return
 	if GameState.mission_stage == 2:
 		var maya := _find_nearest_talkable_npc(5.0, "maya")
 		if is_instance_valid(maya):
@@ -2331,7 +2568,9 @@ func _interact_with_nearest_npc() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		if kind not in ["plaza", "park", "atm"]:
+		if kind == "taxi":
+			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
+		elif kind not in ["plaza", "park", "atm"]:
 			_enter_destination_building(nearest_location)
 		else:
 			GameState.interact_with_location(str(nearest_location.id))
@@ -2341,6 +2580,9 @@ func _interact_with_nearest_npc() -> void:
 
 func _set_navigation_destination(location: Dictionary) -> void:
 	AudioManager.play_ui()
+	if is_instance_valid(boarded_taxi) and bool(boarded_taxi.get("trip_active")):
+		GameState.set_notice("Your taxi is already travelling. You can choose another destination after arrival.")
+		return
 	navigation_destination = location.duplicate(true)
 	navigation_user_selected = true
 	if is_instance_valid(map_view):
@@ -2348,6 +2590,22 @@ func _set_navigation_destination(location: Dictionary) -> void:
 	if is_instance_valid(mini_map_view):
 		mini_map_view.set_destination(navigation_destination)
 	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
+	if is_instance_valid(boarded_taxi):
+		var selected_destination := navigation_destination.duplicate(true)
+		var fare := int(boarded_taxi.call("quote_fare", selected_destination))
+		var confirmation := ConfirmationDialog.new()
+		confirmation.title = "CONFIRM TAXI JOURNEY"
+		confirmation.dialog_text = "Destination: %s\nEstimated fare: $%d\nYour cash balance: $%d\n\nPay the fare and start the journey?" % [str(selected_destination.get("name", "Dropped Pin")), fare, GameState.wallet]
+		confirmation.ok_button_text = "PAY $%d AND RIDE" % fare
+		confirmation.confirmed.connect(func():
+			if is_instance_valid(boarded_taxi) and bool(boarded_taxi.call("start_trip", selected_destination)):
+				_toggle_map()
+			confirmation.queue_free()
+		)
+		confirmation.canceled.connect(func(): confirmation.queue_free())
+		get_tree().root.add_child(confirmation)
+		confirmation.popup_centered()
+		return
 	_toggle_map()
 
 func _clear_navigation_destination() -> void:
@@ -2747,3 +3005,79 @@ func _exit_owned_vehicle() -> void:
 	if is_instance_valid(owned_vehicle):
 		owned_vehicle.call("exit_vehicle")
 	_sync_owned_vehicle()
+
+
+func _create_home_interior(home_name: String) -> Vector3:
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+	home_interior_counter += 1
+	var room_origin := Vector3(260.0 + float(home_interior_counter) * 32.0, 0.0, 260.0)
+	current_home_interior = Node3D.new()
+	current_home_interior.name = "HomeInterior_" + str(home_interior_counter)
+	current_home_interior.position = room_origin
+	add_child(current_home_interior)
+	_add_interior_box(current_home_interior, "Floor", Vector3(12.0,0.3,10.0), Vector3(0.0,-0.15,0.0), Color(0.34,0.25,0.18), true)
+	_add_interior_box(current_home_interior, "BackWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,-5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "LeftWall", Vector3(0.25,3.4,10.0), Vector3(-6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "RightWall", Vector3(0.25,3.4,10.0), Vector3(6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "FrontWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "FrontDoor", Vector3(1.35,2.25,0.10), Vector3(0.0,1.12,4.82), Color(0.20,0.12,0.08), false)
+	_add_interior_box(current_home_interior, "Ceiling", Vector3(12.0,0.2,10.0), Vector3(0.0,3.35,0.0), Color(0.76,0.73,0.66), false)
+	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.85,1.15), Vector3(-2.6,0.42,-2.0), Color(0.18,0.28,0.34), false)
+	_add_interior_box(current_home_interior, "CoffeeTable", Vector3(1.8,0.35,0.9), Vector3(-2.4,0.55,0.0), Color(0.28,0.16,0.09), false)
+	_add_interior_box(current_home_interior, "BedBase", Vector3(2.7,0.55,3.0), Vector3(3.2,0.28,-2.5), Color(0.34,0.28,0.22), false)
+	_add_interior_box(current_home_interior, "BedMattress", Vector3(2.55,0.22,2.8), Vector3(3.2,0.67,-2.5), Color(0.78,0.78,0.72), false)
+	_add_interior_box(current_home_interior, "KitchenCounter", Vector3(3.4,0.95,0.8), Vector3(3.7,0.48,3.7), Color(0.28,0.31,0.32), false)
+	_add_interior_box(current_home_interior, "DiningTable", Vector3(2.0,0.75,1.5), Vector3(-2.6,0.38,3.0), Color(0.34,0.20,0.11), false)
+	var title := Label3D.new()
+	title.text = home_name.to_upper()
+	title.position = Vector3(0.0,3.0,-4.7)
+	title.font_size = 24
+	title.modulate = Color(0.96,0.82,0.54)
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	current_home_interior.add_child(title)
+	return room_origin + Vector3(0.0,0.2,4.0)
+
+func _add_interior_box(parent: Node3D, object_name: String, dimensions: Vector3, at: Vector3, tint: Color, solid: bool) -> void:
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = object_name
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = dimensions
+	mesh_node.mesh = box_mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.78
+	mesh_node.material_override = material
+	mesh_node.position = at
+	parent.add_child(mesh_node)
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = object_name + "Collision"
+		body.position = at
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = dimensions
+		collision.shape = shape
+		body.add_child(collision)
+
+func request_taxi_pickup() -> void:
+	if not is_instance_valid(GameState.player):
+		GameState.set_notice("Taxi request unavailable: player position is not ready.")
+		return
+	var nearest: Node3D
+	var best_distance := INF
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("dispatch_pickup"):
+			continue
+		if not bool(candidate.get("available")) or bool(candidate.get("trip_active")):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	if not is_instance_valid(nearest):
+		GameState.set_notice("No taxi is available right now. Try a taxi rank or request again later.")
+		return
+	if nearest.call("dispatch_pickup", GameState.player.global_position):
+		GameState.set_notice("Taxi requested. Your driver is on the way from the nearest taxi rank.")

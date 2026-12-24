@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+const CITY_LIFE_DIRECTOR = preload("res://scripts/city_life_director.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -54,6 +55,13 @@ var building_visit_inside: bool = false
 var building_visit_exit: Vector3 = Vector3.ZERO
 var building_visit_interior: Vector3 = Vector3.ZERO
 var building_visit_timer: float = 0.0
+var life_profile: Dictionary = {}
+var life_enabled: bool = false
+var life_last_hour: int = -1
+var life_activity: String = "idle"
+var life_target: Vector3 = Vector3.ZERO
+var life_arrived: bool = false
+var life_activity_label: Label3D
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
@@ -94,6 +102,8 @@ func set_navigation_ready() -> void:
 		return
 	if is_meeting:
 		_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
+	elif life_enabled:
+		_update_life_schedule(true)
 	else:
 		_choose_wander_destination()
 
@@ -138,12 +148,12 @@ func _load_character_model() -> void:
 	_find_animations(character)
 	character_rest_rotation = character.rotation
 
-func _set_character_model_visible(root: Node, is_visible: bool) -> void:
+func _set_character_model_visible(root: Node, visibility_state: bool) -> void:
 	if root is VisualInstance3D:
 		var visual := root as VisualInstance3D
-		visual.visible = is_visible
+		visual.visible = visibility_state
 	for child in root.get_children():
-		_set_character_model_visible(child, is_visible)
+		_set_character_model_visible(child, visibility_state)
 
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
@@ -357,6 +367,28 @@ func _physics_process(delta: float) -> void:
 		_follow_navigation_path(5.0, delta, next_path_position)
 		return
 
+	if life_enabled:
+		_update_life_schedule(false)
+		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
+			_stop_and_slide(delta)
+			_face_position(GameState.player.global_position, delta)
+			_play_animation(false)
+			return
+		if life_arrived:
+			_stop_and_slide(delta)
+			_play_animation(false)
+			return
+		if navigation_agent.is_navigation_finished():
+			if global_position.distance_to(life_target) <= 2.5:
+				life_arrived = true
+				_stop_and_slide(delta)
+				_play_animation(false)
+				return
+			_set_navigation_target(life_target)
+			next_path_position = navigation_agent.get_next_path_position()
+		_follow_navigation_path(wander_speed * 1.25, delta, next_path_position)
+		return
+
 	if is_companion and is_instance_valid(GameState.player):
 		var follow_offset := GameState.player.global_position - global_position
 		follow_offset.y = 0.0
@@ -510,6 +542,82 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 		return false
 	building_visit_active = true
 	return true
+
+static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17) -> String:
+	var normalized_hour := posmod(hour, 24)
+	var shift_start := clampi(work_start, 6, 12)
+	var shift_end := clampi(work_end, shift_start + 1, 22)
+	if normalized_hour >= shift_start and normalized_hour < shift_end:
+		return "working"
+	if normalized_hour >= shift_end and normalized_hour < 21:
+		return "leisure"
+	if normalized_hour >= 6 and normalized_hour < shift_start:
+		return "morning errands"
+	return "home"
+
+func configure_daily_life(profile: Dictionary) -> void:
+	life_profile = profile.duplicate(true)
+	life_profile["work_action"] = str(life_profile.get("work_action", CITY_LIFE_DIRECTOR.work_action_for(str(life_profile.get("job", "")))))
+	life_enabled = true
+	if not is_instance_valid(life_activity_label):
+		life_activity_label = Label3D.new()
+		life_activity_label.name = "DailyActivityLabel"
+		life_activity_label.position.y = 2.25
+		life_activity_label.font_size = 15
+		life_activity_label.modulate = Color(0.82, 0.91, 0.96)
+		life_activity_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(life_activity_label)
+	add_to_group("resident_life_npcs")
+	life_last_hour = -1
+	life_arrived = false
+	wander_speed = 1.55
+	var home: Vector3 = life_profile.get("home", global_position)
+	home_position = home
+	if is_instance_valid(navigation_agent) and navigation_ready:
+		_update_life_schedule(true)
+
+func _update_life_schedule(force: bool = false) -> void:
+	if not life_enabled or not navigation_ready or not is_instance_valid(navigation_agent):
+		return
+	var hour := GameState.game_hour
+	if not force and hour == life_last_hour:
+		return
+	life_last_hour = hour
+	var activity := activity_for_hour(hour, int(life_profile.get("work_start", 7)), int(life_profile.get("work_end", 17)))
+	# Residents with a car stay home until their vehicle's shift departure;
+	# non-drivers use the morning errands window on foot.
+	if activity == "morning errands" and bool(life_profile.get("owns_vehicle", false)):
+		activity = "home"
+	var family_context := str(life_profile.get("family", "")).to_lower()
+	var has_family := family_context.contains("spouse") or family_context.contains("children")
+	if hour >= 19 and hour < 21 and has_family:
+		activity = "family time"
+	elif hour >= 19 and hour < 21 and bool(life_profile.get("owns_vehicle", false)):
+		activity = "home"
+	var target: Vector3 = life_profile.get("home", home_position)
+	if activity == "working":
+		target = life_profile.get("work", home_position)
+	elif activity == "leisure" or activity == "morning errands":
+		target = life_profile.get("leisure", life_profile.get("home", home_position))
+	life_activity = activity
+	if is_instance_valid(life_activity_label):
+		life_activity_label.visible = activity == "working" or activity == "leisure" or activity == "family time"
+		if activity == "working":
+			life_activity_label.text = str(life_profile.get("work_action", "Working")).to_upper()
+		elif activity == "leisure":
+			life_activity_label.text = "PERSONAL TIME"
+		elif activity == "family time":
+			life_activity_label.text = "FAMILY TIME"
+	life_target = target
+	life_arrived = false
+	if not _set_navigation_target(target):
+		life_arrived = true
+		wait_time = 0.0
+
+func get_life_summary() -> String:
+	if not life_enabled:
+		return "No daily schedule"
+	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), str(life_profile.get("work_action", life_activity.capitalize())) if life_activity == "working" else life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:

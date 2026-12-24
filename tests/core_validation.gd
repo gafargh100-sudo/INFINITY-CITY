@@ -1,6 +1,11 @@
 extends Node
 
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+const NPC_SCRIPT = preload("res://scripts/npc.gd")
+const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
+const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_SCRIPT = preload("res://scripts/city_life_director.gd")
 
 func _ready() -> void:
 	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
@@ -11,6 +16,8 @@ func _ready() -> void:
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
 	_test_free_destination_route(failures)
+	_test_resident_life_and_taxi(failures)
+	_test_deeper_city_life(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -76,6 +83,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	var previous_dialogue_text: String = GameState.dialogue_text
 	var previous_npc_id: String = GameState.dialogue_npc_id
 	var previous_npc_name: String = GameState.dialogue_npc_name
+	var previous_npc_role: String = GameState.dialogue_npc_role
+	var previous_npc_life: Dictionary = GameState.dialogue_npc_life.duplicate(true)
 	var previous_choices: Array[Dictionary] = GameState.dialogue_choices.duplicate(true)
 	var previous_mission_stage: int = GameState.mission_stage
 	var previous_mission_timer: float = GameState.mission_time_remaining
@@ -100,6 +109,8 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	GameState.dialogue_text = previous_dialogue_text
 	GameState.dialogue_npc_id = previous_npc_id
 	GameState.dialogue_npc_name = previous_npc_name
+	GameState.dialogue_npc_role = previous_npc_role
+	GameState.dialogue_npc_life = previous_npc_life
 	GameState.dialogue_choices = previous_choices
 	GameState.mission_stage = previous_mission_stage
 	GameState.mission_time_remaining = previous_mission_timer
@@ -128,6 +139,35 @@ func _test_free_destination_route(failures: Array[String]) -> void:
 	_expect(restored.distance_to(map_point) < 0.01, "map tap conversion preserves the selected world location", failures)
 	map_view.free()
 
+
+func _test_resident_life_and_taxi(failures: Array[String]) -> void:
+	_expect(NPC_SCRIPT.activity_for_hour(5) == "home", "residents are home overnight", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(8) == "working", "residents commute to work during the day", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(18) == "leisure", "residents have evening personal time", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(22) == "home", "residents return home at night", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(6, 8, 16) == "morning errands", "later-shift residents have time for morning errands", failures)
+	_expect(NPC_SCRIPT.activity_for_hour(17, 8, 16) == "leisure", "residents with earlier shifts get evening leisure time", failures)
+	var resident = NPC_SCRIPT.new()
+	resident.configure_daily_life({"home":Vector3(-20,0,10),"work":Vector3(40,0,-10),"home_name":"West Market Apartments","job":"Shop assistant","owns_vehicle":true})
+	_expect(resident.life_enabled and resident.home_position == Vector3(-20,0,10), "resident profiles store a home and enable daily life", failures)
+	_expect(resident.get_life_summary().contains("Shop assistant") and resident.get_life_summary().contains("Owns a vehicle") and resident.get_life_summary().contains("West Market Apartments"), "resident profile exposes work and vehicle ownership", failures)
+	resident.free()
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(0.0) == 20, "taxi fare has a $20 minimum", failures)
+	_expect(TAXI_SCRIPT.calculate_fare_for_distance(10.0) == 42, "taxi fare scales predictably with route distance", failures)
+	var home_pin_count := 0
+	var taxi_rank_count := 0
+	for location in MAP_VIEW_SCRIPT.LOCATIONS:
+		if str(location.get("id", "")).begins_with("home_"):
+			home_pin_count += 1
+		if str(location.get("id", "")).begins_with("taxi_rank_"):
+			taxi_rank_count += 1
+	_expect(home_pin_count == 6, "all six residential buildings are listed as GPS destinations", failures)
+	_expect(taxi_rank_count == 3, "all three taxi ranks are listed as GPS destinations", failures)
+	var commuter = TRAFFIC_SCRIPT.new()
+	_expect(commuter.commuter_enabled == false, "traffic vehicles remain safe before a commuter profile is assigned", failures)
+	commuter.free()
+
+
 func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
 	if save_existed:
 		var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
@@ -138,3 +178,17 @@ func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> voi
 		var absolute_path := ProjectSettings.globalize_path(GameState.SAVE_PATH)
 		if FileAccess.file_exists(GameState.SAVE_PATH):
 			DirAccess.remove_absolute(absolute_path)
+
+
+func _test_deeper_city_life(failures: Array[String]) -> void:
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Hospital nurse").contains("patients"), "hospital residents receive a patient-care work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Bank accountant").contains("customers"), "bank residents receive a customer-service work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Courier driver").contains("parcels"), "delivery residents receive a parcel-handling work activity", failures)
+	var signal_node := Node3D.new()
+	signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+	signal_node.set("cycle_seconds", 18.0)
+	signal_node.set("elapsed", 0.0)
+	signal_node.set("horizontal_green", true)
+	_expect(bool(signal_node.call("is_green_for", Vector3.RIGHT)), "traffic signals allow the active horizontal phase", failures)
+	_expect(not bool(signal_node.call("is_green_for", Vector3.FORWARD)), "traffic signals stop crossing traffic during the red phase", failures)
+	signal_node.free()
