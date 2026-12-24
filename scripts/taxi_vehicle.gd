@@ -19,6 +19,7 @@ var _using_imported_vehicle := false
 var _router
 var driver_model: Node3D
 var driver_asset_id: String = "business-man"
+var driver_name: String = "BALA"
 var availability_marker: Label3D
 
 func _ready() -> void:
@@ -29,7 +30,9 @@ func _ready() -> void:
 	VehicleAssets.request_vehicle("city-car")
 	CharacterAssets.asset_ready.connect(_on_driver_asset_ready)
 	var driver_assets := ["business-man", "casual-man", "business-woman"]
+	var driver_names := ["BALA", "CHIDI", "AMAKA"]
 	driver_asset_id = driver_assets[posmod(taxi_id - 1, driver_assets.size())]
+	driver_name = driver_names[posmod(taxi_id - 1, driver_names.size())]
 	CharacterAssets.request_character_model(driver_asset_id)
 	AudioManager.attach_vehicle_engine(self, -10.0)
 
@@ -217,7 +220,7 @@ func _build_taxi() -> void:
 	collision.position.y = 0.8
 	add_child(collision)
 	availability_marker = Label3D.new()
-	availability_marker.text = "AVAILABLE TAXI"
+	availability_marker.text = "%s • AVAILABLE TAXI" % driver_name
 	availability_marker.position.y = 2.5
 	availability_marker.font_size = 24
 	availability_marker.modulate = Color(1.0, 0.82, 0.28)
