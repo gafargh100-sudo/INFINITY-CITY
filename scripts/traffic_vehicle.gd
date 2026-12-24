@@ -121,7 +121,7 @@ func _build_vehicle() -> void:
 	shape.size = Vector3(2.0,1.5,4.0)
 	collision.shape = shape
 	collision.position.y = 0.8
-	_procedural_root.add_child(collision)
+	add_child(collision)
 
 func _refresh_vehicle_model() -> void:
 	if is_instance_valid(_taxi_model):
