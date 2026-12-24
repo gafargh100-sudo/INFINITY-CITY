@@ -1512,6 +1512,8 @@ func purchase_property(property_id: String) -> void:
 func start_patient_transport_run() -> void:
 	if friend_mission_stage < 4:
 		notice = "Amina has not referred you yet. Complete Daniel's delivery first."
+	elif str(npc_promises.get("stranger_6", {}).get("status", "")) == "broken" and int(relationships.get("stranger_6", 0)) < 1:
+		notice = "Grace still remembers that you left her waiting. Speak with her and rebuild trust before accepting another referral."
 	elif patient_transport_stage != 0:
 		notice = "You already have a patient transport run in progress."
 	else:
