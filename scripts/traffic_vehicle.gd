@@ -16,11 +16,17 @@ var route: Array[Vector3] = [
 var waypoint_index: int = 0
 var horn_timer: float = 0.0
 var rng := RandomNumberGenerator.new()
+var visual_root: Node3D
+var wheel_nodes: Array[Node3D] = []
+var wheel_base_transforms: Array[Transform3D] = []
+var wheel_front_flags: Array[bool] = []
+var loaded_asset_id := ""
 
 func _ready() -> void:
 	rng.randomize()
 	horn_timer = rng.randf_range(12.0, 28.0)
 	waypoint_index = posmod(route_offset, route.size())
+	VehicleAssets.assets_updated.connect(_on_vehicle_assets_updated)
 	_build_vehicle()
 	AudioManager.attach_vehicle_engine(self, -12.0)
 
@@ -37,10 +43,8 @@ func _physics_process(delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, cruise_speed, true)
-	for visual in get_children():
-		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
-			visual.rotation.x += cruise_speed * delta / 0.40
-	horn_timer -= get_physics_process_delta_time()
+	_update_wheels(delta)
+	horn_timer -= delta
 	if horn_timer <= 0.0:
 		horn_timer = rng.randf_range(18.0, 36.0)
 		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 22.0 and rng.randf() < 0.38:
@@ -49,21 +53,88 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
 
 func _build_vehicle() -> void:
+	visual_root = Node3D.new()
+	visual_root.name = "TrafficVehicleVisual"
+	add_child(visual_root)
+	_build_vehicle_visuals()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.1, 1.55, 4.6)
+	collision.shape = shape
+	collision.position.y = 0.78
+	add_child(collision)
+
+func _build_vehicle_visuals() -> void:
+	for child in visual_root.get_children():
+		child.queue_free()
+	wheel_nodes.clear()
+	wheel_base_transforms.clear()
+	wheel_front_flags.clear()
+	loaded_asset_id = ""
+	var asset_id := _traffic_asset_id()
+	var model := VehicleAssets.get_vehicle_model(asset_id)
+	if is_instance_valid(model):
+		model.name = "HighDetailTrafficModel"
+		model.scale = Vector3.ONE * _asset_scale(asset_id)
+		visual_root.add_child(model)
+		VehicleAssets.apply_vehicle_paint(model, _traffic_paint())
+		_collect_wheels(model)
+		loaded_asset_id = asset_id
+		return
 	var paint := StandardMaterial3D.new()
-	paint.albedo_color = [Color(0.72,0.12,0.1),Color(0.12,0.3,0.65),Color(0.78,0.68,0.22),Color(0.16,0.17,0.19)][posmod(route_offset,4)]
+	paint.albedo_color = _traffic_paint()
 	paint.metallic = 0.52
 	paint.roughness = 0.25
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.08,0.2,0.27)
+	glass.albedo_color = Color(0.08, 0.2, 0.27)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.2
 	var body_style := ["sedan", "suv", "coupe", "micro"][posmod(route_offset, 4)]
-	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, body_style)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0,1.5,4.0)
-	collision.shape = shape
-	collision.position.y = 0.8
-	add_child(collision)
-	VehicleVisuals.add_exterior_details(self, 2.0, 4.0, true)
+	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.0, 4.0, body_style)
+	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
+
+func _traffic_asset_id() -> String:
+	return ["executive_sedan", "luxury_suv", "rear_engine_sports_coupe", "retro_city_car"][posmod(route_offset, 4)]
+
+func _traffic_paint() -> Color:
+	return [Color(0.72, 0.12, 0.1), Color(0.12, 0.3, 0.65), Color(0.78, 0.68, 0.22), Color(0.16, 0.17, 0.19)][posmod(route_offset, 4)]
+
+func _asset_scale(asset_id: String) -> float:
+	match asset_id:
+		"executive_sedan", "luxury_suv":
+			return 0.85
+		"rear_engine_sports_coupe":
+			return 0.98
+		"retro_city_car":
+			return 1.05
+	return 1.0
+
+func _collect_wheels(root: Node) -> void:
+	for wheel in VehicleAssets.collect_vehicle_wheels(root):
+		wheel_nodes.append(wheel)
+		wheel_base_transforms.append(wheel.transform)
+		wheel_front_flags.append(str(wheel.name).contains("_F"))
+
+func _update_wheels(delta: float) -> void:
+	if not wheel_nodes.is_empty():
+		var roll_angle := cruise_speed * delta / 0.35
+		for index in range(wheel_nodes.size()):
+			var wheel := wheel_nodes[index]
+			if not is_instance_valid(wheel):
+				continue
+			var base_transform := wheel_base_transforms[index]
+			var wheel_basis := base_transform.basis
+			if wheel_front_flags[index]:
+				wheel_basis = Basis(Vector3.UP, 0.0) * wheel_basis
+			wheel_basis = wheel_basis * Basis(Vector3.RIGHT, roll_angle)
+			wheel.transform = Transform3D(wheel_basis, base_transform.origin)
+		return
+	for visual in visual_root.get_children():
+		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
+			visual.rotation.x += cruise_speed * delta / 0.40
+
+func _on_vehicle_assets_updated() -> void:
+	var asset_id := _traffic_asset_id()
+	if asset_id != loaded_asset_id and VehicleAssets.has_vehicle(asset_id):
+		_build_vehicle_visuals()
