@@ -43,3 +43,11 @@ This is an improvement over one generic model, but it is not yet a complete char
 The audio manager now has layered city music/ambience, interior room tones, pooled overlapping sound effects, varied footsteps, traffic engine loops with speed-linked pitch, occasional positional traffic horns, vehicle engine audio, police sirens, door sounds and UI/interaction cues. The sound system remains lightweight and uses generated PCM loops so the prototype does not need large audio downloads to start.
 
 **Spoken character dialogue is a separate requirement.** The current game still displays dialogue text; it does not yet have a full recorded voice cast. The audio manager supports per-character greeting recordings under `res://audio/voices/<npc_id>/greeting.ogg`, `.mp3` or `.wav`, but those recordings must be produced and added. Do not mistake an interaction tone for a spoken line. A production sound pass still needs recorded dialogue with distinct Nigerian-English character voices, layered ambience for each district, indoor crowd/room sounds, footsteps by surface, vehicle pass-bys, tyre/brake sounds, horns, police radio/siren, doors, phones and mission stingers.
+
+
+## Combat, public ATM placement and voice licensing
+
+- The player uses a distinct forward-leaning two-arm aiming pose while targeting with a firearm, and a guarded melee stance with a short punch extension on impact. Pose updates run after the imported character animation player so the combat posture remains visible.
+- Unarmed melee damage is one third of the equivalent bullet damage, rounded to the nearest whole health point. NPC-specific bullet resistance is respected.
+- Public ATMs are positioned directly beside the bank, hospital and Riverside Market buildings, not on the road surface. All three are registered as map destinations and wallet-service interaction points.
+- Main character dialogue is being generated with Kokoro-82M American English presets. The model and inference package are Apache-2.0; see `audio/voices/OPEN_SOURCE_VOICE_CREDITS.md` for per-character voice credits once generated assets are committed.
