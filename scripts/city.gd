@@ -1267,6 +1267,26 @@ func _create_npcs() -> void:
 	_add_npc("stranger_7", "Leo", Vector3(-20, 0, -16), Color(0.42, 0.68, 0.48))
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 	_create_building_attendants()
+	_create_prison_population()
+
+
+func _create_prison_population() -> void:
+	# A small, distinct population is always present inside the correctional facility.
+	# Their wander targets are bounded by NPC.is_inmate so they cannot leave the prison.
+	var inmates := [
+		{"id":"inmate_01","name":"Marcus","position":Vector3(-5.0,0.2,71.5),"asset":"casual-man"},
+		{"id":"inmate_02","name":"Tunde","position":Vector3(-1.5,0.2,78.0),"asset":"construction-worker"},
+		{"id":"inmate_03","name":"Andre","position":Vector3(2.5,0.2,71.8),"asset":"business-man"},
+		{"id":"inmate_04","name":"Kelvin","position":Vector3(5.0,0.2,78.5),"asset":"soldier"}
+	]
+	for record in inmates:
+		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
+		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
+			if str(inmate.get("npc_id")) == str(record.id):
+				inmate.set("character_asset_id", str(record.asset))
+				inmate.set("is_inmate", true)
+				inmate.set("wander_radius", 3.5)
+				break
 
 
 func _create_building_attendants() -> void:
@@ -1277,7 +1297,8 @@ func _create_building_attendants() -> void:
 		{"id":"attendant_market","name":"Samuel","asset":"casual-man","location":"riverside_market","role":"market"},
 		{"id":"attendant_cafe","name":"Zara","asset":"runner-woman","location":"old_town_cafe","role":"cafe"},
 		{"id":"attendant_dealership","name":"Michael","asset":"business-man","location":"car_dealership","role":"dealership"},
-		{"id":"attendant_university","name":"Dr. Bello","asset":"doctor","location":"university","role":"university"}
+		{"id":"attendant_university","name":"Dr. Bello","asset":"doctor","location":"university","role":"university"},
+		{"id":"attendant_prison","name":"Officer James","asset":"soldier","location":"city_prison","role":"prison"}
 	]
 	for record in staff:
 		var location: Dictionary = {}
@@ -1292,6 +1313,8 @@ func _create_building_attendants() -> void:
 		if is_zero_approx(centre.x):
 			inside_x = 2.5
 		var spawn := Vector3(inside_x, 0.2, centre.y - 2.0)
+		if str(record.role) == "prison":
+			spawn = Vector3(7.0, 0.2, centre.y)
 		_add_npc(str(record.id), str(record.name), spawn, Color.WHITE)
 		for attendant in get_tree().get_nodes_in_group("talkable_npcs"):
 			if str(attendant.get("npc_id")) == str(record.id):
@@ -1336,7 +1359,7 @@ func _update_brad_building_routine(delta: float) -> void:
 		brad.call("start_building_visit", entrance, interior)
 		return
 
-func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
+func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, _prison_population: bool = false) -> void:
 	for prisoner in GameState.npc_prisoners:
 		if str(prisoner.get("id", "")) == npc_id:
 			return
@@ -1352,6 +1375,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
 	npc.set("is_companion", recruited_companion)
+	npc.set("is_inmate", _prison_population)
 	var character_id := "casual-woman"
 	if npc_id == "brad":
 		character_id = "business-man"
@@ -2084,19 +2108,25 @@ func _sync_owned_vehicle() -> void:
 		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
 		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
 		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
-		owned_vehicle.position = Vector3(58.0, 0.0, -15.0)
+		# Dedicated forecourt bay east of the dealership footprint, clear of the avenue.
+		owned_vehicle.position = Vector3(88.5, 0.08, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
 		var driving := is_instance_valid(owned_vehicle.get("driver"))
-		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 7.0 if is_instance_valid(GameState.player) else false
+		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 9.0 if is_instance_valid(GameState.player) else false
 		drive_button.visible = close_to_car and not driving
+		drive_button.text = "UNLOCK & DRIVE" if GameState.car_is_locked else "DRIVE CAR"
 		exit_vehicle_button.visible = driving
 
 func _toggle_vehicle_entry() -> void:
 	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
 		return
-	owned_vehicle.call("enter_vehicle", GameState.player, self)
+	if GameState.car_is_locked:
+		GameState.unlock_owned_car()
+	var entered := bool(owned_vehicle.call("enter_vehicle", GameState.player, self))
+	if entered:
+		GameState.set_notice("You are in the driver's seat. Use the left joystick to steer and accelerate, or the on-screen GAS and BRAKE controls.")
 	_sync_owned_vehicle()
 
 func _exit_owned_vehicle() -> void:
