@@ -48,8 +48,9 @@ func _ready() -> void:
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
+	GameZoneAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
-	GameState.set_notice(CharacterAssets.get_status())
+	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
@@ -285,6 +286,7 @@ func _create_traffic() -> void:
 		vehicle.name = "CityTraffic_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
+		vehicle.set("is_taxi", i == 0 or i == 2)
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
 
@@ -933,6 +935,7 @@ func _create_objective_marker() -> void:
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "GameHUD"
+	layer.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
 	add_child(layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
