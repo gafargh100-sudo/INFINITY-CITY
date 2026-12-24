@@ -1,5 +1,7 @@
 extends Node
 
+# Lightweight mobile-first audio mix: procedural loops and spatial vehicle cues.
+
 const SAMPLE_RATE := 22050
 const SFX_POOL_SIZE := 10
 
