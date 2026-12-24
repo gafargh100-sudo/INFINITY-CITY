@@ -821,8 +821,8 @@ func _populate_high_detail_furniture(building: Node3D, kind: String, floor_y: fl
 	building.add_child(root)
 	match kind:
 		"player_home":
-			_add_high_detail_furniture(root, "bookshelf", Vector3(-6.5, floor_y, -4.0), 0.0, Vector3(0.82, 1.8, 0.28))
-			_add_high_detail_furniture(root, "wardrobe", Vector3(6.5, floor_y, -4.2), PI, Vector3(0.98, 1.9, 0.58))
+			_add_high_detail_furniture(root, "bookshelf", Vector3(-6.5, floor_y, 4.5), 0.0, Vector3(0.82, 1.8, 0.28))
+			_add_high_detail_furniture(root, "wardrobe", Vector3(6.5, floor_y, 0.7), PI, Vector3(0.98, 1.9, 0.58))
 			_add_high_detail_furniture(root, "floor_lamp", Vector3(6.4, floor_y, 3.5), 0.0, Vector3(0.4, 1.55, 0.4))
 			_add_high_detail_furniture(root, "armchair", Vector3(-0.8, floor_y, 5.0), PI, Vector3(0.72, 0.72, 0.72))
 		"home":
