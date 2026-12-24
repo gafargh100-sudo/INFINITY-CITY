@@ -2,6 +2,8 @@ extends CanvasLayer
 
 const JOYSTICK_RADIUS := 68.0
 const DEAD_ZONE := 0.07
+const MIN_BUTTON_WIDTH := 88.0
+const MAX_BUTTON_WIDTH := 124.0
 
 var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
@@ -25,13 +27,15 @@ func _ready() -> void:
 	overlay.draw.connect(_draw_joystick.bind(overlay))
 	add_child(overlay)
 	_stick_center = _get_default_center()
-	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(112, 62))
-	sprint_button = _make_right_button(overlay, "RUN", "sprint", 0.68, Vector2(112, 62))
-	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(112, 60))
-	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(96, 52))
+	var screen_width := get_viewport().get_visible_rect().size.x
+	var control_width := clampf(screen_width * 0.16, MIN_BUTTON_WIDTH, MAX_BUTTON_WIDTH)
+	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(control_width, 62))
+	sprint_button = _make_right_button(overlay, "RUN", "sprint", 0.68, Vector2(control_width, 62))
+	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(control_width, 60))
+	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(control_width, 60))
 	horn_button.visible = false
-	vehicle_accelerate_button = _make_right_button(overlay, "GAS", "move_forward", 0.68, Vector2(116, 68))
-	vehicle_brake_button = _make_right_button(overlay, "BRAKE", "move_back", 0.82, Vector2(116, 68))
+	vehicle_accelerate_button = _make_right_button(overlay, "GAS", "move_forward", 0.68, Vector2(control_width, 68))
+	vehicle_brake_button = _make_right_button(overlay, "BRAKE", "move_back", 0.82, Vector2(control_width, 68))
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
 	joystick_label = Label.new()
@@ -61,6 +65,13 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(combat_button):
 		combat_button.visible = not driving
 		combat_button.text = "SHOOT" if has_weapon else "MELEE"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PREDELETE:
+		_release_stick()
+		for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back"]:
+			Input.action_release(action)
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
