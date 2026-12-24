@@ -72,6 +72,14 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - Procedural fallback vehicles now use multi-spoke alloy wheel faces, brake discs, hub caps and visible lug details. The project continues to prefer its imported detailed GLB vehicle assets when they are available, while retaining the procedural models as offline/failure fallbacks.
 - The phone and vehicle presentation changes still require Godot import/runtime checks and an Android touchscreen playtest. Vehicle realism must be judged in-game, not from code changes alone.
 
+## Free destination GPS navigation
+
+- The full city map accepts a tap anywhere inside the playable map area and converts that screen position into a world-space destination pin. Tapping an existing landmark selects its named destination; tapping elsewhere creates a custom dropped pin.
+- The player can still choose a named destination from the scrollable place list. A clear-route control removes the selected destination.
+- The selected route is shown on both the full map and the always-visible minimap. Player-selected destinations take priority over automatic mission GPS until the player clears the route.
+- On-screen GPS guidance reports the destination, remaining route distance and a relative next direction. The road route follows the connected city street grid and finishes at the exact selected coordinate.
+- This is an in-city navigation system for the current playable map, not an internet map service. Route guidance, touch accuracy, road access and driving behaviour must be validated in Godot and on a Samsung device.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
