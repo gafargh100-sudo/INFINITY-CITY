@@ -1161,10 +1161,10 @@ func _layout_hud() -> void:
 		exit_vehicle_button.position = Vector2(width - 144.0, 124.0)
 	if is_instance_valid(notice_label):
 		notice_label.position = Vector2(16.0, 124.0)
-		notice_label.size = Vector2(minf(390.0, width - 32.0), 48.0)
+		notice_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 48.0)
 	if is_instance_valid(navigation_label):
 		navigation_label.position = Vector2(16.0, 174.0)
-		navigation_label.size = Vector2(minf(340.0, width - 32.0), 42.0)
+		navigation_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 42.0)
 	if is_instance_valid(performance_label):
 		performance_label.position = Vector2(16.0, height - 28.0)
 		performance_label.visible = width >= 600.0 and height >= 420.0
