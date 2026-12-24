@@ -311,7 +311,7 @@ func _create_traffic() -> void:
 		vehicle.name = "CityTraffic_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
-		vehicle.set("model_index", [2,7,8,9][i])
+		vehicle.set("model_index", [2,7,3,9][i])
 		vehicle.set("is_taxi", i == 0)
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
