@@ -414,7 +414,24 @@ func talk_to_npc(npc: Node3D) -> void:
 	AudioManager.play_dialogue(npc_id, "greeting")
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	var affinity := int(relationships[npc_id])
-	if npc_id == "maya":
+	if bool(npc.get("is_attendant")):
+		var role := str(npc.get("attendant_role"))
+		match role:
+			"bank":
+				notice = "Nadia: Welcome to Infinity City Bank. I can help with deposits, withdrawals and account services. Use the Banking option on your phone to manage your money."
+			"hospital":
+				notice = "Nurse Amara: Welcome to Old Town Hospital. I can check you in, provide treatment and explain your medical service assignments."
+			"market":
+				notice = "Samuel: Welcome to Riverside Market. We have daily essentials and meals. Use the Market option on your phone to browse the current stock."
+			"cafe":
+				notice = "Zara: Welcome in. Take a seat and relax. You can order coffee here through the Café service on your phone."
+			"dealership":
+				notice = "Michael: Welcome to Infinity Motors. Have a look around the showroom. Vehicle purchases are available through the Vehicles option on your phone."
+			"university":
+				notice = "Dr. Bello: Welcome to City University. Ask about courses and enrolment through the Education option on your phone."
+			_:
+				notice = "%s: Welcome. How can I help you today?" % npc_name
+	elif npc_id == "maya":
 		if mission_stage == 0:
 			mission_contact = npc
 			mission_stage = 1
