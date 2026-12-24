@@ -11,8 +11,6 @@ var interior_player: AudioStreamPlayer
 var voice_player: AudioStreamPlayer
 var sfx_pool: Array[AudioStreamPlayer] = []
 var sfx_cursor := 0
-var footstep_cooldown := 0.0
-var npc_footstep_cooldown := 0.0
 var master_enabled := true
 var interior_active := false
 var _music_stream: AudioStreamWAV
@@ -21,7 +19,6 @@ var _engine_stream: AudioStreamWAV
 var _siren_stream: AudioStreamWAV
 var _horn_stream: AudioStreamWAV
 var _door_stream: AudioStreamWAV
-var _footstep_streams: Array[AudioStreamWAV] = []
 var _melee_swing_stream: AudioStreamWAV
 var _melee_impact_stream: AudioStreamWAV
 var _rng := RandomNumberGenerator.new()
@@ -40,7 +37,6 @@ func _ready() -> void:
 	_siren_stream = _make_siren_loop()
 	_horn_stream = _make_horn()
 	_door_stream = _make_door()
-	_footstep_streams = [_make_footstep(0), _make_footstep(1), _make_footstep(2)]
 	_melee_swing_stream = _make_melee_swing()
 	_melee_impact_stream = _make_melee_impact()
 	music_player.stream = _music_stream
@@ -173,22 +169,6 @@ func _make_melee_impact() -> AudioStreamWAV:
 	return _wav(data, false)
 
 
-func _make_footstep(variant: int) -> AudioStreamWAV:
-	var seconds := 0.12
-	var count := int(SAMPLE_RATE * seconds)
-	var data := PackedByteArray()
-	data.resize(count * 2)
-	var filter := 0.0
-	for i in range(count):
-		var t := float(i) / SAMPLE_RATE
-		var noise := _rng.randf_range(-1.0, 1.0)
-		filter = lerpf(filter, noise, 0.18 if variant == 0 else 0.08)
-		var thud := sin(TAU * (72.0 + float(variant) * 18.0) * t) * (0.42 if variant == 0 else 0.3)
-		var envelope := exp(-30.0 * t)
-		var sample := (thud + filter * (0.18 + float(variant) * 0.04)) * envelope
-		data.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
 func _wav(data: PackedByteArray, looping: bool) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
@@ -226,19 +206,6 @@ func play_door() -> void:
 
 func play_horn() -> void:
 	_play_sfx(_horn_stream, -1.0)
-
-func play_footstep() -> void:
-	if footstep_cooldown > 0.0:
-		return
-	footstep_cooldown = 0.39
-	_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -8.0)
-
-func play_npc_footstep() -> void:
-	if npc_footstep_cooldown > 0.0:
-		return
-	npc_footstep_cooldown = 0.16
-	if _rng.randf() < 0.65:
-		_play_sfx(_footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)], -16.0)
 
 func play_dialogue(npc_id: String, line_id: String = "greeting") -> void:
 	# Prefer the in-repository open-source WAV dialogue over older compressed assets.
@@ -354,10 +321,6 @@ func _make_tone(frequency: float, duration: float, amplitude: float = 0.22) -> A
 		var sample := sin(TAU * frequency * t) * amplitude * fade
 		data.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
 	return _wav(data, false)
-
-func _process(delta: float) -> void:
-	footstep_cooldown = maxf(0.0, footstep_cooldown - delta)
-	npc_footstep_cooldown = maxf(0.0, npc_footstep_cooldown - delta)
 
 func set_audio_enabled(enabled: bool) -> void:
 	master_enabled = enabled

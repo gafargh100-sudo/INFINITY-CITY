@@ -3,7 +3,7 @@ class_name VehicleVisuals
 
 # Shared mobile-friendly procedural vehicle kit. The shell uses tapered, bevelled
 # loft sections instead of the old pair of rectangular boxes.
-static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, width: float = 2.05, length: float = 4.25, style: String = "sedan") -> void:
+static func add_vehicle_shell(root: Node3D, paint: Material, _glass: Material, width: float = 2.05, length: float = 4.25, style: String = "sedan") -> void:
 	var half := width * 0.5
 	var rear := length * 0.5
 	var body_sections: Array = [
@@ -212,27 +212,58 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 				tyre.rotation.z = PI * 0.5
 				tyre.position = Vector3(side * (half + 0.012), 0.43, axle)
 				root.add_child(tyre)
+			var brake_disc := MeshInstance3D.new()
+			brake_disc.name = "BrakeDisc"
+			var disc_mesh := CylinderMesh.new()
+			disc_mesh.top_radius = 0.31
+			disc_mesh.bottom_radius = 0.31
+			disc_mesh.height = 0.035
+			brake_disc.mesh = disc_mesh
+			brake_disc.material_override = chrome
+			brake_disc.rotation.z = PI * 0.5
+			brake_disc.position = Vector3(side * (half + 0.025), 0.43, axle)
+			root.add_child(brake_disc)
 			var wheel_rim := MeshInstance3D.new()
 			wheel_rim.name = "AlloyWheel"
-			var rim_mesh := CylinderMesh.new()
-			rim_mesh.top_radius = 0.22
-			rim_mesh.bottom_radius = 0.22
-			rim_mesh.height = 0.045
+			var rim_mesh := TorusMesh.new()
+			rim_mesh.inner_radius = 0.17
+			rim_mesh.outer_radius = 0.205
 			wheel_rim.mesh = rim_mesh
 			wheel_rim.material_override = wheel_metal
-			wheel_rim.rotation.z = PI * 0.5
-			wheel_rim.position = Vector3(side * (half + 0.012), 0.43, axle)
+			wheel_rim.rotation.y = PI * 0.5
+			wheel_rim.position = Vector3(side * (half + 0.052), 0.43, axle)
 			root.add_child(wheel_rim)
+			for spoke_index in range(5):
+				var spoke := MeshInstance3D.new()
+				spoke.name = "AlloySpoke"
+				var spoke_mesh := BoxMesh.new()
+				spoke_mesh.size = Vector3(0.045, 0.20, 0.052)
+				spoke.mesh = spoke_mesh
+				spoke.material_override = wheel_metal
+				var spoke_angle := TAU * float(spoke_index) / 5.0
+				spoke.position = Vector3(side * (half + 0.054), 0.43 + cos(spoke_angle) * 0.105, axle + sin(spoke_angle) * 0.105)
+				spoke.rotation.x = spoke_angle
+				root.add_child(spoke)
 			var hub := MeshInstance3D.new()
 			var hub_mesh := CylinderMesh.new()
-			hub_mesh.top_radius = 0.075
-			hub_mesh.bottom_radius = 0.075
-			hub_mesh.height = 0.055
+			hub_mesh.top_radius = 0.078
+			hub_mesh.bottom_radius = 0.078
+			hub_mesh.height = 0.065
 			hub.mesh = hub_mesh
 			hub.material_override = chrome
 			hub.rotation.z = PI * 0.5
-			hub.position = Vector3(side * (half + 0.04), 0.43, axle)
+			hub.position = Vector3(side * (half + 0.075), 0.43, axle)
 			root.add_child(hub)
+			for lug_index in range(5):
+				var lug := MeshInstance3D.new()
+				var lug_mesh := SphereMesh.new()
+				lug_mesh.radius = 0.018
+				lug_mesh.height = 0.036
+				lug.mesh = lug_mesh
+				lug.material_override = dark
+				var lug_angle := TAU * float(lug_index) / 5.0
+				lug.position = Vector3(side * (half + 0.078), 0.43 + cos(lug_angle) * 0.052, axle + sin(lug_angle) * 0.052)
+				root.add_child(lug)
 			var arch := MeshInstance3D.new()
 			var arch_mesh := TorusMesh.new()
 			arch_mesh.inner_radius = 0.44
