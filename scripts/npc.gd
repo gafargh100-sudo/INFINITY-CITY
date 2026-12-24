@@ -556,6 +556,7 @@ static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17
 func configure_daily_life(profile: Dictionary) -> void:
 	life_profile = profile.duplicate(true)
 	life_enabled = true
+	add_to_group("resident_life_npcs")
 	life_last_hour = -1
 	life_arrived = false
 	wander_speed = 1.55
