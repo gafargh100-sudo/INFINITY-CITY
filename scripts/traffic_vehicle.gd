@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+
 @export var cruise_speed: float = 5.5
 @export var route_offset: int = 0
 
@@ -18,9 +20,17 @@ var horn_timer: float = 0.0
 var rng := RandomNumberGenerator.new()
 var visual_root: Node3D
 var _using_imported_vehicle := false
+var commuter_profile: Dictionary = {}
+var commuter_enabled: bool = false
+var commuter_hour: int = -1
+var commute_active: bool = false
+var commute_points: PackedVector3Array = PackedVector3Array()
+var commute_index: int = 0
+var _router: Node
 
 func _ready() -> void:
 	rng.randomize()
+	_router = MAP_VIEW_SCRIPT.new()
 	horn_timer = rng.randf_range(12.0, 28.0)
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
@@ -28,32 +38,86 @@ func _ready() -> void:
 	VehicleAssets.request_vehicle("city-car")
 	AudioManager.attach_vehicle_engine(self, -12.0)
 
+func configure_commuter(profile: Dictionary) -> void:
+	commuter_profile = profile.duplicate(true)
+	commuter_enabled = true
+	commuter_hour = -1
+	_update_commute_schedule(true)
+
+func _update_commute_schedule(force: bool = false) -> void:
+	if not commuter_enabled:
+		return
+	var hour := GameState.game_hour
+	if not force and hour == commuter_hour:
+		return
+	commuter_hour = hour
+	var target: Vector3 = commuter_profile.get("home", global_position)
+	var start_hour := int(commuter_profile.get("start_hour", 8))
+	var end_hour := int(commuter_profile.get("end_hour", 17))
+	if hour >= start_hour and hour < end_hour:
+		target = commuter_profile.get("work", global_position)
+	var start := Vector2(global_position.x, global_position.z)
+	var finish := Vector2(target.x, target.z)
+	if start.distance_to(finish) < 3.0:
+		commute_active = false
+		commute_points.clear()
+		current_speed = 0.0
+		return
+	var road_route: PackedVector2Array = _router._build_road_route(start, finish)
+	commute_points = PackedVector3Array()
+	for point in road_route:
+		commute_points.append(Vector3(point.x, 0.0, point.y))
+	commute_index = 1 if commute_points.size() > 1 else 0
+	commute_active = commute_points.size() > 0
+
 func _physics_process(delta: float) -> void:
-	var target := route[waypoint_index]
-	var direction := target - global_position
-	direction.y = 0.0
-	if direction.length() < 3.0:
-		waypoint_index = (waypoint_index + 1) % route.size()
-		target = route[waypoint_index]
-		direction = target - global_position
-		direction.y = 0.0
-	direction = direction.normalized()
-	velocity = direction * cruise_speed
-	move_and_slide()
-	AudioManager.update_vehicle_engine(self, cruise_speed, true)
-	if _using_imported_vehicle:
-		VehicleAssets.update_wheel_motion(visual_root, cruise_speed, 5.5)
+	var direction := Vector3.ZERO
+	if commuter_enabled:
+		_update_commute_schedule()
+		if commute_active and commute_index < commute_points.size():
+			var target := commute_points[commute_index]
+			direction = target - global_position
+			direction.y = 0.0
+			if direction.length() < 2.0:
+				commute_index += 1
+				if commute_index >= commute_points.size():
+					commute_active = false
+					direction = Vector3.ZERO
+				else:
+					target = commute_points[commute_index]
+					direction = target - global_position
+					direction.y = 0.0
 	else:
-		for visual in visual_root.get_children():
-			if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
-				visual.rotation.x += cruise_speed * delta / 0.40
-	horn_timer -= get_physics_process_delta_time()
+		var loop_target := route[waypoint_index]
+		direction = loop_target - global_position
+		direction.y = 0.0
+		if direction.length() < 3.0:
+			waypoint_index = (waypoint_index + 1) % route.size()
+			loop_target = route[waypoint_index]
+			direction = loop_target - global_position
+			direction.y = 0.0
+	if direction.length() > 0.1:
+		direction = direction.normalized()
+		current_speed = cruise_speed
+		velocity = direction * cruise_speed
+		move_and_slide()
+		if _using_imported_vehicle:
+			VehicleAssets.update_wheel_motion(visual_root, cruise_speed, 5.5)
+		else:
+			for visual in visual_root.get_children():
+				if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
+					visual.rotation.x += cruise_speed * delta / 0.40
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
+	else:
+		current_speed = 0.0
+		velocity = Vector3.ZERO
+	AudioManager.update_vehicle_engine(self, current_speed, direction.length() > 0.1)
+	horn_timer -= delta
 	if horn_timer <= 0.0:
 		horn_timer = rng.randf_range(18.0, 36.0)
 		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 22.0 and rng.randf() < 0.38:
 			AudioManager.play_horn_at(self)
-	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
+
 
 func _build_vehicle() -> void:
 	var paint := StandardMaterial3D.new()
@@ -68,6 +132,14 @@ func _build_vehicle() -> void:
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisualRoot"
 	add_child(visual_root)
+	if commuter_enabled:
+		var driver_tag := Label3D.new()
+		driver_tag.text = "%s  •  %s" % [str(commuter_profile.get("driver", "DRIVER")), str(commuter_profile.get("job", "COMMUTER"))]
+		driver_tag.position.y = 2.45
+		driver_tag.font_size = 18
+		driver_tag.modulate = Color(0.94, 0.88, 0.65)
+		driver_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		visual_root.add_child(driver_tag)
 	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.0, 4.0, "sedan")
 	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
 	var collision := CollisionShape3D.new()
