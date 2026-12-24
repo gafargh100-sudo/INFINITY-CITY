@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
+
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
 @export var character_asset_id: String = "casual-woman"
@@ -92,6 +94,7 @@ func _load_character_model() -> void:
 	character.scale = Vector3.ONE * 0.94
 	character.rotation.y = PI
 	_apply_character_material_quality(character)
+	WARDROBE_SCRIPT.apply(character, npc_id, character_asset_id)
 	add_child(character)
 	_find_animations(character)
 
