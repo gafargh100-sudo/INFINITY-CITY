@@ -79,7 +79,7 @@ func _build_vehicle() -> void:
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
-	if asset_id != "city-car" or not is_instance_valid(visual_root):
+	if asset_id != "city-car" or _using_imported_vehicle or not is_instance_valid(visual_root):
 		return
 	var model := VehicleAssets.instantiate_vehicle(asset_id)
 	if model == null:
