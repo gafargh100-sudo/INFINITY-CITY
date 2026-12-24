@@ -129,3 +129,19 @@ Do not treat this repository as a finished or release-tested game until the Andr
 - Wanted escape is available at up to three stars through safehouse shelter or sustained fast travel while police are no longer close. Higher wanted levels increase police pursuit speed and do not receive the easy escape decay.
 - Franklin and Brad are both designed with 100 health and 5 damage received per hit (20 hits to deplete full health). Brad follows Franklin after the player requests backup.
 - These additions are committed but have not yet received a new GitHub Actions validation run or Android playtest.
+
+## Vehicle visual pipeline
+
+Player-owned vehicles now use detailed CC BY 4.0 GLB models with full cabins, dashboards, seats, glass and named wheel nodes. Traffic and police use separate low-poly GLB models (roughly 2,500–3,100 triangles each) so the city can show varied vehicles without rendering hero-car geometry on every distant vehicle. Models are fetched on demand, cached locally, and reused; the procedural car remains a fallback if a download is unavailable. The player camera moves to a driver eye point behind the dashboard and looks through the windscreen. Vehicle wheels rotate from actual travel distance.
+
+## Phone controls and world time
+
+The navigation display now includes a fixed minimap frame that cannot be dragged away, plus a larger map with a scrollable destination list. Phone and map lists support touch-drag scrolling, and the movement joystick/buttons have larger touch targets. The game clock advances at one real minute per in-game hour, so a full in-game day takes 24 real minutes. Prison sentence days now advance with the game clock rather than a tap-to-skip action. Sitting, sleeping and relaxing activities are available; dedicated animation clips are used when the loaded character rig provides them, with a temporary fallback pose otherwise.
+
+## Correctional campus
+
+The prison destination has been moved into an expanded correctional district with a secured perimeter, entrance gate, guard towers, separate accommodation blocks, administration/mess buildings and an exercise yard. This is an initial campus blockout; detailed prison interiors, staff/inmate routines, security systems and more character-specific prison activities remain in development.
+
+## Android performance policy
+
+High-detail vehicles are used only for the player-owned close-up car. Low-poly traffic and police assets are used for the surrounding simulation. Vehicle GLBs are downloaded only when required and cached in `user://vehicles/`; a download failure leaves a working fallback model. Actual device profiling and visual validation on the target Samsung phone are still required.
