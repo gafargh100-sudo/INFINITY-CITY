@@ -16,7 +16,7 @@ var destination_name: String = ""
 var current_speed: float = 0.0
 var available: bool = true
 var _using_imported_vehicle := false
-var _router: Node
+var _router
 var driver_model: Node3D
 
 func _ready() -> void:
