@@ -555,7 +555,7 @@ func _create_traffic() -> void:
 	var traffic_positions := [
 		Vector3(80.0, 0.0, -7.0),
 		Vector3(-14.0, 0.0, -73.0),
-		Vector3(14.0, 0.0, 83.0),
+		Vector3(50.0, 0.0, 83.0),
 		Vector3(-80.0, 0.0, 47.0)
 	]
 	var commuter_profiles := [
@@ -602,7 +602,7 @@ func _create_residential_homes() -> void:
 	var homes := [
 		{"name":"WEST MARKET APARTMENTS","position":Vector3(-78,0,12),"color":Color(0.72,0.56,0.38)},
 		{"name":"FINANCIAL QUARTER FLATS","position":Vector3(78,0,-12),"color":Color(0.58,0.68,0.74)},
-		{"name":"RIVERSIDE FAMILY HOUSE","position":Vector3(12,0,78),"color":Color(0.72,0.66,0.48)},
+		{"name":"RIVERSIDE FAMILY HOUSE","position":Vector3(48,0,78),"color":Color(0.72,0.66,0.48)},
 		{"name":"OLD TOWN TERRACE","position":Vector3(-12,0,-78),"color":Color(0.62,0.58,0.52)},
 		{"name":"CENTRAL DISTRICT APARTMENTS","position":Vector3(78,0,42),"color":Color(0.62,0.68,0.58)},
 		{"name":"UNIVERSITY STAFF HOUSING","position":Vector3(-78,0,42),"color":Color(0.58,0.62,0.72)}
@@ -1795,26 +1795,26 @@ func _create_npcs() -> void:
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 	_add_npc("resident_01", "Chika", Vector3(-78, 0, 17), Color.WHITE, false, "woman-summer-dress")
 	_add_npc("resident_02", "Yusuf", Vector3(78, 0, -7), Color.WHITE, false, "man-hoodie")
-	_add_npc("resident_03", "Tunde", Vector3(12, 0, 83), Color.WHITE, false, "man-flannel-shirt")
+	_add_npc("resident_03", "Tunde", Vector3(48, 0, 83), Color.WHITE, false, "man-flannel-shirt")
 	_add_npc("resident_04", "Zara", Vector3(-12, 0, -73), Color.WHITE, false, "woman-denim-jacket")
 	_add_npc("resident_05", "Samuel", Vector3(-76, 0, 19), Color.WHITE, false, "man-with-backpack")
 	_add_npc("resident_06", "Fatima", Vector3(80, 0, -7), Color.WHITE, false, "woman-puffer-jacket")
 	_add_npc("resident_07", "Kemi", Vector3(-76, 0, 47), Color.WHITE, false, "woman-tracksuit")
 	_add_npc("resident_08", "Emeka", Vector3(80, 0, 49), Color.WHITE, false, "man-shorts-cap")
-	_add_npc("resident_09", "Aisha", Vector3(14, 0, 83), Color.WHITE, false, "woman-dungarees")
+	_add_npc("resident_09", "Aisha", Vector3(50, 0, 83), Color.WHITE, false, "woman-dungarees")
 	_add_npc("resident_10", "Peter", Vector3(-10, 0, -73), Color.WHITE, false, "man-polo-shirt")
 	_add_npc("resident_11", "Hauwa", Vector3(80, 0, 45), Color.WHITE, false, "woman-oversized-sweater")
 	_add_npc("resident_12", "Kunle", Vector3(-80, 0, 47), Color.WHITE, false, "older-man-cardigan")
 	var resident_profiles := {
 		"resident_01": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,0),"job":"Market shop assistant","owns_vehicle":false,"relationship":"Married","goal":"Save for a family home"},
 		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
-		"resident_03": {"home":Vector3(12,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
+		"resident_03": {"home":Vector3(48,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
 		"resident_04": {"home":Vector3(-12,0,-73),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
 		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
 		"resident_06": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
 		"resident_07": {"home":Vector3(-78,0,47),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
 		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":true,"relationship":"Married","goal":"Spend more time with family"},
-		"resident_09": {"home":Vector3(12,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
+		"resident_09": {"home":Vector3(48,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
 		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":true,"relationship":"Married","goal":"Open a repair garage"},
 		"resident_11": {"home":Vector3(78,0,47),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
 		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
