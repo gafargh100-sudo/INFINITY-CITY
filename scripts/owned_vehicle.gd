@@ -347,10 +347,13 @@ func _fit_imported_vehicle_collision(model: Node3D) -> void:
 				bounds = bounds.expand(point)
 	if not has_bounds:
 		return
+	# Imported models often have different authoring origins. Centre the body
+	# over the vehicle root and place its lowest mesh point on the road plane.
+	model.position -= Vector3(bounds.position.x + bounds.size.x * 0.5, bounds.position.y, bounds.position.z + bounds.size.z * 0.5)
 	var fitted_shape := BoxShape3D.new()
 	fitted_shape.size = Vector3(clampf(bounds.size.x + 0.18, 1.7, 2.65), clampf(bounds.size.y + 0.12, 1.0, 2.2), clampf(bounds.size.z + 0.30, 3.2, 5.8))
 	vehicle_collision_shape.shape = fitted_shape
-	vehicle_collision_shape.position = Vector3(bounds.position.x + bounds.size.x * 0.5, maxf(bounds.position.y + bounds.size.y * 0.5, 0.68), bounds.position.z + bounds.size.z * 0.5)
+	vehicle_collision_shape.position = Vector3(0.0, maxf(bounds.size.y * 0.5, 0.68), 0.0)
 
 
 func _play_vehicle_clip(clip_name: String) -> void:
