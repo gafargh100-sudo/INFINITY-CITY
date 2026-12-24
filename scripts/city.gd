@@ -17,6 +17,8 @@ var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
 var mini_map_view: Control
+var current_building_id: String = ""
+var current_building_exit: Vector3 = Vector3.ZERO
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
 var performance_label: Label
@@ -819,7 +821,34 @@ func _create_location_entrance(location: Dictionary) -> void:
 
 func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
 	if body == GameState.player:
-		GameState.set_notice("You arrived at %s in %s." % [location.name, location.district])
+		GameState.set_notice("Entrance: %s. Tap TALK to enter." % str(location.name))
+
+func _enter_destination_building(location: Dictionary) -> void:
+	var kind := str(location.get("building_type", ""))
+	if kind in ["plaza", "park", "atm"]:
+		GameState.interact_with_location(str(location.id))
+		return
+	var centre: Vector2 = location.get("building_position", location.get("position", Vector2.ZERO))
+	var inside_x := centre.x - 2.5 if centre.x > 0.0 else centre.x + 2.5
+	if is_zero_approx(centre.x):
+		inside_x = 2.5
+	current_building_id = str(location.id)
+	current_building_exit = Vector3(location.position.x, 0.2, location.position.y)
+	if is_instance_valid(GameState.player):
+		GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
+		if GameState.player is CharacterBody3D:
+			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	GameState.interact_with_location(current_building_id)
+	GameState.set_notice("Inside %s. Explore the interior; tap TALK near the exit to leave." % str(location.name))
+
+func _exit_destination_building() -> void:
+	if is_instance_valid(GameState.player):
+		GameState.player.global_position = current_building_exit
+		if GameState.player is CharacterBody3D:
+			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	var exited_id := current_building_id
+	current_building_id = ""
+	GameState.set_notice("You left %s." % exited_id.replace("_", " ").capitalize())
 
 func _create_player() -> void:
 	var player := PLAYER_SCENE.instantiate()
@@ -1063,6 +1092,9 @@ func _refresh_hud() -> void:
 		phone_panel.call("refresh")
 
 func _interact_with_nearest_npc() -> void:
+	if not current_building_id.is_empty():
+		_exit_destination_building()
+		return
 	if GameState.is_in_prison:
 		GameState.set_notice("INMATE ROUTINE: Use PHONE → PRISON to complete today's meals, yard time and lock-up.")
 		return
@@ -1090,7 +1122,11 @@ func _interact_with_nearest_npc() -> void:
 			location_distance = distance
 			nearest_location = location
 	if not nearest_location.is_empty():
-		GameState.interact_with_location(str(nearest_location.id))
+		var kind := str(nearest_location.get("building_type", ""))
+		if kind not in ["plaza", "park", "atm"]:
+			_enter_destination_building(nearest_location)
+		else:
+			GameState.interact_with_location(str(nearest_location.id))
 	else:
 		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
