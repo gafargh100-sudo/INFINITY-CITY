@@ -130,14 +130,15 @@ func take_melee_hit(damage: int = 20) -> void:
 
 func _apply_damage(damage: int, melee: bool) -> void:
 	health = maxi(0, health - damage)
+	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if melee and not assault_reported:
 		assault_reported = true
 		GameState.report_crime("assault against %s" % npc_name)
-	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if health <= 0:
 		defeated = true
 		GameState.set_notice("%s has been defeated." % npc_name)
-		GameState.report_crime("serious assault against %s" % npc_name)
+		if not assault_reported:
+			GameState.report_crime("serious assault against %s" % npc_name)
 		remove_from_group("talkable_npcs")
 		queue_free()
 
@@ -355,8 +356,7 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 	building_visit_exit = entrance
 	building_visit_interior = interior
 	building_visit_inside = false
-	_set_navigation_target(entrance)
-	if navigation_agent.target_position.distance_to(entrance) > 8.0:
+	if not _set_navigation_target(entrance):
 		return false
 	building_visit_active = true
 	return true
