@@ -570,7 +570,7 @@ func _create_traffic() -> void:
 		vehicle.set("route_offset", [0,6,5,3][i])
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
-		vehicle.call_deferred("configure_commuter", commuter_profiles[i])
+		vehicle.call("configure_commuter", commuter_profiles[i])
 
 func _create_taxis() -> void:
 	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0)]
