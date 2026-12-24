@@ -435,7 +435,11 @@ func switch_protagonist(character_id: String) -> void:
 	# Do not switch while the player node is still parented to a vehicle.
 	if is_instance_valid(player):
 		var occupied_vehicle := player.get_parent()
-		if is_instance_valid(occupied_vehicle) and occupied_vehicle.is_in_group("owned_player_vehicle"):
+		if is_instance_valid(occupied_vehicle) and (occupied_vehicle.is_in_group("owned_player_vehicle") or occupied_vehicle.is_in_group("player_transport_vehicle")):
+			if occupied_vehicle.is_in_group("player_transport_vehicle"):
+				notice = "Finish your taxi ride before switching protagonists."
+				hud_updated.emit()
+				return
 			var vehicle_speed := absf(float(occupied_vehicle.get("current_speed")))
 			if vehicle_speed > 0.8:
 				notice = "Stop the vehicle completely before switching characters."
