@@ -116,6 +116,8 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
 	_update_model_animation(move_amount)
 	move_and_slide()
+	if is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.8:
+		AudioManager.play_footstep()
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
