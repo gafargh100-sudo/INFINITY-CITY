@@ -367,7 +367,16 @@ func _physics_process(delta: float) -> void:
 		_follow_navigation_path(5.0, delta, next_path_position)
 		return
 
-	if life_enabled:
+	# Friends recognise the player and pause their routine for a brief greeting.
+	# Companions are excluded so an invited friend continues following instead.
+	if is_instance_valid(GameState.player) and not is_companion and not is_meeting and int(GameState.relationships.get(npc_id, 0)) >= 3:
+		if global_position.distance_to(GameState.player.global_position) <= 4.6:
+			_stop_and_slide(delta)
+			_face_position(GameState.player.global_position, delta)
+			_play_animation(false)
+			return
+
+	if life_enabled and not is_companion:
 		_update_life_schedule(false)
 		if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
 			_stop_and_slide(delta)
