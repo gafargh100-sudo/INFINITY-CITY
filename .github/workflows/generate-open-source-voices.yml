@@ -1,0 +1,73 @@
+name: Generate open-source character voices
+
+on:
+  push:
+    branches:
+      - "fix/first-playable-validation"
+    paths:
+      - "tools/generate_open_source_voices.py"
+      - ".github/workflows/generate-open-source-voices.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install speech runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng
+          python -m pip install --upgrade pip
+          python -m pip install "kokoro==0.9.4" soundfile
+
+      - name: Generate American English character voices
+        run: python tools/generate_open_source_voices.py
+
+      - name: Record model and voice attribution
+        run: |
+          cat > audio/voices/OPEN_SOURCE_VOICE_CREDITS.md <<'EOF'
+          # Open-source character voice credits
+
+          Character dialogue in this project is generated with **Kokoro-82M** using its
+          American English preset voices. The Kokoro model and inference package are
+          distributed under the Apache License 2.0.
+
+          | Character | Voice preset | Accent |
+          |---|---|---|
+          | Maya | af_bella | American English, female |
+          | Brad | am_fenrir | American English, male |
+          | Daniel (stranger_1) | am_michael | American English, male |
+
+          Model: https://huggingface.co/hexgrad/Kokoro-82M
+          Inference code: https://github.com/hexgrad/kokoro
+          License: https://www.apache.org/licenses/LICENSE-2.0
+
+          The generated WAV files are stored in `audio/voices/<character_id>/greeting.wav`.
+          EOF
+
+      - name: Commit generated voices to this feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/voices
+          if git diff --cached --quiet; then
+            echo "No generated voice changes to commit."
+            exit 0
+          fi
+          git commit -m "Add Kokoro open-source character dialogue voices"
+          git push origin "HEAD:${{ github.ref_name }}"
