@@ -1070,6 +1070,11 @@ func _create_building_attendants() -> void:
 		for attendant in get_tree().get_nodes_in_group("talkable_npcs"):
 			if str(attendant.get("npc_id")) == str(record.id):
 				attendant.set("character_asset_id", str(record.asset))
+				var old_model := attendant.get_node_or_null("HumanCharacter")
+				if is_instance_valid(old_model):
+					attendant.remove_child(old_model)
+					old_model.queue_free()
+				attendant.call_deferred("_load_character_model")
 				attendant.set("is_attendant", true)
 				attendant.set("attendant_role", str(record.role))
 				attendant.set("wander_radius", 0.0)
