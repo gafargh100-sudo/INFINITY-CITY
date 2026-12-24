@@ -28,6 +28,7 @@ var zoom: float = 2.6
 var pan := Vector2.ZERO
 var dragging := false
 var last_pointer := Vector2.ZERO
+var pointer_origin := Vector2.ZERO
 var destination: Dictionary = {}
 
 func _ready() -> void:
@@ -160,11 +161,35 @@ func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vec
 func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return map_center + (world_pos - world_center) * zoom
 
+
+func _select_location_at(screen_position: Vector2) -> void:
+	var player_pos := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var map_center := size * 0.5 + pan
+	var world_center := player_pos - pan / zoom
+	var nearest_location: Dictionary = {}
+	var nearest_distance := 22.0
+	for location in LOCATIONS:
+		var marker_position := _world_to_map(location.position, world_center, map_center)
+		var marker_distance := marker_position.distance_to(screen_position)
+		if marker_distance < nearest_distance:
+			nearest_distance = marker_distance
+			nearest_location = location
+	if not nearest_location.is_empty():
+		destination_selected.emit(nearest_location)
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			dragging = event.pressed
-			last_pointer = event.position
+			if event.pressed:
+				dragging = true
+				last_pointer = event.position
+				pointer_origin = event.position
+			elif dragging:
+				dragging = false
+				if event.position.distance_to(pointer_origin) <= 12.0:
+					_select_location_at(event.position)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = minf(zoom * 1.15, 5.5)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -173,8 +198,14 @@ func _gui_input(event: InputEvent) -> void:
 		pan += event.position - last_pointer
 		last_pointer = event.position
 	elif event is InputEventScreenTouch:
-		dragging = event.pressed
-		last_pointer = event.position
+		if event.pressed:
+			dragging = true
+			last_pointer = event.position
+			pointer_origin = event.position
+		elif dragging:
+			dragging = false
+			if event.position.distance_to(pointer_origin) <= 12.0:
+				_select_location_at(event.position)
 	elif event is InputEventScreenDrag and dragging:
 		pan += event.position - last_pointer
 		last_pointer = event.position
