@@ -52,11 +52,12 @@ The prepared Godot test ZIP bundles a curated selection of the official Vinish.d
 - **Street props:** 20 models, including bus stop, bins, signs, barriers, bike rack, bicycle, scooter, vending machine, food cart, utility pole, billboard and manhole cover.
 - **Native UI icons:** Home, Coin, Calendar, Chat and Map icons are used by the Godot smartphone dock and HUD. The UI itself remains built from Godot Controls and Theme/StyleBoxFlat; no web components are embedded.
 - **Vehicle VFX:** the 8×8 exhaust-backfire sprite sheet is used by player-owned cars under hard acceleration. Procedural exhaust puffs remain a lightweight fallback for ambient traffic.
+- **Audio:** city traffic ambience, idle/cruising engine loops, car horn, door open/close and engine start/stop sounds are integrated. Footstep sounds are intentionally not included.
 - **Taxi service:** the Central Taxi Rank is on the city map. Interact at the rank, choose a map destination, review the fare, confirm payment and ride in a boardable taxi. The taxi follows the district road grid and drops the player at the chosen destination.
 
 The five curated source archives and selected icon/VFX files are downloaded by the release workflow, validated, then included in the ZIP. The game loads bundled assets first and only requests missing assets from the network. Attribution is recorded in `assets/CREDITS_VINISH_DEV.md`.
 
-**Not included yet:** a retargeted version of the separate 36-clip Mixamo animation pack (its 65-bone skeleton does not match the 17-bone people rigs), and the selected vehicle/city ambience audio files. Footstep sounds remain intentionally absent. The 3D assets are stylized game-ready models, not photorealistic scans.
+**Not included yet:** a retargeted version of the separate 36-clip Mixamo animation pack (its 65-bone skeleton does not match the 17-bone people rigs), and deeper audio coverage for pedestrians, interiors, shops, missions and combat. Footstep sounds remain intentionally absent. The 3D assets are stylized game-ready models, not photorealistic scans.
 
 ## Run in Godot 4
 
