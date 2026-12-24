@@ -47,6 +47,7 @@ func _ready() -> void:
 	_create_ground()
 	_create_roads()
 	_create_city_furniture()
+	_create_street_objects()
 	_create_traffic()
 	_create_police_patrols()
 	_create_buildings()
@@ -317,6 +318,119 @@ func _create_city_furniture() -> void:
 		crown.material_override = foliage
 		crown.position.y = 4.0
 		tree.add_child(crown)
+
+
+func _create_street_objects() -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.34, 0.37, 0.38)
+	concrete.roughness = 0.92
+	var dark_metal := StandardMaterial3D.new()
+	dark_metal.albedo_color = Color(0.055, 0.07, 0.08)
+	dark_metal.metallic = 0.68
+	dark_metal.roughness = 0.48
+	var painted_metal := StandardMaterial3D.new()
+	painted_metal.albedo_color = Color(0.12, 0.32, 0.36)
+	painted_metal.metallic = 0.36
+	painted_metal.roughness = 0.58
+	var curb := StandardMaterial3D.new()
+	curb.albedo_color = Color(0.48, 0.5, 0.49)
+	curb.roughness = 0.9
+	# Raised kerbs separate the carriageway from the pedestrian pavement.
+	for offset in [-6.2, 6.2]:
+		_add_street_box("Kerb_Horizontal", Vector3(180.0, 0.22, 0.24), Vector3(0, 0.11, offset), curb)
+		_add_street_box("Kerb_Vertical", Vector3(0.24, 0.22, 180.0), Vector3(offset, 0.11, 0), curb)
+	# Drainage grates and manhole covers add scale and street-level detail.
+	for x in [-72.0, -42.0, -12.0, 18.0, 48.0, 78.0]:
+		_add_street_box("StormDrain", Vector3(0.85, 0.035, 0.28), Vector3(x, 0.09, 6.45), dark_metal)
+		_add_street_box("StormDrain", Vector3(0.85, 0.035, 0.28), Vector3(x, 0.09, -6.45), dark_metal)
+	for position in [Vector3(-26,0.09,-5.2), Vector3(26,0.09,5.2), Vector3(-5.2,0.09,26), Vector3(5.2,0.09,-26)]:
+		var cover := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.48
+		disc.bottom_radius = 0.48
+		disc.height = 0.045
+		cover.mesh = disc
+		cover.material_override = dark_metal
+		cover.position = position
+		add_child(cover)
+	# Public benches: separate seat, back and supports, placed clear of the walk line.
+	for position in [Vector3(-36,0,-9.4), Vector3(36,0,9.4), Vector3(-9.4,0,36), Vector3(9.4,0,-36)]:
+		var bench := Node3D.new()
+		bench.position = position
+		add_child(bench)
+		_add_street_box_to(bench, "BenchSeat", Vector3(1.8,0.12,0.52), Vector3(0,0.55,0), concrete)
+		_add_street_box_to(bench, "BenchBack", Vector3(1.8,0.62,0.12), Vector3(0,0.9,-0.2), painted_metal)
+		for leg_x in [-0.72,0.72]:
+			_add_street_box_to(bench, "BenchLeg", Vector3(0.12,0.55,0.12), Vector3(leg_x,0.28,0), dark_metal)
+	# Street bins with lids and a visible rim.
+	for position in [Vector3(-18,0,-9.3), Vector3(18,0,9.3), Vector3(-9.3,0,18), Vector3(9.3,0,-18), Vector3(-54,0,9.3), Vector3(54,0,-9.3)]:
+		var bin := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = 0.28
+		cylinder.bottom_radius = 0.24
+		cylinder.height = 0.82
+		bin.mesh = cylinder
+		bin.material_override = painted_metal
+		bin.position = position + Vector3(0,0.5,0)
+		add_child(bin)
+		var lid := MeshInstance3D.new()
+		var lid_mesh := CylinderMesh.new()
+		lid_mesh.top_radius = 0.3
+		lid_mesh.bottom_radius = 0.3
+		lid_mesh.height = 0.07
+		lid.mesh = lid_mesh
+		lid.material_override = dark_metal
+		lid.position = position + Vector3(0,0.94,0)
+		add_child(lid)
+	# Directional street-name signs on four main approaches.
+	for position in [Vector3(-8.4,0,-14), Vector3(8.4,0,14), Vector3(-14,0,8.4), Vector3(14,0,-8.4)]:
+		var post := Node3D.new()
+		post.position = position
+		add_child(post)
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.045
+		pole_mesh.bottom_radius = 0.07
+		pole_mesh.height = 3.1
+		pole.mesh = pole_mesh
+		pole.material_override = dark_metal
+		pole.position.y = 1.55
+		post.add_child(pole)
+		var sign := MeshInstance3D.new()
+		var sign_mesh := BoxMesh.new()
+		sign_mesh.size = Vector3(1.15,0.42,0.07)
+		sign.mesh = sign_mesh
+		sign.material_override = painted_metal
+		sign.position = Vector3(0,2.72,0)
+		post.add_child(sign)
+		var lettering := Label3D.new()
+		lettering.text = "CENTRAL DISTRICT"
+		lettering.font_size = 16
+		lettering.position = Vector3(0,2.72,0.05)
+		lettering.modulate = Color(0.94,0.95,0.86)
+		post.add_child(lettering)
+
+
+func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = label
+	var box := BoxMesh.new()
+	box.size = dimensions
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	add_child(mesh)
+
+
+func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = label
+	var box := BoxMesh.new()
+	box.size = dimensions
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = at
+	parent.add_child(mesh)
 
 func _create_traffic() -> void:
 	var traffic_positions := [
