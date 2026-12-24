@@ -585,7 +585,7 @@ func _update_life_schedule(force: bool = false) -> void:
 func get_life_summary() -> String:
 	if not life_enabled:
 		return "No daily schedule"
-	return "%s • %s • %s" % [str(life_profile.get("job", "Resident")), life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
+	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:
