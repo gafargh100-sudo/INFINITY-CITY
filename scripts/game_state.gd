@@ -645,6 +645,14 @@ func talk_to_npc(npc: Node3D) -> void:
 	hud_updated.emit()
 
 
+func get_friend_count() -> int:
+	var count := 0
+	for npc_id in relationship_status:
+		if str(relationship_status[npc_id]).to_lower() == "friend":
+			count += 1
+	return count
+
+
 func _prepare_dialogue_choices(npc: Node3D) -> void:
 	dialogue_npc_id = str(npc.get("npc_id"))
 	dialogue_npc_name = str(npc.get("npc_name"))
@@ -671,6 +679,13 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"story_start","label":"LET’S BUILD SOMETHING","player_line":"I’m with you, Brad. Let’s stop talking about it and make something happen."},
 			{"id":"story_ask_brad","label":"WHAT’S BEEN GOING ON WITH YOU?","player_line":"Before we make plans, tell me how things have been going for you."},
 			{"id":"goodbye","label":"CATCH UP LATER","player_line":"I have something to handle first. We will talk later."}
+		]
+	elif dialogue_npc_id == "brad" and story_stage >= 4:
+		dialogue_choices = [
+			{"id":"story_network_update","label":"TALK ABOUT OUR CONNECTIONS","player_line":"I have started building real friendships around the city. What should we do with those connections?"},
+			{"id":"story_meet_brad","label":"MEET AT CENTRAL PLAZA","player_line":"Let's meet at Central Plaza and talk properly."},
+			{"id":"story_ask_brad","label":"TELL ME ABOUT THE PLAN","player_line":"What have you been working on? Give me an idea."},
+			{"id":"goodbye","label":"CATCH UP LATER","player_line":"I need to handle something first. I will find you later."}
 		]
 	elif dialogue_npc_id == "brad" and story_stage >= 3:
 		dialogue_choices = [
@@ -722,6 +737,8 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Brad: That is what I wanted to hear. No shortcuts and no pretending to be somebody we are not. We start by knowing the people who live here. You never know who you will meet or what a small favour can lead to. Go out, talk to people and lend a hand when you can. I will be around. We are in this together."
 		"story_ask_brad":
 			reply = "Brad: I am keeping my head above water. The vehicle work is bringing something in, but I want more than quick deals. I have my own bills, plans and responsibilities to handle. I am not waiting around for life to happen. I want to build a proper business, and when there is an opportunity big enough for both of us, you will hear from me."
+		"story_network_update":
+			reply = "Brad: That is exactly how a city starts opening up to you. Maya knows you showed up when she needed help, Daniel knows you kept your word, and now other people are beginning to recognise us. Those relationships matter. We should build on them carefully, not treat people like stepping stones. I am working on a lead that could give us our first proper opportunity together."
 		"story_meet_brad":
 			call_brad_to_meeting("plaza")
 			reply = "Brad: Good. I will head over now. Do not keep me waiting, Franklin. We have a lot to discuss."
@@ -848,6 +865,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 		if affinity >= 3 and str(relationship_status.get(dialogue_npc_id, "")) == "":
 			relationship_status[dialogue_npc_id] = "Friend"
 			reply += " I'm glad we're becoming friends."
+	if dialogue_npc_id != "brad" and story_stage >= 3 and story_stage < 4 and get_friend_count() >= 2:
+		story_stage = 4
+		reply += " By the way, Brad has been asking about the people you have helped. Your growing circle of friends has opened a new conversation with him."
 	dialogue_text = reply
 	# Persist both sides of the conversation and a snapshot of the NPC's life.
 	# This lets future meetings refer to what was actually said, not just a topic label.
