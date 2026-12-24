@@ -1385,7 +1385,7 @@ func _advance_game_hours(hours: float) -> void:
 
 func get_game_clock_text() -> String:
 	var total_minutes := int(floor(game_time_minutes)) % int(GAME_DAY_MINUTES)
-	var hour_24 := total_minutes / 60
+	var hour_24 := int(total_minutes / 60)
 	var minute := total_minutes % 60
 	var suffix := "AM" if hour_24 < 12 else "PM"
 	var hour_12 := hour_24 % 12
