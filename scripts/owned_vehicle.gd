@@ -93,7 +93,7 @@ func exit_vehicle() -> void:
 	var player := driver
 	driver = null
 	AudioManager.play_door()
-	var exit_position := global_position + global_transform.basis.x * 2.1
+	var exit_position := global_position + global_transform.basis.x * 1.65
 	player.reparent(city_root, true)
 	player.global_position = exit_position
 	player.rotation.y = rotation.y
@@ -179,6 +179,6 @@ func _build_vehicle() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.0, 1.45, 4.1)
 	collision.shape = shape
-	collision.position.y = 0.82
+	collision.position.y = 0.75
 	add_child(collision)
 	VehicleVisuals.add_exterior_details(self, 2.05, 4.25)
