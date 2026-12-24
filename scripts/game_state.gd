@@ -323,7 +323,18 @@ func _apply_active_protagonist_profile() -> void:
 	relationship_status = profile.get("relationship_status", {}).duplicate(true)
 	family_members = profile.get("family_members", []).duplicate()
 	if is_instance_valid(player):
-		player.global_position = profile.get("location", player.global_position)
+		var saved_position: Vector3 = profile.get("location", player.global_position)
+		player.global_position = saved_position
+		if player is CharacterBody3D:
+			var body := player as CharacterBody3D
+			body.velocity = Vector3.ZERO
+			body.set_physics_process(true)
+			body.set_process(true)
+			body.visible = true
+			# Avoid resuming a protagonist inside a wall or building after a saved session.
+			if body.test_move(body.global_transform, Vector3(0.15, 0.0, 0.0)) or body.test_move(body.global_transform, Vector3(-0.15, 0.0, 0.0)):
+				body.global_position = Vector3(3.0, 0.2, 13.0) if active_protagonist_id == "brad" else Vector3(0.0, 0.2, 9.0)
+				body.velocity = Vector3.ZERO
 	var brad_npc := get_tree().get_first_node_in_group("brad")
 	if is_instance_valid(brad_npc):
 		brad_npc.visible = active_protagonist_id != "brad"
