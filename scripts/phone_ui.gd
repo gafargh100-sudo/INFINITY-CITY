@@ -141,6 +141,10 @@ func _build_home() -> void:
 	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
 	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
 	_stat_tile(stats, "HUNGER", GameState.hunger, Color(0.91,0.69,0.36))
+	if GameState.active_protagonist_id == "brad":
+		_action("SWITCH TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
+	else:
+		_action("SWITCH TO BRAD", GameState.switch_protagonist.bind("brad"))
 	var intel := _card()
 	var intel_body := VBoxContainer.new()
 	intel.add_child(intel_body)
