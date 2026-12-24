@@ -14,6 +14,13 @@ var rng := RandomNumberGenerator.new()
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
+var run_animation := ""
+var navigation_agent: NavigationAgent3D
+var navigation_ready: bool = false
+var target_refresh_timer: float = 0.0
+var last_requested_target: Vector3 = Vector3(INF, INF, INF)
+var avoidance_velocity: Vector3 = Vector3.ZERO
+var avoidance_velocity_ready: bool = false
 var max_health: int = 100
 var health: int = 100
 var defeated: bool = false
@@ -30,9 +37,34 @@ func _ready() -> void:
 	rng.randomize()
 	wait_time = rng.randf_range(0.5, 3.0)
 	crime_event_timer = rng.randf_range(100.0, 180.0)
+	navigation_agent = NavigationAgent3D.new()
+	navigation_agent.name = "NavigationAgent3D"
+	navigation_agent.radius = 0.38
+	navigation_agent.height = 1.75
+	navigation_agent.path_desired_distance = 0.45
+	navigation_agent.target_desired_distance = 0.75
+	navigation_agent.avoidance_enabled = true
+	navigation_agent.max_speed = 5.0
+	navigation_agent.neighbor_distance = 3.0
+	navigation_agent.max_neighbors = 6
+	navigation_agent.velocity_computed.connect(_on_velocity_computed)
+	add_child(navigation_agent)
 	_find_animations(self)
 	CharacterAssets.assets_updated.connect(_load_character_model)
 	_load_character_model()
+
+func set_navigation_ready() -> void:
+	if navigation_ready or not is_instance_valid(navigation_agent):
+		return
+	navigation_ready = true
+	if is_meeting:
+		_set_navigation_target(meeting_target)
+	else:
+		_choose_wander_destination()
+
+func _on_velocity_computed(safe_velocity: Vector3) -> void:
+	avoidance_velocity = safe_velocity
+	avoidance_velocity_ready = true
 
 func _load_character_model() -> void:
 	if get_node_or_null("HumanCharacter") != null:
@@ -51,7 +83,6 @@ func _load_character_model() -> void:
 		return
 	character.name = "HumanCharacter"
 	character.scale = Vector3.ONE * 0.94
-	# Match the player rig orientation so NPCs face the direction they walk.
 	character.rotation.y = PI
 	add_child(character)
 	_find_animations(character)
@@ -63,8 +94,10 @@ func _find_animations(node: Node) -> void:
 			var lower := str(animation_name).to_lower()
 			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
 				idle_animation = str(animation_name)
-			if walk_animation == "" and (lower.contains("walk") or lower.contains("run")):
+			if walk_animation == "" and lower.contains("walk"):
 				walk_animation = str(animation_name)
+			if run_animation == "" and (lower.contains("run") or lower.contains("jog")):
+				run_animation = str(animation_name)
 	for child in node.get_children():
 		_find_animations(child)
 
@@ -81,93 +114,144 @@ func take_bullet_hit(damage: int = 25) -> void:
 		queue_free()
 
 func _physics_process(delta: float) -> void:
-	if is_meeting:
-		var meeting_offset := meeting_target - global_position
-		meeting_offset.y = 0.0
-		if meeting_offset.length() <= 1.5:
-			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
-			move_and_slide()
-			_play_animation(false)
-			is_meeting = false
-			GameState.brad_arrived_at_meeting()
-		else:
-			var meeting_direction := meeting_offset.normalized()
-			velocity.x = meeting_direction.x * 4.4
-			velocity.z = meeting_direction.z * 4.4
-			rotation.y = lerp_angle(rotation.y, atan2(-meeting_direction.x, -meeting_direction.z), 5.0 * delta)
-			move_and_slide()
-			_play_animation(true)
-		return
-	if is_companion and is_instance_valid(GameState.player):
-
-		var follow_offset: Vector3 = GameState.player.global_position - global_position
-		follow_offset.y = 0.0
-		if follow_offset.length() > 3.0:
-			var follow_direction: Vector3 = follow_offset.normalized()
-			velocity.x = follow_direction.x * 4.8
-			velocity.z = follow_direction.z * 4.8
-			rotation.y = lerp_angle(rotation.y, atan2(-follow_direction.x, -follow_direction.z), 5.0 * delta)
-			move_and_slide()
-			_play_animation(true)
-		else:
-			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
-			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
-			move_and_slide()
-			_play_animation(false)
-		return
-	crime_event_timer -= delta
-	if crime_event_timer <= 0.0 and not defeated and not GameState.is_in_prison:
-		crime_event_timer = rng.randf_range(150.0, 260.0)
-		if rng.randf() < 0.035:
-			add_to_group("npc_wanted")
-			GameState.set_notice("%s has been reported for a minor offence. Police are searching the area." % npc_name)
-	if defeated:
-		return
-	if not is_instance_valid(animation_player):
-		_find_animations(self)
-	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
-		var toward_player := GameState.player.global_position - global_position
-		toward_player.y = 0.0
-		if toward_player.length() > 0.1:
-			rotation.y = lerp_angle(rotation.y, atan2(-toward_player.x, -toward_player.z), 7.0 * delta)
-		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
-		if not is_on_floor():
-			velocity.y -= gravity * delta
-		move_and_slide()
-		_play_animation(false)
-		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
+
+	if defeated:
+		return
+
+	crime_event_timer -= delta
+	if crime_event_timer <= 0.0 and not GameState.is_in_prison:
+		crime_event_timer = rng.randf_range(150.0, 260.0)
+		if rng.randf() < 0.035:
+			add_to_group("npc_wanted")
+			GameState.set_notice("%s has been reported for a minor offence. Police are searching the area." % npc_name)
+
+	if not navigation_ready or not is_instance_valid(navigation_agent):
+		_stop_and_slide(delta)
+		_play_animation(false)
+		return
+
+	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
+	if is_meeting:
+		if target_refresh_timer <= 0.0:
+			_set_navigation_target(meeting_target)
+			target_refresh_timer = 0.8
+		if navigation_agent.is_navigation_finished():
+			_stop_and_slide(delta)
+			_play_animation(false)
+			is_meeting = false
+			GameState.brad_arrived_at_meeting()
+			return
+		_follow_navigation_path(4.4, delta)
+		return
+
+	if is_companion and is_instance_valid(GameState.player):
+		var follow_offset := GameState.player.global_position - global_position
+		follow_offset.y = 0.0
+		if follow_offset.length() > 3.0:
+			if target_refresh_timer <= 0.0 or last_requested_target.distance_to(GameState.player.global_position) > 2.5:
+				_set_navigation_target(GameState.player.global_position)
+				target_refresh_timer = 0.8
+			_follow_navigation_path(4.2, delta)
+		else:
+			_stop_and_slide(delta)
+			_face_position(GameState.player.global_position, delta)
+			_play_animation(false)
+		return
+
+	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
+		_stop_and_slide(delta)
+		_face_position(GameState.player.global_position, delta)
+		_play_animation(false)
+		return
+
 	if wait_time > 0.0:
 		wait_time -= delta
-		velocity.x = move_toward(velocity.x, 0.0, 5.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 5.0 * delta)
-		move_and_slide()
+		_stop_and_slide(delta)
 		_play_animation(false)
 		return
-	var offset := destination - global_position
-	offset.y = 0.0
-	if offset.length() < 0.45:
-		destination = home_position + Vector3(rng.randf_range(-wander_radius, wander_radius), 0.0, rng.randf_range(-wander_radius, wander_radius))
+
+	if navigation_agent.is_navigation_finished():
+		_stop_and_slide(delta)
+		_play_animation(false)
+		_choose_wander_destination()
 		wait_time = rng.randf_range(1.0, 4.0)
-		velocity.x = 0.0
-		velocity.z = 0.0
+		return
+
+	_follow_navigation_path(wander_speed, delta)
+
+func _set_navigation_target(raw_target: Vector3) -> void:
+	if not is_instance_valid(navigation_agent):
+		return
+	var map := navigation_agent.get_navigation_map()
+	if not map.is_valid():
+		return
+	var safe_target := NavigationServer3D.map_get_closest_point(map, raw_target)
+	if safe_target.distance_to(raw_target) > 8.0:
+		return
+	destination = safe_target
+	last_requested_target = raw_target
+	navigation_agent.target_position = safe_target
+	avoidance_velocity_ready = false
+
+func _choose_wander_destination() -> void:
+	if not navigation_ready:
+		return
+	for attempt in range(8):
+		var candidate := home_position + Vector3(
+			rng.randf_range(-wander_radius, wander_radius),
+			0.0,
+			rng.randf_range(-wander_radius, wander_radius)
+		)
+		var map := navigation_agent.get_navigation_map()
+		if not map.is_valid():
+			return
+		var safe_candidate := NavigationServer3D.map_get_closest_point(map, candidate)
+		if safe_candidate.distance_to(candidate) <= 1.75 and safe_candidate.distance_to(global_position) >= 2.0:
+			_set_navigation_target(safe_candidate)
+			return
+	_stop_and_slide(0.016)
+
+func _follow_navigation_path(speed: float, delta: float) -> void:
+	var next_position := navigation_agent.get_next_path_position()
+	var offset := next_position - global_position
+	offset.y = 0.0
+	if offset.length() <= 0.12:
+		_stop_and_slide(delta)
 		_play_animation(false)
 		return
-	var direction := offset.normalized()
-	velocity.x = direction.x * wander_speed
-	velocity.z = direction.z * wander_speed
-	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+	var desired_velocity := offset.normalized() * speed
+	navigation_agent.velocity = desired_velocity
+	var movement_velocity := desired_velocity
+	if avoidance_velocity_ready:
+		movement_velocity = avoidance_velocity
+	velocity.x = move_toward(velocity.x, movement_velocity.x, 9.0 * delta)
+	velocity.z = move_toward(velocity.z, movement_velocity.z, 9.0 * delta)
+	rotation.y = lerp_angle(rotation.y, atan2(-offset.normalized().x, -offset.normalized().z), 7.0 * delta)
 	move_and_slide()
-	_play_animation(true)
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.25
+	_play_animation(moving)
+
+func _stop_and_slide(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+	move_and_slide()
+
+func _face_position(target: Vector3, delta: float) -> void:
+	var direction := target - global_position
+	direction.y = 0.0
+	if direction.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 7.0 * delta)
 
 func _play_animation(walking: bool) -> void:
 	if not is_instance_valid(animation_player):
 		return
-	var clip := walk_animation if walking and walk_animation != "" else idle_animation
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var clip := idle_animation
+	if walking:
+		clip = run_animation if speed > 3.0 and run_animation != "" else walk_animation
 	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip)
+		animation_player.play(clip, 0.18)
