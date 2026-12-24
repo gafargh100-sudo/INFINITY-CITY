@@ -2532,6 +2532,9 @@ func _interact_with_nearest_npc() -> void:
 
 func _set_navigation_destination(location: Dictionary) -> void:
 	AudioManager.play_ui()
+	if is_instance_valid(boarded_taxi) and bool(boarded_taxi.get("trip_active")):
+		GameState.set_notice("Your taxi is already travelling. You can choose another destination after arrival.")
+		return
 	navigation_destination = location.duplicate(true)
 	navigation_user_selected = true
 	if is_instance_valid(map_view):
