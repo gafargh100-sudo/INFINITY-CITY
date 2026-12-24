@@ -212,7 +212,9 @@ func _collect_wheels(node: Node) -> void:
 
 
 func _create_engine_audio() -> void:
-	var engine_path := "res://assets/audio/engine_idle_loop.ogg"
+	var engine_path := "res://assets/audio/engine_cruise_loop.ogg"
+	if not ResourceLoader.exists(engine_path):
+		engine_path = "res://assets/audio/engine_idle_loop.ogg"
 	if not ResourceLoader.exists(engine_path):
 		return
 	var engine_stream := load(engine_path) as AudioStreamOggVorbis
