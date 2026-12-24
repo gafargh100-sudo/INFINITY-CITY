@@ -49,6 +49,22 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 - The model collection currently consists of stylized textured characters, not photorealistic scans. Per-character facial customization, additional hairstyle variants, a larger unique civilian asset library, and a verified common skeleton/retargeting pipeline remain future art and animation work. The current shared mapper standardizes clip selection/playback; it does not itself retarget incompatible skeletons.
 - The expanded population and animation changes are on the feature branch and require Godot validation plus an Android playtest before they should be treated as verified in-game.
 
+## Interactive conversations — first implementation
+
+- Talking to a person opens a dialogue panel with the NPC's words and up to three selectable player responses.
+- The selected player line is shown on screen before the NPC's reply, so the player can see both sides of the exchange.
+- Residents, service attendants and inmates have different response topics; ordinary residents can be asked about their day, work or offered help.
+- Maya's parcel mission and Daniel's lost-phone mission now require the player to explicitly accept the request. Declining or asking for more details does not silently start the mission timer.
+- Helpful responses can increase relationship trust and contribute to friendship progression.
+- This is the first dialogue layer. Persistent conversation memory, branching dialogue trees, voice acting, lip-sync, contextual facial expressions and fully authored individual storylines remain future work.
+
+## Next gameplay and visual development priorities
+
+- Expand the conversation system into branching, remembered relationships: NPCs should recognize prior help, missed promises, jobs, gifts and important player choices.
+- Build missions around meeting strangers, helping residents, discovering opportunities and consequences that affect reputation, income and relationships.
+- Improve visual fidelity through higher-quality unique character assets, facial and hair variation, consistent rigs, better vehicle models/interiors, richer building interiors, and carefully tuned lighting/materials.
+- Profile Android frame time, memory use and asset loading after each visual upgrade. Do not trade stable mobile performance for unmeasured visual effects.
+
 ## Run in Godot 4
 
 1. Download or update the repository ZIP from GitHub.
