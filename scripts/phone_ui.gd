@@ -140,6 +140,25 @@ func _build_home() -> void:
 	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
 	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
 	_stat_tile(stats, "HUNGER", GameState.hunger, Color(0.91,0.69,0.36))
+	var apps_title := Label.new()
+	apps_title.text = "ALL FEATURES  •  SCROLL, THEN TAP"
+	apps_title.add_theme_color_override("font_color", ACCENT)
+	apps_title.add_theme_font_size_override("font_size", 12)
+	page_root.add_child(apps_title)
+	var apps := VBoxContainer.new()
+	apps.add_theme_constant_override("separation", 7)
+	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_root.add_child(apps)
+	for item in [
+		{"id":"jobs","icon":"✦","name":"CAREERS & WORK","detail":"Jobs, shifts and paid contracts","color":Color(0.15,0.42,0.47)},
+		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
+		{"id":"wallet","icon":"$","name":"MONEY & BANKING","detail":"Cash, bank balance and transfers","color":Color(0.13,0.40,0.32)},
+		{"id":"garage","icon":"▰","name":"GARAGE & VEHICLES","detail":"Owned cars, showroom and vehicle security","color":Color(0.20,0.34,0.52)},
+		{"id":"properties","icon":"⌂","name":"PROPERTIES","detail":"Homes and property ownership","color":Color(0.40,0.32,0.18)},
+		{"id":"lifestyle","icon":"♡","name":"LIFESTYLE","detail":"Personal needs and everyday services","color":Color(0.48,0.22,0.32)},
+		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)}
+	]:
+		_app_tile(apps, str(item.id), str(item.icon), str(item.name), str(item.detail), item.color)
 	var intel := _card()
 	var intel_body := VBoxContainer.new()
 	intel.add_child(intel_body)
@@ -183,26 +202,6 @@ func _build_home() -> void:
 	xp_bar.show_percentage = false
 	xp_bar.custom_minimum_size.y = 12
 	feed_body.add_child(xp_bar)
-	var apps_title := Label.new()
-	apps_title.text = "YOUR APPS"
-	apps_title.add_theme_color_override("font_color", MUTED)
-	apps_title.add_theme_font_size_override("font_size", 11)
-	page_root.add_child(apps_title)
-	var apps := GridContainer.new()
-	apps.columns = 3
-	apps.add_theme_constant_override("h_separation", 8)
-	apps.add_theme_constant_override("v_separation", 8)
-	page_root.add_child(apps)
-	for item in [
-		{"id":"jobs","icon":"✦","name":"Careers","color":Color(0.15,0.42,0.47)},
-		{"id":"social","icon":"◎","name":"Contacts","color":Color(0.35,0.25,0.49)},
-		{"id":"properties","icon":"⌂","name":"Properties","color":Color(0.40,0.32,0.18)},
-		{"id":"garage","icon":"▰","name":"Garage","color":Color(0.20,0.34,0.52)},
-		{"id":"lifestyle","icon":"♡","name":"Lifestyle","color":Color(0.48,0.22,0.32)},
-		{"id":"justice","icon":"⚖","name":"Justice","color":Color(0.30,0.34,0.39)},
-		{"id":"wallet","icon":"$","name":"Wallet","color":Color(0.13,0.40,0.32)}
-	]:
-		_app_tile(apps, str(item.id), str(item.icon), str(item.name), item.color)
 	_action("SWITCH CHARACTER  •  PLAY AS " + ("FRANKLIN" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
 	var map_button := Button.new()
 	map_button.text = "⌖  OPEN CITY MAP & GPS"
@@ -626,11 +625,13 @@ func _action(text_value: String, callback: Callable, disabled: bool = false) -> 
 	_style_button(button, CARD_ALT, WHITE)
 	page_root.add_child(button)
 
-func _app_tile(parent: GridContainer, page: String, glyph: String, title: String, tint: Color) -> void:
+func _app_tile(parent: VBoxContainer, page: String, glyph: String, title: String, description: String, tint: Color) -> void:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(100, 72)
-	button.text = glyph + "\n" + title
-	button.add_theme_font_size_override("font_size", 13)
+	button.custom_minimum_size = Vector2(0, 68)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.text = "%s  %s\n     %s" % [glyph, title, description]
+	button.add_theme_font_size_override("font_size", 14)
 	button.add_theme_color_override("font_color", WHITE)
 	button.pressed.connect(_open_page.bind(page))
 	_style_button(button, tint, WHITE)
