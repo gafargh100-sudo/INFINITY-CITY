@@ -241,6 +241,11 @@ func _restore_hit_pose(delta: float) -> void:
 	if is_instance_valid(character_model):
 		character_model.rotation = character_model.rotation.lerp(character_rest_rotation, minf(1.0, delta * 8.0))
 
+func should_avoid_player_after_broken_promise() -> bool:
+	var promise: Dictionary = GameState.npc_promises.get(npc_id, {})
+	return str(promise.get("status", "")) == "broken" and int(GameState.relationships.get(npc_id, 0)) <= 0
+
+
 func _physics_process(delta: float) -> void:
 	if is_instance_valid(GameState.player):
 		var player_distance := global_position.distance_to(GameState.player.global_position)
@@ -369,9 +374,7 @@ func _physics_process(delta: float) -> void:
 
 	# A resident who remembers a broken promise keeps their distance until the
 	# player approaches carefully. They remain reachable for an apology or repair.
-	var remembered_promise: Dictionary = GameState.npc_promises.get(npc_id, {})
-	var remembered_trust: int = int(GameState.relationships.get(npc_id, 0))
-	if is_instance_valid(GameState.player) and not is_companion and not is_meeting and str(remembered_promise.get("status", "")) == "broken" and remembered_trust <= 0:
+	if is_instance_valid(GameState.player) and not is_companion and not is_meeting and should_avoid_player_after_broken_promise():
 		var distance_to_player := global_position.distance_to(GameState.player.global_position)
 		if distance_to_player > 2.3 and navigation_ready:
 			if target_refresh_timer <= 0.0:
