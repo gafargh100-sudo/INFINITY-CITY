@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+const CITY_LIFE_DIRECTOR = preload("res://scripts/city_life_director.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -556,7 +557,7 @@ static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17
 
 func configure_daily_life(profile: Dictionary) -> void:
 	life_profile = profile.duplicate(true)
-	life_profile["work_action"] = str(life_profile.get("work_action", CityLifeDirector.work_action_for(str(life_profile.get("job", "")))))
+	life_profile["work_action"] = str(life_profile.get("work_action", CITY_LIFE_DIRECTOR.work_action_for(str(life_profile.get("job", "")))))
 	life_enabled = true
 	if not is_instance_valid(life_activity_label):
 		life_activity_label = Label3D.new()
