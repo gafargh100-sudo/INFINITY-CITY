@@ -11,29 +11,29 @@ var _active := false
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.draw.connect(_draw_joystick.bind(layer))
-	add_child(layer)
+	var control_layer := Control.new()
+	control_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	control_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	control_layer.draw.connect(_draw_joystick.bind(control_layer))
+	add_child(control_layer)
 	_stick_center = _get_default_center()
-	_make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
+	_make_button(control_layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
 	_make_button(layer, "TALK", "interact", 0.86, 0.64, Vector2(112, 62))
 	_make_button(layer, "SHOOT", "shoot", 0.86, 0.46, Vector2(112, 62))
-	layer.queue_redraw()
+	control_layer.queue_redraw()
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
 	return Vector2(112.0, size.y - 118.0)
 
-func _draw_joystick(layer: Control) -> void:
+func _draw_joystick(draw_layer: Control) -> void:
 	if not _active:
 		_stick_center = _get_default_center()
 	var base_color := Color(0.06, 0.10, 0.15, 0.48)
 	var rim_color := Color(0.78, 0.84, 0.9, 0.72)
 	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
-	layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
-	layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
+	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
+	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
 	layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
 	layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
@@ -69,15 +69,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_stick(position: Vector2) -> void:
-	var offset := position - _get_default_center()
-	var distance := offset.length()
+	var joystick_offset := position - _get_default_center()
+	var distance := joystick_offset.length()
 	if distance > JOYSTICK_RADIUS:
-		offset = offset.normalized() * JOYSTICK_RADIUS
-	var raw_vector := offset / JOYSTICK_RADIUS
+		joystick_offset = joystick_offset.normalized() * JOYSTICK_RADIUS
+	var raw_vector := joystick_offset / JOYSTICK_RADIUS
 	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
-	var layer := get_child(0) as Control
-	if is_instance_valid(layer):
-		layer.queue_redraw()
+	var control_layer := get_child(0) as Control
+	if is_instance_valid(control_layer):
+		control_layer.queue_redraw()
 
 func _release_stick() -> void:
 	_touch_index = -1
