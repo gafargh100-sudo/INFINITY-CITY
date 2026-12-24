@@ -150,6 +150,7 @@ var prison_days_remaining: int = 0
 var world_day: int = 1
 var game_time_minutes: float = 8.0 * 60.0
 var sleep_time_remaining: float = 0.0
+var clock_save_timer: float = 0.0
 const GAME_MINUTES_PER_REAL_SECOND := 1.0
 const GAME_DAY_MINUTES := 1440.0
 var wanted_level: int = 0
@@ -167,6 +168,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_advance_game_clock(delta)
+	clock_save_timer += delta
+	if clock_save_timer >= 60.0:
+		clock_save_timer = 0.0
+		save_game()
 	if sleep_time_remaining > 0.0:
 		sleep_time_remaining = maxf(0.0, sleep_time_remaining - delta)
 		if sleep_time_remaining <= 0.0:
