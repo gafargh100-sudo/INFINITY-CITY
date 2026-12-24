@@ -27,14 +27,11 @@ static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, wi
 	if style == "micro":
 		cabin_top = 1.72
 		cabin_half = half * 0.74
-	var cabin_sections: Array = [
-		[-rear * 0.31, cabin_half * 0.94, cabin_bottom, cabin_top - 0.22],
-		[-rear * 0.18, cabin_half, cabin_bottom + 0.04, cabin_top],
-		[rear * 0.22, cabin_half, cabin_bottom + 0.04, cabin_top],
-		[rear * 0.43, cabin_half * 0.88, cabin_bottom, cabin_top - 0.28]
-	]
-	# The cabin roof and pillars are painted bodywork; only the window apertures use glass.
-	_add_loft(root, "PaintedCabinFrame", cabin_sections, paint)
+	# Keep the roof as solid painted bodywork, but leave the cabin sides and ends
+	# open. The window panes and A/B/C pillars are added by add_exterior_details().
+	# A closed loft here would put opaque triangles directly behind the glass and
+	# block the driver's view from the cockpit camera.
+	_add_box(root, "PaintedCabinRoof", Vector3(cabin_half * 1.96, 0.12, rear * 0.76), Vector3(0.0, 1.82, 0.12), paint)
 
 
 static func _add_loft(root: Node3D, label: String, sections: Array, material: Material) -> void:
