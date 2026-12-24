@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_broken_promise_behaviour(failures)
 	_test_patient_transport_referral(failures)
 	_test_patient_transport_requires_passenger(failures)
+	_test_patient_transport_resume(failures)
 	_test_vehicle_presentation(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
@@ -293,6 +294,26 @@ func _test_patient_transport_requires_passenger(failures: Array[String]) -> void
 	GameState.patient_passenger_npc = previous_passenger
 	GameState.patient_transport_stage = previous_stage
 	test_vehicle.queue_free()
+
+
+func _test_patient_transport_resume(failures: Array[String]) -> void:
+	var previous_stage: int = GameState.patient_transport_stage
+	var previous_timer: float = GameState.patient_transport_time_remaining
+	var previous_passenger: Node3D = GameState.patient_passenger_npc
+	var previous_notice: String = GameState.notice
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	GameState.patient_transport_stage = 3
+	GameState.patient_transport_time_remaining = 125.0
+	GameState.patient_passenger_npc = null
+	GameState.npc_promises["stranger_6"] = {"status":"active","type":"patient_transport","detail":"Drive Grace to the hospital."}
+	GameState._restore_interrupted_patient_transport()
+	_expect(GameState.patient_transport_stage == 2 and is_zero_approx(GameState.patient_transport_time_remaining), "loading during a hospital trip returns the player to Grace's pickup without consuming the deadline", failures)
+	_expect(str(GameState.npc_promises.get("stranger_6", {}).get("status", "")) == "active", "an interrupted save preserves the promise to Grace", failures)
+	GameState.patient_transport_stage = previous_stage
+	GameState.patient_transport_time_remaining = previous_timer
+	GameState.patient_passenger_npc = previous_passenger
+	GameState.notice = previous_notice
+	GameState.npc_promises = previous_promises
 
 
 func _test_vehicle_presentation(failures: Array[String]) -> void:
