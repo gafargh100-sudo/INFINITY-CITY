@@ -99,6 +99,11 @@ var notice: String = "Explore Central District. Meet people and discover opportu
 var dialogue_speaker: String = ""
 var dialogue_text: String = ""
 var dialogue_active: bool = false
+var dialogue_player_text: String = ""
+var dialogue_npc_id: String = ""
+var dialogue_npc_name: String = ""
+var dialogue_npc_role: String = ""
+var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
 var relationship_status: Dictionary = {}
 var family_members: Array[String] = []
@@ -561,6 +566,93 @@ func talk_to_npc(npc: Node3D) -> void:
 	var response_prefix := npc_name + ": "
 	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
 	dialogue_active = true
+	dialogue_player_text = ""
+	_prepare_dialogue_choices(npc)
+	save_game()
+	hud_updated.emit()
+
+
+func _prepare_dialogue_choices(npc: Node3D) -> void:
+	dialogue_npc_id = str(npc.get("npc_id"))
+	dialogue_npc_name = str(npc.get("npc_name"))
+	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else ""
+	dialogue_choices.clear()
+	if bool(npc.get("is_attendant")):
+		dialogue_choices = [
+			{"id":"ask_services","label":"ASK ABOUT SERVICES","player_line":"What services can I use here?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"Are there any work opportunities available?"},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Thanks. I'll take a look around."}
+		]
+	elif bool(npc.get("is_inmate")):
+		dialogue_choices = [
+			{"id":"ask_story","label":"ASK THEIR STORY","player_line":"How did you end up here?"},
+			{"id":"encourage","label":"OFFER ENCOURAGEMENT","player_line":"Keep your head up. You can make a better start when you get out."},
+			{"id":"goodbye","label":"SAY GOODBYE","player_line":"Take care. I'll see you around."}
+		]
+	elif dialogue_npc_id == "maya" and mission_stage == 1:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find the parcel. Where should I start?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	elif dialogue_npc_id == "stranger_1" and side_mission_stage == 1:
+		dialogue_choices = [
+			{"id":"accept_help","label":"I'LL FIND IT","player_line":"I'll look for your phone. Where should I search?"},
+			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"When and where did you last have it?"},
+			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
+		]
+	else:
+		dialogue_choices = [
+			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How are you doing today?"},
+			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
+			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
+		]
+
+func respond_to_dialogue(choice_index: int) -> void:
+	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
+		return
+	var choice: Dictionary = dialogue_choices[choice_index]
+	var choice_id := str(choice.get("id", ""))
+	dialogue_player_text = str(choice.get("player_line", ""))
+	var reply := "Thanks for stopping to talk. Maybe we'll meet again."
+	match choice_id:
+		"accept_help":
+			if dialogue_npc_id == "maya":
+				reply = "Maya: Thank you. I last had it near the eastern plaza. Please look around the benches and market stalls."
+			elif dialogue_npc_id == "stranger_1":
+				reply = "Daniel: I was near the south footbridge when I noticed it was missing. I'll wait here for you."
+			else:
+				reply = "%s: I appreciate that. It means a lot when someone is willing to help." % dialogue_npc_name
+		"ask_location":
+			if dialogue_npc_id == "maya":
+				reply = "Maya: The eastern plaza, close to the benches. I was carrying shopping bags and may have left it there."
+			elif dialogue_npc_id == "stranger_1":
+				reply = "Daniel: The south footbridge, close to the riverside path. That's the last place I remember using it."
+			else:
+				reply = "%s: I'll show you the place if I get a chance." % dialogue_npc_name
+		"ask_services":
+			reply = "%s: You can use the services listed on your phone. Have a look there and I can guide you if you need help." % dialogue_npc_name
+		"ask_work":
+			reply = "%s: There are opportunities around the city. Check the careers section on your phone and speak to people at local businesses." % dialogue_npc_name
+		"ask_story":
+			reply = "%s: Everyone has a story. Mine is complicated, but I'm trying to make better choices from here." % dialogue_npc_name
+		"encourage":
+			reply = "%s: Thanks for saying that. It's good to hear someone speak to me like a person." % dialogue_npc_name
+		"ask_wellbeing":
+			reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
+		"offer_help":
+			reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
+		"goodbye":
+			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
+	if choice_id in ["accept_help", "encourage", "offer_help"]:
+		relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
+		var affinity := int(relationships[dialogue_npc_id])
+		if affinity >= 3 and str(relationship_status.get(dialogue_npc_id, "")) == "":
+			relationship_status[dialogue_npc_id] = "Friend"
+			reply += " I'm glad we're becoming friends."
+	dialogue_text = reply
+	dialogue_choices.clear()
+	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
 
