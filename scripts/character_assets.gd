@@ -5,6 +5,7 @@ signal download_status_changed(message: String)
 
 const CACHE_DIR := "user://characters"
 const PEOPLE := {
+	"brad": "https://cdn.3dassets.dev/assets/32901/v1/model.glb",
 	"casual-man": "https://models.vinish.dev/people/casual-man.glb",
 	"casual-woman": "https://models.vinish.dev/people/casual-woman.glb",
 	"business-man": "https://models.vinish.dev/people/business-man.glb",
