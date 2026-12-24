@@ -1022,7 +1022,7 @@ func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
 		GameState.set_notice("Entrance: %s. Tap TALK to enter." % str(location.name))
 
 func _enter_destination_building(location: Dictionary) -> void:
-	AudioManager.play_interaction()
+	AudioManager.play_door()
 	var kind := str(location.get("building_type", ""))
 	if kind in ["plaza", "park", "atm"]:
 		GameState.interact_with_location(str(location.id))
@@ -1037,10 +1037,13 @@ func _enter_destination_building(location: Dictionary) -> void:
 		GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
 		if GameState.player is CharacterBody3D:
 			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	AudioManager.set_interior_audio(true, kind)
 	GameState.interact_with_location(current_building_id)
 	GameState.set_notice("Inside %s. Explore the interior; tap TALK near the exit to leave." % str(location.name))
 
 func _exit_destination_building() -> void:
+	AudioManager.play_door()
+	AudioManager.set_interior_audio(false)
 	if is_instance_valid(GameState.player):
 		GameState.player.global_position = current_building_exit
 		if GameState.player is CharacterBody3D:
