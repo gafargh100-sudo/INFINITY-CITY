@@ -28,7 +28,7 @@ func _ready() -> void:
 	_http.request_completed.connect(_on_download_completed)
 	for character_id in PEOPLE:
 		var path := _cache_path(character_id)
-		if not FileAccess.file_exists(path):
+		if not FileAccess.file_exists(path) and not ResourceLoader.exists(_bundled_path(character_id)):
 			_queue.append(character_id)
 	_finished = _queue.is_empty()
 	if _finished:
@@ -39,6 +39,9 @@ func _ready() -> void:
 
 func _cache_path(character_id: String) -> String:
 	return CACHE_DIR + "/" + character_id + ".glb"
+
+func _bundled_path(character_id: String) -> String:
+	return "res://assets/characters/" + character_id + ".glb"
 
 func _download_next() -> void:
 	if _queue.is_empty():
@@ -67,19 +70,24 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 	_download_next()
 
 func has_character(character_id: String) -> bool:
-	return FileAccess.file_exists(_cache_path(character_id))
+	return FileAccess.file_exists(_cache_path(character_id)) or ResourceLoader.exists(_bundled_path(character_id))
 
 func get_character_model(character_id: String) -> Node3D:
 	var path := _cache_path(character_id)
-	if not FileAccess.file_exists(path):
-		return null
-	var document := GLTFDocument.new()
-	var state := GLTFState.new()
-	var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
-	if error != OK:
-		push_warning("Could not import cached human model %s (error %d)." % [character_id, error])
-		return null
-	return document.generate_scene(state)
+	if FileAccess.file_exists(path):
+		var document := GLTFDocument.new()
+		var state := GLTFState.new()
+		var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
+		if error != OK:
+			push_warning("Could not import cached human model %s (error %d)." % [character_id, error])
+			return null
+		return document.generate_scene(state)
+	var bundled := _bundled_path(character_id)
+	if ResourceLoader.exists(bundled):
+		var packed := load(bundled) as PackedScene
+		if packed != null:
+			return packed.instantiate() as Node3D
+	return null
 
 func get_status() -> String:
 	if _finished:

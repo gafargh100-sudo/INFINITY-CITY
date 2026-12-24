@@ -16,9 +16,11 @@ var clock_label: Label
 var balance_label: Label
 var current_page := "home"
 var city_node: Node
+var dock_buttons: Dictionary = {}
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(370, 590)
+	theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
+	custom_minimum_size = Vector2(320, 300)
 	size = Vector2(370, 590)
 	add_theme_stylebox_override("panel", _panel_style(BG, 24, Color(0.18, 0.34, 0.40, 0.95), 2))
 	_build_shell()
@@ -85,18 +87,29 @@ func _build_shell() -> void:
 	outer.add_child(dock_rule)
 	var dock := GridContainer.new()
 	dock.columns = 4
+	dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock.add_theme_constant_override("h_separation", 5)
 	outer.add_child(dock)
-	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
+	for item in [{"id":"home","icon":"⌂","asset":"home","name":"HOME"},{"id":"wallet","icon":"$","asset":"coin","name":"MONEY"},{"id":"jobs","icon":"✦","asset":"calendar","name":"WORK"},{"id":"social","icon":"◎","asset":"chat","name":"PEOPLE"}]:
 		var button := Button.new()
-		button.text = "%s  %s" % [item.icon, item.name]
-		button.custom_minimum_size = Vector2(76, 38)
+		button.text = "%s\n%s" % [item.icon, item.name]
+		button.custom_minimum_size = Vector2(0, 48)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.focus_mode = Control.FOCUS_NONE
+		var icon_path := "res://assets/ui/" + str(item.asset) + ".png"
+		if ResourceLoader.exists(icon_path):
+			button.icon = load(icon_path) as Texture2D
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.add_theme_color_override("icon_normal_color", ACCENT)
+			button.add_theme_color_override("icon_hover_color", WHITE)
 		button.pressed.connect(_open_page.bind(str(item.id)))
+		dock_buttons[str(item.id)] = button
 		_style_button(button, CARD_ALT, ACCENT)
 		dock.add_child(button)
 
 func _open_page(page: String) -> void:
 	current_page = page
+	_update_dock_state()
 	for child in page_root.get_children():
 		page_root.remove_child(child)
 		child.queue_free()
@@ -109,6 +122,14 @@ func _open_page(page: String) -> void:
 		"garage": _build_garage()
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
+
+func _update_dock_state() -> void:
+	for page_id in dock_buttons:
+		var button: Button = dock_buttons[page_id]
+		if page_id == current_page:
+			_style_button(button, Color(0.08, 0.25, 0.27), ACCENT)
+		else:
+			_style_button(button, CARD_ALT, MUTED)
 
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
@@ -185,6 +206,7 @@ func _build_home() -> void:
 	page_root.add_child(apps_title)
 	var apps := GridContainer.new()
 	apps.columns = 3
+	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	apps.add_theme_constant_override("h_separation", 8)
 	apps.add_theme_constant_override("v_separation", 8)
 	page_root.add_child(apps)
@@ -522,6 +544,7 @@ func _action(text_value: String, callback: Callable, disabled: bool = false) -> 
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size = Vector2(0, 48)
+	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.disabled = disabled
 	button.pressed.connect(callback)
@@ -530,7 +553,9 @@ func _action(text_value: String, callback: Callable, disabled: bool = false) -> 
 
 func _app_tile(parent: GridContainer, page: String, glyph: String, title: String, tint: Color) -> void:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(100, 72)
+	button.custom_minimum_size = Vector2(88, 82)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
 	button.text = glyph + "\n" + title
 	button.add_theme_font_size_override("font_size", 13)
 	button.add_theme_color_override("font_color", WHITE)

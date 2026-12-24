@@ -9,7 +9,7 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Physical destination buildings with collision, interior floor space and street-facing door openings.
 - Destination interactions:
   - INFINITY ARMORY: a dedicated weapon retailer with display racks and a 10-item catalogue spanning standard to premium equipment; purchases are saved to the player inventory.
-  - INFINITY MOTORS: a glass-front showroom with a display car and 20 vehicles ranging from affordable starter cars to ultra-luxury models; owned vehicles are saved to the player collection. A parked-car security state supports locking and unlocking; full player driving and vehicle spawning remain future work.
+  - INFINITY MOTORS: a glass-front showroom with a display car and 20 vehicles ranging from affordable starter cars to ultra-luxury models; owned vehicles are saved to the player collection. The active owned vehicle spawns in the city, uses a sourced low-poly vehicle model, and can be entered, driven with the mobile joystick, exited, locked and parked.
   - Bank: deposit and withdraw cash in $50 transactions.
   - Careers office: apply for work, start a shift, complete a timed delivery objective and return for salary.
   - University: pay tuition, enroll and earn course credits through repeat classes/exams.
@@ -22,12 +22,13 @@ INFINITY CITY is a 3D life-simulation project built with Godot 4, targeting Andr
 - Personal home in the Residential District with a bedroom, kitchen and living room; sleep restores energy and health, cooking costs groceries and adds a meal, and relaxing improves mood.
 - Parked-car lock state and theft timer: a locked parked car is protected; an unlocked parked car can be stolen after being left unattended.
 - Persistent save data for money, bank balance, health, energy, mood, career, education, inventory, relationships, vehicle ownership/security and mission progress.
-- Pedestrian CharacterBody movement with collision and automatic Idle/Walk animation selection when the imported model contains those clips.
+- Pedestrian CharacterBody movement with collision and embedded Idle/Walk/Run animation selection; NPCs use Run when following or travelling quickly.
 - Basic looping road traffic, sidewalks, pedestrian crossings, streetlights, trees and facade detailing.
+- Lightweight procedural exhaust-puff particles on traffic vehicles; no footstep sounds have been reintroduced.
 
 ## Rigged human characters (Android-friendly setup)
 
-The project now has a first-launch character installer. When the device is online, Godot downloads the eight licensed GLB models directly into its writable `user://characters/` cache, then loads them for the player and pedestrians. You do not need to download, extract or copy the models manually. The download is sequential and only missing files are requested; if a download fails, the game keeps running and retries on a later launch. Allow the first launch time and an internet connection for the models to arrive. The preferred character roles are:
+The project supports eight licensed GLB people models. The release ZIP bundles the models under `assets/characters/` for offline first launch. If a model is missing from the project bundle, the game can download it into its writable `user://characters/` cache when online. The preferred character roles are:
 - `casual-man.glb`
 - `casual-woman.glb`
 - `business-man.glb`
@@ -36,16 +37,33 @@ The project now has a first-launch character installer. When the device is onlin
 - `construction-worker.glb`
 - `runner-woman.glb`
 
-The installer retrieves individual GLB files from the model author’s official file host. A local copy placed in `assets/characters/` can still be used as an offline override.
+The runtime loader prefers a cached model and then the bundled `assets/characters/` copy. No network connection is needed when using the prepared release ZIP.
 
 These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/Walk/Run clips. They are game-ready stylized characters, not photorealistic scans. Credit required under CC BY 4.0:
 "Casual Man" (and other used character names) by vinish.dev, https://vinish.dev/free-3d-models/people/, CC BY 4.0.
 
-## Run in Godot 4
+## Vinish.dev Game Zone asset integration
+
+The prepared Godot test ZIP bundles a curated selection of the official Vinish.dev CC BY 4.0 assets. It is intentionally a game-relevant subset, not a copy of the entire 9,000+ model and 3,000+ sprite catalogue.
+
+- **Characters:** 8 textured, 17-bone people models with embedded Idle, Walk and Run clips. Player, pedestrians and fast-moving companions use the matching clips.
+- **Vehicles:** 6 detailed taxi models, 12 low-poly road vehicles, and selected taxi accessories. The detailed taxi models are used by city traffic and the boardable Infinity Taxi; the low-poly pack is used by traffic and owned vehicles.
+- **City kit:** 10 models, including straight road and crossroads tiles, T-junction and bend pieces, sidewalk blocks, street lights, traffic signals, hydrants and two apartment blocks. Selected road tiles and all listed building/prop placements are integrated into the district.
+- **Street props:** 20 models, including bus stop, bins, signs, barriers, bike rack, bicycle, scooter, vending machine, food cart, utility pole, billboard and manhole cover.
+- **Native UI icons:** Home, Coin, Calendar, Chat and Map icons are used by the Godot smartphone dock and HUD. The UI itself remains built from Godot Controls and Theme/StyleBoxFlat; no web components are embedded.
+- **Vehicle VFX:** the 8×8 exhaust-backfire sprite sheet is used by player-owned cars under hard acceleration. Procedural exhaust puffs remain a lightweight fallback for ambient traffic.
+- **Audio:** city traffic ambience, idle/cruising engine loops, car horn, door open/close and engine start/stop sounds are integrated. Footstep sounds are intentionally not included.
+- **Taxi service:** the Central Taxi Rank is on the city map. Interact at the rank, choose a map destination, review the fare, confirm payment and ride in a boardable taxi. The taxi follows the district road grid and drops the player at the chosen destination.
+
+The five curated source archives and selected icon/VFX files are downloaded by the release workflow, validated, then included in the ZIP. The game loads bundled assets first and only requests missing assets from the network. Attribution is recorded in `assets/CREDITS_VINISH_DEV.md`.
+
+**Not included yet:** a retargeted version of the separate 36-clip Mixamo animation pack (its 65-bone skeleton does not match the 17-bone people rigs), and deeper audio coverage for pedestrians, interiors, shops, missions and combat. Footstep sounds remain intentionally absent. The 3D assets are stylized game-ready models, not photorealistic scans.
+
+## Run in Godot 4.8
 
 1. Download or update the repository ZIP from GitHub.
 2. Extract it on the Android device.
-3. Open the project folder in Godot 4 and allow asset imports to finish.
+3. Open the project folder in Godot 4.8 and allow asset imports to finish.
 4. Press Play.
 5. Walk to a marked destination and press TALK to use it. Open MAP to set a destination; open PHONE for job applications and social actions.
 
@@ -61,15 +79,15 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Current limitations — not a release build yet
 
-- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles and spawns the active owned car in the city. Walk up to it, unlock it on the phone, and tap DRIVE CAR. The analog joystick accelerates and steers; tap EXIT CAR to park and leave. The parked-car lock and theft timer are connected to the physical owned vehicle.
+- The armory currently records purchased equipment in the inventory; weapon equipping, combat and weapon-use mechanics are not implemented. The dealership records owned vehicles and spawns the active imported low-poly car in the city. Walk up to it, unlock it on the phone, and tap DRIVE CAR. The analog joystick accelerates and steers; tap EXIT CAR to park and leave. The parked-car lock and theft timer are connected to the physical owned vehicle. The Central Taxi Rank also provides a separate paid taxi journey.
 
-- The city architecture and vehicles are still procedural early-stage assets; sidewalks, facades and destination interiors are functional but not yet high-detail production art. The traffic loop is basic and does not yet include traffic lights, lane-changing, collision avoidance or realistic vehicle models.
+- The city architecture and vehicles use a curated mix of imported low-poly and detailed GLB assets plus procedural fallback geometry. The traffic loop remains basic and does not yet include full lane-changing, collision avoidance or advanced traffic-light behaviour.
 - Pedestrians wander within local areas; full daily schedules, pathfinding, complex conversation memory and crowd simulation are not yet implemented.
-- Rigged character playback is wired to embedded Idle/Walk/Run clips, but the first-launch installer needs an internet connection to populate the local character cache. No binary model files are committed in this repository. The models are stylized and textured, not photorealistic.
+- Rigged character playback is wired to embedded Idle/Walk/Run clips. The prepared test ZIP includes the binary model files for offline use; the Git repository itself keeps large binary assets out of source control. The models are stylized and textured, not photorealistic.
 - Destination interiors are simple walk-in service spaces; detailed furnishing, door animations and deeper interior layouts remain to be built.
 - Job applications, salary shifts, college credits, shopping, health treatment, friendship and dating are early gameplay systems, not a complete life simulator.
 - Mission consequences currently cover two timed stranger-help quests, trust loss and reduced retry rewards. A full branching story, mission journal and wider consequence system remain future work.
-- Android performance profiling, device compatibility testing, APK/AAB export, signing and release validation have not yet been completed.
+- Android on-device performance profiling, device compatibility testing, APK/AAB export, signing and release validation have not yet been completed. The headless CI checks do not substitute for a real Samsung Android playtest.
 
 Do not treat this repository as a finished or release-tested game until the Android build has been run and verified on the target device.
 

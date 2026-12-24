@@ -7,6 +7,7 @@ const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
+const TAXI_SERVICE_SCRIPT = preload("res://scripts/taxi_service_vehicle.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var mission_label: Label
@@ -24,10 +25,24 @@ var owned_vehicle: CharacterBody3D
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
+var horn_button: Button
+var city_ambience_player: AudioStreamPlayer
 var aimed_target: Node3D
 var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
+var hud_top_panel: PanelContainer
+var hud_phone_button: Button
+var hud_map_button: Button
+var hud_viewport_size := Vector2.ZERO
+var map_places_scroll: ScrollContainer
+var taxi_rank_model: Node3D
+var taxi_shelter_model: Node3D
+var taxi_service_vehicle: CharacterBody3D
+var taxi_confirmation_dialog: ConfirmationDialog
+var taxi_pending_destination: Dictionary = {}
+var taxi_pending_fare: int = 0
+var taxi_ride_pending: bool = false
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -37,6 +52,7 @@ func _ready() -> void:
 	_create_roads()
 	_create_city_furniture()
 	_create_traffic()
+	_create_taxi_service_vehicle()
 	_create_police_patrols()
 	_create_buildings()
 	_create_destination_buildings()
@@ -48,10 +64,20 @@ func _ready() -> void:
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
+	GameZoneAssets.download_status_changed.connect(_on_character_download_status)
+	GameZoneAssets.assets_updated.connect(_refresh_taxi_rank)
+	GameZoneAssets.assets_updated.connect(_refresh_city_environment)
+	_refresh_taxi_rank()
+	_refresh_city_environment()
+	_start_city_ambience()
 	_refresh_hud()
-	GameState.set_notice(CharacterAssets.get_status())
+	GameState.set_notice(CharacterAssets.get_status() + " • " + GameZoneAssets.get_status())
 
 func _process(delta: float) -> void:
+	var current_viewport_size := get_viewport().get_visible_rect().size
+	if current_viewport_size != hud_viewport_size:
+		hud_viewport_size = current_viewport_size
+		_layout_hud()
 	if is_instance_valid(objective_marker):
 		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
@@ -285,6 +311,8 @@ func _create_traffic() -> void:
 		vehicle.name = "CityTraffic_%02d" % i
 		vehicle.set_script(TRAFFIC_SCRIPT)
 		vehicle.set("route_offset", [0,6,5,3][i])
+		vehicle.set("model_index", [2,7,3,9][i])
+		vehicle.set("is_taxi", i == 0)
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
 
@@ -369,6 +397,8 @@ func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
+		if kind == "taxi_rank":
+			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
 			continue
@@ -934,89 +964,107 @@ func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "GameHUD"
 	add_child(layer)
-	var top := PanelContainer.new()
-	top.position = Vector2(16, 16)
-	top.custom_minimum_size = Vector2(390, 104)
-	layer.add_child(top)
+	var ui_root := Control.new()
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.theme = preload("res://scripts/infinity_city_theme.gd").create_theme()
+	layer.add_child(ui_root)
+	hud_top_panel = PanelContainer.new()
+	hud_top_panel.custom_minimum_size = Vector2(180, 104)
+	ui_root.add_child(hud_top_panel)
+	var top := hud_top_panel
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY  •  FRANKLIN"
+	heading.text = "INFINITY CITY"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
 	mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mission_label.custom_minimum_size = Vector2(360, 42)
+	mission_label.custom_minimum_size = Vector2(0, 42)
 	top_column.add_child(mission_label)
 	notice_label = Label.new()
 	notice_label.position = Vector2(16, 132)
-	notice_label.custom_minimum_size = Vector2(520, 72)
+	notice_label.custom_minimum_size = Vector2(0, 48)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(notice_label)
+	ui_root.add_child(notice_label)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
-	navigation_label.custom_minimum_size = Vector2(340, 44)
+	navigation_label.custom_minimum_size = Vector2(0, 42)
 	navigation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(navigation_label)
+	ui_root.add_child(navigation_label)
 	performance_label = Label.new()
-	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
-	performance_label.add_theme_font_size_override("font_size", 13)
-	layer.add_child(performance_label)
+	performance_label.custom_minimum_size = Vector2(0, 16)
+	performance_label.add_theme_font_size_override("font_size", 11)
+	top_column.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
 	combat_status_label.text = "COMBAT  •  Tap a character to aim"
-	layer.add_child(combat_status_label)
-	var phone_button := Button.new()
-	phone_button.text = "PHONE"
-	phone_button.position = Vector2(1080, 18)
-	phone_button.custom_minimum_size = Vector2(170, 54)
-	phone_button.pressed.connect(_toggle_phone)
-	layer.add_child(phone_button)
+	ui_root.add_child(combat_status_label)
+	hud_phone_button = Button.new()
+	hud_phone_button.text = "▣  PHONE"
+	hud_phone_button.custom_minimum_size = Vector2(132, 48)
+	hud_phone_button.pressed.connect(_toggle_phone)
+	ui_root.add_child(hud_phone_button)
 	drive_button = Button.new()
 	drive_button.text = "DRIVE CAR"
-	drive_button.position = Vector2(1080, 146)
-	drive_button.custom_minimum_size = Vector2(170, 54)
+	drive_button.custom_minimum_size = Vector2(132, 46)
 	drive_button.visible = false
 	drive_button.pressed.connect(_toggle_vehicle_entry)
-	layer.add_child(drive_button)
+	ui_root.add_child(drive_button)
 	exit_vehicle_button = Button.new()
 	exit_vehicle_button.text = "EXIT CAR"
-	exit_vehicle_button.position = Vector2(1080, 146)
-	exit_vehicle_button.custom_minimum_size = Vector2(170, 54)
+	exit_vehicle_button.custom_minimum_size = Vector2(132, 46)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
-	layer.add_child(exit_vehicle_button)
-	var map_button := Button.new()
-	map_button.text = "MAP"
-	map_button.position = Vector2(1080, 82)
-	map_button.custom_minimum_size = Vector2(170, 54)
-	map_button.pressed.connect(_toggle_map)
-	layer.add_child(map_button)
+	ui_root.add_child(exit_vehicle_button)
+	horn_button = Button.new()
+	horn_button.text = "HORN"
+	horn_button.custom_minimum_size = Vector2(132, 44)
+	horn_button.visible = false
+	horn_button.pressed.connect(_press_vehicle_horn)
+	ui_root.add_child(horn_button)
+	hud_map_button = Button.new()
+	hud_map_button.text = "⌖  MAP"
+	if ResourceLoader.exists("res://assets/ui/map.png"):
+		hud_map_button.icon = load("res://assets/ui/map.png") as Texture2D
+		hud_map_button.add_theme_color_override("icon_normal_color", Color(0.20, 0.82, 0.72, 1.0))
+	hud_map_button.custom_minimum_size = Vector2(132, 46)
+	hud_map_button.pressed.connect(_toggle_map)
+	ui_root.add_child(hud_map_button)
 	map_panel = PanelContainer.new()
-	map_panel.position = Vector2(300, 90)
-	map_panel.custom_minimum_size = Vector2(720, 540)
+	map_panel.add_to_group("game_ui_modal")
+	map_panel.custom_minimum_size = Vector2(280, 220)
 	map_panel.visible = false
-	layer.add_child(map_panel)
+	ui_root.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
 	var map_heading := Label.new()
 	map_heading.text = "CITY MAP  •  EXPLORE DISTRICTS & SET DESTINATION"
 	map_heading.add_theme_font_size_override("font_size", 20)
 	map_column.add_child(map_heading)
-	map_view = Control.new()
-	map_view.set_script(load("res://scripts/map_view.gd"))
 	var map_content := HBoxContainer.new()
+	map_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
-	map_view.custom_minimum_size = Vector2(430, 430)
+	map_view.custom_minimum_size = Vector2(180, 180)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
+	map_places_scroll = ScrollContainer.new()
+	map_places_scroll.custom_minimum_size = Vector2(120, 0)
+	map_places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_content.add_child(map_places_scroll)
 	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size = Vector2(220, 0)
-	map_content.add_child(places_column)
+	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_places_scroll.add_child(places_column)
 	var places_heading := Label.new()
 	places_heading.text = "DISCOVER PLACES"
 	places_column.add_child(places_heading)
@@ -1032,12 +1080,191 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
-	phone_panel.position = Vector2(870, 58)
-	phone_panel.custom_minimum_size = Vector2(370, 590)
-	phone_panel.size = Vector2(370, 590)
+	phone_panel.add_to_group("game_ui_modal")
+	phone_panel.custom_minimum_size = Vector2(320, 300)
 	phone_panel.visible = false
-	layer.add_child(phone_panel)
+	ui_root.add_child(phone_panel)
 	phone_panel.connect("map_requested", _toggle_map)
+	taxi_confirmation_dialog = ConfirmationDialog.new()
+	taxi_confirmation_dialog.title = "INFINITY TAXI"
+	taxi_confirmation_dialog.confirmed.connect(_confirm_taxi_ride)
+	taxi_confirmation_dialog.canceled.connect(_cancel_taxi_ride)
+	add_child(taxi_confirmation_dialog)
+	_layout_hud()
+
+func _refresh_city_roads() -> void:
+	if get_node_or_null("VinishRoadCrossroads") == null:
+		var crossroads := GameZoneAssets.get_environment_model("road-crossroads")
+		if crossroads != null:
+			crossroads.name = "VinishRoadCrossroads"
+			crossroads.position = Vector3(0.0, 0.025, 0.0)
+			add_child(crossroads)
+	if get_node_or_null("VinishRoadStraight_EW_00") != null:
+		return
+	var straight_template := GameZoneAssets.get_environment_model("road-straight")
+	if straight_template == null:
+		return
+	straight_template.name = "VinishRoadStraight_EW_00"
+	straight_template.position = Vector3(-80.0, 0.025, 0.0)
+	add_child(straight_template)
+	var horizontal_offsets := [-64.0, -48.0, -32.0, -16.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+	for index in range(horizontal_offsets.size()):
+		var horizontal_tile := straight_template.duplicate() as Node3D
+		horizontal_tile.name = "VinishRoadStraight_EW_%02d" % index
+		horizontal_tile.position = Vector3(horizontal_offsets[index], 0.025, 0.0)
+		add_child(horizontal_tile)
+	for index in range(10):
+		var vertical_tile := straight_template.duplicate() as Node3D
+		vertical_tile.name = "VinishRoadStraight_NS_%02d" % index
+		vertical_tile.position = Vector3(0.0, 0.025, -80.0 + float(index) * 16.0)
+		vertical_tile.rotation.y = PI * 0.5
+		add_child(vertical_tile)
+
+func _refresh_city_environment() -> void:
+	_refresh_city_roads()
+	_replace_placeholder_building("Building_00", "VinishApartmentBlock01", "apartment-block-01", Vector3(-22.0, 0.0, -22.0), Vector3(14.72, 23.18, 13.61))
+	_replace_placeholder_building("Building_01", "VinishApartmentBlock02", "apartment-block-02", Vector3(22.0, 0.0, -22.0), Vector3(11.22, 19.98, 12.61))
+	var placements := [
+		{"id":"road-t-junction","position":Vector3(30,0,30),"rotation":0.0},
+		{"id":"road-bend","position":Vector3(-60,0,-60),"rotation":PI * 0.5},
+		{"id":"sidewalk-block","position":Vector3(35,0,35),"rotation":0.0},
+		{"id":"street-light","position":Vector3(-30,0,-8),"rotation":0.0},
+		{"id":"traffic-signal","position":Vector3(7,0,7),"rotation":PI},
+		{"id":"fire-hydrant","position":Vector3(-5,0,10),"rotation":0.0},
+		{"id":"fire-hydrant","position":Vector3(5,0,-10),"rotation":PI},
+		{"id":"bus-stop","position":Vector3(24,0,10),"rotation":PI * 0.5},
+		{"id":"wheelie-bin","position":Vector3(-20,0,15),"rotation":0.0},
+		{"id":"dumpster","position":Vector3(-24,0,-18),"rotation":0.0},
+		{"id":"litter-bin","position":Vector3(10,0,15),"rotation":0.0},
+		{"id":"parking-meter","position":Vector3(62,0,-30),"rotation":0.0},
+		{"id":"stop-sign","position":Vector3(8,0,5),"rotation":0.0},
+		{"id":"yield-sign","position":Vector3(-8,0,-5),"rotation":PI},
+		{"id":"speed-limit-sign","position":Vector3(42,0,8),"rotation":PI * 0.5},
+		{"id":"street-name-sign","position":Vector3(8,0,-8),"rotation":0.0},
+		{"id":"road-works-sign","position":Vector3(-38,0,8),"rotation":PI * 0.5},
+		{"id":"road-barrier","position":Vector3(-36,0,8),"rotation":PI * 0.5},
+		{"id":"street-bollard","position":Vector3(58,0,-24),"rotation":0.0},
+		{"id":"bike-rack","position":Vector3(-45,0,10),"rotation":0.0},
+		{"id":"bicycle","position":Vector3(-44,0,10),"rotation":PI * 0.5},
+		{"id":"kick-scooter","position":Vector3(-46,0,10),"rotation":PI * 0.5},
+		{"id":"vending-machine","position":Vector3(-12,0,18),"rotation":0.0},
+		{"id":"food-cart","position":Vector3(14,0,14),"rotation":PI * 0.5},
+		{"id":"utility-pole","position":Vector3(-75,0,-25),"rotation":0.0},
+		{"id":"billboard","position":Vector3(35,0,-75),"rotation":0.0},
+		{"id":"manhole-cover","position":Vector3(0,0,4),"rotation":0.0}
+	]
+	for index in range(placements.size()):
+		var item: Dictionary = placements[index]
+		var model_id := str(item.id)
+		var node_name := "VinishProp_%02d_%s" % [index, model_id.replace("-", "_")]
+		if get_node_or_null(node_name) != null:
+			continue
+		var model := GameZoneAssets.get_environment_model(model_id)
+		if model == null:
+			continue
+		model.name = node_name
+		var prop_position: Vector3 = item.get("position", Vector3.ZERO)
+		var prop_rotation := float(item.get("rotation", 0.0))
+		model.position = prop_position
+		model.rotation.y = prop_rotation
+		add_child(model)
+
+func _replace_placeholder_building(placeholder_name: String, imported_name: String, model_id: String, ground_position: Vector3, dimensions: Vector3) -> void:
+	if get_node_or_null(imported_name) != null:
+		return
+	var model := GameZoneAssets.get_environment_model(model_id)
+	if model == null:
+		return
+	var placeholder := get_node_or_null(placeholder_name)
+	if is_instance_valid(placeholder):
+		placeholder.queue_free()
+	var building := StaticBody3D.new()
+	building.name = imported_name
+	building.position = ground_position + Vector3(0.0, dimensions.y * 0.5, 0.0)
+	add_child(building)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	building.add_child(collision)
+	model.position = Vector3(0.0, -dimensions.y * 0.5, 0.0)
+	building.add_child(model)
+
+func _refresh_taxi_rank() -> void:
+	if not is_instance_valid(taxi_rank_model):
+		taxi_rank_model = GameZoneAssets.get_taxi_prop_model("taxi-rank")
+		if is_instance_valid(taxi_rank_model):
+			taxi_rank_model.name = "VinishCentralTaxiRank"
+			taxi_rank_model.position = Vector3(65.0, 0.0, -20.0)
+			add_child(taxi_rank_model)
+	if not is_instance_valid(taxi_shelter_model):
+		taxi_shelter_model = GameZoneAssets.get_taxi_prop_model("taxi-rank-shelter")
+		if is_instance_valid(taxi_shelter_model):
+			taxi_shelter_model.name = "VinishCentralTaxiShelter"
+			taxi_shelter_model.position = Vector3(69.0, 0.0, -20.0)
+			add_child(taxi_shelter_model)
+
+func _layout_hud() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var width := viewport_size.x
+	var height := viewport_size.y
+	if is_instance_valid(hud_top_panel):
+		hud_top_panel.position = Vector2(12, 12)
+		hud_top_panel.size = Vector2(minf(390.0, maxf(180.0, width - 168.0)), 104.0)
+	if is_instance_valid(hud_phone_button):
+		hud_phone_button.position = Vector2(width - 144.0, 12.0)
+	if is_instance_valid(hud_map_button):
+		hud_map_button.position = Vector2(width - 144.0, 68.0)
+	if is_instance_valid(drive_button):
+		drive_button.position = Vector2(width - 144.0, 124.0)
+	if is_instance_valid(exit_vehicle_button):
+		exit_vehicle_button.position = Vector2(width - 144.0, 124.0)
+	if is_instance_valid(horn_button):
+		horn_button.position = Vector2(width - 144.0, 174.0)
+	if is_instance_valid(notice_label):
+		notice_label.position = Vector2(16.0, 124.0)
+		notice_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 48.0)
+	if is_instance_valid(navigation_label):
+		navigation_label.position = Vector2(16.0, 174.0)
+		navigation_label.size = Vector2(minf(340.0, maxf(160.0, width - 176.0)), 42.0)
+	if is_instance_valid(performance_label):
+		performance_label.visible = true
+	if is_instance_valid(combat_status_label):
+		combat_status_label.position = Vector2(16.0, height - 58.0)
+		combat_status_label.visible = width >= 600.0 and height >= 420.0
+	if is_instance_valid(phone_panel):
+		var phone_width := minf(370.0, width - 24.0)
+		var phone_height := minf(590.0, height - 24.0)
+		phone_panel.position = Vector2(width - phone_width - 12.0, 12.0)
+		phone_panel.size = Vector2(phone_width, phone_height)
+	if is_instance_valid(map_panel):
+		map_panel.position = Vector2(12.0, 12.0)
+		map_panel.size = Vector2(maxf(280.0, width - 24.0), maxf(220.0, height - 24.0))
+		if is_instance_valid(map_view):
+			map_view.custom_minimum_size = Vector2(maxf(180.0, minf(430.0, width - 280.0)), maxf(160.0, minf(430.0, height - 190.0)))
+		if is_instance_valid(map_places_scroll):
+			map_places_scroll.custom_minimum_size.x = clampf(width * 0.28, 104.0, 220.0)
+
+
+
+func _start_city_ambience() -> void:
+	var ambience_path := "res://assets/audio/city_traffic_loop.ogg"
+	if not ResourceLoader.exists(ambience_path):
+		return
+	var stream := load(ambience_path) as AudioStreamOggVorbis
+	if stream == null:
+		return
+	stream.loop = true
+	city_ambience_player = AudioStreamPlayer.new()
+	city_ambience_player.name = "CityTrafficAmbience"
+	city_ambience_player.stream = stream
+	city_ambience_player.volume_db = -25.0
+	add_child(city_ambience_player)
+	city_ambience_player.play()
+
+func _press_vehicle_horn() -> void:
+	if is_instance_valid(owned_vehicle) and owned_vehicle.has_method("play_horn"):
+		owned_vehicle.call("play_horn")
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -1054,6 +1281,9 @@ func _interact_with_nearest_npc() -> void:
 		GameState.set_notice("INMATE ROUTINE: Use PHONE → PRISON to complete today's meals, yard time and lock-up.")
 		return
 	if not is_instance_valid(GameState.player):
+		return
+	if GameState.player.global_position.distance_to(Vector3(65.0, 0.0, -20.0)) <= 6.5:
+		_request_taxi_ride()
 		return
 	var nearest_npc: Node3D
 	var npc_distance := 3.5
@@ -1082,7 +1312,70 @@ func _interact_with_nearest_npc() -> void:
 		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
 
+func _create_taxi_service_vehicle() -> void:
+	taxi_service_vehicle = CharacterBody3D.new()
+	taxi_service_vehicle.name = "InfinityTaxiService"
+	taxi_service_vehicle.set_script(TAXI_SERVICE_SCRIPT)
+	taxi_service_vehicle.position = Vector3(60.0, 0.0, -15.0)
+	add_child(taxi_service_vehicle)
+
+func _request_taxi_ride() -> void:
+	if not is_instance_valid(taxi_service_vehicle) or not taxi_service_vehicle.call("is_available"):
+		GameState.set_notice("The taxi is currently away. Please wait for it to return to Central Taxi Rank.")
+		return
+	taxi_ride_pending = true
+	if is_instance_valid(phone_panel):
+		phone_panel.visible = false
+	if is_instance_valid(map_panel):
+		map_panel.visible = true
+		if is_instance_valid(map_view):
+			map_view.queue_redraw()
+	GameState.set_notice("Choose your destination on the map. The fare will be shown before you confirm.")
+
+func _confirm_taxi_ride() -> void:
+	if taxi_pending_destination.is_empty() or not is_instance_valid(taxi_service_vehicle):
+		return
+	if GameState.wallet < taxi_pending_fare:
+		GameState.set_notice("You need $%s for this taxi ride. Your cash balance is $%s." % [_format_money(taxi_pending_fare), _format_money(GameState.wallet)])
+		taxi_pending_destination.clear()
+		return
+	GameState.wallet -= taxi_pending_fare
+	GameState.save_game()
+	GameState.hud_updated.emit()
+	if is_instance_valid(map_panel):
+		map_panel.visible = false
+	navigation_destination = taxi_pending_destination
+	if is_instance_valid(map_view):
+		map_view.set_destination(navigation_destination)
+	var started: bool = taxi_service_vehicle.call("start_ride", GameState.player, taxi_pending_destination, self)
+	if not started:
+		GameState.wallet += taxi_pending_fare
+		GameState.save_game()
+		GameState.hud_updated.emit()
+		GameState.set_notice("Taxi could not start the trip. Your fare has been refunded.")
+	else:
+		GameState.set_notice("Taxi booked. $%s paid. Destination: %s." % [_format_money(taxi_pending_fare), str(taxi_pending_destination.get("name", "destination"))])
+	taxi_pending_destination.clear()
+	taxi_pending_fare = 0
+
+func _cancel_taxi_ride() -> void:
+	taxi_pending_destination.clear()
+	taxi_pending_fare = 0
+
+func _format_money(amount: int) -> String:
+	return "%d" % amount
+
 func _set_navigation_destination(location: Dictionary) -> void:
+	if taxi_ride_pending:
+		taxi_ride_pending = false
+		taxi_pending_destination = location
+		var target: Vector2 = location.get("position", Vector2.ZERO)
+		var distance := GameState.player.global_position.distance_to(Vector3(target.x, 0.0, target.y)) if is_instance_valid(GameState.player) else 0.0
+		taxi_pending_fare = maxi(75, int(distance * 3.0) + 50)
+		if is_instance_valid(taxi_confirmation_dialog):
+			taxi_confirmation_dialog.dialog_text = "Take an Infinity Taxi to %s, %s?\n\nEstimated fare: $%s" % [str(location.get("name", "your destination")), str(location.get("district", "the city")), _format_money(taxi_pending_fare)]
+			taxi_confirmation_dialog.popup_centered()
+		return
 	navigation_destination = location
 	if is_instance_valid(map_view):
 		map_view.set_destination(location)
@@ -1193,12 +1486,16 @@ func _nearest_road_coordinate(value: float, roads: Array) -> float:
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.visible = not map_panel.visible
+		if map_panel.visible and is_instance_valid(phone_panel):
+			phone_panel.visible = false
 		if map_panel.visible and is_instance_valid(map_view):
 			map_view.queue_redraw()
 
 func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.visible = not phone_panel.visible
+		if phone_panel.visible and is_instance_valid(map_panel):
+			map_panel.visible = false
 		_refresh_hud()
 
 func _create_title_marker() -> void:
@@ -1316,6 +1613,8 @@ func _sync_owned_vehicle() -> void:
 			owned_vehicle.queue_free()
 		owned_vehicle = null
 		spawned_vehicle_id = ""
+		if is_instance_valid(horn_button):
+			horn_button.visible = false
 		return
 	if is_instance_valid(owned_vehicle) and spawned_vehicle_id != GameState.active_vehicle_id:
 		owned_vehicle.queue_free()
@@ -1331,6 +1630,7 @@ func _sync_owned_vehicle() -> void:
 		var palette := [Color(0.12,0.32,0.62),Color(0.62,0.12,0.1),Color(0.18,0.42,0.3),Color(0.72,0.62,0.28)]
 		var vehicle_index := maxi(0, GameState.VEHICLE_CATALOG.keys().find(GameState.active_vehicle_id))
 		owned_vehicle.set("paint_color", palette[posmod(vehicle_index, palette.size())])
+		owned_vehicle.set("model_index", posmod(vehicle_index, 12))
 		owned_vehicle.position = Vector3(58.0, 0.0, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
 		add_child(owned_vehicle)
@@ -1339,6 +1639,7 @@ func _sync_owned_vehicle() -> void:
 		var close_to_car := GameState.player.global_position.distance_to(owned_vehicle.global_position) <= 7.0 if is_instance_valid(GameState.player) else false
 		drive_button.visible = close_to_car and not driving
 		exit_vehicle_button.visible = driving
+		horn_button.visible = driving
 
 func _toggle_vehicle_entry() -> void:
 	if not is_instance_valid(owned_vehicle) or not is_instance_valid(GameState.player):
