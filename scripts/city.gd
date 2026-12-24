@@ -582,6 +582,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	collision.shape = shape
 	building.add_child(collision)
 	_add_windows(building, size)
+	_add_building_storefront(building, size, index)
 	_add_rooftop_architecture(building, size, index)
 	var roof := MeshInstance3D.new()
 	var roof_box := BoxMesh.new()
@@ -611,6 +612,84 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 		trim.material_override = trim_material
 		trim.position = Vector3(trim_x,0,size.z * 0.5 + 0.08)
 		building.add_child(trim)
+
+func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> void:
+	# Ground-floor shopfronts give otherwise generic blocks a believable street-level use.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.095, 0.12, 0.82)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.16
+	glass.roughness = 0.24
+	var dark_frame := StandardMaterial3D.new()
+	dark_frame.albedo_color = Color(0.055, 0.07, 0.075)
+	dark_frame.metallic = 0.42
+	dark_frame.roughness = 0.38
+	var sign_material := StandardMaterial3D.new()
+	var sign_colors := [Color(0.10, 0.25, 0.31), Color(0.42, 0.18, 0.10), Color(0.12, 0.30, 0.20), Color(0.32, 0.25, 0.12)]
+	sign_material.albedo_color = sign_colors[index % sign_colors.size()]
+	sign_material.roughness = 0.64
+	var frontage_z := size.z * 0.5 + 0.08
+	var ground_y := -size.y * 0.5
+	var panel_width := size.x * 0.66
+	var panel := MeshInstance3D.new()
+	panel.name = "GroundFloorShopfrontGlass"
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(panel_width, 1.75, 0.075)
+	panel.mesh = panel_mesh
+	panel.material_override = glass
+	panel.position = Vector3(0.0, ground_y + 1.28, frontage_z)
+	building.add_child(panel)
+	# Strong mullions and a separate entrance read clearly from street level.
+	for x in [-panel_width * 0.5, 0.0, panel_width * 0.5]:
+		var mullion := MeshInstance3D.new()
+		var mullion_mesh := BoxMesh.new()
+		mullion_mesh.size = Vector3(0.09, 1.95, 0.12)
+		mullion.mesh = mullion_mesh
+		mullion.material_override = dark_frame
+		mullion.position = Vector3(x, ground_y + 1.28, frontage_z + 0.025)
+		building.add_child(mullion)
+	var door := MeshInstance3D.new()
+	door.name = "ShopEntranceDoor"
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(0.82, 1.92, 0.10)
+	door.mesh = door_mesh
+	door.material_override = dark_frame
+	door.position = Vector3(-panel_width * 0.32, ground_y + 1.28, frontage_z + 0.07)
+	building.add_child(door)
+	var canopy := MeshInstance3D.new()
+	canopy.name = "ShopAwning"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(panel_width + 0.55, 0.16, 0.82)
+	canopy.mesh = canopy_mesh
+	canopy.material_override = sign_material
+	canopy.position = Vector3(0.0, ground_y + 2.48, frontage_z + 0.34)
+	building.add_child(canopy)
+	var fascia := MeshInstance3D.new()
+	fascia.name = "BusinessSignFascia"
+	var fascia_mesh := BoxMesh.new()
+	fascia_mesh.size = Vector3(panel_width + 0.28, 0.62, 0.16)
+	fascia.mesh = fascia_mesh
+	fascia.material_override = sign_material
+	fascia.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.08)
+	building.add_child(fascia)
+	var sign := Label3D.new()
+	var names := ["CORNER STORE", "CITY SERVICES", "FAMILY MART", "LOCAL MARKET", "BUSINESS HUB", "FOOD & DRINK"]
+	sign.text = names[index % names.size()]
+	sign.font_size = 20
+	sign.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.18)
+	sign.modulate = Color(0.96, 0.91, 0.78)
+	sign.no_depth_test = false
+	building.add_child(sign)
+	# Short metal awning brackets add depth without expensive dynamic geometry.
+	for x in [-panel_width * 0.42, panel_width * 0.42]:
+		var bracket := MeshInstance3D.new()
+		var bracket_mesh := BoxMesh.new()
+		bracket_mesh.size = Vector3(0.07, 0.52, 0.07)
+		bracket.mesh = bracket_mesh
+		bracket.material_override = dark_frame
+		bracket.position = Vector3(x, ground_y + 2.18, frontage_z + 0.35)
+		building.add_child(bracket)
+
 
 func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var glass := StandardMaterial3D.new()
