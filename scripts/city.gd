@@ -582,7 +582,44 @@ func _create_destination_buildings() -> void:
 		if kind == "weapons" or kind == "dealership":
 			_add_premium_storefront(building, kind, width, height, depth)
 		_create_destination_interior(building, kind, width, depth, height)
+		_add_destination_architecture(building, kind, width, depth, height)
 		_create_location_entrance(location)
+
+
+func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.38, 0.42, 0.45)
+	stone.roughness = 0.72
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.075, 0.095, 0.12)
+	metal.metallic = 0.62
+	metal.roughness = 0.28
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12, 0.3, 0.38, 0.9)
+	glass.metallic = 0.38
+	glass.roughness = 0.16
+	# Architectural corner piers and a continuous roofline make the venues read as complete buildings.
+	for x_side in [-1.0, 1.0]:
+		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, depth * 0.5 + 0.08), stone, false)
+		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, -depth * 0.5 - 0.08), stone, false)
+		# Side elevations receive glazing, not blank walls.
+		for floor_index in range(1, int(height / 3.0)):
+			var pane_y := float(floor_index) * 2.7 - height * 0.5
+			for z_side in [-1.0, 1.0]:
+				_add_destination_piece(building, Vector3(0.08, 1.25, 1.65), Vector3(x_side * (width * 0.5 + 0.24), pane_y, z_side * depth * 0.24), glass, false)
+				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 - 0.86), metal, false)
+				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 + 0.86), metal, false)
+	# Rear elevation glazing and service details.
+	for floor_index in range(1, int(height / 3.0)):
+		var pane_y := float(floor_index) * 2.7 - height * 0.5
+		for x_side in [-1.0, 1.0]:
+			_add_destination_piece(building, Vector3(1.55, 1.2, 0.08), Vector3(x_side * width * 0.25, pane_y, -depth * 0.5 - 0.24), glass, false)
+	_add_destination_piece(building, Vector3(width + 0.5, 0.16, 0.24), Vector3(0, height * 0.5 + 0.28, depth * 0.5 + 0.08), stone, false)
+	if kind in ["bank", "hospital", "university", "dealership", "office"]:
+		for vent_index in range(2):
+			_add_destination_piece(building, Vector3(1.1, 0.55, 0.9), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.62, -depth * 0.18), metal, false)
+			for louver in range(3):
+				_add_destination_piece(building, Vector3(1.12, 0.045, 0.08), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.42 + float(louver) * 0.14, -depth * 0.18 + 0.48), stone, false)
 
 func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	var kiosk := StaticBody3D.new()
