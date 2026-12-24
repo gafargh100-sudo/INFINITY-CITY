@@ -32,6 +32,13 @@ The current project still contains procedural placeholder geometry and downloade
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
 
 
+## Mobile-first interface and world clock
+
+- The full map is a fixed HUD panel and its drawing surface does not pan when touched or dragged. The always-visible minimap remains anchored to the bottom-right screen region and tracks the player.
+- Phone and map panels use viewport-relative anchors so they remain on-screen on narrow Android displays. Scrollable lists use vertical touch scrolling, with larger tap targets and reduced scroll dead-zone.
+- World time runs at one real second per in-game minute: one game hour per real minute and one game day per 24 real minutes. Prison sentences use this same clock and cannot be skipped from the phone.
+- Prison routines are scheduled against game hours rather than rapid real-time toggles.
+
 ## Character identity and wardrobe implementation
 
 Named residents use the available distinct human model set rather than one shared crowd mesh: casual man/woman, business man/woman, doctor, construction worker, runner woman and soldier. Franklin and Brad have separate protagonist model identities. Maya, Daniel, Amina, David, Sarah, Ibrahim, Grace, Leo and the six service attendants have explicit model assignments. A wardrobe pass applies identity-specific clothing tints when imported material names identify fabric/clothing surfaces and attaches small role accessories to matching skeleton bones where those bones exist.
