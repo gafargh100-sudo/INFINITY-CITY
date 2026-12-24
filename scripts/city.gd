@@ -93,7 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
+		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or GameState.friend_mission_stage in [1, 2, 3] or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
 			objective_marker.position = GameState.money_favour_target
 		elif GameState.hospital_service_stage == 1 or GameState.hospital_service_stage == 3:
@@ -106,6 +106,8 @@ func _process(delta: float) -> void:
 			objective_marker.position = GameState.contract_target
 		elif GameState.shift_active and GameState.job_delivery_stage == 1:
 			objective_marker.position = GameState.active_job_target
+		elif GameState.friend_mission_stage in [1, 2]:
+			objective_marker.position = GameState.friend_mission_target
 		elif GameState.side_mission_stage == 1:
 			objective_marker.position = GameState.side_mission_target
 		else:
