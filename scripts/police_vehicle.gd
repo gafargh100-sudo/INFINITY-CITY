@@ -11,6 +11,7 @@ var blue_light: OmniLight3D
 var siren_timer: float = 0.0
 var siren_phase: bool = false
 var visual_root: Node3D
+var beacon_pivot: Node3D
 var _using_imported_vehicle := false
 
 func _ready() -> void:
@@ -71,10 +72,8 @@ func _physics_process(delta: float) -> void:
 	AudioManager.set_police_siren(self, siren_active)
 	if _using_imported_vehicle:
 		VehicleAssets.update_wheel_motion(visual_root, move_speed, 5.5)
-		if siren_active:
-			VehicleAssets.play_clip(visual_root, "beacon-spin")
-		else:
-			VehicleAssets.stop_clip(visual_root, "beacon-spin")
+		if siren_active and is_instance_valid(beacon_pivot):
+			beacon_pivot.rotation.y += delta * 5.5
 	siren_timer += delta
 	if siren_timer >= 0.3:
 		siren_timer = 0.0
@@ -133,4 +132,5 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 		child.queue_free()
 	model.name = "ImportedPoliceVehicle"
 	visual_root.add_child(model)
+	beacon_pivot = model.find_child("beacon", true, false) as Node3D
 	_using_imported_vehicle = true
