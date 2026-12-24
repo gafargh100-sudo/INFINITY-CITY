@@ -292,7 +292,7 @@ func _build_jobs() -> void:
 			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
 	if GameState.friend_mission_stage >= 4:
 		_section("AMINA'S PATIENT TRANSPORT REFERRALS")
-		_note("Use your own vehicle. Pick up Grace near Riverside Park, let her board, then drive her to Old Town Hospital. Keep the appointment promise to earn $700.")
+		_note("Use your own vehicle. Follow the live GPS marker to Grace, park your vehicle nearby, let her board, then drive her to Old Town Hospital. Keep the appointment promise to earn $700.")
 		if GameState.patient_transport_stage == 4:
 			_action("COLLECT AMINA'S $700 REFERRAL PAYMENT", GameState.collect_patient_transport_payment)
 		else:
