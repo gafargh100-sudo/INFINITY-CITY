@@ -16,12 +16,16 @@ var route: Array[Vector3] = [
 var waypoint_index: int = 0
 var horn_timer: float = 0.0
 var rng := RandomNumberGenerator.new()
+var visual_root: Node3D
+var _using_imported_vehicle := false
 
 func _ready() -> void:
 	rng.randomize()
 	horn_timer = rng.randf_range(12.0, 28.0)
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
+	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
+	VehicleAssets.request_vehicle("city-car")
 	AudioManager.attach_vehicle_engine(self, -12.0)
 
 func _physics_process(delta: float) -> void:
@@ -37,9 +41,12 @@ func _physics_process(delta: float) -> void:
 	velocity = direction * cruise_speed
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, cruise_speed, true)
-	for visual in get_children():
-		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
-			visual.rotation.x += cruise_speed * delta / 0.40
+	if _using_imported_vehicle:
+		VehicleAssets.update_wheel_motion(visual_root, cruise_speed, 5.5)
+	else:
+		for visual in visual_root.get_children():
+			if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
+				visual.rotation.x += cruise_speed * delta / 0.40
 	horn_timer -= get_physics_process_delta_time()
 	if horn_timer <= 0.0:
 		horn_timer = rng.randf_range(18.0, 36.0)
@@ -58,11 +65,28 @@ func _build_vehicle() -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.2
-	VehicleVisuals.add_vehicle_shell(self, paint, glass, 2.0, 4.0, "sedan")
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisualRoot"
+	add_child(visual_root)
+	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.0, 4.0, "sedan")
+	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0,1.5,4.0)
+	shape.size = Vector3(1.9, 1.6, 3.7)
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
-	VehicleVisuals.add_exterior_details(self, 2.0, 4.0, true)
+
+
+func _on_vehicle_asset_ready(asset_id: String) -> void:
+	if asset_id != "city-car" or not is_instance_valid(visual_root):
+		return
+	var model := VehicleAssets.instantiate_vehicle(asset_id)
+	if model == null:
+		return
+	for child in visual_root.get_children():
+		visual_root.remove_child(child)
+		child.queue_free()
+	model.name = "ImportedTrafficVehicle"
+	visual_root.add_child(model)
+	_using_imported_vehicle = true
