@@ -27,6 +27,7 @@ var commute_active: bool = false
 var commute_points: PackedVector3Array = PackedVector3Array()
 var commute_index: int = 0
 var _router: Node
+var driver_model: Node3D
 
 func _ready() -> void:
 	rng.randomize()
@@ -50,6 +51,9 @@ func configure_commuter(profile: Dictionary) -> void:
 		driver_tag.modulate = Color(0.94, 0.88, 0.65)
 		driver_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		visual_root.add_child(driver_tag)
+	CharacterAssets.asset_ready.connect(_on_driver_asset_ready)
+	var asset_id := str(commuter_profile.get("asset", "business-man"))
+	CharacterAssets.request_character_model(asset_id)
 	_update_commute_schedule(true)
 
 func _update_commute_schedule(force: bool = false) -> void:
@@ -149,6 +153,19 @@ func _build_vehicle() -> void:
 	collision.position.y = 0.8
 	add_child(collision)
 
+
+func _on_driver_asset_ready(asset_id: String) -> void:
+	if asset_id != str(commuter_profile.get("asset", "business-man")) or is_instance_valid(driver_model):
+		return
+	var model := CharacterAssets.get_character_model(asset_id)
+	if model == null:
+		return
+	driver_model = model
+	driver_model.name = "TrafficDriver"
+	driver_model.scale = Vector3.ONE * 0.58
+	driver_model.rotation.y = PI
+	driver_model.position = Vector3(0.42, 0.34, -0.48)
+	add_child(driver_model)
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:
 	if asset_id != "city-car" or _using_imported_vehicle or not is_instance_valid(visual_root):
