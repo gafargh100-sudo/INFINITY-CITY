@@ -185,8 +185,49 @@ func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vec
 func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return map_center + (world_pos - world_center) * zoom
 
-func _gui_input(_event: InputEvent) -> void:
-	# The map is a fixed HUD instrument, not a draggable window or canvas.
-	# GPS remains player-centred and the map panel stays in its screen slot.
-	pan = Vector2.ZERO
-	queue_redraw()
+func _gui_input(event: InputEvent) -> void:
+	if mini_mode:
+		return
+	var tapped := false
+	var tap_position := Vector2.ZERO
+	if event is InputEventScreenTouch and event.pressed:
+		tapped = true
+		tap_position = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tapped = true
+		tap_position = event.position
+	if not tapped or size.x <= 0.0 or size.y <= 0.0:
+		return
+	# Convert the tapped map pixel into the same world X/Z coordinates used by
+	# the city. Clamp to the playable city bounds, then retain the exact pin.
+	var player_pos := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var center := size * 0.5 + pan
+	var world_center := player_pos - pan / zoom
+	var world_target := _map_to_world(tap_position, world_center, center)
+	world_target.x = clampf(world_target.x, -88.0, 88.0)
+	world_target.y = clampf(world_target.y, -88.0, 88.0)
+	var matched_location: Dictionary = {}
+	var nearest_pin_distance := 7.0 / maxf(zoom, 0.1)
+	for location in LOCATIONS:
+		var pin_position: Vector2 = location.position
+		var pin_distance := pin_position.distance_to(world_target)
+		if pin_distance <= nearest_pin_distance:
+			nearest_pin_distance = pin_distance
+			matched_location = location
+	if matched_location.is_empty():
+		matched_location = {
+			"id": "custom_pin",
+			"name": "Dropped Pin",
+			"district": "Custom Destination",
+			"category": "Waypoint",
+			"position": world_target,
+			"building_position": world_target,
+			"building_type": "custom"
+		}
+	destination_selected.emit(matched_location)
+	accept_event()
+
+func _map_to_world(map_position: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
+	return world_center + (map_position - map_center) / zoom
