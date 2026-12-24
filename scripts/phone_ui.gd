@@ -335,6 +335,8 @@ func _build_social() -> void:
 		_note("Brad: %s" % str(brad_offer.get("title","I have something to discuss.")))
 		if str(brad_offer.get("type","")) == "business":
 			_note("Investment: $%s  •  Your projected return: $%s" % [_money(brad_offer.get("investment",0)),_money(brad_offer.get("reward",0))])
+		elif str(brad_offer.get("type","")) == "network_job":
+			_note("Amina's referral has introduced a vehicle client. Work with Brad to inspect the deal and deliver the paperwork. Team payout: $5,000.")
 		else:
 			_note("Help Brad with this job. Potential reward: $%s." % _money(brad_offer.get("reward",0)))
 		_action("ACCEPT BRAD'S CALL", GameState.accept_brad_call)
