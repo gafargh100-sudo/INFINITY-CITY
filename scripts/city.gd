@@ -663,6 +663,25 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	door.material_override = dark_frame
 	door.position = Vector3(-panel_width * 0.32, ground_y + 1.28, frontage_z + 0.07)
 	building.add_child(door)
+	# A glazed door leaf and a small metal pull handle make the entrance legible.
+	var door_glass := MeshInstance3D.new()
+	var door_glass_mesh := BoxMesh.new()
+	door_glass_mesh.size = Vector3(0.56, 1.30, 0.035)
+	door_glass.mesh = door_glass_mesh
+	door_glass.material_override = glass
+	door_glass.position = Vector3(-panel_width * 0.32, ground_y + 1.48, frontage_z + 0.13)
+	building.add_child(door_glass)
+	var handle_material := StandardMaterial3D.new()
+	handle_material.albedo_color = Color(0.62, 0.66, 0.68)
+	handle_material.metallic = 0.78
+	handle_material.roughness = 0.24
+	var door_handle := MeshInstance3D.new()
+	var handle_mesh := BoxMesh.new()
+	handle_mesh.size = Vector3(0.035, 0.16, 0.045)
+	door_handle.mesh = handle_mesh
+	door_handle.material_override = handle_material
+	door_handle.position = Vector3(-panel_width * 0.32 + 0.20, ground_y + 1.22, frontage_z + 0.17)
+	building.add_child(door_handle)
 	var canopy := MeshInstance3D.new()
 	canopy.name = "ShopAwning"
 	var canopy_mesh := BoxMesh.new()
