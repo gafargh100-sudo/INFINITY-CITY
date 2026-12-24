@@ -18,6 +18,7 @@ var available: bool = true
 var _using_imported_vehicle := false
 var _router
 var driver_model: Node3D
+var driver_asset_id: String = "business-man"
 var availability_marker: Label3D
 
 func _ready() -> void:
@@ -27,7 +28,9 @@ func _ready() -> void:
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle("city-car")
 	CharacterAssets.asset_ready.connect(_on_driver_asset_ready)
-	CharacterAssets.request_character_model("business-man")
+	var driver_assets := ["business-man", "casual-man", "business-woman"]
+	driver_asset_id = driver_assets[posmod(taxi_id - 1, driver_assets.size())]
+	CharacterAssets.request_character_model(driver_asset_id)
 	AudioManager.attach_vehicle_engine(self, -10.0)
 
 func _physics_process(delta: float) -> void:
@@ -222,7 +225,7 @@ func _build_taxi() -> void:
 	add_child(availability_marker)
 
 func _on_driver_asset_ready(asset_id: String) -> void:
-	if asset_id != "business-man" or is_instance_valid(driver_model):
+	if asset_id != driver_asset_id or is_instance_valid(driver_model):
 		return
 	var model := CharacterAssets.get_character_model(asset_id)
 	if model == null:
