@@ -204,7 +204,8 @@ func _create_materials() -> void:
 		material.albedo_texture = facade_noise_texture
 		material.uv1_triplanar_enabled = true
 		material.uv1_scale = Vector3(3.2, 3.2, 3.2)
-		material.roughness = 0.88
+		material.roughness = 0.91
+		material.roughness_texture = facade_noise_texture
 		building_materials.append(material)
 	var asphalt_noise := FastNoiseLite.new()
 	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -216,11 +217,12 @@ func _create_materials() -> void:
 	asphalt_texture.seamless = true
 	asphalt_texture.noise = asphalt_noise
 	road_surface_material = StandardMaterial3D.new()
-	road_surface_material.albedo_color = Color(0.34, 0.36, 0.39)
+	road_surface_material.albedo_color = Color(0.22, 0.24, 0.26)
 	road_surface_material.albedo_texture = asphalt_texture
 	road_surface_material.uv1_triplanar_enabled = true
 	road_surface_material.uv1_scale = Vector3(12.0, 12.0, 12.0)
-	road_surface_material.roughness = 0.96
+	road_surface_material.roughness = 0.94
+	road_surface_material.roughness_texture = asphalt_texture
 	var ground_noise := FastNoiseLite.new()
 	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	ground_noise.frequency = 0.055
@@ -236,6 +238,7 @@ func _create_materials() -> void:
 	ground_surface_material.uv1_triplanar_enabled = true
 	ground_surface_material.uv1_scale = Vector3(22.0, 22.0, 22.0)
 	ground_surface_material.roughness = 1.0
+	ground_surface_material.roughness_texture = ground_texture
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -611,9 +614,10 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 
 func _add_windows(parent: Node3D, size: Vector3) -> void:
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.16, 0.34, 0.43, 0.92)
-	glass.metallic = 0.42
-	glass.roughness = 0.16
+	glass.albedo_color = Color(0.08, 0.19, 0.25, 0.72)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.24
+	glass.roughness = 0.2
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color(0.075, 0.095, 0.12)
 	frame.metallic = 0.48
