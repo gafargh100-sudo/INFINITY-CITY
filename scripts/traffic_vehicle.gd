@@ -52,6 +52,7 @@ func _build_vehicle() -> void:
 	paint.roughness = 0.32
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.08,0.2,0.27)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.3
 	glass.roughness = 0.2
 	var chassis := MeshInstance3D.new()
