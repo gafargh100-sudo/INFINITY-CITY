@@ -120,7 +120,18 @@ static func play_clip(root: Node, clip_name: String, speed_scale: float = 1.0) -
 	for animation_name in player.get_animation_list():
 		if str(animation_name).to_lower() == clip_name.to_lower():
 			player.speed_scale = speed_scale
-			player.play(str(animation_name), 0.12)
+			if player.current_animation != str(animation_name):
+				player.play(str(animation_name), 0.12)
+			return
+
+
+static func stop_clip(root: Node, clip_name: String) -> void:
+	var player := find_animation_player(root)
+	if not is_instance_valid(player):
+		return
+	for animation_name in player.get_animation_list():
+		if str(animation_name).to_lower() == clip_name.to_lower() and player.current_animation == str(animation_name):
+			player.stop()
 			return
 
 
