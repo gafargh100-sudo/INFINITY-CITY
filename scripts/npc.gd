@@ -29,6 +29,7 @@ var is_meeting: bool = false
 var meeting_target: Vector3 = Vector3.ZERO
 var hit_damage_received: int = 25
 var crime_event_timer: float = 120.0
+var is_in_prison: bool = false
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
