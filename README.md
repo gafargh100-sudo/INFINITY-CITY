@@ -150,3 +150,8 @@ High-detail vehicles are used only for the player-owned close-up car. Low-poly t
 ## Expanded civilian asset collection
 
 The original eight rigged character assets are now supplemented by twelve everyday civilian models with different faces, hairstyles, clothing and body proportions. The added models range from about 13,900 to 18,100 triangles, carry textured clothing, and share the same 17-bone humanoid skeleton with Idle, Walk and Run clips. This gives the city a broader set of actual character meshes rather than just additional names assigned to repeated models. NPC visibility and simulation are distance-culled to help Android performance. These are detailed game-ready stylized-realistic assets, not photogrammetry scans or a claim of photorealism.
+
+
+## Android asset streaming and regression tests
+
+Civilian GLB models are requested on demand: the player loads the active protagonist model, while distant NPCs defer their character model until they enter the visibility radius. Downloads are serialized, cached locally, and retain the local fallback model if a request fails. This avoids downloading the entire character library at game startup. The Godot Validation workflow now imports project resources, launches the main scene, runs a core gameplay regression scene (clock rate, prison sentence day boundary, and Franklin/Brad switching), and uploads diagnostic logs when a runner is available.
