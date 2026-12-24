@@ -13,6 +13,8 @@ var combat_button: Button
 var jump_button: Button
 var vehicle_accelerate_button: Button
 var vehicle_brake_button: Button
+var joystick_label: Label
+var _driving_mode: bool = false
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -30,11 +32,23 @@ func _ready() -> void:
 	vehicle_brake_button = _make_right_button(layer, "BRAKE", "move_back", 0.82, Vector2(116, 68))
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
+	joystick_label = Label.new()
+	joystick_label.position = Vector2(54, get_viewport().get_visible_rect().size.y - 226.0)
+	joystick_label.size = Vector2(116, 28)
+	joystick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	joystick_label.text = "MOVE"
+	joystick_label.add_theme_font_size_override("font_size", 15)
+	joystick_label.modulate = Color(0.92, 0.95, 0.98, 0.86)
+	layer.add_child(joystick_label)
+	vehicle_accelerate_button.modulate = Color(0.74, 1.0, 0.78, 0.96)
+	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
 	layer.queue_redraw()
 
 func _process(_delta: float) -> void:
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
 	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	_driving_mode = driving
+	joystick_label.text = "STEER" if driving else "MOVE"
 	horn_button.visible = driving
 	vehicle_accelerate_button.visible = driving
 	vehicle_brake_button.visible = driving
@@ -56,6 +70,10 @@ func _draw_joystick(layer: Control) -> void:
 	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
 	layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
 	layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
+	if _driving_mode:
+		layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
+		layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+		layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
 	layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
 	layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
