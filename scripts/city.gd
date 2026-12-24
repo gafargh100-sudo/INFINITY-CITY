@@ -1084,13 +1084,14 @@ func _create_hud() -> void:
 	_layout_hud()
 
 func _refresh_city_roads() -> void:
-	if get_node_or_null("VinishRoadCrossroads") != null:
+	if get_node_or_null("VinishRoadCrossroads") == null:
+		var crossroads := GameZoneAssets.get_environment_model("road-crossroads")
+		if crossroads != null:
+			crossroads.name = "VinishRoadCrossroads"
+			crossroads.position = Vector3(0.0, 0.025, 0.0)
+			add_child(crossroads)
+	if get_node_or_null("VinishRoadStraight_EW_00") != null:
 		return
-	var crossroads := GameZoneAssets.get_environment_model("road-crossroads")
-	if crossroads != null:
-		crossroads.name = "VinishRoadCrossroads"
-		crossroads.position = Vector3(0.0, 0.025, 0.0)
-		add_child(crossroads)
 	var straight_template := GameZoneAssets.get_environment_model("road-straight")
 	if straight_template == null:
 		return
@@ -1307,6 +1308,8 @@ func _confirm_taxi_ride() -> void:
 	GameState.wallet -= taxi_pending_fare
 	GameState.save_game()
 	GameState.hud_updated.emit()
+	if is_instance_valid(map_panel):
+		map_panel.visible = false
 	navigation_destination = taxi_pending_destination
 	if is_instance_valid(map_view):
 		map_view.set_destination(navigation_destination)
