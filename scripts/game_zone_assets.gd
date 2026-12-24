@@ -6,6 +6,7 @@ signal download_status_changed(message: String)
 const CACHE_DIR := "user://game_zone"
 const TAXI_IDS := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "black-suv-cab", "electric-taxi", "crossover-taxi"]
 const TAXI_PROP_IDS := ["taxi-rank"]
+const ENVIRONMENT_IDS := ["street-light", "traffic-signal", "fire-hydrant", "apartment-block-01", "apartment-block-02", "bus-stop", "wheelie-bin", "dumpster", "litter-bin", "parking-meter", "stop-sign", "yield-sign", "speed-limit-sign", "street-name-sign", "road-works-sign", "road-barrier", "street-bollard", "bike-rack", "bicycle", "kick-scooter", "vending-machine", "food-cart", "utility-pole", "billboard", "manhole-cover"]
 const TRAFFIC_IDS := ["race-car-01", "sports-car-01", "sedan-01", "taxi-01", "police-car-01", "hatchback-01", "rally-car-01", "suv-01", "pickup-truck-01", "delivery-van-01", "box-truck-01", "city-bus-01"]
 const MODEL_URLS := {
 	"yellow-city-cab": "https://vinish-models.pages.dev/taxis/yellow-city-cab.glb",
@@ -15,6 +16,31 @@ const MODEL_URLS := {
 	"electric-taxi": "https://vinish-models.pages.dev/taxis/electric-taxi.glb",
 	"crossover-taxi": "https://vinish-models.pages.dev/taxis/crossover-taxi.glb",
 	"taxi-rank": "https://vinish-models.pages.dev/taxis/taxi-rank.glb",
+	"street-light": "https://models.vinish.dev/city-kit/street-light.glb",
+	"traffic-signal": "https://models.vinish.dev/city-kit/traffic-signal.glb",
+	"fire-hydrant": "https://models.vinish.dev/city-kit/fire-hydrant.glb",
+	"apartment-block-01": "https://models.vinish.dev/city-kit/apartment-block-01.glb",
+	"apartment-block-02": "https://models.vinish.dev/city-kit/apartment-block-02.glb",
+	"bus-stop": "https://models.vinish.dev/street/bus-stop.glb",
+	"wheelie-bin": "https://models.vinish.dev/street/wheelie-bin.glb",
+	"dumpster": "https://models.vinish.dev/street/dumpster.glb",
+	"litter-bin": "https://models.vinish.dev/street/litter-bin.glb",
+	"parking-meter": "https://models.vinish.dev/street/parking-meter.glb",
+	"stop-sign": "https://models.vinish.dev/street/stop-sign.glb",
+	"yield-sign": "https://models.vinish.dev/street/yield-sign.glb",
+	"speed-limit-sign": "https://models.vinish.dev/street/speed-limit-sign.glb",
+	"street-name-sign": "https://models.vinish.dev/street/street-name-sign.glb",
+	"road-works-sign": "https://models.vinish.dev/street/road-works-sign.glb",
+	"road-barrier": "https://models.vinish.dev/street/road-barrier.glb",
+	"street-bollard": "https://models.vinish.dev/street/street-bollard.glb",
+	"bike-rack": "https://models.vinish.dev/street/bike-rack.glb",
+	"bicycle": "https://models.vinish.dev/street/bicycle.glb",
+	"kick-scooter": "https://models.vinish.dev/street/kick-scooter.glb",
+	"vending-machine": "https://models.vinish.dev/street/vending-machine.glb",
+	"food-cart": "https://models.vinish.dev/street/food-cart.glb",
+	"utility-pole": "https://models.vinish.dev/street/utility-pole.glb",
+	"billboard": "https://models.vinish.dev/street/billboard.glb",
+	"manhole-cover": "https://models.vinish.dev/street/manhole-cover.glb",
 	"race-car-01": "https://models.vinish.dev/low-poly-cars/race-car-01.glb",
 	"sports-car-01": "https://models.vinish.dev/low-poly-cars/sports-car-01.glb",
 	"sedan-01": "https://models.vinish.dev/low-poly-cars/sedan-01.glb",
@@ -107,6 +133,11 @@ func get_taxi_prop_model(prop_id: String) -> Node3D:
 	if prop_id not in TAXI_PROP_IDS:
 		return null
 	return _load_model(prop_id)
+
+func get_environment_model(model_id: String) -> Node3D:
+	if model_id not in ENVIRONMENT_IDS:
+		return null
+	return _load_model(model_id)
 
 func get_traffic_model(model_index: int = 0) -> Node3D:
 	if TRAFFIC_IDS.is_empty():
