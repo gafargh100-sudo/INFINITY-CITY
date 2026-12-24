@@ -42,6 +42,14 @@ func configure_commuter(profile: Dictionary) -> void:
 	commuter_profile = profile.duplicate(true)
 	commuter_enabled = true
 	commuter_hour = -1
+	if is_instance_valid(visual_root):
+		var driver_tag := Label3D.new()
+		driver_tag.text = "%s  •  %s" % [str(commuter_profile.get("driver", "DRIVER")), str(commuter_profile.get("job", "COMMUTER"))]
+		driver_tag.position.y = 2.45
+		driver_tag.font_size = 18
+		driver_tag.modulate = Color(0.94, 0.88, 0.65)
+		driver_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		visual_root.add_child(driver_tag)
 	_update_commute_schedule(true)
 
 func _update_commute_schedule(force: bool = false) -> void:
@@ -132,14 +140,6 @@ func _build_vehicle() -> void:
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisualRoot"
 	add_child(visual_root)
-	if commuter_enabled:
-		var driver_tag := Label3D.new()
-		driver_tag.text = "%s  •  %s" % [str(commuter_profile.get("driver", "DRIVER")), str(commuter_profile.get("job", "COMMUTER"))]
-		driver_tag.position.y = 2.45
-		driver_tag.font_size = 18
-		driver_tag.modulate = Color(0.94, 0.88, 0.65)
-		driver_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		visual_root.add_child(driver_tag)
 	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.0, 4.0, "sedan")
 	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
 	var collision := CollisionShape3D.new()
