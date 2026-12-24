@@ -21,6 +21,7 @@ environment/defaults/default_clear_color=Color(0.035, 0.055, 0.09, 1)
 [autoload]
 GameState="*res://scripts/game_state.gd"
 CharacterAssets="*res://scripts/character_assets.gd"
+VehicleAssets="*res://scripts/vehicle_assets.gd"
 
 [input]
 move_forward={
