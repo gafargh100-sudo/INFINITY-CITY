@@ -4,6 +4,7 @@ extends CharacterBody3D
 @export var acceleration: float = 10.0
 @export var braking: float = 18.0
 @export var steering_rate: float = 1.65
+@export var model_index: int = 2
 
 var vehicle_id: String = ""
 var display_name: String = "Owned Car"
@@ -13,10 +14,14 @@ var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
+var _imported_model: Node3D
+var _wheel_nodes: Array[Node3D] = []
 
 func _ready() -> void:
 	_build_vehicle()
 	add_to_group("owned_player_vehicle")
+	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
+	_refresh_vehicle_model()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
@@ -43,6 +48,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * current_speed
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
+	for wheel in _wheel_nodes:
+		if is_instance_valid(wheel):
+			wheel.rotate_object_local(Vector3.RIGHT, current_speed * delta / 0.34)
 	if is_instance_valid(driver):
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 
@@ -166,3 +174,26 @@ func _build_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = 0.82
 	add_child(collision)
+
+
+func _refresh_vehicle_model() -> void:
+	if is_instance_valid(_imported_model):
+		return
+	var model := GameZoneAssets.get_traffic_model(model_index)
+	if model == null:
+		return
+	_imported_model = model
+	_imported_model.name = "VinishOwnedVehicleModel"
+	# Vinish low-poly cars face +Z; the player car drives along -Z.
+	_imported_model.rotation.y = PI
+	add_child(_imported_model)
+	_collect_vehicle_wheels(_imported_model)
+	for child in get_children():
+		if child is MeshInstance3D:
+			child.queue_free()
+
+func _collect_vehicle_wheels(node: Node) -> void:
+	for child in node.get_children():
+		if child is Node3D and str(child.name).to_lower().begins_with("wheel"):
+			_wheel_nodes.append(child as Node3D)
+		_collect_vehicle_wheels(child)
