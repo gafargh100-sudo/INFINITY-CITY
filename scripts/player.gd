@@ -23,6 +23,7 @@ var combat_base_rotations: Dictionary = {}
 
 
 func _ready() -> void:
+	process_priority = 100
 	camera_pivot = get_node("CameraPivot")
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
