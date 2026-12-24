@@ -53,8 +53,9 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(_display):
 			_display.queue_redraw()
 	var modal_open := false
-	for modal in get_tree().get_nodes_in_group("game_ui_modal"):
-		if is_instance_valid(modal) and modal.visible:
+	for modal_node in get_tree().get_nodes_in_group("game_ui_modal"):
+		var modal_control := modal_node as CanvasItem
+		if is_instance_valid(modal_control) and modal_control.visible:
 			modal_open = true
 			break
 	if is_instance_valid(_display):
