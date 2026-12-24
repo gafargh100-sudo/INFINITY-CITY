@@ -35,6 +35,8 @@ The latest procedural art pass adds ground-floor commercial frontage to the gene
 
 The shared vehicle cockpit now has additional driver-facing instrument dials, metallic gauge rings, small vent slats, a glovebox, rear-view mirror and sun visors. These details are positioned around the existing first-person windscreen camera and are intended to make the cabin more legible while driving. They are still procedural geometry; they are not a substitute for scanned or artist-authored vehicle interiors.
 
+The latest vehicle refinement adds a sloped front and rear windscreen, subtle hood character lines, a layered grille with narrow metallic bars, lower rocker panels and restrained door shoulder/contour creases. These details improve the vehicle's silhouette and highlight control without introducing real-time lights or expensive post-processing. The glazing angle and driver sightline still need in-engine visual review across vehicle classes.
+
 **Mobile budget:** keep the Compatibility renderer, avoid per-object real-time lights, favour shared materials and static geometry, keep texture sizes modest, and profile frame time, memory and thermal behaviour on the Samsung target before increasing scene density. Any future higher-quality renderer profile must be optional and benchmarked rather than replacing the mobile-safe default.
 
 This is a foundation pass, **not a claim that the entire game is already photorealistic or at final HD asset quality**. Production-quality character, vehicle, building, environment and prop assets still need to replace the remaining primitives. Runtime performance and visual quality must be checked on the target Android device before calling the HD target achieved.
