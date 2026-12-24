@@ -367,6 +367,29 @@ func _physics_process(delta: float) -> void:
 		_follow_navigation_path(5.0, delta, next_path_position)
 		return
 
+	# A resident who remembers a broken promise keeps their distance until the
+	# player approaches carefully. They remain reachable for an apology or repair.
+	var remembered_promise: Dictionary = GameState.npc_promises.get(npc_id, {})
+	var remembered_trust: int = int(GameState.relationships.get(npc_id, 0))
+	if is_instance_valid(GameState.player) and not is_companion and not is_meeting and str(remembered_promise.get("status", "")) == "broken" and remembered_trust <= 0:
+		var distance_to_player := global_position.distance_to(GameState.player.global_position)
+		if distance_to_player > 2.3 and navigation_ready:
+			if target_refresh_timer <= 0.0:
+				var away_direction := global_position - GameState.player.global_position
+				away_direction.y = 0.0
+				if away_direction.length_squared() < 0.01:
+					away_direction = Vector3.RIGHT
+				_set_navigation_target(global_position + away_direction.normalized() * 6.0)
+				target_refresh_timer = 1.1
+			next_path_position = navigation_agent.get_next_path_position()
+			_follow_navigation_path(2.6, delta, next_path_position)
+			return
+		if distance_to_player <= 2.3:
+			_stop_and_slide(delta)
+			_face_position(GameState.player.global_position, delta)
+			_play_animation(false)
+			return
+
 	# Friends recognise the player and pause their routine for a brief greeting.
 	# Companions are excluded so an invited friend continues following instead.
 	if is_instance_valid(GameState.player) and not is_companion and not is_meeting and int(GameState.relationships.get(npc_id, 0)) >= 3:
