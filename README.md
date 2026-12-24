@@ -82,7 +82,7 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Resident daily life, commuter vehicles and taxi service
 
-- Twelve named everyday residents have assigned homes in six visible residential buildings, occupations, shift routines, family/relationship context, personal goals and evening leisure activities.
+- Eighteen named everyday residents have assigned homes in six visible residential buildings, occupations, shift routines, family/relationship context, personal goals and evening leisure activities.
 - Residents follow an in-game routine: home overnight, morning errands, work during the day, leisure after work, then return home. They use the pedestrian navigation mesh to travel between destinations and stop when they arrive instead of endlessly wandering.
 - Resident conversations can reveal their occupation, named home, family situation, personal goal, transport choice and current activity.
 - Four named commuter cars are linked to Yusuf, Zara, Tunde and Kunle. Their driver characters are seated in their vehicles; cars leave home for work, travel to an evening leisure stop, then return home. The matching pedestrian NPC is hidden while their car is carrying them.
