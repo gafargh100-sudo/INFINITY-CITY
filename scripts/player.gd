@@ -14,6 +14,13 @@ var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
+var combat_stance := ""
+var combat_target: Node3D
+var combat_skeleton: Skeleton3D
+var combat_model: Node3D
+var combat_bones: Dictionary = {}
+var combat_base_rotations: Dictionary = {}
+
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
@@ -54,7 +61,85 @@ func refresh_character_model() -> void:
 	_apply_character_material_quality(model)
 	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
+	combat_model = model
 	_find_model_animations(model)
+	_find_combat_skeleton(model)
+func _find_combat_skeleton(node: Node) -> void:
+	if node is Skeleton3D and not is_instance_valid(combat_skeleton):
+		combat_skeleton = node as Skeleton3D
+		combat_bones.clear()
+		combat_base_rotations.clear()
+		for bone_index in range(combat_skeleton.get_bone_count()):
+			var bone_name := str(combat_skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
+			if bone_name.contains("rightarm") and not bone_name.contains("forearm"):
+				combat_bones["right_arm"] = bone_index
+			elif bone_name.contains("leftarm") and not bone_name.contains("forearm"):
+				combat_bones["left_arm"] = bone_index
+			elif bone_name.contains("rightforearm"):
+				combat_bones["right_forearm"] = bone_index
+			elif bone_name.contains("leftforearm"):
+				combat_bones["left_forearm"] = bone_index
+			elif bone_name == "spine1" or (bone_name == "spine" and not combat_bones.has("spine")):
+				combat_bones["spine"] = bone_index
+			combat_base_rotations[bone_index] = combat_skeleton.get_bone_pose_rotation(bone_index)
+		return
+	for child in node.get_children():
+		_find_combat_skeleton(child)
+
+
+func set_combat_stance(stance: String, target: Node3D = null) -> void:
+	combat_stance = stance
+	combat_target = target
+	if combat_stance != "" and is_instance_valid(combat_target):
+		var facing := combat_target.global_position - global_position
+		facing.y = 0.0
+		if facing.length_squared() > 0.01:
+			var angle := atan2(-facing.x, -facing.z)
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, angle, 0.45)
+
+
+func _process(delta: float) -> void:
+	_apply_combat_pose(delta)
+
+
+func _apply_combat_pose(delta: float) -> void:
+	if is_instance_valid(combat_model):
+		combat_model.rotation.x = lerpf(combat_model.rotation.x, -0.10 if combat_stance == "shoot" else (-0.16 if combat_stance == "melee" else 0.0), minf(1.0, delta * 9.0))
+	if not is_instance_valid(combat_skeleton):
+		return
+	for key in combat_bones:
+		var bone_index: int = int(combat_bones[key])
+		var base_rotation: Quaternion = combat_base_rotations.get(bone_index, Quaternion.IDENTITY)
+		var offset := Quaternion.IDENTITY
+		if combat_stance == "shoot":
+			match str(key):
+				"right_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-62.0))
+				"left_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(62.0))
+				"right_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
+				"left_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
+				"spine":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-8.0))
+		elif combat_stance == "melee":
+			match str(key):
+				"right_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-48.0))
+				"left_arm":
+					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(38.0))
+				"right_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-82.0))
+				"left_forearm":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-28.0))
+				"spine":
+					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-13.0))
+		var target_rotation: Quaternion = base_rotation * offset
+		var current_rotation := combat_skeleton.get_bone_pose_rotation(bone_index)
+		combat_skeleton.set_bone_pose_rotation(bone_index, current_rotation.slerp(target_rotation, minf(1.0, delta * 12.0)))
+
+
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
 		animation_player = node
@@ -117,7 +202,13 @@ func _physics_process(delta: float) -> void:
 	var target_velocity := direction * analog_speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
-	if direction.length() > 0.05:
+	if combat_stance != "" and is_instance_valid(combat_target):
+		var combat_direction := combat_target.global_position - global_position
+		combat_direction.y = 0.0
+		if combat_direction.length_squared() > 0.01:
+			var combat_angle := atan2(-combat_direction.x, -combat_direction.z)
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, combat_angle, 12.0 * delta)
+	elif direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
 	move_and_slide()
