@@ -38,6 +38,7 @@ var building_visit_inside: bool = false
 var building_visit_exit: Vector3 = Vector3.ZERO
 var building_visit_interior: Vector3 = Vector3.ZERO
 var building_visit_timer: float = 0.0
+var footstep_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
@@ -279,8 +280,10 @@ func _follow_navigation_path(speed: float, delta: float, next_position: Vector3)
 	move_and_slide()
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.25
 	_play_animation(moving)
-	if moving and randf() < 0.045:
+	footstep_timer = maxf(0.0, footstep_timer - delta)
+	if moving and footstep_timer <= 0.0:
 		AudioManager.play_npc_footstep()
+		footstep_timer = 0.52
 
 func _stop_and_slide(delta: float) -> void:
 	if is_instance_valid(navigation_agent):
