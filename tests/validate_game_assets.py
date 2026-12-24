@@ -16,6 +16,7 @@ TAXIS = [
     "yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi",
     "black-suv-cab", "electric-taxi", "crossover-taxi",
 ]
+TAXI_PROPS = ["taxi-roof-sign", "taxi-meter", "taxi-rank-sign", "taxi-call-box", "taxi-rank-shelter", "taxi-rank"]
 TRAFFIC = [
     "race-car-01", "sports-car-01", "sedan-01", "taxi-01",
     "police-car-01", "hatchback-01", "rally-car-01", "suv-01",
@@ -84,6 +85,7 @@ def main() -> None:
     print("PASS character clips: Idle, Walk and Run on all eight 17-bone rigs")
 
     taxi_docs = validate_folder(ROOT / "assets/game_zone", TAXIS, "detailed taxis")
+    validate_folder(ROOT / "assets/game_zone", TAXI_PROPS, "taxi accessories and rank")
     traffic_docs = validate_folder(ROOT / "assets/game_zone", TRAFFIC, "low-poly traffic")
     for name, document in zip(TAXIS, taxi_docs):
         if count_wheels(document) < 4:
