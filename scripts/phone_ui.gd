@@ -344,6 +344,8 @@ func _build_social() -> void:
 	_section("ASK SOMEONE FOR MONEY")
 	_note("Choose a contact and amount. Trust matters: close friends may help, while others may ask you to complete a task first.")
 	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
+		if str(person.id) == GameState.active_protagonist_id:
+			continue
 		var trust := int(GameState.relationships.get(person.id, 0))
 		var trust_label := "Trust %d" % trust
 		var contact_card := _card()
@@ -382,6 +384,8 @@ func _build_social() -> void:
 	_note("Send a message from your phone. Replies are part of the city's in-game contact system and remain in your chat history.")
 	for person in [{"id":"brad","name":"Brad"},{"id":"maya","name":"Maya"},{"id":"stranger_1","name":"Daniel"},{"id":"stranger_2","name":"Amina"},{"id":"stranger_3","name":"David"}]:
 		var contact_id := str(person.id)
+		if contact_id == GameState.active_protagonist_id:
+			continue
 		var chat_card := _card()
 		var chat_body := VBoxContainer.new()
 		chat_card.add_child(chat_body)
