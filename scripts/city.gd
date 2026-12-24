@@ -558,10 +558,10 @@ func _create_traffic() -> void:
 		Vector3(-38.0, 0.0, 30.0)
 	]
 	var commuter_profiles := [
-		{"driver":"YUSUF","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"start_hour":8,"end_hour":17},
-		{"driver":"ZARA","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"start_hour":7,"end_hour":16},
-		{"driver":"TUNDE","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"start_hour":9,"end_hour":18},
-		{"driver":"KUNLE","job":"SECURITY OFFICER","asset":"older-man-cardigan","home":traffic_positions[3],"work":Vector3(-60,0,3),"start_hour":8,"end_hour":17}
+		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"start_hour":8,"end_hour":17},
+		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"start_hour":7,"end_hour":16},
+		{"driver":"TUNDE","resident_id":"resident_03","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"start_hour":9,"end_hour":18},
+		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"older-man-cardigan","home":traffic_positions[3],"work":Vector3(-60,0,3),"start_hour":8,"end_hour":17}
 	]
 	for i in range(traffic_positions.size()):
 		var vehicle := CharacterBody3D.new()
@@ -1771,6 +1771,9 @@ func _create_npcs() -> void:
 			var tag := resident.get_node_or_null("Label3D") as Label3D
 			if is_instance_valid(tag):
 				tag.text = "%s\n%s" % [str(resident.get("npc_name")), str(resident_profiles[resident_id].job)]
+	for commuter in get_tree().get_nodes_in_group("commuter_vehicles"):
+		if is_instance_valid(commuter) and commuter.has_method("sync_resident_state"):
+			commuter.call("sync_resident_state")
 	_create_building_attendants()
 	_create_prison_population()
 
