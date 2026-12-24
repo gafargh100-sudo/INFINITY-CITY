@@ -232,10 +232,13 @@ func _physics_process(delta: float) -> void:
 	var direction := camera_basis.x * input_vector.x + camera_basis.z * input_vector.y
 	direction.y = 0.0
 	direction = direction.normalized()
-	var analog_speed := lerpf(1.35, 7.2, move_amount)
+	var sprinting := Input.is_action_pressed("sprint")
+	var walk_limit := 7.2 if not sprinting else 9.4
+	var analog_speed := lerpf(1.35, walk_limit, move_amount)
 	var target_velocity := direction * analog_speed
-	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
-	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
+	var move_acceleration := acceleration * (1.0 if not sprinting else 1.18)
+	velocity.x = move_toward(velocity.x, target_velocity.x, move_acceleration * delta)
+	velocity.z = move_toward(velocity.z, target_velocity.z, move_acceleration * delta)
 	if combat_stance != "" and is_instance_valid(combat_target):
 		var combat_direction := combat_target.global_position - global_position
 		combat_direction.y = 0.0
@@ -247,7 +250,7 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
 	move_and_slide()
 	var actual_speed := Vector2(velocity.x, velocity.z).length()
-	_update_model_animation(actual_speed / 7.2)
+	_update_model_animation(actual_speed / (9.4 if Input.is_action_pressed("sprint") else 7.2))
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
