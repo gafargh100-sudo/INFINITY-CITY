@@ -59,6 +59,7 @@ var _http: HTTPRequest
 var _queue: Array[String] = []
 var _active_id := ""
 var _finished := false
+var _started := false
 var _downloaded := 0
 var _total := 0
 
@@ -70,6 +71,16 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
 	_total = MODEL_URLS.size()
+	if CharacterAssets.get_status() != "Character models ready":
+		download_status_changed.emit("Waiting for character models before city asset downloads…")
+		CharacterAssets.assets_updated.connect(_start_download_queue, CONNECT_ONE_SHOT)
+	else:
+		_start_download_queue()
+
+func _start_download_queue() -> void:
+	if _started:
+		return
+	_started = true
 	for model_id in MODEL_URLS:
 		if not FileAccess.file_exists(_cache_path(model_id)):
 			_queue.append(model_id)
@@ -145,6 +156,8 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 	return _load_model(TRAFFIC_IDS[posmod(model_index, TRAFFIC_IDS.size())])
 
 func get_status() -> String:
+	if not _started:
+		return "Waiting for character models"
 	if _finished:
 		return "City assets ready (%d/%d)" % [_downloaded, _total]
 	return "Downloading city assets (%d/%d)" % [_downloaded, _total]
