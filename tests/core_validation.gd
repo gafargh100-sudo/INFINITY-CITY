@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
 	_test_friend_network_mission(failures)
+	_test_patient_transport_referral(failures)
 	_test_vehicle_presentation(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
@@ -217,6 +218,37 @@ func _test_friend_network_mission(failures: Array[String]) -> void:
 	GameState.relationship_status = previous_status
 	GameState.npc_promises = previous_promises
 	GameState.social_memories = previous_memories
+
+
+func _test_patient_transport_referral(failures: Array[String]) -> void:
+	var previous_friend_stage: int = GameState.friend_mission_stage
+	var previous_transport_stage: int = GameState.patient_transport_stage
+	var previous_transport_timer: float = GameState.patient_transport_time_remaining
+	var previous_notice: String = GameState.notice
+	var previous_promises: Dictionary = GameState.npc_promises.duplicate(true)
+	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
+	var previous_runs: int = GameState.patient_transport_runs_completed
+	GameState.patient_transport_stage = 0
+	GameState.friend_mission_stage = 3
+	GameState.start_patient_transport_run()
+	_expect(GameState.patient_transport_stage == 0 and GameState.notice.contains("has not referred"), "Amina's patient transport work stays locked until the friend mission is complete", failures)
+	GameState.friend_mission_stage = 4
+	GameState.npc_promises["stranger_6"] = {"status":"broken","type":"patient_transport","day":1,"detail":"You left Grace waiting."}
+	GameState.relationships["stranger_6"] = 0
+	GameState.start_patient_transport_run()
+	_expect(GameState.patient_transport_stage == 0 and GameState.notice.contains("rebuild trust"), "a broken patient promise blocks repeat work until trust is rebuilt", failures)
+	GameState.relationships["stranger_6"] = 1
+	GameState.start_patient_transport_run()
+	_expect(GameState.patient_transport_stage == 1, "Amina's completed referral unlocks a patient pickup job after trust is restored", failures)
+	_expect(GameState.get_mission_text().contains("Pick up Grace"), "the active referral displays its pickup objective", failures)
+	_expect(str(GameState.npc_promises.get("stranger_6", {}).get("status", "")) == "active", "accepting a referral records a promise to Grace", failures)
+	GameState.friend_mission_stage = previous_friend_stage
+	GameState.patient_transport_stage = previous_transport_stage
+	GameState.patient_transport_time_remaining = previous_transport_timer
+	GameState.notice = previous_notice
+	GameState.npc_promises = previous_promises
+	GameState.relationships = previous_relationships
+	GameState.patient_transport_runs_completed = previous_runs
 
 
 func _test_vehicle_presentation(failures: Array[String]) -> void:
