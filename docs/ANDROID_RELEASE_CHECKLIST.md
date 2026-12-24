@@ -60,3 +60,17 @@ These checks are required on the target Samsung phone before the next testing mi
 - [ ] Profile the full prison population and traffic on the target device for sustained 30 FPS and stable memory.
 
 None of these checks is marked complete until it has been performed on the physical Android device.
+
+
+## CI runner availability blocker — 2026-12-24
+
+The Godot Validation workflow has been strengthened to use Godot 4.3's explicit headless resource-import mode, verbose logs, a longer main-scene startup smoke test, and log-artifact upload. Duplicate feature-branch push runs have been removed; pull requests and main still validate.
+
+The latest pull-request run (run 51623662086, commit 65bfdee3bc0bce48c64a6228b7df6f92828152db) fails before any job step begins: GitHub reports no executed steps and no runner allocation. The previous successful main-branch run (run 51405374075) did allocate a runner and passed all five steps. This points to an Actions runner/plan/permissions availability problem, not a demonstrated Godot script failure.
+
+- [ ] Restore GitHub-hosted runner allocation for this repository/account.
+- [ ] Re-run the PR workflow and capture the Godot import and startup logs.
+- [ ] Fix every actual parser/import/startup error revealed by those logs.
+- [ ] Require the Godot Validation check to pass before merge.
+
+Do not mark CI as passing based on a workflow run that never started its steps.
