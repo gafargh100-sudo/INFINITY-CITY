@@ -900,10 +900,19 @@ func _create_npcs() -> void:
 	_add_npc("brad", "Brad", Vector3(3, 0, 13), Color(0.22, 0.52, 0.88))
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color) -> void:
+	for prisoner in GameState.npc_prisoners:
+		if str(prisoner.get("id", "")) == npc_id:
+			return
+	var recruited_companion := false
+	for recruit in GameState.npc_crew:
+		if str(recruit.get("id", "")) == npc_id:
+			recruited_companion = true
+			break
 	var npc := CharacterBody3D.new()
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", npc_id)
 	npc.set("npc_name", npc_name)
+	npc.set("is_companion", recruited_companion)
 	var character_id := "casual-woman"
 	if npc_id == "brad":
 		character_id = "casual-man"
