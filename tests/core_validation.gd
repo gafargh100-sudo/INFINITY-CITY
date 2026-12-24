@@ -258,8 +258,10 @@ func _test_patient_transport_requires_passenger(failures: Array[String]) -> void
 	var previous_player: Node3D = GameState.player
 	var previous_passenger: Node3D = GameState.patient_passenger_npc
 	var previous_stage: int = GameState.patient_transport_stage
+	var test_vehicle := Node3D.new()
 	var test_player := Node3D.new()
 	var test_passenger := Node3D.new()
+	get_tree().root.add_child(test_vehicle)
 	get_tree().root.add_child(test_player)
 	get_tree().root.add_child(test_passenger)
 	GameState.player = test_player
@@ -268,12 +270,13 @@ func _test_patient_transport_requires_passenger(failures: Array[String]) -> void
 	GameState.patient_passenger_npc = null
 	_expect(not GameState._is_patient_transport_arrival_valid(), "walking to the hospital cannot complete a passenger transport without Grace", failures)
 	GameState.patient_passenger_npc = test_passenger
-	_expect(GameState._is_patient_transport_arrival_valid(), "patient transport completes only when Grace is aboard and the vehicle reaches the hospital", failures)
+	test_player.reparent(test_vehicle, true)
+	test_passenger.reparent(test_vehicle, true)
+	_expect(GameState._is_patient_transport_arrival_valid(), "patient transport completes only when Grace and the player reach the hospital in the same vehicle", failures)
 	GameState.player = previous_player
 	GameState.patient_passenger_npc = previous_passenger
 	GameState.patient_transport_stage = previous_stage
-	test_player.queue_free()
-	test_passenger.queue_free()
+	test_vehicle.queue_free()
 
 
 func _test_vehicle_presentation(failures: Array[String]) -> void:
