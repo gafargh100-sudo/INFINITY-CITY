@@ -148,12 +148,12 @@ func _load_character_model() -> void:
 	_find_animations(character)
 	character_rest_rotation = character.rotation
 
-func _set_character_model_visible(root: Node, is_visible: bool) -> void:
+func _set_character_model_visible(root: Node, visibility_state: bool) -> void:
 	if root is VisualInstance3D:
 		var visual := root as VisualInstance3D
-		visual.visible = is_visible
+		visual.visible = visibility_state
 	for child in root.get_children():
-		_set_character_model_visible(child, is_visible)
+		_set_character_model_visible(child, visibility_state)
 
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
