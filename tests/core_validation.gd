@@ -1,5 +1,7 @@
 extends Node
 
+const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+
 func _ready() -> void:
 	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
 	var save_backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if save_existed else PackedByteArray()
@@ -8,6 +10,7 @@ func _ready() -> void:
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
+	_test_free_destination_route(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -102,6 +105,28 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	GameState.mission_time_remaining = previous_mission_timer
 	GameState.relationships = previous_relationships
 	GameState.relationship_status = previous_status
+
+
+func _test_free_destination_route(failures: Array[String]) -> void:
+	var map_view = MAP_VIEW_SCRIPT.new()
+	var start := Vector2(-73.0, -67.0)
+	var target := Vector2(41.5, 28.25)
+	var route: PackedVector2Array = map_view._build_road_route(start, target)
+	_expect(route.size() >= 2, "GPS creates a route to a custom map pin", failures)
+	_expect(route[0].distance_to(start) < 0.01, "custom GPS route begins at the player's position", failures)
+	_expect(route[route.size() - 1].distance_to(target) < 0.01, "custom GPS route ends at the exact selected pin", failures)
+	var axis_aligned := true
+	for index in range(route.size() - 1):
+		var segment := route[index + 1] - route[index]
+		if absf(segment.x) > 0.01 and absf(segment.y) > 0.01:
+			axis_aligned = false
+	_expect(axis_aligned, "custom GPS route follows connected horizontal and vertical road segments", failures)
+	var map_point := Vector2(137.0, 91.0)
+	var world_center := Vector2(12.0, -8.0)
+	var map_center := Vector2(240.0, 180.0)
+	var restored := map_view._map_to_world(map_view._world_to_map(map_point, world_center, map_center), world_center, map_center)
+	_expect(restored.distance_to(map_point) < 0.01, "map tap conversion preserves the selected world location", failures)
+	map_view.free()
 
 func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
 	if save_existed:
