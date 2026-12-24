@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
 @export var jump_velocity: float = 4.5
@@ -52,29 +54,15 @@ func refresh_character_model() -> void:
 	visual_root.add_child(model)
 	_find_model_animations(model)
 func _find_model_animations(node: Node) -> void:
-	if node is AnimationPlayer:
-		animation_player = node
-		for animation_name in animation_player.get_animation_list():
-			var lower := str(animation_name).to_lower()
-			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
-				idle_animation = str(animation_name)
-			if walk_animation == "" and lower.contains("walk"):
-				walk_animation = str(animation_name)
-			if run_animation == "" and (lower.contains("run") or lower.contains("jog")):
-				run_animation = str(animation_name)
-	for child in node.get_children():
-		_find_model_animations(child)
-
-func _update_model_animation(speed_ratio: float) -> void:
+	animation_player = HUMANOID_ANIMATION.find_animation_player(node)
 	if not is_instance_valid(animation_player):
 		return
-	var clip := idle_animation
-	if speed_ratio > 0.08:
-		clip = walk_animation if walk_animation != "" else idle_animation
-	if speed_ratio > 0.72 and run_animation != "":
-		clip = run_animation
-	if clip != "" and animation_player.current_animation != clip:
-		animation_player.play(clip)
+	idle_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["idle", "stand"])
+	walk_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["walk"])
+	run_animation = HUMANOID_ANIMATION.find_clip(animation_player, ["run", "jog", "sprint"])
+
+func _update_model_animation(speed_ratio: float) -> void:
+	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
