@@ -91,6 +91,7 @@ func _load_character_model() -> void:
 	character.name = "HumanCharacter"
 	character.scale = Vector3.ONE * 0.94
 	character.rotation.y = PI
+	_apply_character_material_quality(character)
 	add_child(character)
 	_find_animations(character)
 
@@ -311,3 +312,17 @@ func start_building_visit(entrance: Vector3, interior: Vector3) -> bool:
 		return false
 	building_visit_active = true
 	return true
+
+func _apply_character_material_quality(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface_index)
+				if source is StandardMaterial3D:
+					var material := source.duplicate() as StandardMaterial3D
+					material.roughness = clampf(material.roughness, 0.42, 0.88)
+					material.metallic = minf(material.metallic, 0.22)
+					mesh_instance.set_surface_override_material(surface_index, material)
+	for child in node.get_children():
+		_apply_character_material_quality(child)
