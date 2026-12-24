@@ -31,6 +31,8 @@ This repository has not yet produced a signed Android release artifact. The rele
 These checks are required on the target Samsung phone before the next testing milestone is accepted:
 
 ### Character and vehicle visuals
+- [ ] Confirm distant NPCs do not download/render detailed character meshes until they enter the visibility radius.
+- [ ] Confirm model downloads are serialized, cached, and fall back cleanly on failed/slow mobile data.
 - [ ] Confirm all twelve additional civilian GLBs download, cache and replace temporary fallback meshes.
 - [ ] Confirm Franklin and Brad use distinct models and switching in both directions works repeatedly.
 - [ ] Confirm Idle/Walk/Run transitions remain smooth for civilians and the player.
