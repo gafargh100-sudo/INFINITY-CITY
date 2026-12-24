@@ -7,6 +7,7 @@ const CACHE_DIR := "user://vehicles"
 const VEHICLES := {
 	"executive_sedan": "https://models.vinish.dev/realistic-cars/executive-sedan.glb",
 	"luxury_suv": "https://models.vinish.dev/realistic-cars/luxury-suv.glb",
+	"boxy_off_roader": "https://models.vinish.dev/realistic-cars/boxy-off-roader.glb",
 	"rear_engine_sports_coupe": "https://models.vinish.dev/realistic-cars/rear-engine-sports-coupe.glb",
 	"retro_city_car": "https://models.vinish.dev/realistic-cars/retro-city-car.glb"
 }
