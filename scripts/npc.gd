@@ -239,6 +239,8 @@ func _follow_navigation_path(speed: float, delta: float, next_position: Vector3)
 	_play_animation(moving)
 
 func _stop_and_slide(delta: float) -> void:
+	if is_instance_valid(navigation_agent):
+		navigation_agent.velocity = Vector3.ZERO
 	velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 	velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 	move_and_slide()
