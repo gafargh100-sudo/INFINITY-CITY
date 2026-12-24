@@ -172,25 +172,25 @@ func _build_fallback() -> void:
 	add_child(collision)
 
 func _refresh_taxi_model() -> void:
-	if is_instance_valid(_model):
-		return
-	var imported := GameZoneAssets.get_taxi_model(taxi_model_index)
-	if imported == null:
-		return
-	_model = imported
-	_model.name = "VinishBoardableTaxi"
-	_model.rotation.y = 0.0
-	add_child(_model)
-	_collect_wheels(_model)
-	_taxi_meter = GameZoneAssets.get_taxi_prop_model("taxi-meter")
-	if is_instance_valid(_taxi_meter):
-		_taxi_meter.name = "TaxiFareMeter"
-		_taxi_meter.position = Vector3(0.0, 1.08, 0.52)
-		_taxi_meter.scale = Vector3.ONE * 0.72
-		_model.add_child(_taxi_meter)
-	if is_instance_valid(_fallback):
-		_fallback.queue_free()
-		_fallback = null
+	if not is_instance_valid(_model):
+		var imported := GameZoneAssets.get_taxi_model(taxi_model_index)
+		if imported == null:
+			return
+		_model = imported
+		_model.name = "VinishBoardableTaxi"
+		_model.rotation.y = 0.0
+		add_child(_model)
+		_collect_wheels(_model)
+		if is_instance_valid(_fallback):
+			_fallback.queue_free()
+			_fallback = null
+	if not is_instance_valid(_taxi_meter):
+		_taxi_meter = GameZoneAssets.get_taxi_prop_model("taxi-meter")
+		if is_instance_valid(_taxi_meter):
+			_taxi_meter.name = "TaxiFareMeter"
+			_taxi_meter.position = Vector3(0.0, 1.08, 0.52)
+			_taxi_meter.scale = Vector3.ONE * 0.72
+			_model.add_child(_taxi_meter)
 
 func _collect_wheels(node: Node) -> void:
 	for child in node.get_children():
