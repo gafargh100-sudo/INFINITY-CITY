@@ -219,16 +219,34 @@ func _add_road(position: Vector3, size: Vector3) -> void:
 	add_child(mesh)
 
 func _add_road_markings() -> void:
-	var line_material := StandardMaterial3D.new()
-	line_material.albedo_color = Color(0.92, 0.77, 0.34)
-	for i in range(-8, 9):
-		var dash := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.0, 0.035, 0.16)
-		dash.mesh = box
-		dash.material_override = line_material
-		dash.position = Vector3(float(i) * 5.0, 0.06, 0)
-		add_child(dash)
+	var centre_line := StandardMaterial3D.new()
+	centre_line.albedo_color = Color(0.96, 0.78, 0.28)
+	centre_line.roughness = 0.72
+	var lane_line := StandardMaterial3D.new()
+	lane_line.albedo_color = Color(0.78, 0.82, 0.82)
+	lane_line.roughness = 0.82
+	# Main avenue centre dashes.
+	for i in range(-17, 18):
+		_add_road_dash(Vector3(float(i) * 5.0, 0.06, 0), Vector3(2.5, 0.035, 0.16), centre_line)
+		_add_road_dash(Vector3(0, 0.065, float(i) * 5.0), Vector3(0.16, 0.035, 2.5), centre_line)
+	# Secondary streets receive lane separators and proper stop-line cues.
+	for road_offset in [-60.0, -30.0, 30.0, 60.0]:
+		for dash_index in range(-17, 18, 2):
+			_add_road_dash(Vector3(float(dash_index) * 5.0, 0.065, road_offset), Vector3(1.8, 0.035, 0.12), lane_line)
+			_add_road_dash(Vector3(road_offset, 0.065, float(dash_index) * 5.0), Vector3(0.12, 0.035, 1.8), lane_line)
+	for crossing_index in range(-3, 4):
+		_add_road_dash(Vector3(float(crossing_index) * 1.5, 0.075, 6.8), Vector3(0.85, 0.04, 1.6), lane_line)
+		_add_road_dash(Vector3(float(crossing_index) * 1.5, 0.075, -6.8), Vector3(0.85, 0.04, 1.6), lane_line)
+
+
+func _add_road_dash(at: Vector3, dimensions: Vector3, material: Material) -> void:
+	var dash := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	dash.mesh = mesh
+	dash.material_override = material
+	dash.position = at
+	add_child(dash)
 
 
 func _create_city_furniture() -> void:
@@ -339,6 +357,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	collision.shape = shape
 	building.add_child(collision)
 	_add_windows(building, size)
+	_add_rooftop_architecture(building, size, index)
 	var roof := MeshInstance3D.new()
 	var roof_box := BoxMesh.new()
 	roof_box.size = Vector3(size.x + 0.8, 0.55, size.z + 0.8)
@@ -369,20 +388,58 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 		building.add_child(trim)
 
 func _add_windows(parent: Node3D, size: Vector3) -> void:
-	var window_material := StandardMaterial3D.new()
-	window_material.albedo_color = Color(0.42, 0.68, 0.82)
-	window_material.metallic = 0.18
-	window_material.roughness = 0.25
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.16, 0.34, 0.43, 0.92)
+	glass.metallic = 0.42
+	glass.roughness = 0.16
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = Color(0.075, 0.095, 0.12)
+	frame.metallic = 0.48
+	frame.roughness = 0.3
+	var sill := StandardMaterial3D.new()
+	sill.albedo_color = Color(0.38, 0.42, 0.45)
+	sill.roughness = 0.68
 	for floor_index in range(1, int(size.y / 3.0)):
+		var window_y := float(floor_index) * 3.0 - size.y * 0.5
 		for side_index in range(2):
-			var window := MeshInstance3D.new()
-			var pane := BoxMesh.new()
-			pane.size = Vector3(1.25, 1.0, 0.08)
-			window.mesh = pane
-			window.material_override = window_material
-			window.position = Vector3(-2.5 + float(side_index) * 5.0, float(floor_index) * 3.0 - size.y * 0.5, size.z * 0.5 + 0.045)
-			parent.add_child(window)
+			var window_x := -2.5 + float(side_index) * 5.0
+			for face in [-1.0, 1.0]:
+				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_x, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
+			for face in [-1.0, 1.0]:
+				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_x), glass, frame, sill)
+		# A continuous slab edge breaks up the tall blank wall between floors.
+		for face in [-1.0, 1.0]:
+			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
+			_add_destination_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
 
+
+func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
+	_add_destination_piece(parent, pane_size, at, glass, false)
+	var horizontal_size := Vector3(pane_size.x + 0.12, 0.09, pane_size.z + 0.12)
+	var vertical_size := Vector3(0.09, pane_size.y + 0.12, 0.12)
+	_add_destination_piece(parent, horizontal_size, at + Vector3(0, pane_size.y * 0.5 + 0.05, 0), frame, false)
+	_add_destination_piece(parent, horizontal_size, at - Vector3(0, pane_size.y * 0.5 + 0.05, 0), sill, false)
+	_add_destination_piece(parent, vertical_size, at + Vector3(pane_size.x * 0.5 + 0.05, 0, 0), frame, false)
+	_add_destination_piece(parent, vertical_size, at - Vector3(pane_size.x * 0.5 + 0.05, 0, 0), frame, false)
+
+
+
+func _add_rooftop_architecture(building: Node3D, size: Vector3, seed: int) -> void:
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.32, 0.35, 0.37)
+	concrete.roughness = 0.88
+	var vent_material := StandardMaterial3D.new()
+	vent_material.albedo_color = Color(0.12, 0.15, 0.18)
+	vent_material.metallic = 0.28
+	vent_material.roughness = 0.62
+	for side in [-1.0, 1.0]:
+		_add_destination_piece(building, Vector3(size.x + 0.5, 0.24, 0.24), Vector3(0, size.y * 0.5 + 0.5, side * (size.z * 0.5 + 0.12)), concrete, false)
+		_add_destination_piece(building, Vector3(0.24, 0.24, size.z + 0.5), Vector3(side * (size.x * 0.5 + 0.12), size.y * 0.5 + 0.5, 0), concrete, false)
+	for vent_index in range(2):
+		var vent := Vector3(-1.8 + float(vent_index) * 3.6, size.y * 0.5 + 0.92, -1.0 if seed % 2 == 0 else 1.0)
+		_add_destination_piece(building, Vector3(1.25, 0.72, 1.0), vent, vent_material, false)
+		for louver in range(3):
+			_add_destination_piece(building, Vector3(1.28, 0.055, 0.08), vent + Vector3(0, -0.2 + float(louver) * 0.18, 0.54), concrete, false)
 
 func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
