@@ -14,6 +14,10 @@ var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
 var run_animation := ""
+var activity_timer: float = 0.0
+var activity_animation_name: String = ""
+var activity_home_position := Vector3.ZERO
+var activity_home_rotation := Vector3.ZERO
 
 func _ready() -> void:
 	camera_pivot = get_node("CameraPivot")
@@ -75,6 +79,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
+	if activity_timer > 0.0:
+		activity_timer = maxf(0.0, activity_timer - delta)
+		velocity = Vector3.ZERO
+		move_and_slide()
+		if activity_timer <= 0.0:
+			_end_activity_pose()
+		return
 	if GameState.is_in_prison:
 		velocity = Vector3.ZERO
 		_update_model_animation(0.0)
@@ -108,3 +119,48 @@ func _physics_process(delta: float) -> void:
 func _rotate_camera(delta_motion: Vector2) -> void:
 	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
 	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+
+func play_activity(activity: String, duration: float = 8.0) -> void:
+	if not is_instance_valid(visual_root):
+		return
+	activity_timer = maxf(0.5, duration)
+	activity_animation_name = ""
+	if is_instance_valid(animation_player):
+		var keywords: Array[String] = []
+		match activity:
+			"sit":
+				keywords = ["sit", "sitting", "chair"]
+			"sleep":
+				keywords = ["sleep", "lying", "lie", "rest"]
+			"relax":
+				keywords = ["relax", "sit", "idle"]
+		var clip := HUMANOID_ANIMATION.find_clip(animation_player, keywords)
+		if clip != "":
+			activity_animation_name = clip
+			animation_player.play(clip)
+	activity_home_position = visual_root.position
+	activity_home_rotation = visual_root.rotation
+	if activity_animation_name == "":
+		# Safe fallback pose for assets without dedicated activity clips.
+		var target_position := activity_home_position
+		var target_rotation := activity_home_rotation
+		if activity == "sit" or activity == "relax":
+			target_position.y -= 0.38
+			target_rotation.x += 0.08
+		elif activity == "sleep":
+			target_position.y -= 0.72
+			target_rotation.z = PI * 0.5
+		var tween := create_tween()
+		tween.tween_property(visual_root, "position", target_position, 0.35)
+		tween.parallel().tween_property(visual_root, "rotation", target_rotation, 0.35)
+
+func _end_activity_pose() -> void:
+	if not is_instance_valid(visual_root):
+		return
+	if activity_animation_name != "" and is_instance_valid(animation_player):
+		animation_player.play(idle_animation) if idle_animation != "" else animation_player.stop()
+	else:
+		var tween := create_tween()
+		tween.tween_property(visual_root, "position", activity_home_position, 0.35)
+		tween.parallel().tween_property(visual_root, "rotation", activity_home_rotation, 0.35)
+	activity_animation_name = ""
