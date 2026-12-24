@@ -7,6 +7,7 @@ The high-detail vehicle models are original designs by vinish.dev and are licens
 Attribution:
 - "Executive Sedan" by vinish.dev — https://vinish.dev/free-3d-models/realistic-cars — CC BY 4.0
 - "Luxury SUV" by vinish.dev — https://vinish.dev/free-3d-models/realistic-cars — CC BY 4.0
+- "Boxy Off-Roader" by vinish.dev — https://vinish.dev/free-3d-models/realistic-cars — CC BY 4.0
 - "Rear-Engine Sports Coupe" by vinish.dev — https://vinish.dev/free-3d-models/realistic-cars — CC BY 4.0
 - "Retro City Car" by vinish.dev — https://vinish.dev/free-3d-models/realistic-cars — CC BY 4.0
 
