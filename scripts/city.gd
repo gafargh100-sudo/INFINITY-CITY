@@ -1810,12 +1810,12 @@ func _create_npcs() -> void:
 		"resident_02": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank accountant","owns_vehicle":true,"relationship":"Single","goal":"Earn a promotion"},
 		"resident_03": {"home":Vector3(48,0,83),"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"job":"Courier driver","owns_vehicle":true,"relationship":"Engaged","goal":"Start a delivery business"},
 		"resident_04": {"home":Vector3(-12,0,-73),"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"job":"Hospital nurse","owns_vehicle":true,"relationship":"Single","goal":"Finish professional training"},
-		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":true,"relationship":"Married","goal":"Expand the family shop"},
+		"resident_05": {"home":Vector3(-78,0,17),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Market wholesaler","owns_vehicle":false,"relationship":"Married","goal":"Expand the family shop"},
 		"resident_06": {"home":Vector3(78,0,-7),"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"job":"Bank customer adviser","owns_vehicle":false,"relationship":"Married","goal":"Buy an apartment"},
 		"resident_07": {"home":Vector3(-78,0,47),"work":Vector3(-30,0,70),"leisure":Vector3(0,0,60),"job":"University lecturer","owns_vehicle":false,"relationship":"Single","goal":"Publish a research paper"},
-		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":true,"relationship":"Married","goal":"Spend more time with family"},
+		"resident_08": {"home":Vector3(78,0,47),"work":Vector3(72,0,42),"leisure":Vector3(0,0,-30),"job":"Logistics supervisor","owns_vehicle":false,"relationship":"Married","goal":"Spend more time with family"},
 		"resident_09": {"home":Vector3(48,0,83),"work":Vector3(-70,0,-45),"leisure":Vector3(30,0,30),"job":"Clinic receptionist","owns_vehicle":false,"relationship":"Single","goal":"Save for a vehicle"},
-		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":true,"relationship":"Married","goal":"Open a repair garage"},
+		"resident_10": {"home":Vector3(-12,0,-73),"work":Vector3(72,0,42),"leisure":Vector3(-30,0,0),"job":"Taxi fleet mechanic","owns_vehicle":false,"relationship":"Married","goal":"Open a repair garage"},
 		"resident_11": {"home":Vector3(78,0,47),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
 		"resident_12": {"home":Vector3(-78,0,47),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
 	}
