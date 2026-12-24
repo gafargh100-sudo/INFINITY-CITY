@@ -915,6 +915,7 @@ func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
 		GameState.set_notice("Entrance: %s. Tap TALK to enter." % str(location.name))
 
 func _enter_destination_building(location: Dictionary) -> void:
+	AudioManager.play_interaction()
 	var kind := str(location.get("building_type", ""))
 	if kind in ["plaza", "park", "atm"]:
 		GameState.interact_with_location(str(location.id))
@@ -1350,6 +1351,7 @@ func _interact_with_nearest_npc() -> void:
 
 
 func _set_navigation_destination(location: Dictionary) -> void:
+	AudioManager.play_ui()
 	navigation_destination = location
 	if is_instance_valid(map_view):
 		map_view.set_destination(location)
