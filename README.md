@@ -82,6 +82,17 @@ These models have textured clothing and faces, 17-bone humanoid rigs, and Idle/W
 
 ## Resident daily life, commuter vehicles and taxi service
 
+- Twelve named everyday residents have assigned homes in six visible residential buildings, occupations, shift routines, family/relationship context, personal goals and evening leisure activities.
+- Residents follow an in-game routine: home overnight, morning errands, work during the day, leisure after work, then return home. They use the pedestrian navigation mesh to travel between destinations and stop when they arrive instead of endlessly wandering.
+- Resident conversations can reveal their occupation, named home, family situation, personal goal, transport choice and current activity.
+- Four named commuter cars are linked to Yusuf, Zara, Tunde and Kunle. Their driver characters are seated in their vehicles; cars leave home for work, travel to an evening leisure stop, then return home. The matching pedestrian NPC is hidden while their car is carrying them.
+- Three yellow taxis with roof signs and visible drivers are stationed at Central, West Market and Financial Quarter taxi ranks. The ranks are marked on the city map.
+- Walk close to a taxi and use the interaction control to board. The city map opens; choose a named destination or drop a custom GPS pin. A distance-based fare is quoted first, and the player must confirm payment from cash before the taxi departs.
+- Taxis follow the city's road route to the marked entrance for named destinations. Custom pins that may be inside buildings use the nearest road junction as the drop-off. The passenger can exit after arrival.
+- This is the first daily-life and taxi simulation pass. Private home interiors, deeper family/needs simulation, more individual resident schedules, additional resident-owned vehicle models, traffic signals, congestion-aware routing and taxi dispatch remain future improvements.
+
+## Resident daily life, commuter vehicles and taxi service
+
 - Twelve named residents now have assigned home locations, occupations, shift routines, relationship/family context, personal goals, evening leisure activities and a vehicle-ownership profile.
 - Residents follow a simple in-game daily schedule: home overnight, morning errands, work during the day, leisure after work, then return home. They travel between their assigned locations using the pedestrian navigation mesh and stop at their destination rather than wandering endlessly.
 - Resident conversations can reveal their occupation, home, relationship/family situation, personal goal, transport choice and current daily activity.
