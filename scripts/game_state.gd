@@ -824,7 +824,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Amina: These are exactly what I needed. I am a doctor at Old Town Hospital, and I help coordinate transport for patients who cannot easily get to appointments. Daniel told me you were reliable after you helped him. If you keep your word, I can refer you for occasional paid patient-transport runs. Tell Daniel I will contact him about the next schedule."
 		"patient_transport_pickup":
 			if not _attach_patient_passenger():
-				reply = "Grace: I appreciate the offer, but I cannot climb into a car that is not here. Bring your vehicle around and speak to me again."
+				reply = "Grace: I appreciate the offer, but your car is not parked nearby. Bring it within a few steps, get out and speak to me again."
 			else:
 				patient_transport_stage = 3
 				patient_transport_time_remaining = 300.0
@@ -1543,10 +1543,15 @@ func _attach_patient_passenger() -> bool:
 	if is_instance_valid(patient_passenger_npc):
 		return true
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle") as Node3D
-	if not is_instance_valid(vehicle) or vehicle.get("driver") != player:
+	if not is_instance_valid(vehicle):
 		return false
 	var passenger := _find_talkable_npc("stranger_6") as Node3D
 	if not is_instance_valid(passenger):
+		return false
+	var current_driver: Variant = vehicle.get("driver")
+	if current_driver != null and current_driver != player:
+		return false
+	if current_driver == null and vehicle.global_position.distance_to(passenger.global_position) > 8.0:
 		return false
 	patient_passenger_npc = passenger
 	patient_passenger_collision_layer = passenger.collision_layer
