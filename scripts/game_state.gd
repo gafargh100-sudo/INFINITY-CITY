@@ -1008,8 +1008,8 @@ func call_brad_to_meeting(location_id: String) -> void:
 	# so Brad could walk into the wall and never reach the exact target.
 	var locations := {
 		"plaza": Vector3(0.0, 0.0, 0.0),
-		"bank": Vector3(64.0, 0.0, -45.0),
-		"hospital": Vector3(-64.0, 0.0, -45.0)
+		"bank": Vector3(66.0, 0.0, -45.0),
+		"hospital": Vector3(-66.0, 0.0, -45.0)
 	}
 	if not locations.has(location_id):
 		return
