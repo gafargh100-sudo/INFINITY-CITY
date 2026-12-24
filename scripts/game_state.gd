@@ -698,6 +698,8 @@ func respond_to_dialogue(choice_index: int) -> void:
 			relationship_status[dialogue_npc_id] = "Friend"
 			reply += " I'm glad we're becoming friends."
 	dialogue_text = reply
+	# Remember the subject of this exchange for the NPCs next conversation.
+	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id)
 	dialogue_choices.clear()
 	AudioManager.play_interaction()
 	save_game()
