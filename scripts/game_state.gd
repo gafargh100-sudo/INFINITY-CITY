@@ -454,7 +454,8 @@ func talk_to_npc(npc: Node3D) -> void:
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
 	dialogue_speaker = npc_name
-	dialogue_text = notice
+	var response_prefix := npc_name + ": "
+	dialogue_text = notice.substr(response_prefix.length()) if notice.begins_with(response_prefix) else notice
 	dialogue_active = true
 	save_game()
 	hud_updated.emit()
