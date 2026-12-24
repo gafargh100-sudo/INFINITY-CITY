@@ -172,6 +172,9 @@ var patient_transport_pickup: Vector3 = Vector3(52.0, 0.0, 83.0)
 var patient_transport_destination: Vector3 = Vector3(-70.0, 0.0, -45.0)
 var patient_transport_time_remaining: float = 0.0
 var patient_transport_runs_completed: int = 0
+var brad_network_job_stage: int = 0
+var brad_network_job_time_remaining: float = 0.0
+var brad_network_job_target: Vector3 = Vector3(3.0, 0.0, 13.0)
 var patient_passenger_npc: Node3D
 var patient_passenger_collision_layer: int = 1
 var patient_passenger_collision_mask: int = 1
@@ -298,6 +301,45 @@ func _process(delta: float) -> void:
 			notice = "PICKUP: Grace is here. Speak with her to begin the hospital trip."
 			save_game()
 			hud_updated.emit()
+	if brad_network_job_stage in [1, 2, 3]:
+		brad_network_job_time_remaining -= delta
+		if brad_network_job_time_remaining <= 0.0:
+			brad_network_job_stage = 0
+			brad_network_job_time_remaining = 0.0
+			brad_profile["relationship_trust"] = maxi(0, int(brad_profile.get("relationship_trust", 65)) - 2)
+			npc_promises["brad"] = {"status":"broken","type":"joint_network_job","day":world_day,"detail":"You missed the deadline on the vehicle sourcing job Brad trusted you with."}
+			record_social_memory("brad", "missed_joint_job", "I said I would help source and deliver the executive vehicle.", "Brad: The client moved on. I needed you to come through on this one.", {})
+			notice = "BRAD'S JOB EXPIRED: The client cancelled. Brad remembers the missed commitment."
+			save_game()
+			hud_updated.emit()
+		elif is_instance_valid(player) and player.global_position.distance_to(brad_network_job_target) < 4.0:
+			if brad_network_job_stage == 1:
+				brad_network_job_stage = 2
+				brad_network_job_target = Vector3(72.0, 0.0, -42.0)
+				notice = "BRAD'S DEAL: Meet the vehicle broker at Infinity Motors and inspect the executive car paperwork."
+			elif brad_network_job_stage == 2:
+				brad_network_job_stage = 3
+				brad_network_job_target = Vector3(-72.0, 0.0, 42.0)
+				notice = "PICKUP CONFIRMED: The paperwork is ready. Drive to the client at the Central District office."
+			else:
+				var occupied_vehicle := player.get_parent()
+				if is_instance_valid(occupied_vehicle) and occupied_vehicle.is_in_group("owned_player_vehicle"):
+					brad_network_job_stage = 4
+					brad_network_job_time_remaining = 0.0
+					brad_profile["business_reputation"] = int(brad_profile.get("business_reputation", 12)) + 3
+					brad_profile["relationship_trust"] = mini(100, int(brad_profile.get("relationship_trust", 65)) + 2)
+					npc_promises["brad"] = {"status":"completed","type":"joint_network_job","day":world_day,"detail":"We sourced the executive vehicle and delivered it to the client together."}
+					record_social_memory("brad", "joint_vehicle_deal_completed", "We sourced the executive vehicle and delivered it to the client together.", "Brad: That's how we build this business, Franklin. Amina's referrals opened the door, and we delivered.", {})
+					wallet += 3500
+					brad_profile["bank"] = int(brad_profile.get("bank", 18500)) + 1500
+					experience += 60
+					_check_level_up()
+					notice = "JOINT DEAL COMPLETE: $3,500 paid to you; $1,500 credited to Brad. Your transport partnership has its first client."
+					save_game()
+					hud_updated.emit()
+				else:
+					notice = "The client is here. Get into your own vehicle and pull up to complete the handover."
+				hud_updated.emit()
 	if patient_transport_stage == 3:
 		patient_transport_time_remaining -= delta
 		if not is_instance_valid(patient_passenger_npc):
@@ -521,7 +563,19 @@ func accept_brad_call() -> void:
 	if brad_pending_call.is_empty():
 		return
 	var offer: Dictionary = brad_pending_call.duplicate(true)
-	if str(offer.get("type", "")) == "business":
+	if str(offer.get("type", "")) == "network_job":
+		if brad_network_job_stage != 0:
+			notice = "Finish your current joint job with Brad first."
+			hud_updated.emit()
+			return
+		brad_network_job_stage = 1
+		brad_network_job_time_remaining = 600.0
+		brad_network_job_target = Vector3(3.0, 0.0, 13.0)
+		npc_promises["brad"] = {"status":"active","type":"joint_network_job","day":world_day,"detail":"Meet Brad, inspect an executive vehicle deal and deliver the paperwork to the client."}
+		record_social_memory("brad", "accepted_joint_vehicle_deal", "I'll help you source and deliver the executive vehicle.", "Brad: Meet me first. Then we'll inspect the car and take the paperwork to the client together.", {})
+		brad_pending_call.clear()
+		notice = "BRAD'S BUSINESS OPPORTUNITY: Meet him at Riverside Apartment, inspect the vehicle deal at Infinity Motors, then drive the paperwork to the client. Deadline: 10 minutes."
+	elif str(offer.get("type", "")) == "business":
 		var investment := int(offer.get("investment", 0))
 		if wallet + bank_balance < investment:
 			notice = "Brad's opportunity requires $%d. Save more before accepting." % investment
@@ -1129,6 +1183,14 @@ func _market_service() -> void:
 	save_game()
 
 func _hospital_service() -> void:
+	if brad_network_job_stage == 1:
+		return "BRAD'S JOINT DEAL: Meet Brad at Riverside Apartment — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 2:
+		return "BRAD'S JOINT DEAL: Inspect the vehicle paperwork at Infinity Motors — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 3:
+		return "BRAD'S JOINT DEAL: Drive the paperwork to the client in your own vehicle — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 4:
+		return "BRAD'S JOINT DEAL COMPLETE: First client delivered"
 	if hospital_service_stage == 1:
 		hospital_service_stage = 2
 		notice = "HOSPITAL COMMUNITY SERVICE: Ward cleaned. Go to Riverside Market and collect the medical supplies."
@@ -1545,6 +1607,9 @@ func collect_patient_transport_payment() -> void:
 	relationships["stranger_6"] = int(relationships.get("stranger_6", 0)) + 1
 	relationships["stranger_2"] = int(relationships.get("stranger_2", 0)) + 1
 	record_social_memory("stranger_2", "patient_transport_completed", "Grace arrived safely for her appointment.", "Amina: Grace made her appointment. Thank you for being dependable. I have another referral when you are ready.", {})
+	if brad_pending_call.is_empty() and brad_network_job_stage == 0 and patient_transport_runs_completed == 1:
+		brad_pending_call = {"type":"network_job","title":"a vehicle deal through Amina's new transport network","reward":5000,"day":world_day}
+		record_social_memory("brad", "heard_about_amina_referral", "Amina's patient transport work introduced us to a new local client.", "Brad: I heard you handled Grace's hospital run. That network could lead to proper vehicle work. I've got a client for us.", {})
 	_check_level_up()
 	notice = "AMINA'S REFERRAL PAID: $700 received. Grace made her appointment. Completed runs: %d." % patient_transport_runs_completed
 	save_game()
@@ -2219,6 +2284,9 @@ func save_game() -> void:
 	config.set_value("progress", "patient_transport_stage", patient_transport_stage)
 	config.set_value("progress", "patient_transport_time_remaining", patient_transport_time_remaining)
 	config.set_value("progress", "patient_transport_runs_completed", patient_transport_runs_completed)
+	config.set_value("progress", "brad_network_job_stage", brad_network_job_stage)
+	config.set_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining)
+	config.set_value("progress", "brad_network_job_target", brad_network_job_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
 	config.set_value("justice", "game_hour", game_hour)
@@ -2319,6 +2387,9 @@ func load_game() -> void:
 	patient_transport_stage = int(config.get_value("progress", "patient_transport_stage", patient_transport_stage))
 	patient_transport_time_remaining = float(config.get_value("progress", "patient_transport_time_remaining", patient_transport_time_remaining))
 	patient_transport_runs_completed = int(config.get_value("progress", "patient_transport_runs_completed", patient_transport_runs_completed))
+	brad_network_job_stage = int(config.get_value("progress", "brad_network_job_stage", brad_network_job_stage))
+	brad_network_job_time_remaining = float(config.get_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining))
+	brad_network_job_target = config.get_value("progress", "brad_network_job_target", brad_network_job_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
