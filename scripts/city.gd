@@ -1019,6 +1019,9 @@ func _create_hud() -> void:
 	ui_root.add_child(exit_vehicle_button)
 	hud_map_button = Button.new()
 	hud_map_button.text = "⌖  MAP"
+	if ResourceLoader.exists("res://assets/ui/map.png"):
+		hud_map_button.icon = load("res://assets/ui/map.png") as Texture2D
+		hud_map_button.add_theme_color_override("icon_normal_color", Color(0.20, 0.82, 0.72, 1.0))
 	hud_map_button.custom_minimum_size = Vector2(132, 46)
 	hud_map_button.pressed.connect(_toggle_map)
 	ui_root.add_child(hud_map_button)
