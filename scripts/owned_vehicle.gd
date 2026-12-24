@@ -44,27 +44,35 @@ func _physics_process(delta: float) -> void:
 	var gas := Input.get_action_strength("move_forward")
 	var brake := Input.get_action_strength("move_back")
 	if gas > 0.05 and brake <= 0.05:
-		current_speed = move_toward(current_speed, max_speed, acceleration * gas * delta)
+		var forward_ratio := clampf(current_speed / maxf(max_speed, 0.1), 0.0, 1.0)
+		var engine_pull := lerpf(1.0, 0.48, forward_ratio)
+		current_speed = move_toward(current_speed, max_speed, acceleration * gas * engine_pull * delta)
 	elif brake > 0.05:
-		if current_speed > 0.35:
-			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
-		elif current_speed < -0.35:
+		if current_speed > 0.45 or current_speed < -0.45:
 			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
 		else:
-			current_speed = move_toward(current_speed, -max_speed * 0.34, acceleration * 0.48 * brake * delta)
+			# Reverse is deliberately slower than forward travel and engages only
+			# after the car has nearly stopped, like a simple automatic gearbox.
+			current_speed = move_toward(current_speed, -max_speed * 0.32, acceleration * 0.42 * brake * delta)
 	else:
-		var rolling_resistance := 1.8 + absf(current_speed) * 0.10
+		var rolling_resistance := 1.35 + absf(current_speed) * 0.075
 		current_speed = move_toward(current_speed, 0.0, rolling_resistance * delta)
 	var speed_ratio := clampf(absf(current_speed) / maxf(max_speed, 0.1), 0.0, 1.0)
-	# Responsive at parking speeds, progressively calmer steering at road speed.
-	var steering_response := lerpf(1.12, 0.56, speed_ratio)
-	if absf(current_speed) > 0.25:
+	# Steering is deliberately quick for parking, then progressively heavier
+	# at speed. Reverse steering follows the direction of travel.
+	var steering_response := lerpf(1.38, 0.48, speed_ratio)
+	if absf(current_speed) > 0.18:
 		rotation.y += steer * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
-	# The front lamps and hood are on the positive-Z end of this vehicle model.
+	# Preserve a little lateral momentum so turns feel like a car with weight,
+	# while tyre grip steadily pulls the vehicle back toward its heading.
 	var forward := global_transform.basis.z
-	velocity.x = forward.x * current_speed
-	velocity.z = forward.z * current_speed
+	var desired_planar_velocity := forward * current_speed
+	var planar_velocity := Vector3(velocity.x, 0.0, velocity.z)
+	var tyre_grip := lerpf(8.5, 4.2, speed_ratio)
+	planar_velocity = planar_velocity.lerp(desired_planar_velocity, 1.0 - exp(-tyre_grip * delta))
+	velocity.x = planar_velocity.x
+	velocity.z = planar_velocity.z
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
 	if is_on_wall() and absf(current_speed) > 0.5:
@@ -72,8 +80,11 @@ func _physics_process(delta: float) -> void:
 	_process_pedestrian_impacts(delta)
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if is_instance_valid(visual_root):
-		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.055, minf(1.0, delta * 5.0))
-		visual_root.rotation.x = lerpf(visual_root.rotation.x, -gas * 0.025 + brake * 0.018, minf(1.0, delta * 4.0))
+		# Subtle body roll and pitch communicate weight transfer without making
+		# the camera or low-poly fallback model wobble excessively.
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, -_last_steer * speed_ratio * 0.075, minf(1.0, delta * 4.5))
+		var longitudinal_load := -gas * 0.035 + brake * 0.045
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, longitudinal_load, minf(1.0, delta * 3.8))
 		if _using_imported_vehicle:
 			VehicleAssets.update_wheel_motion(visual_root, current_speed, 5.5)
 			var front_left := visual_root.find_child("wheel-front-left", true, false) as Node3D
