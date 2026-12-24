@@ -1156,37 +1156,37 @@ func _find_nearest_talkable_npc(max_distance: float, required_npc_id: String = "
 			nearest_npc = candidate
 	return nearest_npc
 
-func _set_interaction_prompt(prompt: String) -> void:
+func _set_interaction_prompt(prompt: String, enabled: bool) -> void:
 	if not is_instance_valid(interaction_button):
 		return
-	var should_show := not prompt.is_empty()
-	# Do not toggle visibility every frame: that cancels an in-progress touch press on Android.
+	# Keep the control on-screen at all times. Only its action and enabled state change.
+	interaction_button.visible = true
 	if interaction_button.text != prompt:
 		interaction_button.text = prompt
-	if interaction_button.visible != should_show:
-		interaction_button.visible = should_show
+	interaction_button.disabled = not enabled
+	interaction_button.modulate = Color(1.0, 1.0, 1.0, 1.0) if enabled else Color(0.72, 0.76, 0.82, 0.78)
 
 func _update_interaction_prompt() -> void:
 	if not is_instance_valid(interaction_button):
 		return
 	if GameState.is_in_prison:
-		_set_interaction_prompt("")
+		_set_interaction_prompt("PRISON ROUTINE • USE PHONE", false)
 		return
 	if not current_building_id.is_empty():
-		_set_interaction_prompt("EXIT BUILDING")
+		_set_interaction_prompt("EXIT BUILDING", true)
 		return
 	if not is_instance_valid(GameState.player):
-		_set_interaction_prompt("")
+		_set_interaction_prompt("INTERACT", false)
 		return
-	# Returning Maya's parcel must target Maya specifically, not whichever NPC happens to be closest.
+	# Mission delivery takes priority over ordinary conversation.
 	if GameState.mission_stage == 2:
 		var maya := _find_nearest_talkable_npc(5.0, "maya")
 		if is_instance_valid(maya):
-			_set_interaction_prompt("GIVE PARCEL TO MAYA")
+			_set_interaction_prompt("GIVE PARCEL TO MAYA", true)
 			return
 	var nearest_npc := _find_nearest_talkable_npc(4.5)
 	if is_instance_valid(nearest_npc):
-		_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper())
+		_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper(), true)
 		return
 	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var nearest_location: Dictionary = {}
@@ -1200,13 +1200,14 @@ func _update_interaction_prompt() -> void:
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
 		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm"] else "INTERACT: %s" % str(nearest_location.name).to_upper()
-		_set_interaction_prompt(prompt)
+		_set_interaction_prompt(prompt, true)
 	else:
-		_set_interaction_prompt("")
+		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
 
 func _on_interaction_button_gui_input(event: InputEvent) -> void:
-	# Handle touch-down directly on the contextual button. This avoids Android
-	# touch events being swallowed by the virtual joystick/control overlay.
+	# Handle touch-down directly; ignore disabled/inactive states.
+	if not is_instance_valid(interaction_button) or interaction_button.disabled:
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		interaction_button.accept_event()
 		_interact_with_nearest_npc()
