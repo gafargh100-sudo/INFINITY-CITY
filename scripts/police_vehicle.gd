@@ -10,9 +10,14 @@ var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_timer: float = 0.0
 var siren_phase: bool = false
+var visual_root: Node3D
+var wheel_nodes: Array[Node3D] = []
+var wheel_base_transforms: Array[Transform3D] = []
+var loaded_asset_id := ""
 
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
+	VehicleAssets.assets_updated.connect(_on_vehicle_assets_updated)
 	_build_car()
 	AudioManager.attach_vehicle_engine(self, -11.0)
 	AudioManager.attach_police_siren(self)
@@ -60,8 +65,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 5.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 5.0 * delta)
 	move_and_slide()
+	_update_wheels(delta, move_speed)
 	AudioManager.update_vehicle_engine(self, move_speed, true)
 	var siren_active := GameState.wanted_level > 0 and GameState.police_response_timer <= 0.0
 	AudioManager.set_police_siren(self, siren_active)
@@ -74,36 +80,100 @@ func _physics_process(delta: float) -> void:
 		blue_light.light_energy = 2.5 if active and not siren_phase else 0.0
 
 func _build_car() -> void:
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color(0.88,0.9,0.92)
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.035,0.05,0.07)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.06,0.18,0.25)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.metallic = 0.3
-	VehicleVisuals.add_vehicle_shell(self, white, glass, 2.1, 4.2, "sedan")
-	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(2.12,0.2,2.4)
-	stripe.mesh = stripe_mesh
-	stripe.material_override = dark
-	stripe.position = Vector3(0,0.9,0.2)
-	add_child(stripe)
+	visual_root = Node3D.new()
+	visual_root.name = "PoliceVehicleVisual"
+	add_child(visual_root)
+	_build_car_visuals()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.15, 1.55, 4.6)
+	collision.shape = shape
+	collision.position.y = 0.78
+	add_child(collision)
 	red_light = OmniLight3D.new()
 	red_light.light_color = Color(1,0.04,0.03)
 	red_light.omni_range = 7
-	red_light.position = Vector3(-0.3,2.1,-0.1)
+	red_light.position = Vector3(-0.28, 1.58, 0.0)
 	add_child(red_light)
 	blue_light = OmniLight3D.new()
 	blue_light.light_color = Color(0.04,0.2,1)
 	blue_light.omni_range = 7
-	blue_light.position = Vector3(0.3,2.1,-0.1)
+	blue_light.position = Vector3(0.28, 1.58, 0.0)
 	add_child(blue_light)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.1,1.5,4.2)
-	collision.shape = shape
-	collision.position.y = 0.8
-	add_child(collision)
-	VehicleVisuals.add_exterior_details(self, 2.1, 4.2, true)
+
+func _build_car_visuals() -> void:
+	for child in visual_root.get_children():
+		child.queue_free()
+	wheel_nodes.clear()
+	wheel_base_transforms.clear()
+	loaded_asset_id = ""
+	var white := Color(0.88, 0.9, 0.92)
+	var model := VehicleAssets.get_vehicle_model("executive_sedan")
+	if is_instance_valid(model):
+		model.name = "HighDetailPoliceCruiser"
+		model.scale = Vector3.ONE * 0.85
+		visual_root.add_child(model)
+		VehicleAssets.apply_vehicle_paint(model, white)
+		for wheel in VehicleAssets.collect_vehicle_wheels(model):
+			wheel_nodes.append(wheel)
+			wheel_base_transforms.append(wheel.transform)
+		loaded_asset_id = "executive_sedan"
+	else:
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = white
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.06, 0.18, 0.25)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.metallic = 0.3
+		VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.1, 4.2, "sedan")
+		VehicleVisuals.add_exterior_details(visual_root, 2.1, 4.2, true)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.025, 0.055, 0.12)
+	dark.metallic = 0.28
+	dark.roughness = 0.35
+	for side in [-1.0, 1.0]:
+		var stripe := MeshInstance3D.new()
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(0.055, 0.16, 1.9)
+		stripe.mesh = stripe_mesh
+		stripe.material_override = dark
+		stripe.position = Vector3(side * 0.94, 0.98, 0.08)
+		visual_root.add_child(stripe)
+	var lightbar := MeshInstance3D.new()
+	var lightbar_mesh := BoxMesh.new()
+	lightbar_mesh.size = Vector3(0.94, 0.12, 0.22)
+	lightbar.mesh = lightbar_mesh
+	lightbar.material_override = dark
+	lightbar.position = Vector3(0.0, 1.43, 0.0)
+	visual_root.add_child(lightbar)
+	for side in [-1.0, 1.0]:
+		var lens := MeshInstance3D.new()
+		var lens_mesh := BoxMesh.new()
+		lens_mesh.size = Vector3(0.34, 0.14, 0.2)
+		lens.mesh = lens_mesh
+		var lens_material := StandardMaterial3D.new()
+		lens_material.albedo_color = Color(1.0, 0.025, 0.02) if side < 0.0 else Color(0.025, 0.12, 1.0)
+		lens_material.emission_enabled = true
+		lens_material.emission = lens_material.albedo_color
+		lens.material_override = lens_material
+		lens.position = Vector3(side * 0.28, 1.45, 0.0)
+		visual_root.add_child(lens)
+
+func _update_wheels(delta: float, speed: float) -> void:
+	if not wheel_nodes.is_empty():
+		var roll_angle := speed * delta / 0.35
+		for index in range(wheel_nodes.size()):
+			var wheel := wheel_nodes[index]
+			if not is_instance_valid(wheel):
+				continue
+			var base_transform := wheel_base_transforms[index]
+			var wheel_basis := base_transform.basis * Basis(Vector3.RIGHT, roll_angle)
+			wheel.transform = Transform3D(wheel_basis, base_transform.origin)
+		return
+	for visual in visual_root.get_children():
+		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
+			visual.rotation.x += speed * delta / 0.40
+
+func _on_vehicle_assets_updated() -> void:
+	if loaded_asset_id != "executive_sedan" and VehicleAssets.has_vehicle("executive_sedan"):
+		_build_car_visuals()
