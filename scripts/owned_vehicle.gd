@@ -18,6 +18,7 @@ var _imported_model: Node3D
 var _wheel_nodes: Array[Node3D] = []
 var _backfire_effect: AnimatedSprite3D
 var _backfire_cooldown: float = 0.0
+var _engine_audio: AudioStreamPlayer3D
 
 func _ready() -> void:
 	_build_vehicle()
@@ -25,11 +26,18 @@ func _ready() -> void:
 	GameZoneAssets.assets_updated.connect(_refresh_vehicle_model)
 	_refresh_vehicle_model()
 	_create_backfire_effect()
+	_create_engine_audio()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(driver):
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
+		if is_instance_valid(_engine_audio) and _engine_audio.playing:
+			_engine_audio.stop()
 		return
+	if is_instance_valid(_engine_audio):
+		if not _engine_audio.playing:
+			_engine_audio.play()
+		_engine_audio.pitch_scale = clampf(0.85 + absf(current_speed) / 32.0, 0.85, 1.55)
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
@@ -67,6 +75,8 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		return false
 	if is_instance_valid(driver):
 		return false
+	_play_vehicle_sound("car_door_open")
+	_play_vehicle_sound("engine_start")
 	driver = player
 	city_root = world
 	parked = false
@@ -94,6 +104,10 @@ func exit_vehicle() -> void:
 	if not is_instance_valid(driver):
 		return
 	var player := driver
+	_play_vehicle_sound("car_door_close")
+	_play_vehicle_sound("engine_turn_off")
+	if is_instance_valid(_engine_audio):
+		_engine_audio.stop()
 	driver = null
 	var exit_position := global_position + global_transform.basis.x * 2.1
 	player.reparent(city_root, true)
@@ -242,3 +256,38 @@ func _play_backfire() -> void:
 func _on_backfire_finished() -> void:
 	if is_instance_valid(_backfire_effect):
 		_backfire_effect.visible = false
+
+
+func _create_engine_audio() -> void:
+	var engine_path := "res://assets/audio/engine_idle_loop.ogg"
+	if not ResourceLoader.exists(engine_path):
+		return
+	var engine_stream := load(engine_path) as AudioStreamOggVorbis
+	if engine_stream == null:
+		return
+	engine_stream.loop = true
+	_engine_audio = AudioStreamPlayer3D.new()
+	_engine_audio.name = "VehicleEngineLoop"
+	_engine_audio.stream = engine_stream
+	_engine_audio.volume_db = -17.0
+	_engine_audio.max_distance = 42.0
+	add_child(_engine_audio)
+
+func play_horn() -> void:
+	_play_vehicle_sound("car_horn")
+
+func _play_vehicle_sound(sound_id: String) -> void:
+	var sound_path := "res://assets/audio/" + sound_id + ".ogg"
+	if not ResourceLoader.exists(sound_path):
+		return
+	var stream := load(sound_path) as AudioStream
+	if stream == null:
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.name = "VehicleSound_" + sound_id
+	player.stream = stream
+	player.volume_db = -7.0
+	player.max_distance = 48.0
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
