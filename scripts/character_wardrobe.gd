@@ -7,7 +7,7 @@ static func apply(model: Node3D, identity_id: String, asset_id: String) -> void:
 	_add_role_accessory(model, asset_id, identity_id)
 
 
-static func _palette(identity_id: String, asset_id: String) -> Color:
+static func _palette(identity_id: String, _asset_id: String) -> Color:
 	var palettes := {
 		"franklin": Color(0.78, 0.84, 0.96),
 		"maya": Color(0.88, 0.72, 0.82),
@@ -50,7 +50,7 @@ static func _tint_clothing(node: Node, tint: Color) -> void:
 		_tint_clothing(child, tint)
 
 
-static func _add_role_accessory(model: Node3D, asset_id: String, identity_id: String) -> void:
+static func _add_role_accessory(model: Node3D, asset_id: String, _identity_id: String) -> void:
 	var skeleton := _find_skeleton(model)
 	if not is_instance_valid(skeleton):
 		return

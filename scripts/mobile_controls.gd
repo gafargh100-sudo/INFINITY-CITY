@@ -18,18 +18,18 @@ var _driving_mode: bool = false
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.draw.connect(_draw_joystick.bind(layer))
-	add_child(layer)
+	var overlay := Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.draw.connect(_draw_joystick.bind(overlay))
+	add_child(overlay)
 	_stick_center = _get_default_center()
-	jump_button = _make_right_button(layer, "JUMP", "jump", 0.82, Vector2(108, 62))
-	combat_button = _make_right_button(layer, "MELEE", "shoot", 0.53, Vector2(112, 60))
-	horn_button = _make_right_button(layer, "HORN", "horn", 0.53, Vector2(96, 52))
+	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(108, 62))
+	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(112, 60))
+	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(96, 52))
 	horn_button.visible = false
-	vehicle_accelerate_button = _make_right_button(layer, "GAS", "move_forward", 0.68, Vector2(116, 68))
-	vehicle_brake_button = _make_right_button(layer, "BRAKE", "move_back", 0.82, Vector2(116, 68))
+	vehicle_accelerate_button = _make_right_button(overlay, "GAS", "move_forward", 0.68, Vector2(116, 68))
+	vehicle_brake_button = _make_right_button(overlay, "BRAKE", "move_back", 0.82, Vector2(116, 68))
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
 	joystick_label = Label.new()
@@ -39,10 +39,10 @@ func _ready() -> void:
 	joystick_label.text = "MOVE"
 	joystick_label.add_theme_font_size_override("font_size", 15)
 	joystick_label.modulate = Color(0.92, 0.95, 0.98, 0.86)
-	layer.add_child(joystick_label)
+	overlay.add_child(joystick_label)
 	vehicle_accelerate_button.modulate = Color(0.74, 1.0, 0.78, 0.96)
 	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
-	layer.queue_redraw()
+	overlay.queue_redraw()
 
 func _process(_delta: float) -> void:
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
@@ -62,20 +62,20 @@ func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
 	return Vector2(92.0, size.y - 104.0)
 
-func _draw_joystick(layer: Control) -> void:
+func _draw_joystick(draw_layer: Control) -> void:
 	if not _active:
 		_stick_center = _get_default_center()
 	var base_color := Color(0.06, 0.10, 0.15, 0.48)
 	var rim_color := Color(0.78, 0.84, 0.9, 0.72)
 	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
-	layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
-	layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
+	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
+	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
 	if _driving_mode:
-		layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
-		layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-		layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-	layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
-	layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
+		draw_layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
@@ -109,26 +109,26 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_stick(position: Vector2) -> void:
-	var offset := position - _get_default_center()
-	var distance := offset.length()
+	var stick_offset := position - _get_default_center()
+	var distance := stick_offset.length()
 	if distance > JOYSTICK_RADIUS:
-		offset = offset.normalized() * JOYSTICK_RADIUS
-	var raw_vector := offset / JOYSTICK_RADIUS
+		stick_offset = stick_offset.normalized() * JOYSTICK_RADIUS
+	var raw_vector := stick_offset / JOYSTICK_RADIUS
 	if _driving_mode:
 		raw_vector.y = 0.0
 	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
-	var layer := get_child(0) as Control
-	if is_instance_valid(layer):
-		layer.queue_redraw()
+	var overlay_control := get_child(0) as Control
+	if is_instance_valid(overlay_control):
+		overlay_control.queue_redraw()
 
 func _release_stick() -> void:
 	_touch_index = -1
 	_mouse_active = false
 	_active = false
 	_stick_vector = Vector2.ZERO
-	var layer := get_child(0) as Control
-	if is_instance_valid(layer):
-		layer.queue_redraw()
+	var overlay_control := get_child(0) as Control
+	if is_instance_valid(overlay_control):
+		overlay_control.queue_redraw()
 
 func _make_right_button(parent: Control, caption: String, action: String, y_anchor: float, custom_size: Vector2) -> Button:
 	var button := Button.new()
