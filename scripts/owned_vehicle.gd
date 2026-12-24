@@ -15,8 +15,10 @@ var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
 var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
+var wheel_base_rotations: Array[Vector3] = []
 var front_wheel_nodes: Array[Node3D] = []
 var steering_wheel: Node3D
+var steering_wheel_base_rotation := Vector3.ZERO
 var wheel_roll: float = 0.0
 var active_detail_model_id: String = ""
 
@@ -218,26 +220,31 @@ func _load_detail_vehicle_model(model_id: String) -> void:
 	visual_root.rotation.y = 0.0
 	visual_root.add_child(model)
 	wheel_nodes.clear()
+	wheel_base_rotations.clear()
 	front_wheel_nodes.clear()
 	steering_wheel = model.find_child("Steering_Wheel", true, false) as Node3D
+	if is_instance_valid(steering_wheel):
+		steering_wheel_base_rotation = steering_wheel.rotation
 	for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
 		var wheel := model.find_child(wheel_name, true, false) as Node3D
 		if is_instance_valid(wheel):
+			wheel.rotation_order = Node3D.EULER_ORDER_YXZ
 			wheel_nodes.append(wheel)
+			wheel_base_rotations.append(wheel.rotation)
 			if wheel_name in ["Wheel_FL", "Wheel_FR"]:
 				front_wheel_nodes.append(wheel)
 
 func _animate_wheels(delta: float, steer: float) -> void:
 	if wheel_nodes.is_empty():
 		return
-	wheel_roll += current_speed * delta / 0.34
+	wheel_roll += current_speed * delta / 0.345
 	for index in range(wheel_nodes.size()):
 		var wheel := wheel_nodes[index]
 		if not is_instance_valid(wheel):
 			continue
-		wheel.rotation.x += current_speed * delta / 0.34 * (1.0 if index % 2 == 0 else -1.0)
-	for wheel in front_wheel_nodes:
-		if is_instance_valid(wheel):
-			wheel.rotation.y = steer * 0.34
+		var base_rotation: Vector3 = wheel_base_rotations[index]
+		var steer_angle := steer * 0.34 if index < 2 else 0.0
+		var spin_sign := 1.0 if index % 2 == 0 else -1.0
+		wheel.rotation = Vector3(wheel_roll * spin_sign, base_rotation.y + steer_angle, base_rotation.z)
 	if is_instance_valid(steering_wheel):
-		steering_wheel.rotation.z = -steer * 0.48
+		steering_wheel.rotation = steering_wheel_base_rotation + Vector3(0.0, 0.0, -steer * 0.48)
