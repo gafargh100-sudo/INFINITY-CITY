@@ -698,6 +698,9 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 		dialogue_choices = [
 			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How are you doing today?"},
 			{"id":"ask_work","label":"ASK ABOUT WORK","player_line":"What do you do around the city?"},
+			{"id":"ask_family","label":"ASK ABOUT FAMILY","player_line":"How is your family doing? Are things alright at home?"},
+			{"id":"ask_free_time","label":"ASK WHAT THEY ENJOY","player_line":"What do you like doing when you are not working?"},
+			{"id":"ask_goal","label":"ASK ABOUT THEIR PLANS","player_line":"What are you hoping to achieve next?"},
 			{"id":"offer_help","label":"OFFER TO HELP","player_line":"If you ever need a hand, let me know."}
 		]
 	dialogue_choices.append({"id":"ask_memory","label":"OUR LAST CHAT","player_line":"Do you remember our previous conversation?"})
@@ -770,6 +773,21 @@ func respond_to_dialogue(choice_index: int) -> void:
 				reply = "%s: I'm doing alright. I'm currently %s. In my free time I enjoy %s. I'm also focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("leisure_activity", "spending time with friends")), str(dialogue_npc_life.get("goal", "my family and future"))]
 			else:
 				reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
+		"ask_family":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: %s. I try to make time for them even when work gets demanding. It is not always easy balancing everything, but they matter to me." % [dialogue_npc_name, str(dialogue_npc_life.get("family", "My family is doing alright, thanks for asking."))]
+			else:
+				reply = "%s: Things are alright at home, thanks for asking. I do not share everything with everyone, but it means something that you asked." % dialogue_npc_name
+		"ask_free_time":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: When I get a little time to myself, I enjoy %s. It helps me clear my head before I get back to my responsibilities." % [dialogue_npc_name, str(dialogue_npc_life.get("leisure_activity", "spending time with people close to me"))]
+			else:
+				reply = "%s: I like having a quiet moment, catching up with people and getting out of the usual routine. Everybody needs a break sometimes." % dialogue_npc_name
+		"ask_goal":
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: My main goal is to %s. I know it will take time, but I am trying to make steady progress." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "build a more secure future"))]
+			else:
+				reply = "%s: I want a stable life, meaningful work and people I can count on. I am still figuring out the steps, but I have not given up." % dialogue_npc_name
 		"offer_help":
 			if not dialogue_npc_life.is_empty():
 				reply = "%s: Thank you. I'm trying to %s. It helps to know people around here look out for each other." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "make a better life"))]
@@ -779,8 +797,10 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "%s: I remember. %s" % [dialogue_npc_name, get_social_memory_summary(dialogue_npc_id)]
 		"ask_followup":
 			var remembered_topic := _get_last_dialogue_topic(dialogue_npc_id)
+			var remembered_reply := _get_last_npc_reply(dialogue_npc_id)
 			if not remembered_topic.is_empty():
-				reply = "%s: The last time we spoke, you asked me about %s. I have had more time to think about it since then. Things do not always change overnight, but I am still working on it. What about you? How have things been going on your side?" % [dialogue_npc_name, remembered_topic]
+				var continuity := "Last time I told you: %s. " % remembered_reply if not remembered_reply.is_empty() else ""
+				reply = "%s: %sYou asked me about %s before. Since then I have been trying to make progress, even if it is only one small step at a time. I appreciate that you remembered and came back to ask." % [dialogue_npc_name, continuity, remembered_topic]
 			elif not dialogue_npc_life.is_empty():
 				reply = "%s: Most days are a balancing act between work, family and trying to get ahead. I am still focused on %s. I appreciate you taking an interest." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "building a better future"))]
 			else:
@@ -807,8 +827,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 			relationship_status[dialogue_npc_id] = "Friend"
 			reply += " I'm glad we're becoming friends."
 	dialogue_text = reply
-	# Persist the subject and the player's actual words for future encounters.
-	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id + ": " + dialogue_player_text)
+	# Persist both sides of the conversation and a snapshot of the NPC's life.
+	# This lets future meetings refer to what was actually said, not just a topic label.
+	record_social_memory(dialogue_npc_id, "dialogue_" + choice_id + ": " + dialogue_player_text, dialogue_player_text, reply, dialogue_npc_life)
 	# Keep the conversation open with natural follow-ups, unless the player ends it.
 	if choice_id == "goodbye":
 		dialogue_choices.clear()
@@ -2057,12 +2078,23 @@ func load_game() -> void:
 		active_protagonist_id = "franklin"
 
 
-func record_social_memory(npc_id: String, interaction: String) -> void:
+func record_social_memory(npc_id: String, interaction: String, player_line: String = "", npc_reply: String = "", life_snapshot: Dictionary = {}) -> void:
 	if npc_id.is_empty():
 		return
 	var memories: Array = social_memories.get(npc_id, [])
-	memories.append({"day":world_day,"hour":game_hour,"type":interaction,"mission":mission_stage,"relationship":int(relationships.get(npc_id, 0)),"status":str(relationship_status.get(npc_id, ""))})
-	while memories.size() > 24:
+	var entry := {"day":world_day,"hour":game_hour,"type":interaction,"mission":mission_stage,"relationship":int(relationships.get(npc_id, 0)),"status":str(relationship_status.get(npc_id, ""))}
+	if not player_line.is_empty():
+		entry["player_line"] = player_line
+	if not npc_reply.is_empty():
+		entry["npc_reply"] = npc_reply
+	if not life_snapshot.is_empty():
+		entry["life"] = life_snapshot.duplicate(true)
+	var promise: Dictionary = npc_promises.get(npc_id, {})
+	if not promise.is_empty():
+		entry["promise_status"] = str(promise.get("status", ""))
+		entry["promise_detail"] = str(promise.get("detail", ""))
+	memories.append(entry)
+	while memories.size() > 36:
 		memories.pop_front()
 	social_memories[npc_id] = memories
 	save_game()
@@ -2079,6 +2111,16 @@ func _get_last_dialogue_topic(npc_id: String) -> String:
 			return topic.replace("_", " ").strip_edges()
 	return ""
 
+
+func _get_last_npc_reply(npc_id: String) -> String:
+	var memories: Array = social_memories.get(npc_id, [])
+	for index in range(memories.size() - 1, -1, -1):
+		var memory: Dictionary = memories[index]
+		var saved_reply := str(memory.get("npc_reply", ""))
+		if not saved_reply.is_empty():
+			return saved_reply
+	return ""
+
 func get_social_memory_summary(npc_id: String) -> String:
 	var memories: Array = social_memories.get(npc_id, [])
 	if memories.is_empty():
@@ -2087,9 +2129,15 @@ func get_social_memory_summary(npc_id: String) -> String:
 	var friendship := str(relationship_status.get(npc_id, "acquaintance"))
 	var promise: Dictionary = npc_promises.get(npc_id, {})
 	var promise_text := ""
-	if not promise.is_empty() and str(promise.get("status", "")) in ["open", "active"]:
-		promise_text = " You also have an unfinished promise: %s." % str(promise.get("detail", "you said you would help"))
-	return "%d shared moment(s) so far. We are %s. Our last conversation was about %s on day %d.%s" % [memories.size(), friendship.to_lower(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day)), promise_text]
+	if not promise.is_empty():
+		var promise_status := str(promise.get("status", ""))
+		if promise_status in ["open", "active"]:
+			promise_text = " There is still an unfinished promise: %s." % str(promise.get("detail", "you said you would help"))
+		elif promise_status == "completed":
+			promise_text = " You kept your promise: %s." % str(promise.get("detail", "you helped them"))
+	var last_reply := _get_last_npc_reply(npc_id)
+	var reply_text := " I last told you: %s." % last_reply if not last_reply.is_empty() else ""
+	return "%d shared moment(s) so far. We are %s. Our last interaction was %s on day %d.%s%s" % [memories.size(), friendship.to_lower(), str(latest.get("type","conversation")).replace("_"," "), int(latest.get("day",world_day)), promise_text, reply_text]
 
 func attend_social_event() -> void:
 	if social_event_completed_day == world_day:
