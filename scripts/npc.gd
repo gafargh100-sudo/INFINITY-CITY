@@ -276,6 +276,8 @@ func _follow_navigation_path(speed: float, delta: float, next_position: Vector3)
 	move_and_slide()
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.25
 	_play_animation(moving)
+	if moving and randf() < 0.045:
+		AudioManager.play_npc_footstep()
 
 func _stop_and_slide(delta: float) -> void:
 	if is_instance_valid(navigation_agent):
