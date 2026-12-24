@@ -205,6 +205,12 @@ func _build_home() -> void:
 	map_button.pressed.connect(func(): map_requested.emit())
 	_style_button(map_button, Color(0.10,0.32,0.34), ACCENT)
 	page_root.add_child(map_button)
+	var credits_card := _card()
+	var credits_body := VBoxContainer.new()
+	credits_card.add_child(credits_body)
+	_kicker(credits_body, "3D VEHICLE ASSET CREDITS")
+	_note("Executive Sedan, Luxury SUV, Boxy Off-Roader, Rear-Engine Sports Coupe and Retro City Car by vinish.dev. Licensed under CC BY 4.0; recoloured for INFINITY CITY. Models are cached on this device after download.")
+	_note("Distant traffic uses lighter geometry to preserve Android performance; detailed cars load when nearby.")
 
 func _build_wallet() -> void:
 	page_title.text = "Infinity Wallet"
