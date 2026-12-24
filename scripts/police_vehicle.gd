@@ -14,6 +14,8 @@ var visual_root: Node3D
 var wheel_nodes: Array[Node3D] = []
 var wheel_base_facing: Array[float] = []
 var wheel_roll_signs: Array[float] = []
+var wheel_front_flags: Array[bool] = []
+var _steer_angle: float = 0.0
 var loaded_asset_id := ""
 var using_high_detail_model: bool = false
 
@@ -67,7 +69,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	if direction.length() > 0.1:
-		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 5.0 * delta)
+		var target_yaw := atan2(direction.x, direction.z)
+		_steer_angle = clampf(wrapf(target_yaw - rotation.y, -PI, PI) * 0.8, -0.5, 0.5)
+		rotation.y = lerp_angle(rotation.y, target_yaw, 5.0 * delta)
 	move_and_slide()
 	var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 50.0
 	if player_near and not using_high_detail_model and VehicleAssets.has_vehicle("executive_sedan"):
@@ -114,6 +118,7 @@ func _build_car_visuals() -> void:
 	wheel_nodes.clear()
 	wheel_base_facing.clear()
 	wheel_roll_signs.clear()
+	wheel_front_flags.clear()
 	loaded_asset_id = ""
 	using_high_detail_model = false
 	var white := Color(0.88, 0.9, 0.92)
@@ -129,6 +134,7 @@ func _build_car_visuals() -> void:
 			wheel_nodes.append(wheel)
 			wheel_base_facing.append(wheel.rotation.y)
 			wheel_roll_signs.append(-1.0 if str(wheel.name).ends_with("_FR") or str(wheel.name).ends_with("_RR") else 1.0)
+			wheel_front_flags.append(str(wheel.name).contains("_F"))
 		loaded_asset_id = "executive_sedan"
 		using_high_detail_model = true
 	else:
@@ -179,7 +185,8 @@ func _update_wheels(delta: float, speed: float) -> void:
 			var wheel := wheel_nodes[index]
 			if not is_instance_valid(wheel):
 				continue
-			wheel.rotation = Vector3(roll_angle * wheel_roll_signs[index], wheel_base_facing[index], 0.0)
+			var steer := _steer_angle if wheel_front_flags[index] else 0.0
+			wheel.rotation = Vector3(roll_angle * wheel_roll_signs[index], wheel_base_facing[index] + steer, 0.0)
 		return
 	for visual in visual_root.get_children():
 		if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
