@@ -7,6 +7,7 @@ func _ready() -> void:
 	_test_game_clock(failures)
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
+	_test_dialogue_response(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -65,6 +66,37 @@ func _test_protagonist_switching(failures: Array[String]) -> void:
 		GameState.switch_protagonist("brad")
 	GameState.is_in_prison = previous_prison_state
 	GameState.hospital_recovery_timer = previous_hospital_timer
+
+func _test_dialogue_response(failures: Array[String]) -> void:
+	var previous_active: bool = GameState.dialogue_active
+	var previous_player_text: String = GameState.dialogue_player_text
+	var previous_dialogue_text: String = GameState.dialogue_text
+	var previous_npc_id: String = GameState.dialogue_npc_id
+	var previous_npc_name: String = GameState.dialogue_npc_name
+	var previous_choices: Array[Dictionary] = GameState.dialogue_choices.duplicate(true)
+	var previous_mission_stage: int = GameState.mission_stage
+	var previous_mission_timer: float = GameState.mission_time_remaining
+	var previous_relationships: Dictionary = GameState.relationships.duplicate(true)
+	var previous_status: Dictionary = GameState.relationship_status.duplicate(true)
+	GameState.dialogue_active = true
+	GameState.dialogue_npc_id = "maya"
+	GameState.dialogue_npc_name = "Maya"
+	GameState.dialogue_choices = [{"id":"accept_help","label":"I'LL HELP","player_line":"I'll help you find it."}]
+	GameState.mission_stage = 0
+	GameState.respond_to_dialogue(0)
+	_expect(GameState.dialogue_player_text == "I'll help you find it.", "the selected player response is displayed in the conversation", failures)
+	_expect(GameState.dialogue_text.contains("eastern plaza"), "the NPC replies to the selected response with a useful clue", failures)
+	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
+	GameState.dialogue_active = previous_active
+	GameState.dialogue_player_text = previous_player_text
+	GameState.dialogue_text = previous_dialogue_text
+	GameState.dialogue_npc_id = previous_npc_id
+	GameState.dialogue_npc_name = previous_npc_name
+	GameState.dialogue_choices = previous_choices
+	GameState.mission_stage = previous_mission_stage
+	GameState.mission_time_remaining = previous_mission_timer
+	GameState.relationships = previous_relationships
+	GameState.relationship_status = previous_status
 
 func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> void:
 	if save_existed:
