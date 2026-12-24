@@ -321,7 +321,7 @@ func _collect_vehicle_parts(node: Node) -> void:
 		var part := node as Node3D
 		var part_name := str(part.name)
 		if part_name.begins_with("Wheel_"):
-			part.rotation_order = Node3D.EULER_ORDER_YXZ
+			part.rotation_order = EULER_ORDER_YXZ
 			vehicle_wheels.append(part)
 			vehicle_wheel_base_facing.append(part.rotation.y)
 			vehicle_wheel_front_flags.append(part_name.contains("_F"))
