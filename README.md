@@ -59,11 +59,11 @@ The five curated source archives and selected icon/VFX files are downloaded by t
 
 **Not included yet:** a retargeted version of the separate 36-clip Mixamo animation pack (its 65-bone skeleton does not match the 17-bone people rigs), and deeper audio coverage for pedestrians, interiors, shops, missions and combat. Footstep sounds remain intentionally absent. The 3D assets are stylized game-ready models, not photorealistic scans.
 
-## Run in Godot 4
+## Run in Godot 4.8
 
 1. Download or update the repository ZIP from GitHub.
 2. Extract it on the Android device.
-3. Open the project folder in Godot 4 and allow asset imports to finish.
+3. Open the project folder in Godot 4.8 and allow asset imports to finish.
 4. Press Play.
 5. Walk to a marked destination and press TALK to use it. Open MAP to set a destination; open PHONE for job applications and social actions.
 
