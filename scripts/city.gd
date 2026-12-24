@@ -8,6 +8,8 @@ const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
 
 var building_materials: Array[StandardMaterial3D] = []
 var road_surface_material: StandardMaterial3D
@@ -36,6 +38,9 @@ var performance_label: Label
 var performance_refresh_timer: float = 0.0
 var owned_vehicle: CharacterBody3D
 var boarded_taxi: CharacterBody3D
+var current_home_interior: Node3D
+var home_interior_counter: int = 0
+var city_life_director: Node
 var spawned_vehicle_id: String = ""
 var drive_button: Button
 var exit_vehicle_button: Button
@@ -64,7 +69,11 @@ func _ready() -> void:
 	_create_city_furniture()
 	_create_street_objects()
 	_create_traffic()
+	_create_traffic_signals()
 	_create_taxis()
+	city_life_director = CITY_LIFE_DIRECTOR_SCRIPT.new()
+	city_life_director.name = "CityLifeDirector"
+	add_child(city_life_director)
 	_create_police_patrols()
 	_create_buildings()
 	_create_residential_homes()
@@ -571,6 +580,16 @@ func _create_traffic() -> void:
 		vehicle.position = traffic_positions[i]
 		add_child(vehicle)
 		vehicle.call("configure_commuter", commuter_profiles[i])
+
+func _create_traffic_signals() -> void:
+	var intersections := [Vector3(0,0,0), Vector3(0,0,60), Vector3(60,0,0), Vector3(-60,0,0)]
+	for index in range(intersections.size()):
+		var signal_node := Node3D.new()
+		signal_node.name = "TrafficSignal_%02d" % index
+		signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+		signal_node.position = intersections[index] + Vector3(2.0, 0.0, 2.0)
+		signal_node.set("phase_offset", float(index) * 2.5)
+		add_child(signal_node)
 
 func _create_taxis() -> void:
 	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0)]
@@ -1686,14 +1705,20 @@ func _enter_destination_building(location: Dictionary) -> void:
 	if is_zero_approx(centre.x):
 		inside_x = 2.5
 	current_building_id = str(location.id)
+	GameState.player_inside_home = kind == "player_home"
 	current_building_exit = Vector3(location.position.x, 0.2, location.position.y)
-	if is_instance_valid(GameState.player):
-		GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
-		if GameState.player is CharacterBody3D:
-			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	if kind in ["home", "player_home"]:
+		var interior_spawn := _create_home_interior(str(location.get("name", "Home")))
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = interior_spawn
+	else:
+		if is_instance_valid(GameState.player):
+			GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
+	if is_instance_valid(GameState.player) and GameState.player is CharacterBody3D:
+		(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	AudioManager.set_interior_audio(true, kind)
 	GameState.interact_with_location(current_building_id)
-	GameState.set_notice("Inside %s. Explore the interior; tap TALK near the exit to leave." % str(location.name))
+	GameState.set_notice("Inside %s. Explore the furnished interior; use INTERACT to leave." % str(location.name))
 
 func _exit_destination_building() -> void:
 	AudioManager.play_door()
@@ -1704,6 +1729,10 @@ func _exit_destination_building() -> void:
 			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	var exited_id := current_building_id
 	current_building_id = ""
+	GameState.player_inside_home = false
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+		current_home_interior = null
 	GameState.set_notice("You left %s." % exited_id.replace("_", " ").capitalize())
 
 func _create_player() -> void:
@@ -2083,13 +2112,13 @@ func _create_objective_marker() -> void:
 	objective_marker.add_child(tag)
 
 func _create_hud() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "GameHUD"
-	add_child(layer)
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "GameHUD"
+	add_child(hud_layer)
 	var top := PanelContainer.new()
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
-	layer.add_child(top)
+	hud_layer.add_child(top)
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -2104,7 +2133,7 @@ func _create_hud() -> void:
 	notice_label.position = Vector2(16, 132)
 	notice_label.custom_minimum_size = Vector2(520, 72)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layer.add_child(notice_label)
+	hud_layer.add_child(notice_label)
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "CharacterDialoguePanel"
 	dialogue_panel.anchor_left = 0.12
@@ -2344,6 +2373,7 @@ func _create_hud() -> void:
 	map_column.add_child(map_close)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
+	phone_panel.set("city_node", self)
 	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	phone_panel.offset_left = -390
 	phone_panel.offset_right = -12
@@ -2477,7 +2507,7 @@ func _update_interaction_prompt() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "home", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
+		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
 		_set_interaction_prompt(prompt, true)
 	else:
 		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
@@ -2538,7 +2568,7 @@ func _interact_with_nearest_npc() -> void:
 			nearest_location = location
 	if not nearest_location.is_empty():
 		var kind := str(nearest_location.get("building_type", ""))
-		if kind in ["home", "taxi"]:
+		if kind == "taxi":
 			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
 		elif kind not in ["plaza", "park", "atm"]:
 			_enter_destination_building(nearest_location)
@@ -2975,3 +3005,79 @@ func _exit_owned_vehicle() -> void:
 	if is_instance_valid(owned_vehicle):
 		owned_vehicle.call("exit_vehicle")
 	_sync_owned_vehicle()
+
+
+func _create_home_interior(home_name: String) -> Vector3:
+	if is_instance_valid(current_home_interior):
+		current_home_interior.queue_free()
+	home_interior_counter += 1
+	var room_origin := Vector3(260.0 + float(home_interior_counter) * 32.0, 0.0, 260.0)
+	current_home_interior = Node3D.new()
+	current_home_interior.name = "HomeInterior_" + str(home_interior_counter)
+	current_home_interior.position = room_origin
+	add_child(current_home_interior)
+	_add_interior_box(current_home_interior, "Floor", Vector3(12.0,0.3,10.0), Vector3(0.0,-0.15,0.0), Color(0.34,0.25,0.18), true)
+	_add_interior_box(current_home_interior, "BackWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,-5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "LeftWall", Vector3(0.25,3.4,10.0), Vector3(-6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "RightWall", Vector3(0.25,3.4,10.0), Vector3(6.0,1.55,0.0), Color(0.68,0.62,0.54), true)
+	_add_interior_box(current_home_interior, "FrontWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,5.0), Color(0.72,0.66,0.56), true)
+	_add_interior_box(current_home_interior, "FrontDoor", Vector3(1.35,2.25,0.10), Vector3(0.0,1.12,4.82), Color(0.20,0.12,0.08), false)
+	_add_interior_box(current_home_interior, "Ceiling", Vector3(12.0,0.2,10.0), Vector3(0.0,3.35,0.0), Color(0.76,0.73,0.66), false)
+	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.85,1.15), Vector3(-2.6,0.42,-2.0), Color(0.18,0.28,0.34), false)
+	_add_interior_box(current_home_interior, "CoffeeTable", Vector3(1.8,0.35,0.9), Vector3(-2.4,0.55,0.0), Color(0.28,0.16,0.09), false)
+	_add_interior_box(current_home_interior, "BedBase", Vector3(2.7,0.55,3.0), Vector3(3.2,0.28,-2.5), Color(0.34,0.28,0.22), false)
+	_add_interior_box(current_home_interior, "BedMattress", Vector3(2.55,0.22,2.8), Vector3(3.2,0.67,-2.5), Color(0.78,0.78,0.72), false)
+	_add_interior_box(current_home_interior, "KitchenCounter", Vector3(3.4,0.95,0.8), Vector3(3.7,0.48,3.7), Color(0.28,0.31,0.32), false)
+	_add_interior_box(current_home_interior, "DiningTable", Vector3(2.0,0.75,1.5), Vector3(-2.6,0.38,3.0), Color(0.34,0.20,0.11), false)
+	var title := Label3D.new()
+	title.text = home_name.to_upper()
+	title.position = Vector3(0.0,3.0,-4.7)
+	title.font_size = 24
+	title.modulate = Color(0.96,0.82,0.54)
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	current_home_interior.add_child(title)
+	return room_origin + Vector3(0.0,0.2,4.0)
+
+func _add_interior_box(parent: Node3D, object_name: String, dimensions: Vector3, at: Vector3, tint: Color, solid: bool) -> void:
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = object_name
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = dimensions
+	mesh_node.mesh = box_mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.78
+	mesh_node.material_override = material
+	mesh_node.position = at
+	parent.add_child(mesh_node)
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = object_name + "Collision"
+		body.position = at
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = dimensions
+		collision.shape = shape
+		body.add_child(collision)
+
+func request_taxi_pickup() -> void:
+	if not is_instance_valid(GameState.player):
+		GameState.set_notice("Taxi request unavailable: player position is not ready.")
+		return
+	var nearest: Node3D
+	var best_distance := INF
+	for candidate in get_tree().get_nodes_in_group("city_taxis"):
+		if not is_instance_valid(candidate) or not candidate.has_method("dispatch_pickup"):
+			continue
+		if not bool(candidate.get("available")) or bool(candidate.get("trip_active")):
+			continue
+		var distance := GameState.player.global_position.distance_to(candidate.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = candidate
+	if not is_instance_valid(nearest):
+		GameState.set_notice("No taxi is available right now. Try a taxi rank or request again later.")
+		return
+	if nearest.call("dispatch_pickup", GameState.player.global_position):
+		GameState.set_notice("Taxi requested. Your driver is on the way from the nearest taxi rank.")

@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+const CITY_LIFE_DIRECTOR = preload("res://scripts/city_life_director.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -60,6 +61,7 @@ var life_last_hour: int = -1
 var life_activity: String = "idle"
 var life_target: Vector3 = Vector3.ZERO
 var life_arrived: bool = false
+var life_activity_label: Label3D
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
@@ -146,12 +148,12 @@ func _load_character_model() -> void:
 	_find_animations(character)
 	character_rest_rotation = character.rotation
 
-func _set_character_model_visible(root: Node, is_visible: bool) -> void:
+func _set_character_model_visible(root: Node, visibility_state: bool) -> void:
 	if root is VisualInstance3D:
 		var visual := root as VisualInstance3D
-		visual.visible = is_visible
+		visual.visible = visibility_state
 	for child in root.get_children():
-		_set_character_model_visible(child, is_visible)
+		_set_character_model_visible(child, visibility_state)
 
 func _find_animations(node: Node) -> void:
 	if node is AnimationPlayer:
@@ -555,7 +557,16 @@ static func activity_for_hour(hour: int, work_start: int = 7, work_end: int = 17
 
 func configure_daily_life(profile: Dictionary) -> void:
 	life_profile = profile.duplicate(true)
+	life_profile["work_action"] = str(life_profile.get("work_action", CITY_LIFE_DIRECTOR.work_action_for(str(life_profile.get("job", "")))))
 	life_enabled = true
+	if not is_instance_valid(life_activity_label):
+		life_activity_label = Label3D.new()
+		life_activity_label.name = "DailyActivityLabel"
+		life_activity_label.position.y = 2.25
+		life_activity_label.font_size = 15
+		life_activity_label.modulate = Color(0.82, 0.91, 0.96)
+		life_activity_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(life_activity_label)
 	add_to_group("resident_life_npcs")
 	life_last_hour = -1
 	life_arrived = false
@@ -577,12 +588,26 @@ func _update_life_schedule(force: bool = false) -> void:
 	# non-drivers use the morning errands window on foot.
 	if activity == "morning errands" and bool(life_profile.get("owns_vehicle", false)):
 		activity = "home"
+	var family_context := str(life_profile.get("family", "")).to_lower()
+	var has_family := family_context.contains("spouse") or family_context.contains("children")
+	if hour >= 19 and hour < 21 and has_family:
+		activity = "family time"
+	elif hour >= 19 and hour < 21 and bool(life_profile.get("owns_vehicle", false)):
+		activity = "home"
 	var target: Vector3 = life_profile.get("home", home_position)
 	if activity == "working":
 		target = life_profile.get("work", home_position)
 	elif activity == "leisure" or activity == "morning errands":
 		target = life_profile.get("leisure", life_profile.get("home", home_position))
 	life_activity = activity
+	if is_instance_valid(life_activity_label):
+		life_activity_label.visible = activity == "working" or activity == "leisure" or activity == "family time"
+		if activity == "working":
+			life_activity_label.text = str(life_profile.get("work_action", "Working")).to_upper()
+		elif activity == "leisure":
+			life_activity_label.text = "PERSONAL TIME"
+		elif activity == "family time":
+			life_activity_label.text = "FAMILY TIME"
 	life_target = target
 	life_arrived = false
 	if not _set_navigation_target(target):
@@ -592,7 +617,7 @@ func _update_life_schedule(force: bool = false) -> void:
 func get_life_summary() -> String:
 	if not life_enabled:
 		return "No daily schedule"
-	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
+	return "%s • %s • %s • %s" % [str(life_profile.get("job", "Resident")), str(life_profile.get("home_name", "Local home")), str(life_profile.get("work_action", life_activity.capitalize())) if life_activity == "working" else life_activity.capitalize(), "Owns a vehicle" if bool(life_profile.get("owns_vehicle", false)) else "Uses public transport"]
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:

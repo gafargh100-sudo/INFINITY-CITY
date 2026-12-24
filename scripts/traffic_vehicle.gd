@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const VEHICLE_ASSETS_SCRIPT = preload("res://scripts/vehicle_assets.gd")
+
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
 
 @export var cruise_speed: float = 5.5
@@ -17,6 +19,7 @@ var route: Array[Vector3] = [
 ]
 var waypoint_index: int = 0
 var horn_timer: float = 0.0
+var current_speed: float = 0.0
 var rng := RandomNumberGenerator.new()
 var visual_root: Node3D
 var _using_imported_vehicle := false
@@ -94,7 +97,7 @@ func _update_commute_schedule(force: bool = false) -> void:
 	var end_hour := int(commuter_profile.get("end_hour", 17))
 	if hour >= start_hour and hour < end_hour:
 		target = commuter_profile.get("work", global_position)
-	elif hour >= end_hour and hour < 21:
+	elif hour >= end_hour and hour < 19:
 		target = commuter_profile.get("leisure", commuter_profile.get("home", global_position))
 	var start := Vector2(global_position.x, global_position.z)
 	commute_destination = target
@@ -142,11 +145,13 @@ func _physics_process(delta: float) -> void:
 			direction.y = 0.0
 	if direction.length() > 0.1:
 		direction = direction.normalized()
-		current_speed = cruise_speed
-		velocity = direction * cruise_speed
+		if _must_wait_at_signal(direction):
+			direction = Vector3.ZERO
+		current_speed = cruise_speed if direction.length() > 0.1 else 0.0
+		velocity = direction * current_speed
 		move_and_slide()
 		if _using_imported_vehicle:
-			VehicleAssets.update_wheel_motion(visual_root, cruise_speed, 5.5)
+			VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, cruise_speed, 5.5)
 		else:
 			for visual in visual_root.get_children():
 				if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
@@ -212,3 +217,12 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	model.name = "ImportedTrafficVehicle"
 	visual_root.add_child(model)
 	_using_imported_vehicle = true
+
+
+func _must_wait_at_signal(direction: Vector3) -> bool:
+	for signal_node in get_tree().get_nodes_in_group("city_traffic_signals"):
+		if not is_instance_valid(signal_node) or not signal_node.has_method("is_green_for"):
+			continue
+		if global_position.distance_to(signal_node.global_position) <= 3.6 and not bool(signal_node.call("is_green_for", direction)):
+			return true
+	return false

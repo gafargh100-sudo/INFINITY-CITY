@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
+const VEHICLE_ASSETS_SCRIPT = preload("res://scripts/vehicle_assets.gd")
 
 @export var cruise_speed: float = 7.0
 @export var taxi_id: int = 0
@@ -11,6 +12,7 @@ var city_root: Node3D
 var route_points: PackedVector3Array = PackedVector3Array()
 var route_index: int = 0
 var trip_active: bool = false
+var pickup_active: bool = false
 var fare_quote: int = 0
 var destination_name: String = ""
 var current_speed: float = 0.0
@@ -37,9 +39,15 @@ func _ready() -> void:
 	AudioManager.attach_vehicle_engine(self, -10.0)
 
 func _physics_process(delta: float) -> void:
-	if not trip_active or route_index >= route_points.size():
+	if not trip_active and not pickup_active:
 		current_speed = move_toward(current_speed, 0.0, 8.0 * delta)
 		AudioManager.update_vehicle_engine(self, current_speed, false)
+		return
+	if route_index >= route_points.size():
+		if pickup_active:
+			_finish_pickup()
+		else:
+			_finish_trip()
 		return
 	var target := route_points[route_index]
 	var offset := target - global_position
@@ -47,7 +55,10 @@ func _physics_process(delta: float) -> void:
 	if offset.length() < 1.6:
 		route_index += 1
 		if route_index >= route_points.size():
-			_finish_trip()
+			if pickup_active:
+				_finish_pickup()
+			else:
+				_finish_trip()
 			return
 		target = route_points[route_index]
 		offset = target - global_position
@@ -55,6 +66,11 @@ func _physics_process(delta: float) -> void:
 	if offset.length_squared() < 0.01:
 		return
 	var direction := offset.normalized()
+	if _must_wait_at_signal(direction):
+		current_speed = move_toward(current_speed, 0.0, 12.0 * delta)
+		velocity = Vector3.ZERO
+		AudioManager.update_vehicle_engine(self, current_speed, false)
+		return
 	current_speed = move_toward(current_speed, cruise_speed, 5.0 * delta)
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
@@ -63,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	AudioManager.update_vehicle_engine(self, current_speed, true)
 	if _using_imported_vehicle and is_instance_valid(visual_root):
-		VehicleAssets.update_wheel_motion(visual_root, current_speed, 5.5)
+		VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, current_speed, 5.5)
 	if is_instance_valid(passenger):
 		var camera := passenger.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
@@ -177,6 +193,7 @@ func exit_passenger() -> void:
 		player.call("set_vehicle_mode", false)
 	available = true
 	if is_instance_valid(availability_marker):
+		availability_marker.text = "%s • AVAILABLE TAXI" % driver_name
 		availability_marker.visible = true
 	GameState.set_notice("You left the taxi. Find another taxi whenever you need a ride.")
 
@@ -252,3 +269,45 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	model.name = "ImportedTaxiVehicle"
 	visual_root.add_child(model)
 	_using_imported_vehicle = true
+
+
+func dispatch_pickup(target: Vector3) -> bool:
+	if not available or trip_active or pickup_active or is_instance_valid(passenger):
+		return false
+	var road_target := Vector2(target.x, target.z)
+	var start := Vector2(global_position.x, global_position.z)
+	var route: PackedVector2Array = _router._build_road_route(start, road_target)
+	route_points = PackedVector3Array()
+	for point in route:
+		route_points.append(Vector3(point.x, 0.0, point.y))
+	if route_points.size() < 2:
+		return false
+	route_index = 1
+	pickup_active = true
+	available = false
+	if is_instance_valid(availability_marker):
+		availability_marker.visible = true
+		availability_marker.text = "TAXI EN ROUTE"
+	GameState.set_notice("A taxi accepted your request and is driving to your pickup point.")
+	return true
+
+func _finish_pickup() -> void:
+	pickup_active = false
+	route_points.clear()
+	route_index = 0
+	current_speed = 0.0
+	velocity = Vector3.ZERO
+	available = true
+	if is_instance_valid(availability_marker):
+		availability_marker.text = "%s • YOUR TAXI IS HERE" % driver_name
+		availability_marker.visible = true
+	AudioManager.update_vehicle_engine(self, 0.0, false)
+	GameState.set_notice("%s has arrived at your pickup point. Walk close and tap BOARD TAXI." % driver_name)
+
+func _must_wait_at_signal(direction: Vector3) -> bool:
+	for signal_node in get_tree().get_nodes_in_group("city_traffic_signals"):
+		if not is_instance_valid(signal_node) or not signal_node.has_method("is_green_for"):
+			continue
+		if global_position.distance_to(signal_node.global_position) <= 3.6 and not bool(signal_node.call("is_green_for", direction)):
+			return true
+	return false

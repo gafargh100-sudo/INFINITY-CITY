@@ -4,6 +4,8 @@ const MAP_VIEW_SCRIPT = preload("res://scripts/map_view.gd")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
+const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
+const CITY_LIFE_SCRIPT = preload("res://scripts/city_life_director.gd")
 
 func _ready() -> void:
 	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
@@ -15,6 +17,7 @@ func _ready() -> void:
 	_test_dialogue_response(failures)
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
+	_test_deeper_city_life(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -175,3 +178,17 @@ func _restore_save_file(save_existed: bool, save_backup: PackedByteArray) -> voi
 		var absolute_path := ProjectSettings.globalize_path(GameState.SAVE_PATH)
 		if FileAccess.file_exists(GameState.SAVE_PATH):
 			DirAccess.remove_absolute(absolute_path)
+
+
+func _test_deeper_city_life(failures: Array[String]) -> void:
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Hospital nurse").contains("patients"), "hospital residents receive a patient-care work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Bank accountant").contains("customers"), "bank residents receive a customer-service work activity", failures)
+	_expect(CITY_LIFE_SCRIPT.work_action_for("Courier driver").contains("parcels"), "delivery residents receive a parcel-handling work activity", failures)
+	var signal_node := Node3D.new()
+	signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
+	signal_node.set("cycle_seconds", 18.0)
+	signal_node.set("elapsed", 0.0)
+	signal_node.set("horizontal_green", true)
+	_expect(bool(signal_node.call("is_green_for", Vector3.RIGHT)), "traffic signals allow the active horizontal phase", failures)
+	_expect(not bool(signal_node.call("is_green_for", Vector3.FORWARD)), "traffic signals stop crossing traffic during the red phase", failures)
+	signal_node.free()

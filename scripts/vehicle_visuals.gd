@@ -3,7 +3,7 @@ class_name VehicleVisuals
 
 # Shared mobile-friendly procedural vehicle kit. The shell uses tapered, bevelled
 # loft sections instead of the old pair of rectangular boxes.
-static func add_vehicle_shell(root: Node3D, paint: Material, glass: Material, width: float = 2.05, length: float = 4.25, style: String = "sedan") -> void:
+static func add_vehicle_shell(root: Node3D, paint: Material, _glass: Material, width: float = 2.05, length: float = 4.25, style: String = "sedan") -> void:
 	var half := width * 0.5
 	var rear := length * 0.5
 	var body_sections: Array = [
