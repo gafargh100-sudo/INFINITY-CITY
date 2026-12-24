@@ -75,7 +75,10 @@ func refresh_character_model() -> void:
 	walk_animation = ""
 	run_animation = ""
 	var asset_id := GameState.get_active_character_asset_id()
-	var model: Node3D = CharacterAssets.get_character_model(asset_id)
+	# Brad uses a higher-detail, fully rigged CC0 character when its cached GLB
+	# is available. Until the first download completes, retain the existing model.
+	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" and CharacterAssets.has_character("brad") else asset_id
+	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
