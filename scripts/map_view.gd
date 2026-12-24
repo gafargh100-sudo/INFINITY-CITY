@@ -194,10 +194,12 @@ func _gui_input(event: InputEvent) -> void:
 	var tap_position := Vector2.ZERO
 	if event is InputEventScreenTouch and event.pressed:
 		tapped = true
-		tap_position = make_input_local(event).position
+		var local_touch := make_input_local(event) as InputEventScreenTouch
+		tap_position = local_touch.position
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		tapped = true
-		tap_position = make_input_local(event).position
+		var local_mouse := make_input_local(event) as InputEventMouseButton
+		tap_position = local_mouse.position
 	if not tapped or size.x <= 0.0 or size.y <= 0.0:
 		return
 	# Convert the tapped map pixel into the same world X/Z coordinates used by
