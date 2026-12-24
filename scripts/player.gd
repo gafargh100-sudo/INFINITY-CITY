@@ -73,8 +73,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative)
-	elif event is InputEventScreenDrag:
-		_rotate_camera(event.relative)
+	elif event is InputEventScreenDrag and event.position.x >= get_viewport().get_visible_rect().size.x * 0.42:
+		_rotate_camera(event.relative * 1.45)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
