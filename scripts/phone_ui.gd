@@ -618,7 +618,8 @@ func _note(text_value: String) -> void:
 func _action(text_value: String, callback: Callable, disabled: bool = false) -> void:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size = Vector2(0, 48)
+	button.custom_minimum_size = Vector2(0, 56)
+	button.add_theme_constant_override("h_separation", 8)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.disabled = disabled
 	button.pressed.connect(callback)
