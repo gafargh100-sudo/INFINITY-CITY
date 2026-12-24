@@ -7,6 +7,12 @@ const CACHE_DIR := "user://vehicles"
 const MODELS := {
 	"executive-sedan": "https://models.vinish.dev/realistic-cars/executive-sedan.glb",
 	"sport-sedan": "https://models.vinish.dev/realistic-cars/sport-sedan.glb",
+	"luxury-limousine": "https://models.vinish.dev/realistic-cars/luxury-limousine.glb",
+	"boxy-off-roader": "https://models.vinish.dev/realistic-cars/boxy-off-roader.glb",
+	"rear-engine-sports-coupe": "https://models.vinish.dev/realistic-cars/rear-engine-sports-coupe.glb",
+	"muscle-coupe": "https://models.vinish.dev/realistic-cars/muscle-coupe.glb",
+	"hot-hatchback": "https://models.vinish.dev/realistic-cars/hot-hatchback.glb",
+	"electric-fastback": "https://models.vinish.dev/realistic-cars/electric-fastback.glb",
 	"luxury-suv": "https://models.vinish.dev/realistic-cars/luxury-suv.glb",
 	"grand-tourer": "https://models.vinish.dev/realistic-cars/grand-tourer.glb",
 	"mid-engine-supercar": "https://models.vinish.dev/realistic-cars/mid-engine-supercar.glb",
