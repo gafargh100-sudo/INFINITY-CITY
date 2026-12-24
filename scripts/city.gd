@@ -93,7 +93,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or GameState.friend_mission_stage in [1, 2] or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
+		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or GameState.friend_mission_stage in [1, 2] or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.friend_mission_stage in [1, 2, 3] or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived
 		if GameState.money_favour_active:
 			objective_marker.position = GameState.money_favour_target
 		elif GameState.hospital_service_stage == 1 or GameState.hospital_service_stage == 3:
@@ -108,6 +108,8 @@ func _process(delta: float) -> void:
 			objective_marker.position = GameState.active_job_target
 		elif GameState.friend_mission_stage in [1, 2]:
 			objective_marker.position = GameState.friend_mission_target
+		elif GameState.friend_mission_stage == 3:
+			objective_marker.position = Vector3(-8.0, 0.0, 7.0)
 		elif GameState.side_mission_stage == 1:
 			objective_marker.position = GameState.side_mission_target
 		else:
@@ -2693,6 +2695,10 @@ func _sync_objective_navigation() -> void:
 			if str(location.id) == workplace_id:
 				next_destination = location
 				break
+	elif GameState.friend_mission_stage in [1, 2]:
+		next_destination = {"id":"friend_delivery_am","name":"Amina's Workplace","district":"Old Town","position":Vector2(GameState.friend_mission_target.x,GameState.friend_mission_target.z)}
+	elif GameState.friend_mission_stage == 3:
+		next_destination = {"id":"friend_delivery_daniel","name":"Return to Daniel","district":"Central District","position":Vector2(-8.0,7.0)}
 	elif GameState.side_mission_stage == 1:
 		next_destination = {"id":"daniel_phone","name":"Daniel's Lost Phone","district":"Central District","position":Vector2(GameState.side_mission_target.x,GameState.side_mission_target.z)}
 	elif GameState.side_mission_stage == 2:
@@ -2714,7 +2720,7 @@ func _sync_objective_navigation() -> void:
 				map_view.set_destination(navigation_destination)
 			if is_instance_valid(mini_map_view):
 				mini_map_view.set_destination(navigation_destination)
-	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","special_contract","money_favour","hospital_debt_service","hospital_supply_pickup","brad_meeting"]:
+	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","friend_delivery_am","friend_delivery_daniel","special_contract","money_favour","hospital_debt_service","hospital_supply_pickup","brad_meeting"]:
 		navigation_destination = {}
 		if is_instance_valid(map_view):
 			map_view.set_destination({})
