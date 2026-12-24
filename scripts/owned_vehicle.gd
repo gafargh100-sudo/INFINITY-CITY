@@ -1,9 +1,9 @@
 extends CharacterBody3D
 
 @export var max_speed: float = 22.0
-@export var acceleration: float = 10.0
-@export var braking: float = 18.0
-@export var steering_rate: float = 1.65
+@export var acceleration: float = 5.5
+@export var braking: float = 8.5
+@export var steering_rate: float = 1.0
 
 var vehicle_id: String = ""
 var display_name: String = "Owned Car"
@@ -13,6 +13,7 @@ var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
 var paint_color := Color(0.12, 0.32, 0.62)
+var vehicle_marker: Label3D
 
 func _ready() -> void:
 	_build_vehicle()
@@ -182,3 +183,11 @@ func _build_vehicle() -> void:
 	collision.position.y = 0.75
 	add_child(collision)
 	VehicleVisuals.add_exterior_details(self, 2.05, 4.25)
+	vehicle_marker = Label3D.new()
+	vehicle_marker.name = "VehicleMarker"
+	vehicle_marker.text = "YOUR CAR"
+	vehicle_marker.position = Vector3(0, 2.55, 0)
+	vehicle_marker.font_size = 30
+	vehicle_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vehicle_marker.modulate = Color(1.0, 0.78, 0.28)
+	add_child(vehicle_marker)
