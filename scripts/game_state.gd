@@ -545,7 +545,8 @@ func talk_to_npc(npc: Node3D) -> void:
 			var home_name := str(profile.get("home_name", "a home nearby"))
 			var family := str(profile.get("family", "keeps personal life private"))
 			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
-			var activity := str(npc.get("life_activity", "living my day"))
+			var activity_value: Variant = npc.get("life_activity")
+			var activity := str(activity_value) if activity_value != null else "living my day"
 			var task_text := str(profile.get("work_action", "handling my daily responsibilities"))
 			var current_routine := "Right now I'm %s." % task_text if activity == "working" else "Right now I'm %s." % activity
 			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text, current_routine]
@@ -589,7 +590,8 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else (str(npc.get("life_profile").get("job", "")) if bool(npc.get("life_enabled")) else "")
 	dialogue_npc_life = npc.get("life_profile").duplicate(true) if bool(npc.get("life_enabled")) else {}
 	if not dialogue_npc_life.is_empty():
-		dialogue_npc_life["activity"] = str(npc.get("life_activity", "living my day"))
+		var activity_value: Variant = npc.get("life_activity")
+		dialogue_npc_life["activity"] = str(activity_value) if activity_value != null else "living my day"
 	dialogue_choices.clear()
 	if bool(npc.get("is_attendant")):
 		dialogue_choices = [
