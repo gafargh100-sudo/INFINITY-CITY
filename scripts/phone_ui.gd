@@ -547,7 +547,9 @@ func _action(text_value: String, callback: Callable, disabled: bool = false) -> 
 
 func _app_tile(parent: GridContainer, page: String, glyph: String, title: String, tint: Color) -> void:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(100, 72)
+	button.custom_minimum_size = Vector2(88, 82)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
 	button.text = glyph + "\n" + title
 	button.add_theme_font_size_override("font_size", 13)
 	button.add_theme_color_override("font_color", WHITE)
