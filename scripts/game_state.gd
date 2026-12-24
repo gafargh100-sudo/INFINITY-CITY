@@ -455,8 +455,6 @@ func switch_protagonist(character_id: String) -> void:
 		player.visible = true
 		player.set_physics_process(true)
 		player.set_process(true)
-		if player.has_method("refresh_character_model"):
-			player.call("refresh_character_model")
 	save_game()
 	hud_updated.emit()
 
