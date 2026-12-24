@@ -401,6 +401,7 @@ func talk_to_npc(npc: Node3D) -> void:
 	if not is_instance_valid(npc):
 		return
 	var npc_id := str(npc.get("npc_id"))
+	AudioManager.play_dialogue(npc_id, "greeting")
 	var npc_name := str(npc.get("npc_name"))
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	var affinity := int(relationships[npc_id])
