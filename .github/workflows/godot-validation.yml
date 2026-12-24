@@ -36,10 +36,24 @@ jobs:
           test -f scripts/city.gd
 
       - name: Import project and parse scripts
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|Parse Error:|Compile Error:' /tmp/godot-import.log; then
+            echo "Godot reported script/import errors."
+            exit 1
+          fi
 
       - name: Run startup smoke test
-        run: godot --headless --path . --quit-after 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 8 2>&1 | tee /tmp/godot-startup.log
+          if grep -E 'SCRIPT ERROR:|ERROR:|Parse Error:|Compile Error:' /tmp/godot-startup.log; then
+            echo "Godot reported runtime/script errors during startup."
+            exit 1
+          fi
 
       - name: Package clean source project
         shell: bash
