@@ -1748,6 +1748,22 @@ func _create_npcs() -> void:
 		"resident_11": {"home":Vector3(35,0,-30),"work":Vector3(0,0,0),"leisure":Vector3(30,0,30),"job":"Cafe manager","owns_vehicle":false,"relationship":"In a relationship","goal":"Open a second cafe"},
 		"resident_12": {"home":Vector3(-35,0,30),"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"job":"Security officer","owns_vehicle":true,"relationship":"Married","goal":"Build a secure future"}
 	}
+	var resident_personal_lives := {
+		"resident_01":{"home_name":"West Market Apartments","family":"lives with her husband and young daughter","leisure_activity":"taking her daughter to the park"},
+		"resident_02":{"home_name":"Financial Quarter Flats","family":"single and saving for his own place","leisure_activity":"meeting friends at the cafe"},
+		"resident_03":{"home_name":"Riverside Family House","family":"engaged and helping to support his parents","leisure_activity":"playing football with friends"},
+		"resident_04":{"home_name":"Old Town Terrace","family":"single and close to her younger sister","leisure_activity":"visiting the riverside walkway"},
+		"resident_05":{"home_name":"West Market Family Home","family":"lives with his wife and son","leisure_activity":"watching local football"},
+		"resident_06":{"home_name":"Central District Apartments","family":"married with one child","leisure_activity":"shopping with her family"},
+		"resident_07":{"home_name":"University Staff Housing","family":"single and regularly visits her parents","leisure_activity":"reading at the city park"},
+		"resident_08":{"home_name":"Old Town Duplex","family":"married and raising two children","leisure_activity":"having dinner with his family"},
+		"resident_09":{"home_name":"Riverside Court","family":"single and supporting her mother","leisure_activity":"meeting friends after work"},
+		"resident_10":{"home_name":"Central City Loft","family":"married and sharing a home with his wife","leisure_activity":"working on cars at a friend's garage"},
+		"resident_11":{"home_name":"Cafe Quarter Flat","family":"lives with her partner","leisure_activity":"trying new restaurants"},
+		"resident_12":{"home_name":"Civic District Bungalow","family":"married and lives close to his parents","leisure_activity":"playing chess with neighbours"}
+	}
+	for profile_id in resident_personal_lives:
+		resident_profiles[profile_id].merge(resident_personal_lives[profile_id], true)
 	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
 		var resident_id := str(resident.get("npc_id"))
 		if resident_profiles.has(resident_id):
