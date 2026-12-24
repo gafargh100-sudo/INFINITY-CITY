@@ -777,12 +777,12 @@ func respond_to_dialogue(choice_index: int) -> void:
 			friend_mission_stage = 1
 			friend_mission_target = Vector3(-70.0, 0.0, -45.0)
 			npc_promises["stranger_1"] = {"status":"active","type":"friend_mission","day":world_day,"detail":"You promised Daniel to deliver his work documents to Amina."}
-			reply = "Daniel: I appreciate you coming through for me again. I do vehicle sourcing for a small transport operator, and Amina handles their bookings. These documents need to reach her before the afternoon planning meeting. She works near the north business block. If this goes well, she may have regular work for us. Please do not leave her waiting like I was left waiting for my phone."
+			reply = "Daniel: I appreciate you coming through for me again. I source vehicles for a small patient-transport operator. Amina is a doctor at Old Town Hospital, and she helps coordinate rides for patients who struggle to get to appointments. These documents contain the updated vehicle rota. She is usually at the hospital during the day. If this goes well, she may be able to refer us for occasional paid runs. Please do not leave her waiting like I was left waiting for my phone."
 		"friend_delivery_receive":
 			friend_mission_stage = 3
 			relationships["stranger_2"] = int(relationships.get("stranger_2", 0)) + 1
-			record_social_memory("stranger_2", "received_daniel_documents", dialogue_player_text, "Amina: These are exactly what I needed. Daniel told me you were reliable after you helped him. I organise local vehicle bookings and can put your name forward for paid runs if this delivery is completed properly.", dialogue_npc_life)
-			reply = "Amina: These are exactly what I needed. Daniel told me you were reliable after you helped him. I organise local vehicle bookings and can put your name forward for paid runs if this delivery is completed properly. Tell Daniel I will contact him about the next schedule."
+			record_social_memory("stranger_2", "received_daniel_documents", dialogue_player_text, "Amina: These are exactly what I needed. I am a doctor at Old Town Hospital, and I help coordinate transport for patients who cannot easily get to appointments. Daniel told me you were reliable after you helped him. If you keep your word, I can refer you for occasional paid patient-transport runs.", dialogue_npc_life)
+			reply = "Amina: These are exactly what I needed. I am a doctor at Old Town Hospital, and I help coordinate transport for patients who cannot easily get to appointments. Daniel told me you were reliable after you helped him. If you keep your word, I can refer you for occasional paid patient-transport runs. Tell Daniel I will contact him about the next schedule."
 		"friend_delivery_report":
 			friend_mission_stage = 4
 			npc_promises["stranger_1"] = {"status":"completed","type":"friend_mission","day":world_day,"detail":"You delivered Daniel's documents to Amina and secured a new work contact."}
