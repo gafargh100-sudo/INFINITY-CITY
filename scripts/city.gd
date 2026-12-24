@@ -16,6 +16,7 @@ var phone_details: Label
 var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
+var mini_map_view: Control
 var navigation_label: Label
 var navigation_destination: Dictionary = {}
 var performance_label: Label
@@ -82,6 +83,8 @@ func _process(delta: float) -> void:
 		_fire_at_aimed_target()
 	_sync_objective_navigation()
 	_update_navigation_guidance()
+	if is_instance_valid(mini_map_view):
+		mini_map_view.queue_redraw()
 	performance_refresh_timer -= delta
 	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
 		performance_label.text = "FPS %d  •  NODES %d" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
@@ -994,6 +997,16 @@ func _create_hud() -> void:
 	map_button.custom_minimum_size = Vector2(170, 54)
 	map_button.pressed.connect(_toggle_map)
 	layer.add_child(map_button)
+	mini_map_view = Control.new()
+	mini_map_view.name = "AlwaysVisibleMiniMap"
+	mini_map_view.set_script(load("res://scripts/map_view.gd"))
+	mini_map_view.set("mini_mode", true)
+	mini_map_view.set("zoom", 1.25)
+	mini_map_view.position = Vector2(930, 430)
+	mini_map_view.custom_minimum_size = Vector2(320, 250)
+	mini_map_view.size = Vector2(320, 250)
+	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
 	map_panel.position = Vector2(300, 90)
 	map_panel.custom_minimum_size = Vector2(720, 540)
@@ -1086,6 +1099,8 @@ func _set_navigation_destination(location: Dictionary) -> void:
 	navigation_destination = location
 	if is_instance_valid(map_view):
 		map_view.set_destination(location)
+	if is_instance_valid(mini_map_view):
+		mini_map_view.set_destination(location)
 	GameState.set_notice("GPS destination set: %s, %s." % [location.name, location.district])
 	_toggle_map()
 
@@ -1129,10 +1144,14 @@ func _sync_objective_navigation() -> void:
 			navigation_destination = next_destination
 			if is_instance_valid(map_view):
 				map_view.set_destination(navigation_destination)
+			if is_instance_valid(mini_map_view):
+				mini_map_view.set_destination(navigation_destination)
 	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","special_contract","money_favour","hospital_debt_service","hospital_supply_pickup","brad_meeting"]:
 		navigation_destination = {}
 		if is_instance_valid(map_view):
 			map_view.set_destination({})
+		if is_instance_valid(mini_map_view):
+			mini_map_view.set_destination({})
 
 func _update_navigation_guidance() -> void:
 	if not is_instance_valid(navigation_label):
