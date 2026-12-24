@@ -89,6 +89,10 @@ func _process(delta: float) -> void:
 	_update_interaction_prompt()
 	if is_instance_valid(mini_map_view):
 		mini_map_view.queue_redraw()
+	# Keep the full-screen map's live player marker and facing arrow current
+	# whenever the map is open, not only on the minimap.
+	if is_instance_valid(map_panel) and map_panel.visible and is_instance_valid(map_view):
+		map_view.queue_redraw()
 	performance_refresh_timer -= delta
 	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
 		performance_label.text = "FPS %d  •  NODES %d" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
