@@ -74,7 +74,10 @@ func _physics_process(delta: float) -> void:
 		driver.global_position = global_position + Vector3(0, 0.95, 0)
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera):
-			camera.fov = lerpf(camera.fov, 70.0 + speed_ratio * 7.0, minf(1.0, delta * 2.5))
+			camera.fov = lerpf(camera.fov, 76.0 + speed_ratio * 4.0, minf(1.0, delta * 2.5))
+		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
+		if is_instance_valid(steering_wheel):
+			steering_wheel.rotation.z = -_last_steer * 0.52
 
 func _process_pedestrian_impacts(delta: float) -> void:
 	for key in impact_cooldowns.keys():
@@ -115,11 +118,13 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 	player.collision_layer = 0
 	player.collision_mask = 0
 	player.reparent(self, true)
-	player.position = Vector3(0, 0.9, -0.15)
+	player.position = Vector3(-0.45, 0.42, -0.45)
 	player.rotation = Vector3.ZERO
 	var player_visual := player.get_node_or_null("HumanVisual") as Node3D
 	if player_visual:
 		player_visual.visible = false
+	if player.has_method("set_vehicle_camera_mode"):
+		player.call("set_vehicle_camera_mode", true)
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(true)
 	GameState.set_notice("Driving %s. LEFT JOYSTICK = STEER • GAS = ACCELERATE • BRAKE = SLOW / REVERSE AFTER STOP. Stop before exiting." % display_name)
@@ -134,6 +139,8 @@ func exit_vehicle() -> void:
 	var player := driver
 	driver = null
 	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if player.has_method("set_vehicle_camera_mode"):
+		player.call("set_vehicle_camera_mode", false)
 	if is_instance_valid(camera):
 		camera.fov = 70.0
 	AudioManager.play_door()
