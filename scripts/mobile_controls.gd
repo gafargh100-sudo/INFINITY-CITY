@@ -19,7 +19,6 @@ class JoystickDisplay extends Control:
 		draw_circle(stick_center + stick_vector * 76.0, 31.0, knob_color)
 		draw_arc(stick_center + stick_vector * 76.0, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
-var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
 var _touch_index := -1
 var _mouse_active := false
