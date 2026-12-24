@@ -189,6 +189,17 @@ func _update_game_clock(delta: float) -> void:
 		if game_minute == 0:
 			save_game()
 
+func advance_game_hours(hours: int) -> void:
+	for _hour_index in range(maxi(0, hours)):
+		game_hour += 1
+		if game_hour >= 24:
+			game_hour = 0
+			advance_world_day()
+		else:
+			_update_prison_hour_routine()
+	hud_updated.emit()
+	save_game()
+
 func _update_prison_hour_routine() -> void:
 	if not is_in_prison:
 		return
@@ -821,6 +832,7 @@ func home_action(action: String) -> void:
 		return
 	match action:
 		"sleep":
+			advance_game_hours(8)
 			energy = 100
 			if hunger >= 50:
 				health = mini(100, health + 5)
@@ -835,6 +847,7 @@ func home_action(action: String) -> void:
 				energy = mini(100, energy + 15)
 				notice = "You prepared a meal in your kitchen. One home-cooked meal added to inventory."
 		"relax":
+			advance_game_hours(1)
 			energy = mini(100, energy + 10)
 			mood = mini(100, mood + 20)
 			notice = "You relaxed at home. Your mood and energy improved."
