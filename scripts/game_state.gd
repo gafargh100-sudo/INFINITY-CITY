@@ -103,6 +103,7 @@ var dialogue_player_text: String = ""
 var dialogue_npc_id: String = ""
 var dialogue_npc_name: String = ""
 var dialogue_npc_role: String = ""
+var dialogue_npc_life: Dictionary = {}
 var dialogue_choices: Array[Dictionary] = []
 var relationships: Dictionary = {"maya": 0, "stranger_1": 0, "stranger_2": 0, "stranger_3": 0}
 var relationship_status: Dictionary = {}
@@ -533,7 +534,13 @@ func talk_to_npc(npc: Node3D) -> void:
 	elif npc_id == "brad":
 		notice = "Brad: Franklin, good to see you. I've got a few things moving today. If you're free later, meet me downtown. We need to talk business."
 	else:
-		if npc_id == "stranger_1" and mission_stage == 3:
+		if bool(npc.get("life_enabled")):
+			var profile: Dictionary = npc.get("life_profile")
+			var relationship := str(profile.get("relationship", "Private"))
+			var goal := str(profile.get("goal", "Make a better life"))
+			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
+			notice = "%s: I work as a %s. I live in this part of the city, I'm %s, and I'm trying to %s. %s" % [npc_name, str(profile.get("job", "city resident")), relationship.to_lower(), goal, vehicle_text]
+		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
 				notice = "Daniel: I lost my phone near the south footbridge. Can you find it before I have to leave?"
@@ -570,7 +577,8 @@ func talk_to_npc(npc: Node3D) -> void:
 func _prepare_dialogue_choices(npc: Node3D) -> void:
 	dialogue_npc_id = str(npc.get("npc_id"))
 	dialogue_npc_name = str(npc.get("npc_name"))
-	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else ""
+	dialogue_npc_role = str(npc.get("attendant_role")) if bool(npc.get("is_attendant")) else (str(npc.get("life_profile").get("job", "")) if bool(npc.get("life_enabled")) else "")
+	dialogue_npc_life = npc.get("life_profile").duplicate(true) if bool(npc.get("life_enabled")) else {}
 	dialogue_choices.clear()
 	if bool(npc.get("is_attendant")):
 		dialogue_choices = [
@@ -648,7 +656,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 				_:
 					reply = "%s: Check the services on your phone. I can guide you if you need help." % dialogue_npc_name
 		"ask_work":
-			if not dialogue_npc_role.is_empty():
+			if not dialogue_npc_role.is_empty() and not dialogue_npc_life.is_empty():
+				reply = "%s: I work as a %s. I'm trying to %s. My usual shift is during the day." % [dialogue_npc_name, dialogue_npc_role, str(dialogue_npc_life.get("goal", "build a better future"))]
+			elif not dialogue_npc_role.is_empty():
 				reply = "%s: I work here. For vacancies, check the Careers app or speak to the careers office." % dialogue_npc_name
 			else:
 				reply = "%s: There are opportunities around the city. Check the Careers app and speak to people at local businesses." % dialogue_npc_name
@@ -657,9 +667,15 @@ func respond_to_dialogue(choice_index: int) -> void:
 		"encourage":
 			reply = "%s: Thanks for saying that. It's good to hear someone speak to me like a person." % dialogue_npc_name
 		"ask_wellbeing":
-			reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: I'm doing alright. I'm currently %s. Outside work, I'm focused on %s." % [dialogue_npc_name, str(dialogue_npc_life.get("activity", "living my day")).replace("_", " "), str(dialogue_npc_life.get("goal", "my family and future"))]
+			else:
+				reply = "%s: I'm doing alright, thanks for asking. It's been a busy day in the city." % dialogue_npc_name
 		"offer_help":
-			reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
+			if not dialogue_npc_life.is_empty():
+				reply = "%s: Thank you. I'm trying to %s. It helps to know people around here look out for each other." % [dialogue_npc_name, str(dialogue_npc_life.get("goal", "make a better life"))]
+			else:
+				reply = "%s: I won't forget that. It's good to know someone around here is willing to help." % dialogue_npc_name
 		"goodbye":
 			reply = "%s: Take care. Maybe we'll talk again soon." % dialogue_npc_name
 	if choice_id in ["accept_help", "encourage", "offer_help"]:
