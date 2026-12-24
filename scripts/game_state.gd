@@ -715,7 +715,7 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"ask_location","label":"ASK FOR DETAILS","player_line":"Where did you last see the parcel?"},
 			{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now. I'll come back later."}
 		]
-	elif dialogue_npc_id == "stranger_1" and friend_mission_stage == 0 and side_mission_stage == 4 and int(relationships.get("stranger_1", 0)) >= 2:
+	elif dialogue_npc_id == "stranger_1" and friend_mission_stage == 0 and side_mission_stage == 4 and int(relationships.get("stranger_1", 0)) >= 1:
 		dialogue_choices = [
 			{"id":"friend_delivery_offer","label":"HELP WITH THE DELIVERY","player_line":"You helped me before. What is going on with the documents?"},
 			{"id":"ask_wellbeing","label":"HOW ARE YOU?","player_line":"How have things been since I returned your phone?"},
