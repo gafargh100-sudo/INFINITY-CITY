@@ -546,6 +546,8 @@ func talk_to_npc(npc: Node3D) -> void:
 			notice = "Brad: How is the city treating you? Keep your eyes open, Franklin. People need help every day. The ones who remember that you showed up for them can become more than strangers."
 		elif story_stage == 2:
 			notice = "Brad: I heard you have been helping people already. That is how you build a name around here. We should catch up properly soon."
+		elif story_stage == 3:
+			notice = "Brad: I heard what happened with Daniel. You did not have to stop and help him, but you did. That matters. I have been thinking about a way for us to work together. Meet me at Central Plaza and I will tell you what I have in mind."
 		else:
 			notice = "Brad: We have made a start, but I have bigger plans. I am working on a business opportunity. When you are ready, we will sit down and talk numbers."
 	else:
@@ -569,6 +571,7 @@ func talk_to_npc(npc: Node3D) -> void:
 				notice = "Daniel: Please look near the south footbridge. I need my phone back."
 			elif side_mission_stage == 2:
 				side_mission_stage = 4
+				story_stage = maxi(story_stage, 3)
 				var side_reward := 40 if side_mission_penalty else 80
 				wallet += side_reward
 				experience += 30
@@ -622,6 +625,12 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			{"id":"story_ask_brad","label":"WHAT’S BEEN GOING ON WITH YOU?","player_line":"Before we make plans, tell me how things have been going for you."},
 			{"id":"goodbye","label":"CATCH UP LATER","player_line":"I have something to handle first. We will talk later."}
 		]
+	elif dialogue_npc_id == "brad" and story_stage >= 3:
+		dialogue_choices = [
+			{"id":"story_meet_brad","label":"LET’S MEET AT CENTRAL PLAZA","player_line":"I am ready. Let us meet at Central Plaza and talk properly."},
+			{"id":"story_ask_brad","label":"TELL ME ABOUT THE PLAN","player_line":"What have you been working on? Give me an idea."},
+			{"id":"goodbye","label":"CATCH UP LATER","player_line":"I need to handle something first. I will find you later."}
+		]
 	elif dialogue_npc_id == "brad":
 		dialogue_choices = [
 			{"id":"story_ask_brad","label":"HOW ARE THINGS WITH YOU?","player_line":"How are things going with work and your own plans?"},
@@ -660,6 +669,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Brad: That is what I wanted to hear. No shortcuts and no pretending to be somebody we are not. We start by knowing the people who live here. You never know who you will meet or what a small favour can lead to. Go out, talk to people and lend a hand when you can. I will be around. We are in this together."
 		"story_ask_brad":
 			reply = "Brad: I am keeping my head above water. The vehicle work is bringing something in, but I want more than quick deals. I have my own bills, plans and responsibilities to handle. I am not waiting around for life to happen. I want to build a proper business, and when there is an opportunity big enough for both of us, you will hear from me."
+		"story_meet_brad":
+			call_brad_to_meeting("plaza")
+			reply = "Brad: Good. I will head over now. Do not keep me waiting, Franklin. We have a lot to discuss."
 		"accept_help":
 			if dialogue_npc_id == "maya":
 				if mission_stage == 0 or mission_stage == 4:
