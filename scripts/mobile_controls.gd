@@ -22,12 +22,11 @@ func _ready() -> void:
 	layer.draw.connect(_draw_joystick.bind(layer))
 	add_child(layer)
 	_stick_center = _get_default_center()
-	jump_button = _make_button(layer, "JUMP", "jump", 0.86, 0.82, Vector2(112, 72))
-	combat_button = _make_button(layer, "MELEE", "shoot", 0.86, 0.46, Vector2(112, 62))
-	horn_button = _make_button(layer, "HORN", "horn", 0.86, 0.64, Vector2(112, 54))
-	horn_button.visible = false
-	vehicle_accelerate_button = _make_button(layer, "GAS", "move_forward", 0.84, 0.74, Vector2(112, 52))
-	vehicle_brake_button = _make_button(layer, "BRAKE / REV", "move_back", 0.84, 0.84, Vector2(132, 52))
+	jump_button = _make_right_button(layer, "JUMP", "jump", 0.82, Vector2(108, 62))
+	combat_button = _make_right_button(layer, "MELEE", "shoot", 0.53, Vector2(112, 60))
+	horn_button = _make_right_button(layer, "HORN", "horn", 0.53, Vector2(96, 52))	horn_button.visible = false
+	vehicle_accelerate_button = _make_right_button(layer, "GAS", "move_forward", 0.68, Vector2(116, 68))
+	vehicle_brake_button = _make_right_button(layer, "BRAKE", "move_back", 0.82, Vector2(116, 68))
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
 	layer.queue_redraw()
@@ -110,21 +109,22 @@ func _release_stick() -> void:
 	if is_instance_valid(layer):
 		layer.queue_redraw()
 
-func _make_button(parent: Control, caption: String, action: String, x_anchor: float, y_anchor: float, custom_size: Vector2) -> Button:
+func _make_right_button(parent: Control, caption: String, action: String, y_anchor: float, custom_size: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = custom_size
-	button.anchor_left = x_anchor
+	# Anchor to the right edge so the controls remain on-screen on narrow phones.
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
 	button.anchor_top = y_anchor
-	button.anchor_right = x_anchor
 	button.anchor_bottom = y_anchor
-	button.offset_left = 0
-	button.offset_top = 0
-	button.offset_right = custom_size.x
+	button.offset_left = -custom_size.x - 14.0
+	button.offset_right = -14.0
+	button.offset_top = 0.0
 	button.offset_bottom = custom_size.y
-	button.add_theme_font_size_override("font_size", 18)
-	button.modulate = Color(1, 1, 1, 0.84)
+	button.add_theme_font_size_override("font_size", 17)
+	button.modulate = Color(1, 1, 1, 0.9)
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
