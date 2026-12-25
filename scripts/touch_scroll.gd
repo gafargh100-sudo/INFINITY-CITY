@@ -5,5 +5,6 @@ extends RefCounted
 static func pass_drags_through(node: Node) -> void:
 	if node is Control and node.mouse_filter == Control.MOUSE_FILTER_STOP:
 		node.mouse_filter = Control.MOUSE_FILTER_PASS
-	for child in node.get_children():
+	# Include built-in parts such as the text box inside a SpinBox.
+	for child in node.get_children(true):
 		pass_drags_through(child)

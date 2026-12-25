@@ -3,6 +3,8 @@ extends Node3D
 const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
 const CONTROLS_HELP := preload("res://scripts/controls_help.gd")
 const TOUCH := preload("res://scripts/touch_scroll.gd")
+const DAY_NIGHT := preload("res://scripts/day_night.gd")
+var lit_window_glass: StandardMaterial3D
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
@@ -232,6 +234,26 @@ func _create_lighting() -> void:
 	env.adjustment_saturation = 1.04
 	environment.environment = env
 	add_child(environment)
+	lit_window_glass = StandardMaterial3D.new()
+	lit_window_glass.albedo_color = Color(0.16, 0.28, 0.38)
+	lit_window_glass.metallic = 0.5
+	lit_window_glass.roughness = 0.12
+	lit_window_glass.emission_enabled = true
+	lit_window_glass.emission = Color(1.0, 0.76, 0.42)
+	lit_window_glass.emission_energy_multiplier = 0.0
+	var day_night := DAY_NIGHT.new()
+	day_night.sun = sun
+	day_night.env = env
+	day_night.sky = sky_material
+	day_night.lit_glass = lit_window_glass
+	add_child(day_night)
+
+# Noise at full contrast reads as camouflage; keep it as a faint surface grain.
+func _soft_grain(darkest: float) -> Gradient:
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(darkest, darkest, darkest))
+	ramp.set_color(1, Color.WHITE)
+	return ramp
 
 func _create_materials() -> void:
 	# Shared procedural surface texture adds material variation without large external texture packs.
@@ -245,15 +267,15 @@ func _create_materials() -> void:
 	facade_noise_texture.height = 256
 	facade_noise_texture.seamless = true
 	facade_noise_texture.noise = facade_noise
+	facade_noise_texture.color_ramp = _soft_grain(0.84)
 	var colors := [Color(0.16, 0.24, 0.34), Color(0.23, 0.31, 0.42), Color(0.34, 0.38, 0.46), Color(0.18, 0.34, 0.38), Color(0.39, 0.30, 0.24)]
 	for color in colors:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
 		material.albedo_texture = facade_noise_texture
-		material.uv1_triplanar_enabled = true
-		material.uv1_scale = Vector3(3.2, 3.2, 3.2)
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3(0.3, 0.3, 0.3)
 		material.roughness = 0.91
-		material.roughness_texture = facade_noise_texture
 		building_materials.append(material)
 	var asphalt_noise := FastNoiseLite.new()
 	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -264,11 +286,12 @@ func _create_materials() -> void:
 	asphalt_texture.height = 256
 	asphalt_texture.seamless = true
 	asphalt_texture.noise = asphalt_noise
+	asphalt_texture.color_ramp = _soft_grain(0.80)
 	road_surface_material = StandardMaterial3D.new()
 	road_surface_material.albedo_color = Color(0.22, 0.24, 0.26)
 	road_surface_material.albedo_texture = asphalt_texture
-	road_surface_material.uv1_triplanar_enabled = true
-	road_surface_material.uv1_scale = Vector3(12.0, 12.0, 12.0)
+	road_surface_material.uv1_triplanar = true
+	road_surface_material.uv1_scale = Vector3(0.25, 0.25, 0.25)
 	road_surface_material.roughness = 0.94
 	road_surface_material.roughness_texture = asphalt_texture
 	var ground_noise := FastNoiseLite.new()
@@ -280,11 +303,12 @@ func _create_materials() -> void:
 	ground_texture.height = 256
 	ground_texture.seamless = true
 	ground_texture.noise = ground_noise
+	ground_texture.color_ramp = _soft_grain(0.78)
 	ground_surface_material = StandardMaterial3D.new()
 	ground_surface_material.albedo_color = Color(0.20, 0.28, 0.20)
 	ground_surface_material.albedo_texture = ground_texture
-	ground_surface_material.uv1_triplanar_enabled = true
-	ground_surface_material.uv1_scale = Vector3(22.0, 22.0, 22.0)
+	ground_surface_material.uv1_triplanar = true
+	ground_surface_material.uv1_scale = Vector3(0.12, 0.12, 0.12)
 	ground_surface_material.roughness = 1.0
 	ground_surface_material.roughness_texture = ground_texture
 
@@ -1057,7 +1081,7 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 		for window_column in range(3):
 			var window_offset := (float(window_column) - 1.0) * 2.8
 			for face in [-1.0, 1.0]:
-				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
+				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), lit_window_glass if (floor_index * 2 + window_column + int(face) + absi(int(parent.position.x + parent.position.z))) % 3 == 0 else glass, frame, sill)
 				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
 				# A projecting concrete brow gives each bay depth and shade.
 				INTERIOR_PROPS.add_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
@@ -1074,7 +1098,7 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
 	var frame_size := pane_size + Vector3(0.18, 0.18, 0.16)
 	INTERIOR_PROPS.add_piece(parent, frame_size, at, frame, false)
-	INTERIOR_PROPS.add_piece(parent, pane_size, at + Vector3(0, 0, 0.035) if pane_size.z < pane_size.x else at + Vector3(0.035, 0, 0), glass, false)
+	INTERIOR_PROPS.add_piece(parent, pane_size, at + Vector3(0, 0, signf(at.z) * 0.095) if pane_size.z < pane_size.x else at + Vector3(signf(at.x) * 0.095, 0, 0), glass, false)
 
 
 
@@ -2343,6 +2367,7 @@ func _create_hud() -> void:
 	dialogue_text_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	dialogue_text_label.add_theme_font_size_override("font_size", 16)
 	dialogue_scroll.add_child(dialogue_text_label)
+	TOUCH.pass_drags_through(dialogue_text_label)
 	dialogue_player_label = Label.new()
 	dialogue_player_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_player_label.custom_minimum_size = Vector2(0, 30)
@@ -2356,15 +2381,15 @@ func _create_hud() -> void:
 	dialogue_column.add_child(response_row)
 	for response_index in range(8):
 		var response_button := Button.new()
-		response_button.custom_minimum_size = Vector2(0, 33)
+		response_button.custom_minimum_size = Vector2(0, 48)
 		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		response_button.add_theme_font_size_override("font_size", 11)
+		response_button.add_theme_font_size_override("font_size", 14)
 		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
 		response_row.add_child(response_button)
 		dialogue_choice_buttons.append(response_button)
 	dialogue_close_button = Button.new()
 	dialogue_close_button.text = "CLOSE"
-	dialogue_close_button.custom_minimum_size.y = 34
+	dialogue_close_button.custom_minimum_size.y = 56
 	dialogue_close_button.pressed.connect(_close_character_dialogue)
 	dialogue_column.add_child(dialogue_close_button)
 	navigation_label = Label.new()
@@ -2376,6 +2401,7 @@ func _create_hud() -> void:
 	performance_label.position = Vector2(16, 265)
 	performance_label.text = "FPS --  •  NODES --"
 	performance_label.add_theme_font_size_override("font_size", 13)
+	performance_label.visible = false
 	hud_layer.add_child(performance_label)
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
@@ -2464,16 +2490,17 @@ func _create_hud() -> void:
 	hud_layer.add_child(map_button)
 	mini_map_view = Control.new()
 	mini_map_view.name = "AlwaysVisibleMiniMap"
+	mini_map_view.clip_contents = true
 	mini_map_view.set_script(load("res://scripts/map_view.gd"))
 	mini_map_view.set("mini_mode", true)
 	mini_map_view.set("zoom", 1.25)
-	mini_map_view.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	mini_map_view.offset_left = -236
-	mini_map_view.offset_top = -186
-	mini_map_view.offset_right = -12
-	mini_map_view.offset_bottom = -12
-	mini_map_view.custom_minimum_size = Vector2(224, 174)
-	mini_map_view.size = Vector2(224, 174)
+	# Top right, beside PHONE and MAP, so it never covers JUMP or RUN.
+	mini_map_view.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	mini_map_view.offset_left = -360
+	mini_map_view.offset_top = 12
+	mini_map_view.offset_right = -156
+	mini_map_view.offset_bottom = 162
+	mini_map_view.custom_minimum_size = Vector2(204, 150)
 	mini_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(mini_map_view)
 	map_panel = PanelContainer.new()
@@ -2583,7 +2610,8 @@ func _refresh_hud() -> void:
 					response_button.visible = true
 				else:
 					response_button.visible = false
-			dialogue_close_button.visible = GameState.dialogue_choices.is_empty()
+			# Always offer a way out: some chats have no goodbye choice.
+			dialogue_close_button.visible = true
 			# Keep the response above other HUD controls on every screen size.
 			dialogue_panel.move_to_front()
 	if is_instance_valid(phone_panel):
