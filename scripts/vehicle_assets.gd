@@ -99,6 +99,7 @@ func _load_template(asset_id: String) -> bool:
 	var scene := document.generate_scene(state) as Node3D
 	if scene == null:
 		return false
+	_apply_vehicle_material_quality(scene)
 	var animation_player := find_animation_player(scene)
 	if is_instance_valid(animation_player):
 		for animation_name in animation_player.get_animation_list():
@@ -156,3 +157,22 @@ static func update_wheel_motion(root: Node, speed: float, reference_speed: float
 				if player.current_animation != str(animation_name):
 					player.play(str(animation_name), 0.08)
 			return
+
+
+func _apply_vehicle_material_quality(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface_index)
+				if source is StandardMaterial3D:
+					var material := source.duplicate() as StandardMaterial3D
+					material.roughness = clampf(material.roughness, 0.24, 0.82)
+					material.metallic = clampf(material.metallic, 0.0, 0.78)
+					if material.metallic > 0.2:
+						material.clearcoat_enabled = true
+						material.clearcoat = 0.22
+						material.clearcoat_roughness = 0.38
+					mesh_instance.set_surface_override_material(surface_index, material)
+	for child in node.get_children():
+		_apply_vehicle_material_quality(child)
