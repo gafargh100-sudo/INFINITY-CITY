@@ -16,7 +16,9 @@ var _templates: Dictionary = {}
 var _failed: Dictionary = {}
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	if directory_error != OK:
+		push_error("Could not create vehicle cache directory (error %d)." % directory_error)
 
 
 func request_vehicle(asset_id: String) -> void:
@@ -30,9 +32,8 @@ func request_vehicle(asset_id: String) -> void:
 	if FileAccess.file_exists(path):
 		if _load_template(asset_id):
 			asset_ready.emit(asset_id)
-		else:
-			asset_failed.emit(asset_id, "Cached vehicle model could not be imported.")
-		return
+			return
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	if _requests.has(asset_id):
 		return
 	var request := HTTPRequest.new()
@@ -67,7 +68,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 	_requests.erase(asset_id)
 	if is_instance_valid(request):
 		request.queue_free()
-	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or body.size() < 10000:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or not _is_valid_glb_data(body):
 		_failed[asset_id] = true
 		asset_failed.emit(asset_id, "Vehicle model download failed (result %d, HTTP %d)." % [result, response_code])
 		return
@@ -77,11 +78,30 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		asset_failed.emit(asset_id, "Could not cache vehicle model.")
 		return
 	file.store_buffer(body)
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK or not _is_valid_glb_file(_cache_path(asset_id)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_cache_path(asset_id)))
+		_failed[asset_id] = true
+		asset_failed.emit(asset_id, "Downloaded vehicle model could not be written as a valid GLB.")
+		return
 	if _load_template(asset_id):
 		asset_ready.emit(asset_id)
 	else:
 		asset_failed.emit(asset_id, "Downloaded vehicle model could not be imported.")
+
+
+func _is_valid_glb_data(data: PackedByteArray) -> bool:
+	return data.size() >= 12 and data.slice(0, 4).get_string_from_ascii() == "glTF" and data.decode_u32(4) == 2 and int(data.decode_u32(8)) == data.size()
+
+func _is_valid_glb_file(path: String) -> bool:
+	var file := FileAccess.open(ProjectSettings.globalize_path(path), FileAccess.READ)
+	if file == null or file.get_length() < 12:
+		return false
+	var header := file.get_buffer(12)
+	var file_length := file.get_length()
+	file.close()
+	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
 
 
 func _load_template(asset_id: String) -> bool:
