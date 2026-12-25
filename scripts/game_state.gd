@@ -2254,6 +2254,7 @@ func save_game() -> void:
 	config.set_value("inventory", "equipped_weapon", equipped_weapon_id)
 	config.set_value("vehicles", "owned", owned_vehicles)
 	config.set_value("vehicles", "damage_profiles", vehicle_damage_profiles)
+	config.set_value("vehicles", "damage_profiles", vehicle_damage_profiles)
 	config.set_value("property", "owned", owned_properties)
 	config.set_value("contracts", "active_id", active_contract_id)
 	config.set_value("contracts", "stage", contract_stage)
@@ -2357,6 +2358,7 @@ func load_game() -> void:
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
 	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
+	vehicle_damage_profiles = config.get_value("vehicles", "damage_profiles", vehicle_damage_profiles)
 	vehicle_damage_profiles = config.get_value("vehicles", "damage_profiles", vehicle_damage_profiles)
 	owned_properties = config.get_value("property", "owned", owned_properties)
 	active_contract_id = str(config.get_value("contracts", "active_id", active_contract_id))
@@ -2528,6 +2530,26 @@ func expire_daily_social_event() -> void:
 
 func get_vehicle_damage_profile(vehicle_id: String) -> Dictionary:
 	return (vehicle_damage_profiles.get(vehicle_id, {}) as Dictionary).duplicate(true)
+
+
+func set_vehicle_damage_profile(vehicle_id: String, profile: Dictionary) -> void:
+	if vehicle_id.is_empty():
+		return
+	vehicle_damage_profiles[vehicle_id] = profile.duplicate(true)
+	save_game()
+	hud_updated.emit()
+
+
+func clear_vehicle_damage_profile(vehicle_id: String) -> void:
+	if vehicle_id.is_empty():
+		return
+	vehicle_damage_profiles.erase(vehicle_id)
+	save_game()
+	hud_updated.emit()
+
+func get_vehicle_damage_profile(vehicle_id: String) -> Dictionary:
+	var profile: Dictionary = vehicle_damage_profiles.get(vehicle_id, {})
+	return profile.duplicate(true)
 
 
 func set_vehicle_damage_profile(vehicle_id: String, profile: Dictionary) -> void:
