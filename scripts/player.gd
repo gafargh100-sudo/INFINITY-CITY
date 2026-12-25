@@ -200,7 +200,7 @@ func _update_cinematic_camera(delta: float) -> void:
 		var target_length := lerpf(5.7, 7.1, speed_ratio)
 		spring.spring_length = lerpf(spring.spring_length, target_length, minf(1.0, delta * 2.4))
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, lerpf(1.72, 1.95, speed_ratio), 0.05), minf(1.0, delta * 2.0))
-		camera_pivot.rotation = Vector3(lerpf_angle(camera_pivot.rotation.x, -0.055, minf(1.0, delta * 2.0)), lerpf_angle(camera_pivot.rotation.y, 0.0, minf(1.0, delta * 2.0)), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
+		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, -0.055, minf(1.0, delta * 2.0)), lerp_angle(camera_pivot.rotation.y, 0.0, minf(1.0, delta * 2.0)), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
 	else:
 		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.55, 0.0), minf(1.0, delta * 3.0))
