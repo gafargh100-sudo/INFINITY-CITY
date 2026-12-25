@@ -49,11 +49,26 @@ static func _apply_gesture_recursive(node: Node, gesture: String, delta: float) 
 			var base_rotation: Quaternion = base_pose.get(bone_index, Quaternion.IDENTITY)
 			var bone_name := str(skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
 			var offset := _gesture_offset(bone_name, gesture)
-			var target := base_rotation * offset
+			var target := base_rotation * _face_bone_offset(bone_name, emotion) * offset
 			var current := skeleton.get_bone_pose_rotation(bone_index)
 			skeleton.set_bone_pose_rotation(bone_index, current.slerp(target, minf(1.0, delta * 7.5)))
 	for child in node.get_children():
 		_apply_gesture_recursive(child, gesture, delta)
+
+static func _face_bone_offset(bone_name: String, emotion: String) -> Quaternion:
+	var angle := 0.0
+	if bone_name.contains("jaw"):
+		angle = 0.18 if emotion == "surprised" else (-0.06 if emotion == "angry" else 0.0)
+	elif bone_name.contains("brow") or bone_name.contains("eyebrow"):
+		if emotion == "angry":
+			angle = -0.10
+		elif emotion == "sad" or emotion == "concerned":
+			angle = 0.09
+		elif emotion == "surprised":
+			angle = 0.14
+	if is_zero_approx(angle):
+		return Quaternion.IDENTITY
+	return Quaternion(Vector3.RIGHT, angle)
 
 static func _gesture_offset(bone_name: String, gesture: String) -> Quaternion:
 	var angle := 0.0
