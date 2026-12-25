@@ -68,11 +68,13 @@ var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
 var conversation_emotion: String = "neutral"
 var conversation_gesture: String = "talking"
+var dialogue_performance_active: bool = false
 
 func _process(delta: float) -> void:
-	if is_instance_valid(character_model):
-		var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
+	var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
+	if is_instance_valid(character_model) and (active_speaker or dialogue_performance_active):
 		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion if active_speaker else "neutral", conversation_gesture if active_speaker else "neutral", delta)
+	dialogue_performance_active = active_speaker
 
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	conversation_emotion = emotion
