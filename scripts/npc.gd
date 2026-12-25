@@ -70,8 +70,9 @@ var conversation_emotion: String = "neutral"
 var conversation_gesture: String = "talking"
 
 func _process(delta: float) -> void:
-	if is_instance_valid(character_model) and GameState.dialogue_active and GameState.dialogue_npc_id == npc_id:
-		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion, conversation_gesture, delta)
+	if is_instance_valid(character_model):
+		var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
+		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion if active_speaker else "neutral", conversation_gesture if active_speaker else "neutral", delta)
 
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	conversation_emotion = emotion
