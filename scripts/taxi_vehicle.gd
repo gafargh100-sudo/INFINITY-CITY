@@ -13,6 +13,7 @@ var route_points: PackedVector3Array = PackedVector3Array()
 var route_index: int = 0
 var trip_active: bool = false
 var pickup_active: bool = false
+var pickup_arrived: bool = false
 var fare_quote: int = 0
 var destination_name: String = ""
 var current_speed: float = 0.0
@@ -89,7 +90,7 @@ func _physics_process(delta: float) -> void:
 			camera.fov = lerpf(camera.fov, 70.0 + clampf(current_speed / 20.0, 0.0, 1.0) * 3.0, delta * 2.0)
 
 func can_board(player: Node3D) -> bool:
-	return available and not trip_active and not is_instance_valid(passenger) and is_instance_valid(player) and player.global_position.distance_to(global_position) <= 4.5
+	return (available or pickup_arrived) and not trip_active and not pickup_active and not is_instance_valid(passenger) and is_instance_valid(player) and player.global_position.distance_to(global_position) <= 4.5
 
 func board(player: CharacterBody3D, world: Node3D) -> bool:
 	if not can_board(player):
@@ -98,6 +99,7 @@ func board(player: CharacterBody3D, world: Node3D) -> bool:
 	passenger = player
 	city_root = world
 	available = false
+	pickup_arrived = false
 	if is_instance_valid(availability_marker):
 		availability_marker.visible = false
 	AudioManager.play_door()
@@ -134,6 +136,8 @@ func _route_to_location(location: Dictionary) -> PackedVector2Array:
 
 func quote_fare(location: Dictionary) -> int:
 	var route: PackedVector2Array = _route_to_location(location)
+	if route.size() < 2:
+		return 0
 	var distance := 0.0
 	for i in range(route.size() - 1):
 		distance += route[i].distance_to(route[i + 1])
@@ -143,7 +147,13 @@ func start_trip(location: Dictionary) -> bool:
 	if not is_instance_valid(passenger) or trip_active:
 		return false
 	var route: PackedVector2Array = _route_to_location(location)
-	fare_quote = quote_fare(location)
+	if route.size() < 2:
+		GameState.set_notice("Taxi route unavailable. Choose another destination.")
+		return false
+	var distance := 0.0
+	for index in range(route.size() - 1):
+		distance += route[index].distance_to(route[index + 1])
+	fare_quote = calculate_fare_for_distance(distance)
 	if GameState.wallet < fare_quote:
 		GameState.set_notice("Taxi fare is $%d. You only have $%d cash. Withdraw cash or choose a closer destination." % [fare_quote, GameState.wallet])
 		return false
@@ -180,7 +190,12 @@ func exit_passenger() -> void:
 	if is_instance_valid(camera):
 		camera.fov = 70.0
 	AudioManager.play_door()
-	player.reparent(city_root, true)
+	var destination_parent: Node = city_root if is_instance_valid(city_root) else get_parent()
+	if not is_instance_valid(destination_parent):
+		passenger = player
+		GameState.set_notice("Taxi exit is temporarily unavailable. Please try again.")
+		return
+	player.reparent(destination_parent, true)
 	player.global_position = global_position + global_transform.basis.x * 1.5
 	player.rotation.y = rotation.y
 	player.set_physics_process(true)
@@ -290,7 +305,7 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 
 
 func dispatch_pickup(target: Vector3) -> bool:
-	if not available or trip_active or pickup_active or is_instance_valid(passenger):
+	if not available or trip_active or pickup_active or pickup_arrived or is_instance_valid(passenger):
 		return false
 	var road_target := Vector2(target.x, target.z)
 	var start := Vector2(global_position.x, global_position.z)
@@ -311,11 +326,12 @@ func dispatch_pickup(target: Vector3) -> bool:
 
 func _finish_pickup() -> void:
 	pickup_active = false
+	pickup_arrived = true
 	route_points.clear()
 	route_index = 0
 	current_speed = 0.0
 	velocity = Vector3.ZERO
-	available = true
+	available = false
 	if is_instance_valid(availability_marker):
 		availability_marker.text = "%s • YOUR TAXI IS HERE" % driver_name
 		availability_marker.visible = true
