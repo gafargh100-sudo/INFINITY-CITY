@@ -153,7 +153,7 @@ static func _collect_facial_rig_report(node: Node, report: Dictionary) -> void:
 		var skeleton := node as Skeleton3D
 		for index in range(skeleton.get_bone_count()):
 			var bone_name := str(skeleton.get_bone_name(index)).to_lower().replace("_", "").replace("-", "")
-			if bone_name.contains("jaw") or bone_name.contains("eyebrow") or bone_name.contains("brow") or bone_name.contains("eye"):
+			if bone_name.contains("jaw") or bone_name.contains("eyebrow") or bone_name.contains("brow") :
 				var facial_bones: Array = report["facial_bones"]
 				if not facial_bones.has(bone_name):
 					facial_bones.append(bone_name)
