@@ -78,7 +78,14 @@ static func _gesture_offset(bone_name: String, gesture: String) -> Quaternion:
 	var forearm := bone_name.contains("forearm") or bone_name.contains("lowerarm")
 	var hand := bone_name.contains("hand")
 	var spine := bone_name.contains("spine") or bone_name.contains("chest")
-	if gesture == "talking":
+	var head := bone_name.contains("head") or bone_name.contains("neck")
+	var gesture_phase := float(Time.get_ticks_msec()) * 0.003
+	if gesture == "listening":
+		if head:
+			angle = sin(gesture_phase * 0.55) * 0.035
+		elif spine:
+			angle = sin(gesture_phase * 0.55) * 0.012
+	elif gesture == "talking":
 		if arm:
 			angle = -0.24 if left else 0.28
 		elif forearm or hand:
@@ -109,6 +116,8 @@ static func _gesture_offset(bone_name: String, gesture: String) -> Quaternion:
 			angle = -0.24
 	if angle == 0.0:
 		return Quaternion.IDENTITY
+	if gesture == "talking" or gesture == "explaining" or gesture == "welcoming":
+		angle *= 0.78 + 0.22 * sin(gesture_phase)
 	if arm or forearm or hand:
 		axis = Vector3.FORWARD
 	elif spine:
