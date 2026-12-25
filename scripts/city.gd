@@ -3161,6 +3161,27 @@ func _show_shot_effect(end_position: Vector3) -> void:
 	timer.timeout.connect(line.queue_free)
 
 
+func repair_active_vehicle() -> void:
+	if not is_instance_valid(owned_vehicle):
+		GameState.set_notice("No active vehicle is available for repair.")
+		return
+	if is_instance_valid(owned_vehicle.driver):
+		GameState.set_notice("Park and exit your vehicle before requesting repairs.")
+		return
+	var condition := float(owned_vehicle.vehicle_condition)
+	if condition >= 99.5:
+		GameState.set_notice("%s is already in good condition." % owned_vehicle.display_name)
+		return
+	var repair_cost := maxi(75, roundi((100.0 - condition) * 12.0))
+	if GameState.wallet < repair_cost:
+		GameState.set_notice("The mobile mechanic needs $%d. Your available cash is $%d." % [repair_cost, GameState.wallet])
+		return
+	GameState.wallet -= repair_cost
+	owned_vehicle.repair_vehicle()
+	GameState.save_game()
+	GameState.set_notice("Mobile mechanic repaired %s for $%d. Vehicle condition: 100%%." % [owned_vehicle.display_name, repair_cost])
+
+
 func _sync_owned_vehicle() -> void:
 	if GameState.active_vehicle_id.is_empty():
 		if is_instance_valid(owned_vehicle):
