@@ -60,7 +60,7 @@ func _run_validation() -> void:
 		var facial_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(model)
 		print("FACIAL RIG ", character_id, ": ", facial_report)
 		if not bool(facial_report.get("has_facial_controls", false)):
-			push_warning(character_id + " has no facial blend shapes or facial bones; facial animation falls back to neutral.")
+			push_warning(character_id + " has no facial blend shapes or jaw/brow bones; facial animation will be limited for this asset.")
 		model.free()
 	if failures.is_empty():
 		print("PASS Godot import: eight character models and Idle/Walk/Run clips")
