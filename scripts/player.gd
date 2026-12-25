@@ -163,14 +163,15 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(visual_root) and GameState.dialogue_active:
-		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion, dialogue_gesture, delta)
+	if is_instance_valid(visual_root):
+		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if GameState.dialogue_active else "neutral", dialogue_gesture if GameState.dialogue_active else "neutral", delta)
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
 	_update_cinematic_camera(delta)
 
 
 func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, target_fov: float = 62.0, shot_side: float = 1.0) -> void:
+	cinematic_camera_override = false
 	cinematic_focus_position = focus_position
 	cinematic_time_remaining = maxf(0.8, duration)
 	cinematic_fov = clampf(target_fov, 52.0, 72.0)
