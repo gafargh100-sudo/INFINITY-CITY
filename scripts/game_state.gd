@@ -504,7 +504,11 @@ func _apply_active_protagonist_profile() -> void:
 	equipped_weapon_id = str(profile.get("equipped_weapon_id", ""))
 	relationships = profile.get("relationships", {}).duplicate(true)
 	relationship_status = profile.get("relationship_status", {}).duplicate(true)
-	family_members = profile.get("family_members", []).duplicate()
+	family_members.clear()
+	var saved_family_members: Variant = profile.get("family_members", [])
+	if saved_family_members is Array:
+		for family_member in saved_family_members:
+			family_members.append(str(family_member))
 	if is_instance_valid(player):
 		var saved_position: Vector3 = profile.get("location", player.global_position)
 		player.global_position = saved_position
@@ -2361,7 +2365,11 @@ func load_game() -> void:
 	npc_promises = config.get_value("social", "npc_promises", npc_promises)
 	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
-	family_members = config.get_value("social", "family_members", family_members)
+	var saved_family_members: Variant = config.get_value("social", "family_members", family_members)
+	family_members.clear()
+	if saved_family_members is Array:
+		for family_member in saved_family_members:
+			family_members.append(str(family_member))
 	inventory = config.get_value("inventory", "items", inventory)
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
