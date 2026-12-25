@@ -3,6 +3,7 @@ extends CharacterBody3D
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 const CITY_LIFE_DIRECTOR = preload("res://scripts/city_life_director.gd")
+const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -65,6 +66,16 @@ var life_activity_label: Label3D
 @export var max_visible_distance: float = 72.0
 var model_load_attempted: bool = false
 var loaded_character_asset_id: String = ""
+var conversation_emotion: String = "neutral"
+var conversation_gesture: String = "talking"
+
+func _process(delta: float) -> void:
+	if is_instance_valid(character_model) and GameState.dialogue_active and GameState.dialogue_npc_id == npc_id:
+		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion, conversation_gesture, delta)
+
+func set_conversation_performance(emotion: String, gesture: String) -> void:
+	conversation_emotion = emotion
+	conversation_gesture = gesture
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
