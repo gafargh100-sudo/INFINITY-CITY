@@ -146,6 +146,7 @@ func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: floa
 	mark.position = local_hit + local_normal.normalized() * 0.025
 	mark.rotation.y = PI * 0.5 if absf(local_normal.x) > absf(local_normal.z) else 0.0
 	visual_root.add_child(mark)
+	_deform_vehicle_panels(collision.get_position(), collision.get_normal(), damage)
 	damage_mark_count += 1
 	if local_hit.z > 0.7 and impact_speed > 10.0:
 		var front_lamp := visual_root.find_child("Headlamp", true, false) as Node3D
@@ -156,6 +157,79 @@ func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: floa
 		if is_instance_valid(rear_lamp):
 			rear_lamp.visible = false
 	GameState.set_notice("%s damaged in the collision. Vehicle condition: %d%%." % [display_name, roundi(vehicle_condition)])
+
+
+func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: float) -> void:
+	if not is_instance_valid(visual_root):
+		return
+	var radius := 0.52 + damage * 0.009
+	var depth := 0.018 + damage * 0.0018
+	var panel_names := ["body", "panel", "door", "hood", "bonnet", "bumper", "fender", "quarter", "boot", "trunk"]
+	var meshes: Array[Node] = []
+	_collect_deformable_meshes(visual_root, meshes, panel_names)
+	var deformed_any := false
+	for node in meshes:
+		var panel := node as MeshInstance3D
+		if not is_instance_valid(panel) or not panel.mesh is ArrayMesh:
+			continue
+		var source := panel.mesh as ArrayMesh
+		var rebuilt := ArrayMesh.new()
+		var panel_hit := panel.to_local(world_hit)
+		var panel_normal := (panel.global_transform.basis.inverse() * world_normal).normalized()
+		var changed := false
+		for surface_index in range(source.get_surface_count()):
+			var arrays := source.surface_get_arrays(surface_index)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if vertices.is_empty():
+				rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
+				continue
+			var surface_changed := false
+			for vertex_index in range(vertices.size()):
+				var distance := vertices[vertex_index].distance_to(panel_hit)
+				if distance < radius:
+					var falloff := 1.0 - distance / radius
+					vertices[vertex_index] -= panel_normal * depth * falloff * falloff
+					surface_changed = true
+			if surface_changed:
+				arrays[Mesh.ARRAY_VERTEX] = vertices
+				changed = true
+			rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
+			var material := source.surface_get_material(surface_index)
+			if material != null:
+				rebuilt.surface_set_material(surface_index, material)
+		if changed:
+			panel.mesh = rebuilt
+			deformed_any = true
+	if not deformed_any and damage_mark_count < 8:
+		# Imported models often use BoxMesh or compressed mesh formats. A dark,
+		# shallow panel depression keeps collision damage visible on those assets.
+		var dent := MeshInstance3D.new()
+		dent.name = "CollisionDent_%02d" % damage_mark_count
+		var dent_mesh := SphereMesh.new()
+		dent_mesh.radius = radius * 0.48
+		dent_mesh.height = depth * 1.8
+		dent.mesh = dent_mesh
+		var dent_material := StandardMaterial3D.new()
+		dent_material.albedo_color = paint_color.darkened(0.42)
+		dent_material.roughness = 0.88
+		dent.material_override = dent_material
+		dent.position = visual_root.to_local(world_hit) + visual_root.global_transform.basis.inverse() * world_normal * 0.012
+		dent.look_at(dent.global_position + world_normal, Vector3.UP)
+		visual_root.add_child(dent)
+
+func _collect_deformable_meshes(node: Node, output: Array[Node], panel_names: Array) -> void:
+	if node is MeshInstance3D:
+		var lower_name := str(node.name).to_lower()
+		var excluded := lower_name.contains("wheel") or lower_name.contains("tyre") or lower_name.contains("tire") or lower_name.contains("glass") or lower_name.contains("window") or lower_name.contains("lamp") or lower_name.contains("light")
+		var matches_panel := false
+		for panel_name in panel_names:
+			if lower_name.contains(str(panel_name)):
+				matches_panel = true
+				break
+		if not excluded and (matches_panel or node.get_parent() == visual_root):
+			output.append(node)
+	for child in node.get_children():
+		_collect_deformable_meshes(child, output, panel_names)
 
 func _process_pedestrian_impacts(delta: float) -> void:
 	for key in impact_cooldowns.keys():
