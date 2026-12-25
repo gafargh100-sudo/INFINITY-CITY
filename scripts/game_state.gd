@@ -2529,25 +2529,6 @@ func expire_daily_social_event() -> void:
 		hud_updated.emit()
 
 func get_vehicle_damage_profile(vehicle_id: String) -> Dictionary:
-	return (vehicle_damage_profiles.get(vehicle_id, {}) as Dictionary).duplicate(true)
-
-
-func set_vehicle_damage_profile(vehicle_id: String, profile: Dictionary) -> void:
-	if vehicle_id.is_empty():
-		return
-	vehicle_damage_profiles[vehicle_id] = profile.duplicate(true)
-	save_game()
-	hud_updated.emit()
-
-
-func clear_vehicle_damage_profile(vehicle_id: String) -> void:
-	if vehicle_id.is_empty():
-		return
-	vehicle_damage_profiles.erase(vehicle_id)
-	save_game()
-	hud_updated.emit()
-
-func get_vehicle_damage_profile(vehicle_id: String) -> Dictionary:
 	var profile: Dictionary = vehicle_damage_profiles.get(vehicle_id, {})
 	return profile.duplicate(true)
 
