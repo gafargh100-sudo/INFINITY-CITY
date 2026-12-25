@@ -69,16 +69,31 @@ var loaded_character_asset_id: String = ""
 var conversation_emotion: String = "neutral"
 var conversation_gesture: String = "talking"
 var dialogue_performance_active: bool = false
+var story_performance_active: bool = false
 
 func _process(delta: float) -> void:
 	var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
-	if is_instance_valid(character_model) and (active_speaker or dialogue_performance_active):
-		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion if active_speaker else "neutral", conversation_gesture if active_speaker else "neutral", delta)
+	var use_performance := active_speaker or story_performance_active
+	if is_instance_valid(character_model) and (use_performance or dialogue_performance_active):
+		CONVERSATION_PERFORMANCE.apply(character_model, conversation_emotion if use_performance else "neutral", conversation_gesture if use_performance else "neutral", delta)
 	dialogue_performance_active = active_speaker
 
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	conversation_emotion = emotion
 	conversation_gesture = gesture
+
+func set_story_performance_active(active: bool) -> void:
+	story_performance_active = active
+	if not active and is_instance_valid(character_model):
+		CONVERSATION_PERFORMANCE.apply(character_model, "neutral", "neutral", 0.15)
+
+func set_story_look_target(target: Vector3) -> void:
+	if not is_instance_valid(character_model):
+		return
+	var direction := target - global_position
+	direction.y = 0.0
+	if direction.length_squared() > 0.01:
+		character_model.rotation.y = atan2(-direction.x, -direction.z)
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
