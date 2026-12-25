@@ -1,0 +1,101 @@
+extends RefCounted
+## Runtime facial blend-shape and upper-body performance for dialogue scenes.
+
+static func apply(root: Node, emotion: String, gesture: String, delta: float) -> void:
+	if not is_instance_valid(root):
+		return
+	_apply_face_recursive(root, emotion)
+	_apply_gesture_recursive(root, gesture, delta)
+
+static func _apply_face_recursive(node: Node, emotion: String) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		var mesh := mesh_instance.mesh
+		if mesh != null:
+			for index in range(mesh.get_blend_shape_count()):
+				var shape_name := str(mesh.get_blend_shape_name(index)).to_lower().replace("_", "").replace("-", "")
+				mesh_instance.set_blend_shape_value(index, _expression_weight(shape_name, emotion))
+	for child in node.get_children():
+		_apply_face_recursive(child, emotion)
+
+static func _expression_weight(shape_name: String, emotion: String) -> float:
+	var is_smile := shape_name.contains("smile") or shape_name.contains("happy")
+	var is_frown := shape_name.contains("frown") or shape_name.contains("sad")
+	var is_angry := shape_name.contains("angry") or shape_name.contains("browdown")
+	var is_surprised := shape_name.contains("surprise") or shape_name.contains("jawopen")
+	match emotion:
+		"happy":
+			return 0.72 if is_smile else 0.0
+		"sad":
+			return 0.62 if is_frown else (0.20 if shape_name.contains("browinner") else 0.0)
+		"angry":
+			return 0.58 if is_angry else (0.18 if shape_name.contains("tight") else 0.0)
+		"surprised":
+			return 0.62 if is_surprised else (0.22 if shape_name.contains("brow") else 0.0)
+		"concerned":
+			return 0.34 if is_frown or shape_name.contains("browinner") else 0.0
+		_:
+			return 0.0
+
+static func _apply_gesture_recursive(node: Node, gesture: String, delta: float) -> void:
+	if node is Skeleton3D:
+		var skeleton := node as Skeleton3D
+		var base_pose: Dictionary = skeleton.get_meta("dialogue_base_pose", {})
+		if base_pose.is_empty():
+			for bone_index in range(skeleton.get_bone_count()):
+				base_pose[bone_index] = skeleton.get_bone_pose_rotation(bone_index)
+			skeleton.set_meta("dialogue_base_pose", base_pose)
+		for bone_index in range(skeleton.get_bone_count()):
+			var base_rotation: Quaternion = base_pose.get(bone_index, Quaternion.IDENTITY)
+			var bone_name := str(skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
+			var offset := _gesture_offset(bone_name, gesture)
+			var target := base_rotation * offset
+			var current := skeleton.get_bone_pose_rotation(bone_index)
+			skeleton.set_bone_pose_rotation(bone_index, current.slerp(target, minf(1.0, delta * 7.5)))
+	for child in node.get_children():
+		_apply_gesture_recursive(child, gesture, delta)
+
+static func _gesture_offset(bone_name: String, gesture: String) -> Quaternion:
+	var angle := 0.0
+	var axis := Vector3.RIGHT
+	var left := bone_name.contains("left")
+	var arm := bone_name.contains("arm") and not bone_name.contains("forearm")
+	var forearm := bone_name.contains("forearm") or bone_name.contains("lowerarm")
+	var hand := bone_name.contains("hand")
+	var spine := bone_name.contains("spine") or bone_name.contains("chest")
+	if gesture == "talking":
+		if arm:
+			angle = -0.24 if left else 0.28
+		elif forearm or hand:
+			angle = -0.18 if left else 0.34
+	elif gesture == "explaining":
+		if arm:
+			angle = -0.62 if left else 0.68
+		elif forearm:
+			angle = -0.48 if left else 0.42
+		elif hand:
+			angle = -0.20
+		elif spine:
+			angle = -0.05
+	elif gesture == "apologetic":
+		if arm:
+			angle = 0.18 if left else -0.18
+		elif spine:
+			angle = 0.10
+	elif gesture == "angry":
+		if arm:
+			angle = -0.42 if left else 0.46
+		elif forearm:
+			angle = -0.28
+	elif gesture == "welcoming":
+		if arm:
+			angle = -0.76 if left else 0.72
+		elif forearm:
+			angle = -0.24
+	if angle == 0.0:
+		return Quaternion.IDENTITY
+	if arm or forearm or hand:
+		axis = Vector3.FORWARD
+	elif spine:
+		axis = Vector3.UP
+	return Quaternion(axis, angle)
