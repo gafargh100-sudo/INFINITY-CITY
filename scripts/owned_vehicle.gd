@@ -43,7 +43,14 @@ func _physics_process(delta: float) -> void:
 			VehicleAssets.update_wheel_motion(visual_root, 0.0)
 		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
-	# Driving controls are deliberately separated: left/right steers, GAS accelerates,
+	if StoryCinematicDirector.is_playing():
+		current_speed = move_toward(current_speed, 0.0, braking * delta)
+		velocity.x = move_toward(velocity.x, 0.0, braking * delta)
+		velocity.z = move_toward(velocity.z, 0.0, braking * delta)
+		move_and_slide()
+		AudioManager.update_vehicle_engine(self, current_speed, true)
+		return
+	# Driving controls are deliberately separated: left/right steers,
 	# BRAKE slows the car and only selects reverse once the car has stopped.
 	var steer := Input.get_axis("move_left", "move_right")
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
@@ -256,7 +263,7 @@ func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: f
 	var deformed_any := false
 	for node in meshes:
 		var panel := node as MeshInstance3D
-		if not is_instance_valid(panel) or not panel.mesh is ArrayMesh:
+		if not is_instance_valid(panel) or not (panel.mesh is ArrayMesh) or (panel.mesh as ArrayMesh).get_blend_shape_count() > 0:
 			continue
 		var source := panel.mesh as ArrayMesh
 		var rebuilt := ArrayMesh.new()
