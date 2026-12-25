@@ -446,12 +446,20 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	var face_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(face_mesh)
 	_expect(bool(face_report.get("has_facial_controls", false)) and int(face_report.get("blend_shapes", 0)) == 1, "facial rig inspection detects imported blend shapes", failures)
 	face_mesh.free()
+	var facial_skeleton := Skeleton3D.new()
+	facial_skeleton.add_bone("Jaw")
+	facial_skeleton.add_bone("LeftBrow")
+	var bone_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(facial_skeleton)
+	_expect(bool(bone_report.get("has_facial_controls", false)) and (bone_report.get("facial_bones", []) as Array).size() == 2, "facial rig inspection detects jaw and eyebrow bones", failures)
+	facial_skeleton.free()
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").dot(Quaternion.IDENTITY)) < 0.999, "explaining dialogue produces a distinct arm gesture pose", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").dot(Quaternion.IDENTITY)) < 0.999, "facial bone rigs receive a jaw expression when available", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("head", "listening").dot(Quaternion.IDENTITY)) < 0.9999 or absf(CONVERSATION_PERFORMANCE._gesture_offset("neck", "listening").dot(Quaternion.IDENTITY)) < 0.9999, "listening characters receive a subtle animated head nod", failures)
 
 func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
 	var vehicle = OWNED_VEHICLE_SCRIPT.new()
+	vehicle.vehicle_id = "test_vehicle"
+	vehicle.vehicle_condition = 64.0
 	vehicle.visual_root = Node3D.new()
 	vehicle.add_child(vehicle.visual_root)
 	var panel := MeshInstance3D.new()
@@ -472,6 +480,8 @@ func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
 	GameState.set_vehicle_damage_profile("test_vehicle", {"condition": 64.0, "impacts": [{"position": Vector3.ZERO, "normal": Vector3.UP, "damage": 12.0}]})
 	var restored_profile := GameState.get_vehicle_damage_profile("test_vehicle")
 	_expect(is_equal_approx(float(restored_profile.get("condition", 100.0)), 64.0) and (restored_profile.get("impacts", []) as Array).size() == 1, "vehicle condition and collision records persist in the save profile", failures)
+	vehicle.repair_vehicle()
+	_expect(is_equal_approx(vehicle.vehicle_condition, 100.0) and panel.mesh == source_mesh and not GameState.vehicle_damage_profiles.has("test_vehicle"), "mechanic repair restores the original body mesh and clears persistent damage", failures)
 	if previous_profile.is_empty():
 		GameState.vehicle_damage_profiles.erase("test_vehicle")
 	else:
