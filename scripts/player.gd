@@ -33,6 +33,7 @@ var cinematic_camera_override: bool = false
 var dialogue_emotion: String = "neutral"
 var dialogue_gesture: String = "talking"
 var dialogue_performance_active: bool = false
+var story_performance_active: bool = false
 var story_cinematic_active: bool = false
 
 
@@ -165,8 +166,9 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(visual_root) and (GameState.dialogue_active or dialogue_performance_active):
-		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if GameState.dialogue_active else "neutral", dialogue_gesture if GameState.dialogue_active else "neutral", delta)
+	if is_instance_valid(visual_root) and (GameState.dialogue_active or dialogue_performance_active or story_performance_active):
+		var use_performance := GameState.dialogue_active or story_performance_active
+		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if use_performance else "neutral", dialogue_gesture if use_performance else "neutral", delta)
 	dialogue_performance_active = GameState.dialogue_active
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
@@ -185,6 +187,19 @@ func set_story_cinematic_active(active: bool) -> void:
 	story_cinematic_active = active
 	if active:
 		velocity = Vector3.ZERO
+
+func set_story_performance_active(active: bool) -> void:
+	story_performance_active = active
+	if not active and is_instance_valid(visual_root):
+		CONVERSATION_PERFORMANCE.apply(visual_root, "neutral", "neutral", 0.15)
+
+func set_story_look_target(target: Vector3) -> void:
+	if not is_instance_valid(visual_root):
+		return
+	var direction := target - global_position
+	direction.y = 0.0
+	if direction.length_squared() > 0.01:
+		visual_root.rotation.y = atan2(-direction.x, -direction.z)
 
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	dialogue_emotion = emotion
