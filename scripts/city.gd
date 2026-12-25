@@ -2,6 +2,7 @@ extends Node3D
 
 const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
 const CONTROLS_HELP := preload("res://scripts/controls_help.gd")
+const TOUCH := preload("res://scripts/touch_scroll.gd")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
@@ -2536,10 +2537,11 @@ func _create_hud() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
 		var place_button := Button.new()
 		place_button.text = "%s  ·  %s" % [location.name, location.district]
-		place_button.custom_minimum_size.y = 42
+		place_button.custom_minimum_size.y = 56
 		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		place_button.pressed.connect(_set_navigation_destination.bind(location))
 		places_column.add_child(place_button)
+	TOUCH.pass_drags_through(places_column)
 	var map_close := Button.new()
 	map_close.text = "CLOSE MAP"
 	map_close.pressed.connect(_toggle_map)
@@ -2939,6 +2941,9 @@ func _toggle_map() -> void:
 func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.visible = not phone_panel.visible
+		if phone_panel.visible:
+			phone_panel.modulate.a = 0.0
+			phone_panel.create_tween().tween_property(phone_panel, "modulate:a", 1.0, 0.18)
 		_refresh_hud()
 
 func _create_title_marker() -> void:

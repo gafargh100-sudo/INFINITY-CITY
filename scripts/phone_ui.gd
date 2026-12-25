@@ -16,6 +16,9 @@ var clock_label: Label
 var balance_label: Label
 var current_page := "home"
 var city_node: Node
+const TOUCH := preload("res://scripts/touch_scroll.gd")
+var page_scroll: ScrollContainer
+var _state_hash := 0
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(370, 590)
@@ -63,7 +66,7 @@ func _build_shell() -> void:
 	heading_column.add_child(subtitle)
 	var close := Button.new()
 	close.text = "×"
-	close.custom_minimum_size = Vector2(38, 38)
+	close.custom_minimum_size = Vector2(56, 56)
 	close.pressed.connect(func(): visible = false)
 	_style_button(close, CARD_ALT, WHITE)
 	header.add_child(close)
@@ -76,10 +79,11 @@ func _build_shell() -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.scroll_deadzone = 8
+	scroll.scroll_deadzone = 12
 	scroll.follow_focus = true
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	outer.add_child(scroll)
+	page_scroll = scroll
 	page_root = VBoxContainer.new()
 	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_root.add_theme_constant_override("separation", 10)
@@ -95,12 +99,14 @@ func _build_shell() -> void:
 	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
 		var button := Button.new()
 		button.text = "%s  %s" % [item.icon, item.name]
-		button.custom_minimum_size = Vector2(76, 38)
+		button.custom_minimum_size = Vector2(76, 56)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_open_page.bind(str(item.id)))
 		_style_button(button, CARD_ALT, ACCENT)
 		dock.add_child(button)
 
 func _open_page(page: String) -> void:
+	var offset := page_scroll.scroll_vertical if page == current_page else 0
 	current_page = page
 	for child in page_root.get_children():
 		page_root.remove_child(child)
@@ -115,6 +121,9 @@ func _open_page(page: String) -> void:
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
 		"transport": _build_transport()
+	TOUCH.pass_drags_through(page_root)
+	_state_hash = _current_state_hash()
+	page_scroll.set_deferred("scroll_vertical", offset)
 
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
@@ -380,7 +389,7 @@ func _build_social() -> void:
 			var request_button := Button.new()
 			request_button.text = "$%d" % amount
 			request_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			request_button.custom_minimum_size.y = 38
+			request_button.custom_minimum_size.y = 52
 			request_button.pressed.connect(GameState.request_money_from_contact.bind(str(person.id), amount))
 			_style_button(request_button, CARD_ALT, ACCENT)
 			request_row.add_child(request_button)
@@ -454,7 +463,7 @@ func _build_social() -> void:
 			var transfer_button := Button.new()
 			transfer_button.text = "$%d" % amount
 			transfer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			transfer_button.custom_minimum_size.y = 36
+			transfer_button.custom_minimum_size.y = 52
 			transfer_button.disabled = GameState.bank_balance < amount
 			transfer_button.pressed.connect(GameState.send_money_to_contact.bind(contact_id, amount))
 			_style_button(transfer_button, CARD_ALT, GOLD)
@@ -615,26 +624,21 @@ func _city_insight() -> String:
 	return "Keep building your career, relationships and property portfolio. New opportunities appear as your city life develops."
 
 func refresh() -> void:
-	if not is_inside_tree():
+	# The HUD updates every game minute. Rebuilding then would reset scrolling,
+	# drop taps and erase typed messages, so rebuild only when something changed.
+	if not is_inside_tree() or not visible or _current_state_hash() == _state_hash:
 		return
-	if current_page == "home":
-		_open_page("home")
-	elif current_page == "wallet":
-		_open_page("wallet")
-	elif current_page == "jobs":
-		_open_page("jobs")
-	elif current_page == "social":
-		_open_page("social")
-	elif current_page == "properties":
-		_open_page("properties")
-	elif current_page == "garage":
-		_open_page("garage")
-	elif current_page == "lifestyle":
-		_open_page("lifestyle")
-	elif current_page == "justice":
-		_open_page("justice")
-	elif current_page == "transport":
-		_open_page("transport")
+	_open_page(current_page)
+
+func _current_state_hash() -> int:
+	var values: Array = [current_page]
+	for property in GameState.get_property_list():
+		if not (property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		if property.name == "game_minute" or not property.type in [TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_ARRAY, TYPE_DICTIONARY]:
+			continue
+		values.append(GameState.get(property.name))
+	return values.hash()
 
 func _card() -> PanelContainer:
 	var panel := PanelContainer.new()
