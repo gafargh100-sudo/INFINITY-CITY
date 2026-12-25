@@ -70,6 +70,10 @@ static func _face_bone_offset(bone_name: String, emotion: String, gesture: Strin
 	var angle := 0.0
 	if bone_name.contains("jaw"):
 		angle = 0.18 if emotion == "surprised" else (-0.06 if emotion == "angry" else (sin(phase * 4.2) * 0.045 if gesture == "talking" or gesture == "explaining" else 0.0))
+	elif bone_name.contains("eyelid") or bone_name.contains("upperlid") or bone_name.contains("lowerlid"):
+		var blink_phase := fposmod(phase, 3.7)
+		if blink_phase > 3.58 and blink_phase < 3.70:
+			angle = -0.28 if bone_name.contains("upper") else 0.28
 	elif bone_name.contains("brow") or bone_name.contains("eyebrow"):
 		if emotion == "angry":
 			angle = -0.10
@@ -153,7 +157,7 @@ static func _collect_facial_rig_report(node: Node, report: Dictionary) -> void:
 		var skeleton := node as Skeleton3D
 		for index in range(skeleton.get_bone_count()):
 			var bone_name := str(skeleton.get_bone_name(index)).to_lower().replace("_", "").replace("-", "")
-			if bone_name.contains("jaw") or bone_name.contains("eyebrow") or bone_name.contains("brow") :
+			if bone_name.contains("jaw") or bone_name.contains("eyebrow") or bone_name.contains("brow") or bone_name.contains("eyelid") or bone_name.contains("upperlid") or bone_name.contains("lowerlid"):
 				var facial_bones: Array = report["facial_bones"]
 				if not facial_bones.has(bone_name):
 					facial_bones.append(bone_name)
