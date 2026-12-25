@@ -1184,14 +1184,6 @@ func _market_service() -> void:
 	save_game()
 
 func _hospital_service() -> void:
-	if brad_network_job_stage == 1:
-		return "BRAD'S JOINT DEAL: Meet Brad at Riverside Apartment — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
-	if brad_network_job_stage == 2:
-		return "BRAD'S JOINT DEAL: Inspect the vehicle paperwork at Infinity Motors — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
-	if brad_network_job_stage == 3:
-		return "BRAD'S JOINT DEAL: Drive the paperwork to the client in your own vehicle — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
-	if brad_network_job_stage == 4:
-		return "BRAD'S JOINT DEAL COMPLETE: First client delivered"
 	if hospital_service_stage == 1:
 		hospital_service_stage = 2
 		notice = "HOSPITAL COMMUNITY SERVICE: Ward cleaned. Go to Riverside Market and collect the medical supplies."
@@ -1513,6 +1505,14 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
+	if brad_network_job_stage == 1:
+		return "BRAD'S JOINT DEAL: Meet Brad at Riverside Apartment — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 2:
+		return "BRAD'S JOINT DEAL: Inspect the vehicle paperwork at Infinity Motors — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 3:
+		return "BRAD'S JOINT DEAL: Drive the paperwork to the client in your own vehicle — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
+	if brad_network_job_stage == 4:
+		return "BRAD'S JOINT DEAL COMPLETE: First client delivered"
 	if hospital_service_stage == 1:
 		return "HOSPITAL DEBT: Clean the ward at Old Town Hospital"
 	if hospital_service_stage == 2:
