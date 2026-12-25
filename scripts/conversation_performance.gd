@@ -69,7 +69,7 @@ static func _apply_gesture_recursive(node: Node, emotion: String, gesture: Strin
 static func _face_bone_offset(bone_name: String, emotion: String, gesture: String = "neutral", phase: float = 0.0) -> Quaternion:
 	var angle := 0.0
 	if bone_name.contains("jaw"):
-		angle = 0.18 if emotion == "surprised" else (-0.06 if emotion == "angry" else (sin(phase * 4.2) * 0.045 if gesture == "talking" else 0.0))
+		angle = 0.18 if emotion == "surprised" else (-0.06 if emotion == "angry" else (sin(phase * 4.2) * 0.045 if gesture == "talking" or gesture == "explaining" else 0.0))
 	elif bone_name.contains("brow") or bone_name.contains("eyebrow"):
 		if emotion == "angry":
 			angle = -0.10
