@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
+const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
 
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
@@ -27,6 +28,10 @@ var cinematic_time_remaining: float = 0.0
 var cinematic_focus_position: Vector3 = Vector3.ZERO
 var cinematic_fov: float = 62.0
 var cinematic_shot_side: float = 1.0
+var cinematic_camera_world_position: Vector3 = Vector3.ZERO
+var cinematic_camera_override: bool = false
+var dialogue_emotion: String = "neutral"
+var dialogue_gesture: String = "talking"
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -158,6 +163,8 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(visual_root) and GameState.dialogue_active:
+		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion, dialogue_gesture, delta)
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
 	_update_cinematic_camera(delta)
@@ -170,6 +177,18 @@ func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, targ
 	cinematic_shot_side = -1.0 if shot_side < 0.0 else 1.0
 
 
+func set_conversation_performance(emotion: String, gesture: String) -> void:
+	dialogue_emotion = emotion
+	dialogue_gesture = gesture
+
+func play_dialogue_cutscene(camera_position: Vector3, focus_position: Vector3, duration: float, shot_side: float = 1.0) -> void:
+	cinematic_focus_position = focus_position
+	cinematic_camera_world_position = camera_position
+	cinematic_camera_override = true
+	cinematic_time_remaining = maxf(0.8, duration)
+	cinematic_fov = 56.0
+	cinematic_shot_side = -1.0 if shot_side < 0.0 else 1.0
+
 func _update_cinematic_camera(delta: float) -> void:
 	if not is_instance_valid(camera_pivot):
 		return
@@ -181,14 +200,16 @@ func _update_cinematic_camera(delta: float) -> void:
 		cinematic_time_remaining = maxf(0.0, cinematic_time_remaining - delta)
 		var actor_basis := global_transform.basis
 		var camera_offset := actor_basis.x * (4.2 if vehicle_camera_mode else 3.0) * cinematic_shot_side + actor_basis.z * (5.8 if vehicle_camera_mode else 4.2)
-		var desired_position := global_position + camera_offset + Vector3(0.0, 2.4 if vehicle_camera_mode else 2.0, 0.0)
-		camera_pivot.global_position = camera_pivot.global_position.lerp(desired_position, minf(1.0, delta * 2.8))
+		var desired_position := cinematic_camera_world_position if cinematic_camera_override else global_position + camera_offset + Vector3(0.0, 2.4 if vehicle_camera_mode else 2.0, 0.0)
+		camera_pivot.global_position = camera_pivot.global_position.lerp(desired_position, minf(1.0, delta * (3.8 if cinematic_camera_override else 2.8)))
 		var look_target := cinematic_focus_position
 		if look_target.distance_squared_to(camera_pivot.global_position) > 0.2:
 			camera_pivot.look_at(look_target, Vector3.UP)
 		spring.spring_length = lerpf(spring.spring_length, 0.0, minf(1.0, delta * 4.0))
 		if is_instance_valid(camera):
 			camera.fov = lerpf(camera.fov, cinematic_fov, minf(1.0, delta * 2.8))
+		if cinematic_time_remaining <= 0.0:
+			cinematic_camera_override = false
 		return
 	if vehicle_camera_mode:
 		var vehicle := get_parent() as CharacterBody3D
