@@ -7,6 +7,7 @@ const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
 const CITY_LIFE_SCRIPT = preload("res://scripts/city_life_director.gd")
+const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
 
 func _ready() -> void:
 	var save_existed := FileAccess.file_exists(GameState.SAVE_PATH)
@@ -26,6 +27,7 @@ func _ready() -> void:
 	_test_free_destination_route(failures)
 	_test_resident_life_and_taxi(failures)
 	_test_deeper_city_life(failures)
+	_test_conversation_performance(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -428,3 +430,10 @@ func _test_deeper_city_life(failures: Array[String]) -> void:
 	_expect(bool(signal_node.call("is_green_for", Vector3.RIGHT)), "traffic signals allow the active horizontal phase", failures)
 	_expect(not bool(signal_node.call("is_green_for", Vector3.FORWARD)), "traffic signals stop crossing traffic during the red phase", failures)
 	signal_node.free()
+
+func _test_conversation_performance(failures: Array[String]) -> void:
+	_expect(CONVERSATION_PERFORMANCE._expression_weight("mouthSmileLeft", "happy") > 0.5, "happy dialogue drives facial smile blend shapes", failures)
+	_expect(CONVERSATION_PERFORMANCE._expression_weight("browDownLeft", "angry") > 0.5, "angry dialogue drives brow expression blend shapes", failures)
+	_expect(CONVERSATION_PERFORMANCE._expression_weight("jawOpen", "surprised") > 0.5, "surprised dialogue drives jaw expression blend shapes", failures)
+	_expect(not CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").is_equal_approx(Quaternion.IDENTITY), "explaining dialogue produces a distinct arm gesture pose", failures)
+	_expect(not CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").is_equal_approx(Quaternion.IDENTITY), "facial bone rigs receive a jaw expression when available", failures)
