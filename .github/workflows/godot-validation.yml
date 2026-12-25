@@ -60,14 +60,14 @@ jobs:
           find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
           cat asset_manifest.txt
 
-      - name: Install Godot 4.8
+      - name: Install Godot 4.3 (project target version)
         shell: bash
         run: |
           set -euxo pipefail
           exec > >(tee -a godot-install.log) 2>&1
-          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
-          chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
+          chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
           sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
 
