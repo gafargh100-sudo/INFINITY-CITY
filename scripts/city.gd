@@ -131,12 +131,13 @@ func _process(delta: float) -> void:
 			objective_marker.position = GameState.side_mission_target
 		else:
 			objective_marker.position = GameState.objective_position
-	if Input.is_action_just_pressed("interact"):
-		_interact_with_nearest_npc()
-	if Input.is_action_just_pressed("phone"):
-		_toggle_phone()
-	if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
-		AudioManager.play_horn_at(owned_vehicle)
+	if not StoryCinematicDirector.is_playing():
+		if Input.is_action_just_pressed("interact"):
+			_interact_with_nearest_npc()
+		if Input.is_action_just_pressed("phone"):
+			_toggle_phone()
+		if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
+			AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
 	_update_mission_cinematic_triggers()
 	_update_dialogue_cinematic()
