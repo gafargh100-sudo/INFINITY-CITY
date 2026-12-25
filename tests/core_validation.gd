@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_resident_life_and_taxi(failures)
 	_test_deeper_city_life(failures)
 	_test_conversation_performance(failures)
+	_test_vehicle_panel_deformation(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -438,3 +439,23 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").dot(Quaternion.IDENTITY)) < 0.999, "explaining dialogue produces a distinct arm gesture pose", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").dot(Quaternion.IDENTITY)) < 0.999, "facial bone rigs receive a jaw expression when available", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("head", "listening").dot(Quaternion.IDENTITY)) < 0.999 or absf(CONVERSATION_PERFORMANCE._gesture_offset("neck", "listening").dot(Quaternion.IDENTITY)) < 0.999, "listening characters receive a subtle animated head nod", failures)
+
+func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
+	var vehicle = OWNED_VEHICLE_SCRIPT.new()
+	vehicle.visual_root = Node3D.new()
+	vehicle.add_child(vehicle.visual_root)
+	var panel := MeshInstance3D.new()
+	panel.name = "BodyPanel_Test"
+	var source_mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.1, 0.0, 0.0), Vector3(0.0, 0.0, 0.1)])
+	source_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	panel.mesh = source_mesh
+	vehicle.visual_root.add_child(panel)
+	vehicle._deform_vehicle_panels(Vector3.ZERO, Vector3.UP, 20.0)
+	var deformed_mesh := panel.mesh as ArrayMesh
+	var deformed_arrays := deformed_mesh.surface_get_arrays(0)
+	var deformed_vertices: PackedVector3Array = deformed_arrays[Mesh.ARRAY_VERTEX]
+	_expect(panel.mesh != source_mesh and deformed_vertices[0].y < 0.0, "vehicle collision creates a localized vertex dent in compatible body panels", failures)
+	vehicle.free()
