@@ -435,5 +435,5 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	_expect(CONVERSATION_PERFORMANCE._expression_weight("mouthSmileLeft", "happy") > 0.5, "happy dialogue drives facial smile blend shapes", failures)
 	_expect(CONVERSATION_PERFORMANCE._expression_weight("browDownLeft", "angry") > 0.5, "angry dialogue drives brow expression blend shapes", failures)
 	_expect(CONVERSATION_PERFORMANCE._expression_weight("jawOpen", "surprised") > 0.5, "surprised dialogue drives jaw expression blend shapes", failures)
-	_expect(not CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").is_equal_approx(Quaternion.IDENTITY), "explaining dialogue produces a distinct arm gesture pose", failures)
-	_expect(not CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").is_equal_approx(Quaternion.IDENTITY), "facial bone rigs receive a jaw expression when available", failures)
+	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").dot(Quaternion.IDENTITY)) < 0.999, "explaining dialogue produces a distinct arm gesture pose", failures)
+	_expect(absf(CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").dot(Quaternion.IDENTITY)) < 0.999, "facial bone rigs receive a jaw expression when available", failures)
