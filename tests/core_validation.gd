@@ -28,7 +28,7 @@ func _ready() -> void:
 	_test_resident_life_and_taxi(failures)
 	_test_deeper_city_life(failures)
 	_test_conversation_performance(failures)
-	_test_vehicle_panel_deformation(failures)
+	await _test_vehicle_panel_deformation(failures)
 	_test_story_cinematic_director(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
@@ -467,7 +467,11 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("head", "listening").dot(Quaternion.IDENTITY)) < 0.9999 or absf(CONVERSATION_PERFORMANCE._gesture_offset("neck", "listening").dot(Quaternion.IDENTITY)) < 0.9999, "listening characters receive a subtle animated head nod", failures)
 
 func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
-	var vehicle = OWNED_VEHICLE_SCRIPT.new()
+	var vehicle: Variant = CharacterBody3D.new()
+	get_tree().root.add_child.call_deferred(vehicle)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	vehicle.set_script(OWNED_VEHICLE_SCRIPT)
 	vehicle.vehicle_id = "test_vehicle"
 	vehicle.vehicle_condition = 64.0
 	vehicle.visual_root = Node3D.new()
