@@ -23,6 +23,9 @@ var combat_model: Node3D
 var combat_bones: Dictionary = {}
 var combat_base_rotations: Dictionary = {}
 var vehicle_camera_mode: bool = false
+var cinematic_time_remaining: float = 0.0
+var cinematic_focus_position: Vector3 = Vector3.ZERO
+var cinematic_fov: float = 62.0
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -159,11 +162,33 @@ func _process(delta: float) -> void:
 	_update_cinematic_camera(delta)
 
 
+func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, target_fov: float = 62.0) -> void:
+	if vehicle_camera_mode and not is_instance_valid(get_parent()):
+		return
+	cinematic_focus_position = focus_position
+	cinematic_time_remaining = maxf(0.8, duration)
+	cinematic_fov = clampf(target_fov, 52.0, 72.0)
+
+
 func _update_cinematic_camera(delta: float) -> void:
 	if not is_instance_valid(camera_pivot):
 		return
 	var spring := camera_pivot.get_node_or_null("SpringArm3D") as SpringArm3D
+	var camera := camera_pivot.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
 	if not is_instance_valid(spring):
+		return
+	if cinematic_time_remaining > 0.0:
+		cinematic_time_remaining = maxf(0.0, cinematic_time_remaining - delta)
+		var actor_basis := global_transform.basis
+		var camera_offset := actor_basis.x * (4.2 if vehicle_camera_mode else 3.0) + actor_basis.z * (5.8 if vehicle_camera_mode else 4.2)
+		var desired_position := global_position + camera_offset + Vector3(0.0, 2.4 if vehicle_camera_mode else 2.0, 0.0)
+		camera_pivot.global_position = camera_pivot.global_position.lerp(desired_position, minf(1.0, delta * 2.8))
+		var look_target := cinematic_focus_position
+		if look_target.distance_squared_to(camera_pivot.global_position) > 0.2:
+			camera_pivot.look_at(look_target, Vector3.UP)
+		spring.spring_length = lerpf(spring.spring_length, 0.0, minf(1.0, delta * 4.0))
+		if is_instance_valid(camera):
+			camera.fov = lerpf(camera.fov, cinematic_fov, minf(1.0, delta * 2.8))
 		return
 	if vehicle_camera_mode:
 		var vehicle := get_parent() as CharacterBody3D
