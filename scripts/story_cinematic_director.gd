@@ -143,7 +143,7 @@ func _finish(player: Node3D) -> void:
 func _set_overlay_alpha(value: float) -> void:
 	for control in [_top_bar, _bottom_bar]:
 		if is_instance_valid(control):
-			var tint := control.color
+			var tint: Color = (control as ColorRect).color
 			tint.a = value * 0.94
 			control.color = tint
 	var title_tint := _title.modulate
