@@ -683,7 +683,7 @@ func _update_dialogue_cinematic() -> void:
 		gesture = "explaining"
 	else:
 		gesture = "explaining" if player_speaking else "talking"
-	var speaker_gesture := gesture if not player_speaking else "talking"
+	var speaker_gesture := gesture if not player_speaking else "listening"
 	if speaker.has_method("set_conversation_performance"):
 		speaker.call("set_conversation_performance", emotion if not player_speaking else "neutral", speaker_gesture)
 	if GameState.player.has_method("set_conversation_performance"):
