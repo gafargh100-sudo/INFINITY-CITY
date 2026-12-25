@@ -311,6 +311,8 @@ func _update_model_animation(speed_ratio: float) -> void:
 	HUMANOID_ANIMATION.play_locomotion(animation_player, idle_animation, walk_animation, run_animation, speed_ratio, 0.72, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if story_cinematic_active:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
