@@ -26,6 +26,7 @@ var vehicle_camera_mode: bool = false
 var cinematic_time_remaining: float = 0.0
 var cinematic_focus_position: Vector3 = Vector3.ZERO
 var cinematic_fov: float = 62.0
+var cinematic_shot_side: float = 1.0
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -162,12 +163,11 @@ func _process(delta: float) -> void:
 	_update_cinematic_camera(delta)
 
 
-func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, target_fov: float = 62.0) -> void:
-	if vehicle_camera_mode and not is_instance_valid(get_parent()):
-		return
+func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, target_fov: float = 62.0, shot_side: float = 1.0) -> void:
 	cinematic_focus_position = focus_position
 	cinematic_time_remaining = maxf(0.8, duration)
 	cinematic_fov = clampf(target_fov, 52.0, 72.0)
+	cinematic_shot_side = -1.0 if shot_side < 0.0 else 1.0
 
 
 func _update_cinematic_camera(delta: float) -> void:
@@ -180,7 +180,7 @@ func _update_cinematic_camera(delta: float) -> void:
 	if cinematic_time_remaining > 0.0:
 		cinematic_time_remaining = maxf(0.0, cinematic_time_remaining - delta)
 		var actor_basis := global_transform.basis
-		var camera_offset := actor_basis.x * (4.2 if vehicle_camera_mode else 3.0) + actor_basis.z * (5.8 if vehicle_camera_mode else 4.2)
+		var camera_offset := actor_basis.x * (4.2 if vehicle_camera_mode else 3.0) * cinematic_shot_side + actor_basis.z * (5.8 if vehicle_camera_mode else 4.2)
 		var desired_position := global_position + camera_offset + Vector3(0.0, 2.4 if vehicle_camera_mode else 2.0, 0.0)
 		camera_pivot.global_position = camera_pivot.global_position.lerp(desired_position, minf(1.0, delta * 2.8))
 		var look_target := cinematic_focus_position
