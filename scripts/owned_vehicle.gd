@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 					visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-		if is_instance_valid(camera):
+		if is_instance_valid(camera) and driver.cinematic_time_remaining <= 0.0:
 			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0, minf(1.0, delta * 2.5))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
 		if not is_instance_valid(steering_wheel):
