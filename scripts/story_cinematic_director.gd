@@ -117,8 +117,12 @@ func _set_overlay_alpha(value: float) -> void:
 			var tint := control.color
 			tint.a = value * 0.94
 			control.color = tint
-	_title.modulate.a = value
-	_subtitle.modulate.a = value
+	var title_tint := _title.modulate
+	title_tint.a = value
+	_title.modulate = title_tint
+	var subtitle_tint := _subtitle.modulate
+	subtitle_tint.a = value
+	_subtitle.modulate = subtitle_tint
 
 func _fade_overlay(from_value: float, to_value: float, duration: float) -> void:
 	var tween := create_tween()
