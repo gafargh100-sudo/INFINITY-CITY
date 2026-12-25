@@ -214,14 +214,6 @@ func _apply_lamp_damage() -> void:
 
 
 func _save_vehicle_damage_profile() -> void:
-	var impacts: Array = []
-	if is_instance_valid(visual_root):
-		for node in visual_root.get_children():
-			if not str(node.name).begins_with("CollisionDamageMark_"):
-				continue
-			var index := int(str(node.name).trim_prefix("CollisionDamageMark_"))
-			if index >= 0 and index < damage_records.size():
-				impacts.append(damage_records[index])
 	GameState.set_vehicle_damage_profile(vehicle_id, {
 		"condition": vehicle_condition,
 		"impacts": damage_records.duplicate(true),
