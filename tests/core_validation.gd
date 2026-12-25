@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_deeper_city_life(failures)
 	_test_conversation_performance(failures)
 	_test_vehicle_panel_deformation(failures)
+	_test_story_cinematic_director(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
 		print("INFINITY_CITY_CORE_TESTS: PASS")
@@ -476,3 +477,7 @@ func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
 	else:
 		GameState.vehicle_damage_profiles["test_vehicle"] = previous_profile
 	vehicle.free()
+
+func _test_story_cinematic_director(failures: Array[String]) -> void:
+	_expect(StoryCinematicDirector.has_method("play_mission_intro"), "story cutscene director exposes authored mission introductions", failures)
+	_expect(StoryCinematicDirector.has_method("is_playing") and not StoryCinematicDirector.is_playing(), "story cutscene director starts in an idle state", failures)
