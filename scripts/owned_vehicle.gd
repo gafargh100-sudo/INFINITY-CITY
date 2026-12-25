@@ -137,7 +137,7 @@ func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: floa
 	collision_damage_cooldown = 0.85
 	var damage := clampf((impact_speed - 4.0) * 2.4, 4.0, 32.0)
 	vehicle_condition = maxf(0.0, vehicle_condition - damage)
-	if not is_instance_valid(visual_root):
+	if not is_instance_valid(visual_root) or damage_records.size() >= 8:
 		_save_vehicle_damage_profile()
 		return
 	var local_hit := visual_root.to_local(collision.get_position())
@@ -183,6 +183,7 @@ func _restore_vehicle_damage_profile() -> void:
 	front_lamp_damaged = bool(saved.get("front_lamp_damaged", false))
 	rear_lamp_damaged = bool(saved.get("rear_lamp_damaged", false))
 	var impacts: Array = saved.get("impacts", [])
+	damage_records.clear()
 	damage_mark_count = 0
 	for impact in impacts:
 		if not impact is Dictionary:
@@ -190,6 +191,7 @@ func _restore_vehicle_damage_profile() -> void:
 		var local_hit: Vector3 = impact.get("position", Vector3.ZERO)
 		var local_normal: Vector3 = impact.get("normal", Vector3.UP)
 		var impact_damage := clampf(float(impact.get("damage", 8.0)), 1.0, 32.0)
+		damage_records.append({"position": local_hit, "normal": local_normal, "damage": impact_damage})
 		_add_collision_visual(local_hit, local_normal, impact_damage, damage_mark_count)
 		var world_hit := visual_root.to_global(local_hit)
 		var world_normal := (visual_root.global_transform.basis * local_normal).normalized()
