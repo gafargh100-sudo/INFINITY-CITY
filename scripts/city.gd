@@ -1987,7 +1987,8 @@ func _setup_navigation_world() -> void:
 	nav_mesh.agent_max_climb = 0.3
 	nav_mesh.agent_max_slope = 38.0
 	nav_mesh.cell_size = 0.35
-	nav_mesh.cell_height = 0.2
+	# Match the default NavigationServer map height to avoid rasterization mismatch warnings.
+	nav_mesh.cell_height = 0.25
 	nav_mesh.filter_walkable_low_height_spans = true
 	navigation_region.navigation_mesh = nav_mesh
 	add_child(navigation_region)
