@@ -118,7 +118,7 @@ func _download_next() -> void:
 		if _failed_ids.is_empty() and _downloaded >= _total:
 			download_status_changed.emit("City assets ready (%d/%d)." % [_downloaded, _total])
 		else:
-			download_status_changed.emit("City assets incomplete (%d/%d). Failed: %s" % [_downloaded, _total, ", ".join(_failed_ids)])
+			download_status_changed.emit("City assets incomplete (%d/%d). Failed: %s" % [_downloaded, _total, ", ".join(PackedStringArray(_failed_ids))])
 		assets_updated.emit()
 		return
 	_active_id = _queue.pop_front()
