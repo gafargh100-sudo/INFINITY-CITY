@@ -4,10 +4,10 @@ extends RefCounted
 static func apply(root: Node, emotion: String, gesture: String, delta: float) -> void:
 	if not is_instance_valid(root):
 		return
-	_apply_face_recursive(root, emotion)
+	_apply_face_recursive(root, emotion, gesture)
 	_apply_gesture_recursive(root, emotion, gesture, delta)
 
-static func _apply_face_recursive(node: Node, emotion: String) -> void:
+static func _apply_face_recursive(node: Node, emotion: String, gesture: String) -> void:
 	var phase := float(Time.get_ticks_msec()) * 0.001
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
@@ -15,9 +15,9 @@ static func _apply_face_recursive(node: Node, emotion: String) -> void:
 		if mesh != null:
 			for index in range(mesh.get_blend_shape_count()):
 				var shape_name := str(mesh.get_blend_shape_name(index)).to_lower().replace("_", "").replace("-", "")
-				mesh_instance.set_blend_shape_value(index, _expression_weight(shape_name, emotion, "talking", phase))
+				mesh_instance.set_blend_shape_value(index, _expression_weight(shape_name, emotion, gesture, phase))
 	for child in node.get_children():
-		_apply_face_recursive(child, emotion)
+		_apply_face_recursive(child, emotion, gesture)
 
 static func _expression_weight(shape_name: String, emotion: String, gesture: String = "neutral", phase: float = 0.0) -> float:
 	if shape_name.contains("blink"):
