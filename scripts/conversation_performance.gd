@@ -5,7 +5,7 @@ static func apply(root: Node, emotion: String, gesture: String, delta: float) ->
 	if not is_instance_valid(root):
 		return
 	_apply_face_recursive(root, emotion)
-	_apply_gesture_recursive(root, gesture, delta)
+	_apply_gesture_recursive(root, emotion, gesture, delta)
 
 static func _apply_face_recursive(node: Node, emotion: String) -> void:
 	if node is MeshInstance3D:
@@ -37,7 +37,7 @@ static func _expression_weight(shape_name: String, emotion: String) -> float:
 		_:
 			return 0.0
 
-static func _apply_gesture_recursive(node: Node, gesture: String, delta: float) -> void:
+static func _apply_gesture_recursive(node: Node, emotion: String, gesture: String, delta: float) -> void:
 	if node is Skeleton3D:
 		var skeleton := node as Skeleton3D
 		var base_pose: Dictionary = skeleton.get_meta("dialogue_base_pose", {})
@@ -53,7 +53,7 @@ static func _apply_gesture_recursive(node: Node, gesture: String, delta: float) 
 			var current := skeleton.get_bone_pose_rotation(bone_index)
 			skeleton.set_bone_pose_rotation(bone_index, current.slerp(target, minf(1.0, delta * 7.5)))
 	for child in node.get_children():
-		_apply_gesture_recursive(child, gesture, delta)
+		_apply_gesture_recursive(child, emotion, gesture, delta)
 
 static func _face_bone_offset(bone_name: String, emotion: String) -> Quaternion:
 	var angle := 0.0
