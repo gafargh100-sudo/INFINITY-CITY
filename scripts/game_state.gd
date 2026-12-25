@@ -252,6 +252,11 @@ func _ready() -> void:
 	_ensure_protagonist_profiles()
 	_apply_active_protagonist_profile()
 
+func _notification(what: int) -> void:
+	# Android can kill a backgrounded app, so save as soon as it is left.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
 func _process(delta: float) -> void:
 	_update_game_clock(delta)
 	if wanted_level > 0 and not is_in_prison:

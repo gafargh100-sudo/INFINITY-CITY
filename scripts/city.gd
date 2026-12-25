@@ -1,5 +1,7 @@
 extends Node3D
 
+const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
+const CONTROLS_HELP := preload("res://scripts/controls_help.gd")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
@@ -95,6 +97,7 @@ func _ready() -> void:
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
+	add_child(CONTROLS_HELP.new())
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
@@ -1056,21 +1059,21 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 				_add_facade_window(parent, Vector3(1.35, 1.25, 0.1), Vector3(window_offset, window_y, face * (size.z * 0.5 + 0.06)), glass, frame, sill)
 				_add_facade_window(parent, Vector3(0.1, 1.25, 1.35), Vector3(face * (size.x * 0.5 + 0.06), window_y, window_offset), glass, frame, sill)
 				# A projecting concrete brow gives each bay depth and shade.
-				_add_destination_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
-				_add_destination_piece(parent, Vector3(0.24, 0.12, 1.62), Vector3(face * (size.x * 0.5 + 0.12), window_y + 0.72, window_offset), lintel, false)
+				INTERIOR_PROPS.add_piece(parent, Vector3(1.62, 0.12, 0.24), Vector3(window_offset, window_y + 0.72, face * (size.z * 0.5 + 0.12)), lintel, false)
+				INTERIOR_PROPS.add_piece(parent, Vector3(0.24, 0.12, 1.62), Vector3(face * (size.x * 0.5 + 0.12), window_y + 0.72, window_offset), lintel, false)
 		# Continuous floor bands and subtle vertical piers give the facade real depth.
 		for face in [-1.0, 1.0]:
-			_add_destination_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
-			_add_destination_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
+			INTERIOR_PROPS.add_piece(parent, Vector3(size.x + 0.12, 0.12, 0.16), Vector3(0, window_y - 1.0, face * (size.z * 0.5 + 0.04)), sill, false)
+			INTERIOR_PROPS.add_piece(parent, Vector3(0.16, 0.12, size.z + 0.12), Vector3(face * (size.x * 0.5 + 0.04), window_y - 1.0, 0), sill, false)
 	for pier_x in [-size.x * 0.38, 0.0, size.x * 0.38]:
-		_add_destination_piece(parent, Vector3(0.14, size.y - 0.6, 0.12), Vector3(pier_x, 0.0, size.z * 0.5 + 0.12), frame, false)
-		_add_destination_piece(parent, Vector3(0.12, size.y - 0.6, 0.14), Vector3(size.x * 0.5 + 0.12, 0.0, pier_x), frame, false)
+		INTERIOR_PROPS.add_piece(parent, Vector3(0.14, size.y - 0.6, 0.12), Vector3(pier_x, 0.0, size.z * 0.5 + 0.12), frame, false)
+		INTERIOR_PROPS.add_piece(parent, Vector3(0.12, size.y - 0.6, 0.14), Vector3(size.x * 0.5 + 0.12, 0.0, pier_x), frame, false)
 
 
 func _add_facade_window(parent: Node3D, pane_size: Vector3, at: Vector3, glass: Material, frame: Material, sill: Material) -> void:
 	var frame_size := pane_size + Vector3(0.18, 0.18, 0.16)
-	_add_destination_piece(parent, frame_size, at, frame, false)
-	_add_destination_piece(parent, pane_size, at + Vector3(0, 0, 0.035) if pane_size.z < pane_size.x else at + Vector3(0.035, 0, 0), glass, false)
+	INTERIOR_PROPS.add_piece(parent, frame_size, at, frame, false)
+	INTERIOR_PROPS.add_piece(parent, pane_size, at + Vector3(0, 0, 0.035) if pane_size.z < pane_size.x else at + Vector3(0.035, 0, 0), glass, false)
 
 
 
@@ -1083,13 +1086,13 @@ func _add_rooftop_architecture(building: Node3D, size: Vector3, seed: int) -> vo
 	vent_material.metallic = 0.28
 	vent_material.roughness = 0.62
 	for side in [-1.0, 1.0]:
-		_add_destination_piece(building, Vector3(size.x + 0.5, 0.24, 0.24), Vector3(0, size.y * 0.5 + 0.5, side * (size.z * 0.5 + 0.12)), concrete, false)
-		_add_destination_piece(building, Vector3(0.24, 0.24, size.z + 0.5), Vector3(side * (size.x * 0.5 + 0.12), size.y * 0.5 + 0.5, 0), concrete, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(size.x + 0.5, 0.24, 0.24), Vector3(0, size.y * 0.5 + 0.5, side * (size.z * 0.5 + 0.12)), concrete, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.24, 0.24, size.z + 0.5), Vector3(side * (size.x * 0.5 + 0.12), size.y * 0.5 + 0.5, 0), concrete, false)
 	for vent_index in range(2):
 		var vent := Vector3(-1.8 + float(vent_index) * 3.6, size.y * 0.5 + 0.92, -1.0 if seed % 2 == 0 else 1.0)
-		_add_destination_piece(building, Vector3(1.25, 0.72, 1.0), vent, vent_material, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(1.25, 0.72, 1.0), vent, vent_material, false)
 		for louver in range(3):
-			_add_destination_piece(building, Vector3(1.28, 0.055, 0.08), vent + Vector3(0, -0.2 + float(louver) * 0.18, 0.54), concrete, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(1.28, 0.055, 0.08), vent + Vector3(0, -0.2 + float(louver) * 0.18, 0.54), concrete, false)
 
 func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
@@ -1173,27 +1176,27 @@ func _create_destination_buildings() -> void:
 		building.position.y = height * 0.5
 
 		# Interior floor and four walls leave a real doorway on the street-facing side.
-		_add_destination_piece(building, Vector3(width, 0.35, depth), Vector3(0, -height * 0.5 + 0.175, 0), wall_material, true)
-		_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, -depth * 0.5), wall_material, true)
+		INTERIOR_PROPS.add_piece(building, Vector3(width, 0.35, depth), Vector3(0, -height * 0.5 + 0.175, 0), wall_material, true)
+		INTERIOR_PROPS.add_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, -depth * 0.5), wall_material, true)
 		if kind == "weapons" or kind == "dealership":
 			for front_x in [-width * 0.5 + 0.35, width * 0.5 - 0.35]:
-				_add_destination_piece(building, Vector3(0.7, height, 0.45), Vector3(front_x, 0, depth * 0.5), wall_material, true)
-			_add_destination_piece(building, Vector3(width, 1.2, 0.45), Vector3(0, height * 0.5 - 0.6, depth * 0.5), wall_material, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.7, height, 0.45), Vector3(front_x, 0, depth * 0.5), wall_material, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(width, 1.2, 0.45), Vector3(0, height * 0.5 - 0.6, depth * 0.5), wall_material, true)
 		else:
-			_add_destination_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, depth * 0.5), wall_material, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, depth * 0.5), wall_material, true)
 		var street_side := -1.0 if centre.x > 0.0 else 1.0
 		var side_x := street_side * width * 0.5
-		_add_destination_piece(building, Vector3(0.45, height, depth), Vector3(-side_x, 0, 0), wall_material, true)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.45, height, depth), Vector3(-side_x, 0, 0), wall_material, true)
 		var door_gap := 3.2
 		var side_segment := (depth - door_gap) * 0.5
-		_add_destination_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, -(door_gap + side_segment) * 0.5), wall_material, true)
-		_add_destination_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, (door_gap + side_segment) * 0.5), wall_material, true)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, -(door_gap + side_segment) * 0.5), wall_material, true)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.45, height, side_segment), Vector3(side_x, 0, (door_gap + side_segment) * 0.5), wall_material, true)
 		# Door frame makes the entrance readable without blocking the opening.
 		var frame_material := StandardMaterial3D.new()
 		frame_material.albedo_color = Color(0.12, 0.16, 0.2)
 		for door_z in [-1.7, 1.7]:
-			_add_destination_piece(building, Vector3(0.22, 3.4, 0.22), Vector3(side_x, -height * 0.5 + 1.7, door_z), frame_material, false)
-		_add_destination_piece(building, Vector3(0.22, 0.22, 3.6), Vector3(side_x, -height * 0.5 + 3.5, 0), frame_material, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(0.22, 3.4, 0.22), Vector3(side_x, -height * 0.5 + 1.7, door_z), frame_material, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.22, 0.22, 3.6), Vector3(side_x, -height * 0.5 + 3.5, 0), frame_material, false)
 
 		var roof_mesh := MeshInstance3D.new()
 		var roof_box := BoxMesh.new()
@@ -1251,36 +1254,36 @@ func _create_prison_yard() -> void:
 	fence.roughness = 0.38
 	var court := StandardMaterial3D.new()
 	court.albedo_color = Color(0.22, 0.27, 0.28)
-	_add_destination_piece(yard, Vector3(24.0, 0.28, 22.0), Vector3.ZERO, concrete, true)
-	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -11.0), concrete, true)
-	_add_destination_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 11.0), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 22.0), Vector3(12.0, 2.4, 0.0), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, -7.25), concrete, true)
-	_add_destination_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, 7.25), concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(24.0, 0.28, 22.0), Vector3.ZERO, concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, -11.0), concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(24.0, 4.8, 0.55), Vector3(0.0, 2.4, 11.0), concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(0.55, 4.8, 22.0), Vector3(12.0, 2.4, 0.0), concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, -7.25), concrete, true)
+	INTERIOR_PROPS.add_piece(yard, Vector3(0.55, 4.8, 7.5), Vector3(-12.0, 2.4, 7.25), concrete, true)
 	for wall_z in [-11.0, 11.0]:
 		for x in range(-10, 11, 2):
-			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
-		_add_destination_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
+			INTERIOR_PROPS.add_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(float(x), 5.0, wall_z), fence, false)
+		INTERIOR_PROPS.add_piece(yard, Vector3(24.0, 0.10, 0.10), Vector3(0.0, 6.1, wall_z), fence, false)
 	for wall_x in [-12.0, 12.0]:
 		for z in range(-10, 11, 2):
-			_add_destination_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(wall_x, 5.0, float(z)), fence, false)
-		_add_destination_piece(yard, Vector3(0.10, 0.10, 22.0), Vector3(wall_x, 6.1, 0.0), fence, false)
-	_add_destination_piece(yard, Vector3(12.0, 0.025, 7.0), Vector3(0.0, 0.16, 0.0), court, false)
+			INTERIOR_PROPS.add_piece(yard, Vector3(0.09, 2.2, 0.09), Vector3(wall_x, 5.0, float(z)), fence, false)
+		INTERIOR_PROPS.add_piece(yard, Vector3(0.10, 0.10, 22.0), Vector3(wall_x, 6.1, 0.0), fence, false)
+	INTERIOR_PROPS.add_piece(yard, Vector3(12.0, 0.025, 7.0), Vector3(0.0, 0.16, 0.0), court, false)
 	for line_x in [-6.0, 6.0]:
-		_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(line_x, 0.19, 0.0), fence, false)
-	_add_destination_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(0.0, 0.19, 0.0), fence, false)
+		INTERIOR_PROPS.add_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(line_x, 0.19, 0.0), fence, false)
+	INTERIOR_PROPS.add_piece(yard, Vector3(0.08, 0.035, 7.0), Vector3(0.0, 0.19, 0.0), fence, false)
 	for bench_x in [-7.5, 7.5]:
-		_add_destination_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -6.5), fence, true)
-		_add_destination_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -6.8), fence, true)
+		INTERIOR_PROPS.add_piece(yard, Vector3(2.8, 0.18, 0.65), Vector3(bench_x, 0.68, -6.5), fence, true)
+		INTERIOR_PROPS.add_piece(yard, Vector3(2.8, 0.9, 0.15), Vector3(bench_x, 1.1, -6.8), fence, true)
 	for bar_x in [-3.0, 0.0, 3.0]:
-		_add_destination_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 7.0), fence, true)
-		_add_destination_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 7.0), fence, true)
+		INTERIOR_PROPS.add_piece(yard, Vector3(0.12, 2.2, 0.12), Vector3(bar_x, 1.1, 7.0), fence, true)
+		INTERIOR_PROPS.add_piece(yard, Vector3(1.2, 0.12, 0.12), Vector3(bar_x, 2.2, 7.0), fence, true)
 	var tower_material := StandardMaterial3D.new()
 	tower_material.albedo_color = Color(0.16, 0.19, 0.21)
 	for tower_x in [-10.5, 10.5]:
 		for tower_z in [-9.5, 9.5]:
-			_add_destination_piece(yard, Vector3(1.0, 7.0, 1.0), Vector3(tower_x, 3.5, tower_z), tower_material, true)
-			_add_destination_piece(yard, Vector3(2.6, 0.2, 2.6), Vector3(tower_x, 7.0, tower_z), fence, true)
+			INTERIOR_PROPS.add_piece(yard, Vector3(1.0, 7.0, 1.0), Vector3(tower_x, 3.5, tower_z), tower_material, true)
+			INTERIOR_PROPS.add_piece(yard, Vector3(2.6, 0.2, 2.6), Vector3(tower_x, 7.0, tower_z), fence, true)
 			var warning_light := OmniLight3D.new()
 			warning_light.position = Vector3(tower_x, 7.8, tower_z)
 			warning_light.light_color = Color(1.0, 0.22, 0.16)
@@ -1348,26 +1351,26 @@ func _add_destination_architecture(building: StaticBody3D, kind: String, width: 
 	glass.roughness = 0.16
 	# Architectural corner piers and a continuous roofline make the venues read as complete buildings.
 	for x_side in [-1.0, 1.0]:
-		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, depth * 0.5 + 0.08), stone, false)
-		_add_destination_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, -depth * 0.5 - 0.08), stone, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, depth * 0.5 + 0.08), stone, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(0.24, height, 0.28), Vector3(x_side * (width * 0.5 + 0.02), 0, -depth * 0.5 - 0.08), stone, false)
 		# Side elevations receive glazing, not blank walls.
 		for floor_index in range(1, int(height / 3.0)):
 			var pane_y := float(floor_index) * 2.7 - height * 0.5
 			for z_side in [-1.0, 1.0]:
-				_add_destination_piece(building, Vector3(0.08, 1.25, 1.65), Vector3(x_side * (width * 0.5 + 0.24), pane_y, z_side * depth * 0.24), glass, false)
-				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 - 0.86), metal, false)
-				_add_destination_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 + 0.86), metal, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.08, 1.25, 1.65), Vector3(x_side * (width * 0.5 + 0.24), pane_y, z_side * depth * 0.24), glass, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 - 0.86), metal, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.16, 1.42, 0.1), Vector3(x_side * (width * 0.5 + 0.25), pane_y, z_side * depth * 0.24 + 0.86), metal, false)
 	# Rear elevation glazing and service details.
 	for floor_index in range(1, int(height / 3.0)):
 		var pane_y := float(floor_index) * 2.7 - height * 0.5
 		for x_side in [-1.0, 1.0]:
-			_add_destination_piece(building, Vector3(1.55, 1.2, 0.08), Vector3(x_side * width * 0.25, pane_y, -depth * 0.5 - 0.24), glass, false)
-	_add_destination_piece(building, Vector3(width + 0.5, 0.16, 0.24), Vector3(0, height * 0.5 + 0.28, depth * 0.5 + 0.08), stone, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(1.55, 1.2, 0.08), Vector3(x_side * width * 0.25, pane_y, -depth * 0.5 - 0.24), glass, false)
+	INTERIOR_PROPS.add_piece(building, Vector3(width + 0.5, 0.16, 0.24), Vector3(0, height * 0.5 + 0.28, depth * 0.5 + 0.08), stone, false)
 	if kind in ["bank", "hospital", "university", "dealership", "office"]:
 		for vent_index in range(2):
-			_add_destination_piece(building, Vector3(1.1, 0.55, 0.9), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.62, -depth * 0.18), metal, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(1.1, 0.55, 0.9), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.62, -depth * 0.18), metal, false)
 			for louver in range(3):
-				_add_destination_piece(building, Vector3(1.12, 0.045, 0.08), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.42 + float(louver) * 0.14, -depth * 0.18 + 0.48), stone, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.12, 0.045, 0.08), Vector3(-width * 0.22 + float(vent_index) * width * 0.44, height * 0.5 + 0.42 + float(louver) * 0.14, -depth * 0.18 + 0.48), stone, false)
 
 func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	var kiosk := StaticBody3D.new()
@@ -1419,31 +1422,31 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 	pale.albedo_color = Color(0.72,0.74,0.7)
 	match kind:
 		"bank":
-			_add_destination_piece(building, Vector3(7.0,1.0,1.0), Vector3(0,floor_y,-2.0), wood, true)
-			_add_destination_piece(building, Vector3(2.0,1.8,0.8), Vector3(-3.5,floor_y+0.4,-4.0), pale, true)
-			_add_destination_piece(building, Vector3(2.0,1.8,0.8), Vector3(3.5,floor_y+0.4,-4.0), pale, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(7.0,1.0,1.0), Vector3(0,floor_y,-2.0), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(2.0,1.8,0.8), Vector3(-3.5,floor_y+0.4,-4.0), pale, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(2.0,1.8,0.8), Vector3(3.5,floor_y+0.4,-4.0), pale, true)
 		"office":
 			for x in [-3.0,3.0]:
-				_add_destination_piece(building, Vector3(2.5,0.18,1.4), Vector3(x,floor_y+0.9,-2.0), wood, true)
-				_add_destination_piece(building, Vector3(0.55,1.6,0.55), Vector3(x,floor_y+0.15,-3.8), fabric, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(2.5,0.18,1.4), Vector3(x,floor_y+0.9,-2.0), wood, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.55,1.6,0.55), Vector3(x,floor_y+0.15,-3.8), fabric, true)
 		"university":
 			for row in range(2):
 				for col in range(3):
-					_add_destination_piece(building, Vector3(3.4,0.16,0.85), Vector3(-5.0+float(col)*5.0,floor_y+0.8,-3.0+float(row)*3.2), wood, true)
-			_add_destination_piece(building, Vector3(7.0,2.0,0.18), Vector3(0,floor_y+2.0,-5.8), pale, false)
+					INTERIOR_PROPS.add_piece(building, Vector3(3.4,0.16,0.85), Vector3(-5.0+float(col)*5.0,floor_y+0.8,-3.0+float(row)*3.2), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(7.0,2.0,0.18), Vector3(0,floor_y+2.0,-5.8), pale, false)
 		"market":
 			for shelf_x in [-4.0,0.0,4.0]:
-				_add_destination_piece(building, Vector3(1.0,2.1,5.0), Vector3(shelf_x,floor_y+0.9,-2.0), wood, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.0,2.1,5.0), Vector3(shelf_x,floor_y+0.9,-2.0), wood, true)
 		"hospital":
 			for bed_x in [-3.0,3.0]:
-				_add_destination_piece(building, Vector3(2.2,0.35,4.0), Vector3(bed_x,floor_y+0.35,-2.0), pale, true)
-				_add_destination_piece(building, Vector3(2.3,0.18,0.25), Vector3(bed_x,floor_y+0.62,-4.0), fabric, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(2.2,0.35,4.0), Vector3(bed_x,floor_y+0.35,-2.0), pale, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(2.3,0.18,0.25), Vector3(bed_x,floor_y+0.62,-4.0), fabric, false)
 		"cafe":
 			for table_x in [-3.0,3.0]:
-				_add_destination_piece(building, Vector3(1.8,0.15,1.8), Vector3(table_x,floor_y+1.0,-2.0), wood, true)
-				_add_destination_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.8,0.15,1.8), Vector3(table_x,floor_y+1.0,-2.0), wood, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.45,1.0,0.45), Vector3(table_x,floor_y+0.5,-3.2), fabric, true)
 		"home":
-			_add_destination_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 		"prison":
 			var steel := StandardMaterial3D.new()
 			steel.albedo_color = Color(0.19, 0.23, 0.27)
@@ -1456,12 +1459,12 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			mattress.albedo_color = Color(0.42, 0.46, 0.43)
 			for cell_index in range(2):
 				var cell_x := -5.0 if cell_index == 0 else 5.0
-				_add_destination_piece(building, Vector3(4.8, 3.3, 0.28), Vector3(cell_x, floor_y + 1.65, -7.75), concrete, true)
-				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x - 2.4, floor_y + 1.65, -5.0), concrete, true)
-				_add_destination_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x + 2.4, floor_y + 1.65, -5.0), concrete, true)
-				_add_destination_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.17, -6.1), mattress, true)
-				_add_destination_piece(building, Vector3(3.25, 0.16, 0.22), Vector3(cell_x - 0.65, floor_y + 0.53, -7.9), steel, false)
-				_add_destination_piece(building, Vector3(0.72, 0.62, 0.72), Vector3(cell_x + 1.45, floor_y + 0.31, -4.9), concrete, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(4.8, 3.3, 0.28), Vector3(cell_x, floor_y + 1.65, -7.75), concrete, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x - 2.4, floor_y + 1.65, -5.0), concrete, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.28, 3.3, 5.4), Vector3(cell_x + 2.4, floor_y + 1.65, -5.0), concrete, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.2, 0.34, 4.0), Vector3(cell_x - 0.65, floor_y + 0.17, -6.1), mattress, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.25, 0.16, 0.22), Vector3(cell_x - 0.65, floor_y + 0.53, -7.9), steel, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.72, 0.62, 0.72), Vector3(cell_x + 1.45, floor_y + 0.31, -4.9), concrete, true)
 				var gate := Node3D.new()
 				gate.name = "PrisonCellGate_%s" % ("Left" if cell_index == 0 else "Right")
 				gate.position = Vector3(cell_x, floor_y, -2.3)
@@ -1470,24 +1473,24 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				building.add_child(gate)
 				for bar_index in range(9):
 					var bar_x := -2.0 + float(bar_index) * 0.5
-					_add_destination_piece(gate, Vector3(0.075, 3.0, 0.075), Vector3(bar_x, 1.5, 0.0), steel, false)
-				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 2.95, 0), steel, false)
-				_add_destination_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 0.08, 0), steel, false)
-			_add_destination_piece(building, Vector3(0.32, 3.3, 5.4), Vector3(0, floor_y + 1.65, -5.0), concrete, true)
-			_add_destination_piece(building, Vector3(4.0, 0.8, 1.1), Vector3(0, floor_y + 0.4, -0.3), steel, true)
+					INTERIOR_PROPS.add_piece(gate, Vector3(0.075, 3.0, 0.075), Vector3(bar_x, 1.5, 0.0), steel, false)
+				INTERIOR_PROPS.add_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 2.95, 0), steel, false)
+				INTERIOR_PROPS.add_piece(gate, Vector3(4.4, 0.12, 0.12), Vector3(0, 0.08, 0), steel, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(0.32, 3.3, 5.4), Vector3(0, floor_y + 1.65, -5.0), concrete, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.0, 0.8, 1.1), Vector3(0, floor_y + 0.4, -0.3), steel, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
-			_add_destination_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
-			_add_destination_piece(building, Vector3(3.9,0.18,4.6), Vector3(-4.3,floor_y+0.58,-2.8), fabric, false)
-			_add_destination_piece(building, Vector3(4.0,1.1,0.25), Vector3(-4.3,floor_y+0.9,-5.2), wood, true)
-			_add_destination_piece(building, Vector3(1.0,0.7,1.0), Vector3(-6.8,floor_y+0.35,0.6), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(3.9,0.18,4.6), Vector3(-4.3,floor_y+0.58,-2.8), fabric, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.1,0.25), Vector3(-4.3,floor_y+0.9,-5.2), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(1.0,0.7,1.0), Vector3(-6.8,floor_y+0.35,0.6), wood, true)
 			# Kitchen counter and cooker.
-			_add_destination_piece(building, Vector3(5.4,1.1,1.2), Vector3(4.2,floor_y+0.55,-4.5), wood, true)
-			_add_destination_piece(building, Vector3(1.5,0.12,1.1), Vector3(4.2,floor_y+1.14,-4.5), pale, false)
-			_add_destination_piece(building, Vector3(2.0,0.9,0.9), Vector3(5.2,floor_y+0.45,-2.2), pale, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(5.4,1.1,1.2), Vector3(4.2,floor_y+0.55,-4.5), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(1.5,0.12,1.1), Vector3(4.2,floor_y+1.14,-4.5), pale, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(2.0,0.9,0.9), Vector3(5.2,floor_y+0.45,-2.2), pale, true)
 			# Living room sofa and coffee table.
-			_add_destination_piece(building, Vector3(4.8,1.1,1.5), Vector3(3.2,floor_y+0.55,2.5), fabric, true)
-			_add_destination_piece(building, Vector3(2.2,0.35,1.4), Vector3(-0.4,floor_y+0.35,2.5), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.8,1.1,1.5), Vector3(3.2,floor_y+0.55,2.5), fabric, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(2.2,0.35,1.4), Vector3(-0.4,floor_y+0.35,2.5), wood, true)
 		"weapons":
 			var rack_material := StandardMaterial3D.new()
 			rack_material.albedo_color = Color(0.08,0.11,0.14)
@@ -1495,9 +1498,9 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			glass_material.albedo_color = Color(0.22,0.55,0.66,0.32)
 			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			for rack_x in [-5.0,0.0,5.0]:
-				_add_destination_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+1.0,-4.4), rack_material, true)
-				_add_destination_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+2.0,-4.4), rack_material, true)
-				_add_destination_piece(building, Vector3(3.4,0.12,1.0), Vector3(rack_x,floor_y+3.0,-4.4), glass_material, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+1.0,-4.4), rack_material, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.4,0.18,1.0), Vector3(rack_x,floor_y+2.0,-4.4), rack_material, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.4,0.12,1.0), Vector3(rack_x,floor_y+3.0,-4.4), glass_material, false)
 				for display_index in range(3):
 					var display := MeshInstance3D.new()
 					var display_mesh := BoxMesh.new()
@@ -1508,16 +1511,16 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 					display.material_override = display_material
 					display.position = Vector3(rack_x-0.9+float(display_index)*0.9,floor_y+1.38,-4.4)
 					building.add_child(display)
-			_add_destination_piece(building, Vector3(5.0,0.9,1.1), Vector3(0,floor_y+0.45,2.7), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(5.0,0.9,1.1), Vector3(0,floor_y+0.45,2.7), wood, true)
 		"dealership":
 			var showroom_floor := StandardMaterial3D.new()
 			showroom_floor.albedo_color = Color(0.22,0.25,0.28)
-			_add_destination_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(18.0,0.08,12.0), Vector3(0,floor_y+0.2,0.2), showroom_floor, false)
 			_add_showroom_vehicle(building, Vector3(-6.0,-height*0.5+0.4,-1.0), Color(0.72,0.12,0.09))
 			_add_showroom_vehicle(building, Vector3(0.0,-height*0.5+0.4,-1.0), Color(0.12,0.38,0.72))
 			_add_showroom_vehicle(building, Vector3(6.0,-height*0.5+0.4,-1.0), Color(0.76,0.68,0.42))
-			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
-			_add_destination_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.0,0.12,1.4), Vector3(-7.0,floor_y+0.9,-4.5), wood, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.0,0.12,1.4), Vector3(7.0,floor_y+0.9,-4.5), wood, false)
 	_add_interior_finishings(building, kind, width, depth, height, floor_y)
 
 
@@ -1530,8 +1533,8 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 	var rug_material := StandardMaterial3D.new()
 	rug_material.albedo_color = Color(0.12, 0.25, 0.28) if kind in ["bank", "office", "hospital", "university"] else Color(0.34, 0.18, 0.12)
 	rug_material.roughness = 0.94
-	_add_destination_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y + 0.02, 1.0), rug_material, false)
-	_add_destination_piece(building, Vector3(width - 0.8, 0.12, 0.12), Vector3(0, -height * 0.5 + 0.52, -depth * 0.5 + 0.28), floor_trim, false)
+	INTERIOR_PROPS.add_piece(building, Vector3(minf(width - 2.0, 8.0), 0.045, minf(depth - 2.0, 4.5)), Vector3(0.0, floor_y + 0.02, 1.0), rug_material, false)
+	INTERIOR_PROPS.add_piece(building, Vector3(width - 0.8, 0.12, 0.12), Vector3(0, -height * 0.5 + 0.52, -depth * 0.5 + 0.28), floor_trim, false)
 
 	var brass := StandardMaterial3D.new()
 	brass.albedo_color = Color(0.72, 0.55, 0.27)
@@ -1544,10 +1547,10 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 	light_material.emission_enabled = true
 	light_material.emission = Color(0.7, 0.43, 0.18)
 	for art_x in [-width * 0.24, width * 0.24]:
-		_add_destination_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), brass, false)
-		_add_destination_piece(building, Vector3(1.72, 1.08, 0.08), Vector3(art_x, 1.1, -depth * 0.5 + 0.24), art_material, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(2.0, 1.35, 0.12), Vector3(art_x, 1.1, -depth * 0.5 + 0.32), brass, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(1.72, 1.08, 0.08), Vector3(art_x, 1.1, -depth * 0.5 + 0.24), art_material, false)
 	for lamp_x in [-width * 0.25, width * 0.25]:
-		_add_destination_piece(building, Vector3(1.15, 0.10, 0.78), Vector3(lamp_x, height * 0.5 - 0.42, 0.0), light_material, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(1.15, 0.10, 0.78), Vector3(lamp_x, height * 0.5 - 0.42, 0.0), light_material, false)
 		var light := OmniLight3D.new()
 		light.position = Vector3(lamp_x, height * 0.5 - 0.85, 0.0)
 		light.light_color = Color(1.0, 0.84, 0.66) if kind not in ["hospital", "prison"] else Color(0.76, 0.88, 1.0)
@@ -1596,126 +1599,96 @@ func _add_interior_finishings(building: StaticBody3D, kind: String, width: float
 
 	match kind:
 		"bank":
-			_add_interior_desk(building, Vector3(0, floor_y, -4.1), 8.0, wood, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(0, floor_y, -4.1), 8.0, wood, metal)
 			for x in [-2.4, 0.0, 2.4]:
-				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -4.0), screen, metal)
+				INTERIOR_PROPS.add_monitor(building, Vector3(x, floor_y + 1.0, -4.0), screen, metal)
 			for x in [-4.0, -1.4, 1.4, 4.0]:
-				_add_interior_chair(building, Vector3(x, floor_y, 1.8), upholstery, metal)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 1.8), upholstery, metal)
 			for x in [-3.2, 3.2]:
-				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, -0.4), brass, false)
-				_add_destination_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, 1.0), brass, false)
-				_add_destination_piece(building, Vector3(0.10, 0.06, 1.5), Vector3(x, floor_y + 0.9, 0.3), brass, false)
-			_add_interior_label(building, "CUSTOMER SERVICE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
+				INTERIOR_PROPS.add_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, -0.4), brass, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.10, 0.9, 0.10), Vector3(x, floor_y + 0.45, 1.0), brass, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.10, 0.06, 1.5), Vector3(x, floor_y + 0.9, 0.3), brass, false)
+			INTERIOR_PROPS.add_label(building, "CUSTOMER SERVICE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
 		"hospital":
-			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 7.0, upholstery, metal)
-			_add_interior_monitor(building, Vector3(-1.6, floor_y + 1.0, -3.9), screen, metal)
-			_add_interior_monitor(building, Vector3(1.4, floor_y + 1.0, -3.9), screen, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(0, floor_y, -4.0), 7.0, upholstery, metal)
+			INTERIOR_PROPS.add_monitor(building, Vector3(-1.6, floor_y + 1.0, -3.9), screen, metal)
+			INTERIOR_PROPS.add_monitor(building, Vector3(1.4, floor_y + 1.0, -3.9), screen, metal)
 			for x in [-4.5, -1.5, 1.5, 4.5]:
-				_add_interior_chair(building, Vector3(x, floor_y, 1.5), upholstery, metal)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 1.5), upholstery, metal)
 			for x in [-3.0, 3.0]:
-				_add_destination_piece(building, Vector3(0.07, 1.6, 0.07), Vector3(x + 1.25, floor_y + 0.8, -1.6), metal, false)
-				_add_destination_piece(building, Vector3(1.2, 0.06, 0.06), Vector3(x + 1.25, floor_y + 1.55, -1.6), upholstery, false)
-				_add_destination_piece(building, Vector3(0.65, 0.9, 0.55), Vector3(x - 1.35, floor_y + 0.48, -1.2), metal, false)
-			_add_interior_label(building, "RECEPTION  •  PATIENT SERVICES", Vector3(0, 2.3, -depth * 0.5 + 0.55), Color(0.65, 0.9, 0.96))
+				INTERIOR_PROPS.add_piece(building, Vector3(0.07, 1.6, 0.07), Vector3(x + 1.25, floor_y + 0.8, -1.6), metal, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.2, 0.06, 0.06), Vector3(x + 1.25, floor_y + 1.55, -1.6), upholstery, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.65, 0.9, 0.55), Vector3(x - 1.35, floor_y + 0.48, -1.2), metal, false)
+			INTERIOR_PROPS.add_label(building, "RECEPTION  •  PATIENT SERVICES", Vector3(0, 2.3, -depth * 0.5 + 0.55), Color(0.65, 0.9, 0.96))
 		"market":
-			_add_interior_desk(building, Vector3(0, floor_y, -4.0), 6.0, wood, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(0, floor_y, -4.0), 6.0, wood, metal)
 			for shelf_x in [-5.0, -1.7, 1.7, 5.0]:
 				for shelf_y in [0.75, 1.55]:
 					for product_z in [-3.2, -2.0, -0.8]:
-						_add_destination_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
-				_add_destination_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(shelf_x, floor_y + 0.45, 2.5), wood, false)
-			_add_interior_monitor(building, Vector3(0, floor_y + 1.0, -3.8), screen, metal)
-			_add_interior_label(building, "RIVERSIDE FRESH MARKET", Vector3(0, 2.1, -depth * 0.5 + 0.55), Color(0.95, 0.8, 0.45))
+						INTERIOR_PROPS.add_piece(building, Vector3(0.52, 0.42, 0.48), Vector3(shelf_x, floor_y + shelf_y, product_z), upholstery if int(absf(shelf_x * 10.0 + product_z * 10.0)) % 2 == 0 else wood, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.8, 0.12, 0.7), Vector3(shelf_x, floor_y + 0.45, 2.5), wood, false)
+			INTERIOR_PROPS.add_monitor(building, Vector3(0, floor_y + 1.0, -3.8), screen, metal)
+			INTERIOR_PROPS.add_label(building, "RIVERSIDE FRESH MARKET", Vector3(0, 2.1, -depth * 0.5 + 0.55), Color(0.95, 0.8, 0.45))
 		"cafe":
-			_add_interior_desk(building, Vector3(0, floor_y, -4.3), 6.5, wood, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(0, floor_y, -4.3), 6.5, wood, metal)
 			for x in [-3.8, 0.0, 3.8]:
-				_add_interior_monitor(building, Vector3(x * 0.42, floor_y + 1.0, -4.2), screen, metal)
-				_add_interior_chair(building, Vector3(x, floor_y, 1.0), upholstery, metal)
-				_add_interior_chair(building, Vector3(x, floor_y, 3.1), upholstery, metal)
-				_add_destination_piece(building, Vector3(1.55, 0.14, 1.25), Vector3(x, floor_y + 0.95, 2.05), wood, true)
-				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x - 0.55, floor_y + 0.45, 2.05), metal, true)
-				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x + 0.55, floor_y + 0.45, 2.05), metal, true)
-				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 1.6), metal, true)
-				_add_destination_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 2.5), metal, true)
-			_add_interior_label(building, "COFFEE  •  FRESH FOOD", Vector3(0, 2.2, -depth * 0.5 + 0.55), Color(0.95, 0.78, 0.54))
+				INTERIOR_PROPS.add_monitor(building, Vector3(x * 0.42, floor_y + 1.0, -4.2), screen, metal)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 1.0), upholstery, metal)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 3.1), upholstery, metal)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.55, 0.14, 1.25), Vector3(x, floor_y + 0.95, 2.05), wood, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x - 0.55, floor_y + 0.45, 2.05), metal, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x + 0.55, floor_y + 0.45, 2.05), metal, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 1.6), metal, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.12, 0.9, 0.12), Vector3(x, floor_y + 0.45, 2.5), metal, true)
+			INTERIOR_PROPS.add_label(building, "COFFEE  •  FRESH FOOD", Vector3(0, 2.2, -depth * 0.5 + 0.55), Color(0.95, 0.78, 0.54))
 		"office":
 			for x in [-3.5, 3.5]:
-				_add_interior_desk(building, Vector3(x, floor_y, -2.4), 3.2, wood, metal)
-				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -2.2), screen, metal)
-				_add_interior_chair(building, Vector3(x, floor_y, 0.2), upholstery, metal)
-				_add_destination_piece(building, Vector3(1.0, 1.8, 0.45), Vector3(x - 1.0, floor_y + 0.9, -4.5), wood, false)
+				INTERIOR_PROPS.add_desk(building, Vector3(x, floor_y, -2.4), 3.2, wood, metal)
+				INTERIOR_PROPS.add_monitor(building, Vector3(x, floor_y + 1.0, -2.2), screen, metal)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 0.2), upholstery, metal)
+				INTERIOR_PROPS.add_piece(building, Vector3(1.0, 1.8, 0.45), Vector3(x - 1.0, floor_y + 0.9, -4.5), wood, false)
 				for shelf in range(3):
-					_add_destination_piece(building, Vector3(0.88, 0.12, 0.42), Vector3(x - 1.0, floor_y + 0.5 + float(shelf) * 0.55, -4.25), brass, false)
+					INTERIOR_PROPS.add_piece(building, Vector3(0.88, 0.12, 0.42), Vector3(x - 1.0, floor_y + 0.5 + float(shelf) * 0.55, -4.25), brass, false)
 		"university":
 			for row in range(2):
 				for col in range(3):
 					var x := -5.0 + float(col) * 5.0
 					var z := -2.2 + float(row) * 3.4
-					_add_destination_piece(building, Vector3(2.5, 0.14, 1.05), Vector3(x, floor_y + 0.92, z), wood, true)
-					_add_interior_chair(building, Vector3(x, floor_y, z + 0.95), upholstery, metal)
-			_add_destination_piece(building, Vector3(7.0, 1.6, 0.22), Vector3(0, floor_y + 2.2, -5.8), art_material, false)
-			_add_interior_label(building, "CITY UNIVERSITY  •  LEARNING CENTRE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
+					INTERIOR_PROPS.add_piece(building, Vector3(2.5, 0.14, 1.05), Vector3(x, floor_y + 0.92, z), wood, true)
+					INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, z + 0.95), upholstery, metal)
+			INTERIOR_PROPS.add_piece(building, Vector3(7.0, 1.6, 0.22), Vector3(0, floor_y + 2.2, -5.8), art_material, false)
+			INTERIOR_PROPS.add_label(building, "CITY UNIVERSITY  •  LEARNING CENTRE", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.96, 0.82, 0.5))
 		"prison":
-			_add_destination_piece(building, Vector3(5.5, 0.16, 2.0), Vector3(0, floor_y + 0.95, -1.2), metal, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(5.5, 0.16, 2.0), Vector3(0, floor_y + 0.95, -1.2), metal, true)
 			for x in [-2.0, 2.0]:
-				_add_interior_chair(building, Vector3(x, floor_y, 1.6), upholstery, metal)
-				_add_destination_piece(building, Vector3(0.55, 0.8, 0.5), Vector3(x, floor_y + 0.4, -3.9), metal, true)
-				_add_destination_piece(building, Vector3(0.55, 0.08, 0.55), Vector3(x, floor_y + 0.84, -3.9), upholstery, false)
-			_add_destination_piece(building, Vector3(0.8, 0.9, 0.7), Vector3(7.0, floor_y + 0.45, -5.0), metal, true)
-			_add_interior_label(building, "CITY CORRECTIONAL FACILITY", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.72, 0.82, 0.88))
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 1.6), upholstery, metal)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.55, 0.8, 0.5), Vector3(x, floor_y + 0.4, -3.9), metal, true)
+				INTERIOR_PROPS.add_piece(building, Vector3(0.55, 0.08, 0.55), Vector3(x, floor_y + 0.84, -3.9), upholstery, false)
+			INTERIOR_PROPS.add_piece(building, Vector3(0.8, 0.9, 0.7), Vector3(7.0, floor_y + 0.45, -5.0), metal, true)
+			INTERIOR_PROPS.add_label(building, "CITY CORRECTIONAL FACILITY", Vector3(0, 2.5, -depth * 0.5 + 0.55), Color(0.72, 0.82, 0.88))
 		"dealership":
-			_add_interior_desk(building, Vector3(-7.0, floor_y, -5.1), 4.0, wood, metal)
-			_add_interior_desk(building, Vector3(7.0, floor_y, -5.1), 4.0, wood, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(-7.0, floor_y, -5.1), 4.0, wood, metal)
+			INTERIOR_PROPS.add_desk(building, Vector3(7.0, floor_y, -5.1), 4.0, wood, metal)
 			for x in [-7.0, 7.0]:
-				_add_interior_chair(building, Vector3(x, floor_y, -3.0), upholstery, metal)
-				_add_interior_monitor(building, Vector3(x, floor_y + 1.0, -5.0), screen, metal)
-			_add_interior_label(building, "INFINITY MOTORS  •  SALES & FINANCE", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(1.0, 0.82, 0.42))
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, -3.0), upholstery, metal)
+				INTERIOR_PROPS.add_monitor(building, Vector3(x, floor_y + 1.0, -5.0), screen, metal)
+			INTERIOR_PROPS.add_label(building, "INFINITY MOTORS  •  SALES & FINANCE", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(1.0, 0.82, 0.42))
 		"weapons":
-			_add_destination_piece(building, Vector3(12.0, 0.95, 1.1), Vector3(0, floor_y + 0.48, 2.7), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(12.0, 0.95, 1.1), Vector3(0, floor_y + 0.48, 2.7), wood, true)
 			for x in [-4.0, 0.0, 4.0]:
-				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 1.2, -4.6), metal, false)
-				_add_destination_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 2.1, -4.6), metal, false)
-			_add_interior_label(building, "INFINITY ARMORY  •  CUSTOMER COUNTER", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(0.55, 0.9, 0.92))
+				INTERIOR_PROPS.add_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 1.2, -4.6), metal, false)
+				INTERIOR_PROPS.add_piece(building, Vector3(3.0, 0.10, 1.2), Vector3(x, floor_y + 2.1, -4.6), metal, false)
+			INTERIOR_PROPS.add_label(building, "INFINITY ARMORY  •  CUSTOMER COUNTER", Vector3(0, 2.6, -depth * 0.5 + 0.55), Color(0.55, 0.9, 0.92))
 		"player_home":
-			_add_destination_piece(building, Vector3(2.2, 0.12, 1.4), Vector3(-0.4, floor_y + 0.9, 2.5), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(2.2, 0.12, 1.4), Vector3(-0.4, floor_y + 0.9, 2.5), wood, true)
 			for x in [-2.5, 2.5]:
-				_add_interior_chair(building, Vector3(x, floor_y, 2.5), upholstery, wood)
-			_add_destination_piece(building, Vector3(0.45, 1.5, 0.45), Vector3(6.3, floor_y + 0.75, 2.8), wood, true)
-			_add_destination_piece(building, Vector3(0.8, 0.08, 0.65), Vector3(6.3, floor_y + 1.55, 2.8), brass, false)
+				INTERIOR_PROPS.add_chair(building, Vector3(x, floor_y, 2.5), upholstery, wood)
+			INTERIOR_PROPS.add_piece(building, Vector3(0.45, 1.5, 0.45), Vector3(6.3, floor_y + 0.75, 2.8), wood, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(0.8, 0.08, 0.65), Vector3(6.3, floor_y + 1.55, 2.8), brass, false)
 		_:
-			_add_interior_chair(building, Vector3(-2.5, floor_y, 1.6), upholstery, metal)
-			_add_interior_chair(building, Vector3(2.5, floor_y, 1.6), upholstery, metal)
+			INTERIOR_PROPS.add_chair(building, Vector3(-2.5, floor_y, 1.6), upholstery, metal)
+			INTERIOR_PROPS.add_chair(building, Vector3(2.5, floor_y, 1.6), upholstery, metal)
 
-
-func _add_interior_desk(parent: Node3D, origin: Vector3, width: float, top_material: Material, frame_material: Material) -> void:
-	_add_destination_piece(parent, Vector3(width, 0.14, 0.82), origin + Vector3(0, 0.92, 0), top_material, true)
-	for x in [-width * 0.43, width * 0.43]:
-		_add_destination_piece(parent, Vector3(0.12, 0.9, 0.68), origin + Vector3(x, 0.45, 0), frame_material, true)
-	_add_destination_piece(parent, Vector3(width * 0.32, 0.34, 0.68), origin + Vector3(0, 0.64, -0.04), frame_material, false)
-
-
-func _add_interior_chair(parent: Node3D, origin: Vector3, seat_material: Material, frame_material: Material) -> void:
-	_add_destination_piece(parent, Vector3(0.62, 0.14, 0.62), origin + Vector3(0, 0.56, 0), seat_material, true)
-	_add_destination_piece(parent, Vector3(0.62, 0.72, 0.12), origin + Vector3(0, 0.94, -0.25), seat_material, true)
-	for x in [-0.24, 0.24]:
-		for z in [-0.23, 0.23]:
-			_add_destination_piece(parent, Vector3(0.07, 0.54, 0.07), origin + Vector3(x, 0.27, z), frame_material, true)
-
-
-func _add_interior_monitor(parent: Node3D, origin: Vector3, screen_material: Material, frame_material: Material) -> void:
-	_add_destination_piece(parent, Vector3(0.08, 0.38, 0.08), origin + Vector3(0, 0.2, 0), frame_material, false)
-	_add_destination_piece(parent, Vector3(0.78, 0.52, 0.08), origin + Vector3(0, 0.53, 0), screen_material, false)
-	_add_destination_piece(parent, Vector3(0.9, 0.06, 0.22), origin + Vector3(0, 0.02, 0), frame_material, false)
-
-
-func _add_interior_label(parent: Node3D, caption: String, at: Vector3, tint: Color) -> void:
-	var sign := Label3D.new()
-	sign.text = caption
-	sign.font_size = 24
-	sign.position = at
-	sign.modulate = tint
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	parent.add_child(sign)
 
 func _add_premium_storefront(building: StaticBody3D, kind: String, width: float, height: float, depth: float) -> void:
 	var glass := StandardMaterial3D.new()
@@ -1725,12 +1698,12 @@ func _add_premium_storefront(building: StaticBody3D, kind: String, width: float,
 	glass.roughness = 0.18
 	# Street-facing display glazing and slim architectural mullions.
 	for pane_x in [-width*0.32,-width*0.16,width*0.16,width*0.32]:
-		_add_destination_piece(building, Vector3(width*0.13,height*0.62,0.12), Vector3(pane_x,-height*0.02,depth*0.5+0.12), glass, false)
+		INTERIOR_PROPS.add_piece(building, Vector3(width*0.13,height*0.62,0.12), Vector3(pane_x,-height*0.02,depth*0.5+0.12), glass, false)
 	var trim := StandardMaterial3D.new()
 	trim.albedo_color = Color(0.86,0.65,0.25) if kind == "dealership" else Color(0.12,0.78,0.72)
 	trim.emission_enabled = true
 	trim.emission = trim.albedo_color * 0.22
-	_add_destination_piece(building, Vector3(width+0.6,0.24,0.32), Vector3(0,height*0.5-0.25,depth*0.5+0.2), trim, false)
+	INTERIOR_PROPS.add_piece(building, Vector3(width+0.6,0.24,0.32), Vector3(0,height*0.5-0.25,depth*0.5+0.2), trim, false)
 	var awning := MeshInstance3D.new()
 	var awning_mesh := BoxMesh.new()
 	awning_mesh.size = Vector3(width+0.4,0.22,1.0)
@@ -1799,22 +1772,6 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 		lamp.position = Vector3(x,0.88,2.16)
 		vehicle.add_child(lamp)
 	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
-
-func _add_destination_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = piece_size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = piece_position
-	parent.add_child(mesh)
-	if solid:
-		var collision := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = piece_size
-		collision.shape = shape
-		collision.position = piece_position
-		parent.add_child(collision)
 
 func _create_open_landmark(location: Dictionary, centre: Vector2, kind: String) -> void:
 	var landmark := Node3D.new()
