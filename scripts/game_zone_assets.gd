@@ -213,5 +213,7 @@ func get_status() -> String:
 	if not _started:
 		return "Waiting for character models"
 	if _finished:
-		return "City assets ready (%d/%d)" % [_downloaded, _total]
+		if _failed_ids.is_empty() and _downloaded >= _total:
+			return "City assets ready (%d/%d)" % [_downloaded, _total]
+		return "City assets incomplete (%d/%d)" % [_downloaded, _total]
 	return "Downloading city assets (%d/%d)" % [_downloaded, _total]
