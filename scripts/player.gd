@@ -32,6 +32,7 @@ var cinematic_camera_world_position: Vector3 = Vector3.ZERO
 var cinematic_camera_override: bool = false
 var dialogue_emotion: String = "neutral"
 var dialogue_gesture: String = "talking"
+var dialogue_performance_active: bool = false
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -163,8 +164,9 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(visual_root):
+	if is_instance_valid(visual_root) and (GameState.dialogue_active or dialogue_performance_active):
 		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if GameState.dialogue_active else "neutral", dialogue_gesture if GameState.dialogue_active else "neutral", delta)
+	dialogue_performance_active = GameState.dialogue_active
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_apply_combat_pose(delta)
 	_update_cinematic_camera(delta)
