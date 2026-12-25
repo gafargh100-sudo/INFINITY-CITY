@@ -20,6 +20,9 @@ var _last_steer: float = 0.0
 var _vehicle_asset_id := "saloon"
 var _using_imported_vehicle := false
 var impact_cooldowns: Dictionary = {}
+var vehicle_condition: float = 100.0
+var collision_damage_cooldown: float = 0.0
+var damage_mark_count: int = 0
 
 func _ready() -> void:
 	_build_vehicle()
@@ -29,6 +32,7 @@ func _ready() -> void:
 	VehicleAssets.request_vehicle(_vehicle_asset_id)
 
 func _physics_process(delta: float) -> void:
+	collision_damage_cooldown = maxf(0.0, collision_damage_cooldown - delta)
 	if not is_instance_valid(driver):
 		current_speed = move_toward(current_speed, 0.0, braking * delta)
 		if _using_imported_vehicle and is_instance_valid(visual_root):
@@ -77,10 +81,12 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity")) * delta
 	move_and_slide()
 	if is_on_wall() and absf(current_speed) > 0.5:
-		current_speed *= 0.28
+		var impact_speed := absf(current_speed)
 		var impact := get_last_slide_collision()
 		if impact != null:
+			_apply_collision_damage(impact, impact_speed)
 			var impact_normal := impact.get_normal()
+		current_speed *= 0.28
 			var planar_after_impact := Vector3(velocity.x, 0.0, velocity.z).slide(impact_normal)
 			velocity.x = planar_after_impact.x
 			velocity.z = planar_after_impact.z
@@ -115,6 +121,41 @@ func _physics_process(delta: float) -> void:
 			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
 		if is_instance_valid(steering_wheel):
 			steering_wheel.rotation.z = -_last_steer * 0.52
+
+
+func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: float) -> void:
+	if impact_speed < 5.0 or collision_damage_cooldown > 0.0:
+		return
+	collision_damage_cooldown = 0.85
+	var damage := clampf((impact_speed - 4.0) * 2.4, 4.0, 32.0)
+	vehicle_condition = maxf(0.0, vehicle_condition - damage)
+	if not is_instance_valid(visual_root) or damage_mark_count >= 8:
+		return
+	var local_hit := visual_root.to_local(collision.get_position())
+	var local_normal := visual_root.global_transform.basis.inverse() * collision.get_normal()
+	local_hit.y = clampf(local_hit.y, 0.48, 1.45)
+	var mark := MeshInstance3D.new()
+	mark.name = "CollisionDamageMark_%02d" % damage_mark_count
+	var mark_mesh := BoxMesh.new()
+	mark_mesh.size = Vector3(0.24 + damage * 0.004, 0.075 + damage * 0.001, 0.025)
+	mark.mesh = mark_mesh
+	var scrape_material := StandardMaterial3D.new()
+	scrape_material.albedo_color = Color(0.12, 0.13, 0.14)
+	scrape_material.roughness = 0.94
+	mark.material_override = scrape_material
+	mark.position = local_hit + local_normal.normalized() * 0.025
+	mark.rotation.y = PI * 0.5 if absf(local_normal.x) > absf(local_normal.z) else 0.0
+	visual_root.add_child(mark)
+	damage_mark_count += 1
+	if local_hit.z > 0.7 and impact_speed > 10.0:
+		var front_lamp := visual_root.find_child("Headlamp", true, false) as Node3D
+		if is_instance_valid(front_lamp):
+			front_lamp.visible = false
+	elif local_hit.z < -0.7 and impact_speed > 10.0:
+		var rear_lamp := visual_root.find_child("TailLamp", true, false) as Node3D
+		if is_instance_valid(rear_lamp):
+			rear_lamp.visible = false
+	GameState.set_notice("%s damaged in the collision. Vehicle condition: %d%%." % [display_name, roundi(vehicle_condition)])
 
 func _process_pedestrian_impacts(delta: float) -> void:
 	for key in impact_cooldowns.keys():
@@ -290,6 +331,7 @@ func _build_vehicle() -> void:
 	vehicle_collision_shape.position.y = 0.78
 	add_child(vehicle_collision_shape)
 	VehicleVisuals.add_exterior_details(visual_root, body_width, body_length)
+	VehicleVisuals.add_vehicle_identity_details(visual_root, vehicle_id, body_width, body_length)
 	vehicle_marker = Label3D.new()
 	vehicle_marker.name = "VehicleMarker"
 	vehicle_marker.text = "YOUR CAR"
@@ -323,6 +365,9 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	model.name = "ImportedVehicleModel"
 	visual_root.add_child(model)
 	_fit_imported_vehicle_collision(model)
+	var fitted_box := vehicle_collision_shape.shape as BoxShape3D
+	if is_instance_valid(fitted_box):
+		VehicleVisuals.add_vehicle_identity_details(visual_root, vehicle_id, fitted_box.size.x, fitted_box.size.z)
 	_using_imported_vehicle = true
 	if is_instance_valid(driver):
 		driver.position = Vector3(0.42, 0.42, -0.45)
