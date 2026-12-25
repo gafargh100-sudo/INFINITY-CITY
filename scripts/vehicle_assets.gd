@@ -115,9 +115,11 @@ func _load_template(asset_id: String) -> bool:
 	var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
 	if error != OK:
 		push_warning("Vehicle GLB import failed for %s (error %d)." % [asset_id, error])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return false
 	var scene := document.generate_scene(state) as Node3D
 	if scene == null:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return false
 	_apply_vehicle_material_quality(scene)
 	var animation_player := find_animation_player(scene)
@@ -128,6 +130,7 @@ func _load_template(asset_id: String) -> bool:
 				var animation := animation_player.get_animation(str(animation_name))
 				animation.loop_mode = Animation.LOOP_LINEAR
 	_templates[asset_id] = scene
+	_failed.erase(asset_id)
 	return true
 
 
