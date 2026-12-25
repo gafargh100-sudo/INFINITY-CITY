@@ -139,11 +139,14 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 	return null
 
 func _count_wheels(node: Node) -> int:
-	var count := 0
-	for child in node.get_children():
-		if str(child.name).to_lower().begins_with("wheel"):
-			count += 1
-		count += _count_wheels(child)
+	var count: int = 0
+	var pending: Array[Node] = [node]
+	while not pending.is_empty():
+		var current: Node = pending.pop_back()
+		for child in current.get_children():
+			if str(child.name).to_lower().begins_with("wheel"):
+				count += 1
+			pending.append(child)
 	return count
 
 func _fail(message: String) -> void:
