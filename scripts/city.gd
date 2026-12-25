@@ -64,6 +64,7 @@ var _last_cinematic_story_stage: int = -1
 var _last_cinematic_friend_stage: int = -1
 var _last_cinematic_patient_stage: int = -1
 var _last_cinematic_brad_job_stage: int = -1
+var _last_dialogue_camera_signature: String = ""
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -138,6 +139,7 @@ func _process(delta: float) -> void:
 		AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
 	_update_mission_cinematic_triggers()
+	_update_dialogue_cinematic()
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
 	_update_prison_schedule(delta)
@@ -610,26 +612,49 @@ func _create_environment_detail_pass() -> void:
 
 
 func _update_mission_cinematic_triggers() -> void:
-	var changed := false
-	if GameState.story_stage != _last_cinematic_story_stage:
-		changed = GameState.story_stage > 0
-		_last_cinematic_story_stage = GameState.story_stage
-	if GameState.friend_mission_stage != _last_cinematic_friend_stage:
-		changed = changed or GameState.friend_mission_stage > 0
-		_last_cinematic_friend_stage = GameState.friend_mission_stage
-	if GameState.patient_transport_stage != _last_cinematic_patient_stage:
-		changed = changed or GameState.patient_transport_stage > 0
-		_last_cinematic_patient_stage = GameState.patient_transport_stage
-	if GameState.brad_network_job_stage != _last_cinematic_brad_job_stage:
-		changed = changed or GameState.brad_network_job_stage > 0
-		_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
+	var story_changed := GameState.story_stage != _last_cinematic_story_stage
+	var friend_changed := GameState.friend_mission_stage != _last_cinematic_friend_stage
+	var patient_changed := GameState.patient_transport_stage != _last_cinematic_patient_stage
+	var brad_job_changed := GameState.brad_network_job_stage != _last_cinematic_brad_job_stage
+	var changed := (story_changed and GameState.story_stage > 0) or (friend_changed and GameState.friend_mission_stage > 0) or (patient_changed and GameState.patient_transport_stage > 0) or (brad_job_changed and GameState.brad_network_job_stage > 0)
+	_last_cinematic_story_stage = GameState.story_stage
+	_last_cinematic_friend_stage = GameState.friend_mission_stage
+	_last_cinematic_patient_stage = GameState.patient_transport_stage
+	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	if not changed or not is_instance_valid(GameState.player):
 		return
 	var focus := GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
-	if is_instance_valid(objective_marker) and objective_marker.visible:
+	var focus_npc_id := ""
+	if story_changed:
+		focus_npc_id = "brad"
+	elif patient_changed:
+		focus_npc_id = "stranger_6"
+	elif friend_changed:
+		focus_npc_id = "stranger_1" if GameState.friend_mission_stage in [1, 3] else "stranger_2"
+	elif brad_job_changed:
+		focus_npc_id = "brad"
+	if not focus_npc_id.is_empty():
+		var mission_character := _find_nearest_talkable_npc(80.0, focus_npc_id)
+		if is_instance_valid(mission_character):
+			focus = mission_character.global_position + Vector3(0.0, 1.1, 0.0)
+	elif is_instance_valid(objective_marker) and objective_marker.visible:
 		focus = objective_marker.global_position + Vector3(0.0, 1.0, 0.0)
-	GameState.player.call("play_mission_cinematic", focus, 3.0, 63.0)
+	GameState.player.call("play_mission_cinematic", focus, 3.4, 60.0)
 
+
+func _update_dialogue_cinematic() -> void:
+	if not GameState.dialogue_active or not is_instance_valid(GameState.player):
+		_last_dialogue_camera_signature = ""
+		return
+	var signature := "%s|%s|%s" % [GameState.dialogue_npc_id, GameState.dialogue_text, GameState.dialogue_player_text]
+	if signature == _last_dialogue_camera_signature:
+		return
+	_last_dialogue_camera_signature = signature
+	var focus := GameState.player.global_position + Vector3(0.0, 1.1, 0.0)
+	var speaker := _find_nearest_talkable_npc(24.0, GameState.dialogue_npc_id)
+	if is_instance_valid(speaker):
+		focus = speaker.global_position + Vector3(0.0, 1.15, 0.0)
+	GameState.player.call("play_mission_cinematic", focus, 2.6, 58.0)
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
