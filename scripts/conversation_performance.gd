@@ -82,9 +82,9 @@ static func _gesture_offset(bone_name: String, gesture: String) -> Quaternion:
 	var gesture_phase := float(Time.get_ticks_msec()) * 0.003
 	if gesture == "listening":
 		if head:
-			angle = sin(gesture_phase * 0.55) * 0.035
+			angle = 0.035 + sin(gesture_phase * 0.55) * 0.006
 		elif spine:
-			angle = sin(gesture_phase * 0.55) * 0.012
+			angle = 0.012 + sin(gesture_phase * 0.55) * 0.002
 	elif gesture == "talking":
 		if arm:
 			angle = -0.24 if left else 0.28
