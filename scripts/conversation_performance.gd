@@ -20,6 +20,7 @@ static func _apply_face_recursive(node: Node, emotion: String, gesture: String) 
 		_apply_face_recursive(child, emotion, gesture)
 
 static func _expression_weight(shape_name: String, emotion: String, gesture: String = "neutral", phase: float = 0.0) -> float:
+	shape_name = shape_name.to_lower().replace("_", "").replace("-", "")
 	if shape_name.contains("blink"):
 		var blink_phase := fposmod(phase, 3.7)
 		return 1.0 if blink_phase > 3.58 and blink_phase < 3.70 else 0.0

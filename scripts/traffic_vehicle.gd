@@ -65,6 +65,8 @@ func configure_commuter(profile: Dictionary) -> void:
 	_update_commute_schedule(true)
 
 func sync_resident_state() -> void:
+	if is_instance_valid(driver_model):
+		driver_model.visible = commute_active
 	var resident_id := str(commuter_profile.get("resident_id", ""))
 	if resident_id.is_empty():
 		return

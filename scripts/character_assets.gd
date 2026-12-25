@@ -32,7 +32,9 @@ var _queue: Array[String] = []
 var _queued: Dictionary = {}
 var _active_id := ""
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	if directory_error != OK:
+		push_error("Could not create character cache directory (error %d)." % directory_error)
 	_http = HTTPRequest.new()
 	_http.timeout = 45.0
 	add_child(_http)
@@ -63,31 +65,59 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 	var finished_id := _active_id
 	_active_id = ""
 	_queued.erase(finished_id)
-	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and body.size() > 10000:
-		var file := FileAccess.open(_cache_path(finished_id), FileAccess.WRITE)
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and _is_valid_glb_data(body):
+		var cache_path := ProjectSettings.globalize_path(_cache_path(finished_id))
+		var file := FileAccess.open(cache_path, FileAccess.WRITE)
 		if file != null:
 			file.store_buffer(body)
+			var write_error := file.get_error()
 			file.close()
-			asset_ready.emit(finished_id)
-			assets_updated.emit()
-			download_status_changed.emit("Character model ready: " + finished_id)
+			if write_error == OK and _is_valid_glb_file(_cache_path(finished_id)):
+				asset_ready.emit(finished_id)
+				assets_updated.emit()
+				download_status_changed.emit("Character model ready: " + finished_id)
+			else:
+				DirAccess.remove_absolute(cache_path)
+				push_warning("Character model cache write was incomplete: " + finished_id)
+				download_status_changed.emit("Character model cache failed: " + finished_id)
 		else:
 			push_warning("Could not cache character model: " + finished_id)
+			download_status_changed.emit("Character model cache failed: " + finished_id)
 	else:
 		push_warning("Character download failed (%s): result=%d, HTTP=%d" % [finished_id, result, response_code])
 		download_status_changed.emit("Character model download failed: " + finished_id)
 	call_deferred("_download_next")
 func has_character(character_id: String) -> bool:
-	return FileAccess.file_exists(_cache_path(character_id))
-func get_character_model(character_id: String) -> Node3D:
 	var path := _cache_path(character_id)
 	if not FileAccess.file_exists(path):
+		return false
+	if _is_valid_glb_file(path):
+		return true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return false
+
+func _is_valid_glb_data(data: PackedByteArray) -> bool:
+	return data.size() >= 12 and data.slice(0, 4).get_string_from_ascii() == "glTF" and data.decode_u32(4) == 2 and int(data.decode_u32(8)) == data.size()
+
+func _is_valid_glb_file(path: String) -> bool:
+	var absolute_path := ProjectSettings.globalize_path(path)
+	var file := FileAccess.open(absolute_path, FileAccess.READ)
+	if file == null or file.get_length() < 12:
+		return false
+	var header := file.get_buffer(12)
+	var file_length := file.get_length()
+	file.close()
+	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
+func get_character_model(character_id: String) -> Node3D:
+	var path := _cache_path(character_id)
+	if not has_character(character_id):
 		return null
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
 	if error != OK:
 		push_warning("Could not import cached human model %s (error %d)." % [character_id, error])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return null
 	var scene := document.generate_scene(state) as Node3D
 	if scene == null:
@@ -108,5 +138,8 @@ func _configure_character_animation_loops(root: Node) -> void:
 	for child in root.get_children():
 		_configure_character_animation_loops(child)
 func get_status() -> String:
-	var cached_count := DirAccess.get_files_at(ProjectSettings.globalize_path(CACHE_DIR)).size()
+	var cached_count := 0
+	for character_id in PEOPLE:
+		if has_character(str(character_id)):
+			cached_count += 1
 	return "Character models cached: %d/%d" % [cached_count, PEOPLE.size()]
