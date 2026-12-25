@@ -3,6 +3,7 @@ signal assets_updated
 signal asset_ready(character_id: String)
 signal download_status_changed(message: String)
 const CACHE_DIR := "user://characters"
+const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
 const PEOPLE := {
 	"brad": "https://cdn.3dassets.dev/assets/32901/v1/model.glb",
 	"casual-man": "https://models.vinish.dev/people/casual-man.glb",
@@ -92,6 +93,9 @@ func get_character_model(character_id: String) -> Node3D:
 	if scene == null:
 		return null
 	_configure_character_animation_loops(scene)
+	var facial_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(scene)
+	if not bool(facial_report.get("has_facial_controls", false)):
+		push_warning("Character %s has no facial blend shapes or jaw/brow/eye bones; dialogue expressions will be limited." % character_id)
 	return scene
 func _configure_character_animation_loops(root: Node) -> void:
 	if root is AnimationPlayer:
