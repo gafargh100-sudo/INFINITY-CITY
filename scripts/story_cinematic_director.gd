@@ -26,7 +26,7 @@ func _build_overlay() -> void:
 	_top_bar = ColorRect.new()
 	_top_bar.color = Color(0.015, 0.018, 0.025, 0.94)
 	_top_bar.anchor_right = 1.0
-	_top_bar.offset_bottom = 0.0
+	_top_bar.offset_bottom = 42.0
 	_top_bar.custom_minimum_size = Vector2(0.0, 42.0)
 	root.add_child(_top_bar)
 	_bottom_bar = ColorRect.new()
