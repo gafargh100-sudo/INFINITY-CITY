@@ -449,11 +449,13 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	var facial_skeleton := Skeleton3D.new()
 	facial_skeleton.add_bone("Jaw")
 	facial_skeleton.add_bone("LeftBrow")
+	facial_skeleton.add_bone("UpperEyelid_L")
 	var bone_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(facial_skeleton)
-	_expect(bool(bone_report.get("has_facial_controls", false)) and (bone_report.get("facial_bones", []) as Array).size() == 2, "facial rig inspection detects jaw and eyebrow bones", failures)
+	_expect(bool(bone_report.get("has_facial_controls", false)) and (bone_report.get("facial_bones", []) as Array).size() == 3, "facial rig inspection detects jaw, eyebrow and eyelid bones", failures)
 	facial_skeleton.free()
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("upperarm_l", "explaining").dot(Quaternion.IDENTITY)) < 0.999, "explaining dialogue produces a distinct arm gesture pose", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._face_bone_offset("jaw", "surprised").dot(Quaternion.IDENTITY)) < 0.999, "facial bone rigs receive a jaw expression when available", failures)
+	_expect(absf(CONVERSATION_PERFORMANCE._face_bone_offset("uppereyelid", "neutral", "neutral", 3.64).dot(Quaternion.IDENTITY)) < 0.999, "eyelid bones receive periodic blink animation", failures)
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("head", "listening").dot(Quaternion.IDENTITY)) < 0.9999 or absf(CONVERSATION_PERFORMANCE._gesture_offset("neck", "listening").dot(Quaternion.IDENTITY)) < 0.9999, "listening characters receive a subtle animated head nod", failures)
 
 func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
