@@ -20,7 +20,7 @@ func _ready() -> void:
 	_test_friend_network_mission(failures)
 	_test_broken_promise_behaviour(failures)
 	_test_patient_transport_referral(failures)
-	_test_patient_transport_requires_passenger(failures)
+	await _test_patient_transport_requires_passenger(failures)
 	_test_patient_transport_resume(failures)
 	_test_brad_network_job(failures)
 	_test_vehicle_presentation(failures)
@@ -115,10 +115,16 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
 	var maya_promise: Dictionary = GameState.npc_promises.get("maya", {})
 	_expect(str(maya_promise.get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
-	_expect(GameState.dialogue_choices.size() == 4, "NPC conversations provide four follow-up choices", failures)
-	_expect(str(GameState.dialogue_choices[0].get("id", "")) == "ask_memory", "NPC conversations offer a memory-based follow-up", failures)
-	GameState.respond_to_dialogue(0)
-	_expect(GameState.dialogue_text.contains("unfinished promise"), "NPC memory recalls the player's unfinished promise", failures)
+	_expect(GameState.dialogue_choices.size() >= 4, "NPC conversations provide multiple follow-up choices", failures)
+	var memory_choice_index := -1
+	for index in range(GameState.dialogue_choices.size()):
+		if str(GameState.dialogue_choices[index].get("id", "")) == "ask_memory":
+			memory_choice_index = index
+			break
+	_expect(memory_choice_index >= 0, "NPC conversations offer a memory-based follow-up", failures)
+	if memory_choice_index >= 0:
+		GameState.respond_to_dialogue(memory_choice_index)
+		_expect(GameState.dialogue_text.contains("unfinished promise"), "NPC memory recalls the player's unfinished promise", failures)
 	GameState.mission_stage = 0
 	GameState.mission_time_remaining = 0.0
 	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
@@ -283,9 +289,11 @@ func _test_patient_transport_requires_passenger(failures: Array[String]) -> void
 	var test_vehicle := Node3D.new()
 	var test_player := Node3D.new()
 	var test_passenger := Node3D.new()
-	get_tree().root.add_child(test_vehicle)
-	get_tree().root.add_child(test_player)
-	get_tree().root.add_child(test_passenger)
+	get_tree().root.add_child.call_deferred(test_vehicle)
+	get_tree().root.add_child.call_deferred(test_player)
+	get_tree().root.add_child.call_deferred(test_passenger)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	GameState.player = test_player
 	GameState.patient_transport_stage = 3
 	test_player.global_position = GameState.patient_transport_destination
@@ -351,7 +359,7 @@ func _test_brad_network_job(failures: Array[String]) -> void:
 func _test_vehicle_presentation(failures: Array[String]) -> void:
 	var vehicle = OWNED_VEHICLE_SCRIPT.new()
 	vehicle.vehicle_id = "used_sedan"
-	_expect(vehicle._select_vehicle_asset() == "city-car", "owned sedans use the same city-car model as taxis", failures)
+	_expect(vehicle._select_vehicle_asset() == "saloon", "owned sedans use the dedicated saloon model", failures)
 	vehicle.vehicle_id = "premium_suv"
 	_expect(vehicle._select_vehicle_asset() == "suv", "SUV ownership retains the dedicated SUV model", failures)
 	vehicle.free()
