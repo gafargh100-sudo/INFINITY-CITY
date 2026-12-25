@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CONVERSATION_PERFORMANCE := preload("res://scripts/conversation_performance.gd")
 const CHARACTER_IDS := [
 	"casual-man", "casual-woman", "business-man", "business-woman",
 	"construction-worker", "soldier", "doctor", "runner-woman"
@@ -56,6 +57,10 @@ func _run_validation() -> void:
 		var skeleton := _find_skeleton(model)
 		if skeleton == null or skeleton.get_bone_count() < 15:
 			_fail(character_id + " has no valid humanoid skeleton")
+		var facial_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(model)
+		print("FACIAL RIG ", character_id, ": ", facial_report)
+		if not bool(facial_report.get("has_facial_controls", false)):
+			push_warning(character_id + " has no facial blend shapes or facial bones; facial animation falls back to neutral.")
 		model.free()
 	if failures.is_empty():
 		print("PASS Godot import: eight character models and Idle/Walk/Run clips")
