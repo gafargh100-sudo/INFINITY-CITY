@@ -488,15 +488,27 @@ func _apply_active_protagonist_profile() -> void:
 	college_enrolled = bool(profile.get("college_enrolled", false))
 	college_course = str(profile.get("college_course", ""))
 	college_credits = int(profile.get("college_credits", 0))
-	owned_properties = profile.get("owned_properties", []).duplicate()
-	owned_vehicles = profile.get("owned_vehicles", []).duplicate()
+	owned_properties.clear()
+	var saved_properties: Variant = profile.get("owned_properties", [])
+	if saved_properties is Array:
+		for property_id in saved_properties:
+			owned_properties.append(str(property_id))
+	owned_vehicles.clear()
+	var saved_vehicles: Variant = profile.get("owned_vehicles", [])
+	if saved_vehicles is Array:
+		for vehicle_id in saved_vehicles:
+			owned_vehicles.append(str(vehicle_id))
 	active_vehicle_id = str(profile.get("active_vehicle_id", ""))
 	inventory = profile.get("inventory", {}).duplicate(true)
 	weapon_inventory = profile.get("weapon_inventory", {}).duplicate(true)
 	equipped_weapon_id = str(profile.get("equipped_weapon_id", ""))
 	relationships = profile.get("relationships", {}).duplicate(true)
 	relationship_status = profile.get("relationship_status", {}).duplicate(true)
-	family_members = profile.get("family_members", []).duplicate()
+	family_members.clear()
+	var saved_family_members: Variant = profile.get("family_members", [])
+	if saved_family_members is Array:
+		for family_member in saved_family_members:
+			family_members.append(str(family_member))
 	if is_instance_valid(player):
 		var saved_position: Vector3 = profile.get("location", player.global_position)
 		player.global_position = saved_position
@@ -1540,7 +1552,7 @@ func get_mission_text() -> String:
 	if friend_mission_stage == 4 and patient_transport_stage == 0:
 		return "FRIEND NETWORK: Amina's patient-transport referrals available"
 	if patient_transport_stage == 1:
-		return "PATIENT TRANSPORT: Find Grace using the live GPS marker"
+		return "PATIENT TRANSPORT: Pick up Grace using the live GPS marker"
 	if patient_transport_stage == 2:
 		return "PATIENT TRANSPORT: Speak with Grace to confirm the ride"
 	if patient_transport_stage == 3:
@@ -2353,14 +2365,26 @@ func load_game() -> void:
 	npc_promises = config.get_value("social", "npc_promises", npc_promises)
 	social_event_completed_day = int(config.get_value("social", "event_completed_day", social_event_completed_day))
 	relationship_status = config.get_value("social", "relationship_status", relationship_status)
-	family_members = config.get_value("social", "family_members", family_members)
+	var saved_family_members: Variant = config.get_value("social", "family_members", family_members)
+	family_members.clear()
+	if saved_family_members is Array:
+		for family_member in saved_family_members:
+			family_members.append(str(family_member))
 	inventory = config.get_value("inventory", "items", inventory)
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
-	owned_vehicles = config.get_value("vehicles", "owned", owned_vehicles)
+	var saved_vehicles: Variant = config.get_value("vehicles", "owned", owned_vehicles)
+	owned_vehicles.clear()
+	if saved_vehicles is Array:
+		for vehicle_id in saved_vehicles:
+			owned_vehicles.append(str(vehicle_id))
 	vehicle_damage_profiles = config.get_value("vehicles", "damage_profiles", vehicle_damage_profiles)
 	vehicle_damage_profiles = config.get_value("vehicles", "damage_profiles", vehicle_damage_profiles)
-	owned_properties = config.get_value("property", "owned", owned_properties)
+	var saved_properties: Variant = config.get_value("property", "owned", owned_properties)
+	owned_properties.clear()
+	if saved_properties is Array:
+		for property_id in saved_properties:
+			owned_properties.append(str(property_id))
 	active_contract_id = str(config.get_value("contracts", "active_id", active_contract_id))
 	contract_stage = int(config.get_value("contracts", "stage", contract_stage))
 	contract_time_remaining = float(config.get_value("contracts", "time_remaining", contract_time_remaining))

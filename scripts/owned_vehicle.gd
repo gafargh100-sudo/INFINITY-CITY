@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 	var steering_response := lerpf(1.38, 0.48, speed_ratio)
 	if absf(current_speed) > 0.18:
 		var steering_damage := (1.0 - clampf(vehicle_condition / 100.0, 0.0, 1.0)) * 0.18
-		rotation.y += (steer + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
+		rotation.y += steer * (1.0 + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
 	# Preserve a little lateral momentum so turns feel like a car with weight,
 	# while tyre grip steadily pulls the vehicle back toward its heading.
@@ -129,7 +129,7 @@ func _physics_process(delta: float) -> void:
 					visual.rotation.y = _last_steer * 0.34
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-		if is_instance_valid(camera) and driver.cinematic_time_remaining <= 0.0:
+		if is_instance_valid(camera) and float(driver.get("cinematic_time_remaining")) <= 0.0:
 			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0, minf(1.0, delta * 2.5))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
 		if not is_instance_valid(steering_wheel):
@@ -237,9 +237,7 @@ func repair_vehicle() -> void:
 	rear_lamp_damaged = false
 	if is_instance_valid(visual_root):
 		_restore_original_vehicle_meshes(visual_root)
-		for child in visual_root.get_children():
-			if str(child.name).begins_with("CollisionDamageMark_") or str(child.name).begins_with("CollisionDent_"):
-				child.queue_free()
+		_remove_vehicle_damage_visuals(visual_root)
 	_apply_lamp_damage()
 	GameState.clear_vehicle_damage_profile(vehicle_id)
 	GameState.set_notice("%s has been repaired. Vehicle condition restored to 100%%." % display_name)
@@ -250,6 +248,14 @@ func _restore_original_vehicle_meshes(node: Node) -> void:
 		(node as MeshInstance3D).mesh = node.get_meta("undamaged_mesh")
 	for child in node.get_children():
 		_restore_original_vehicle_meshes(child)
+
+func _remove_vehicle_damage_visuals(node: Node) -> void:
+	for child in node.get_children():
+		var child_name := str(child.name)
+		if child_name.begins_with("CollisionDamageMark_") or child_name.begins_with("CollisionDent_"):
+			child.queue_free()
+		else:
+			_remove_vehicle_damage_visuals(child)
 
 
 func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: float) -> void:
@@ -272,6 +278,9 @@ func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: f
 		var changed := false
 		for surface_index in range(source.get_surface_count()):
 			var arrays := source.surface_get_arrays(surface_index)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
+				continue
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			if vertices.is_empty():
 				rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
@@ -385,6 +394,11 @@ func exit_vehicle() -> void:
 	if absf(current_speed) > 0.8:
 		GameState.set_notice("Bring the car to a complete stop before getting out.")
 		return
+	if not is_instance_valid(city_root):
+		city_root = get_parent() as Node3D
+	if not is_instance_valid(city_root):
+		GameState.set_notice("Vehicle exit is temporarily unavailable. Please try again.")
+		return
 	var player := driver
 	driver = null
 	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
@@ -411,6 +425,7 @@ func exit_vehicle() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
+	velocity = Vector3.ZERO
 	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
 	GameState.car_is_parked = true

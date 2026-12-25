@@ -60,18 +60,19 @@ jobs:
           find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
           cat asset_manifest.txt
 
-      - name: Install Godot 4.3 (project target version)
+      - name: Install Godot 4.8 (matches the Android editor target)
         shell: bash
         run: |
           set -euxo pipefail
           exec > >(tee -a godot-install.log) 2>&1
-          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
-          chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
+          chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
           sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
 
       - name: Import project and parse all GDScript
+        id: parse_gdscript
         shell: bash
         run: |
           set -o pipefail
@@ -84,19 +85,23 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tests/validate_assets.gd 2>&1 | tee godot-assets.log
 
       - name: Run gameplay regression suite
+        id: gameplay_regression
+        if: always()
         shell: bash
         run: |
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --scene res://tests/core_validation.tscn --quit-after 180 2>&1 | tee godot-core-tests.log
 
       - name: Smoke test main scene startup
+        id: main_scene_smoke
+        if: always()
         shell: bash
         run: |
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --quit-after 5 2>&1 | tee godot-smoke.log
 
       - name: Package Godot project with curated assets
-        if: success()
+        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail

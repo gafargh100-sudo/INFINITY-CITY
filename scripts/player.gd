@@ -9,9 +9,11 @@ const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance
 @export var jump_velocity: float = 4.5
 @export var mouse_sensitivity: float = 0.003
 
-var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var camera_pivot: Node3D
 var visual_root: Node3D
+var loaded_model_signature: String = ""
+var loaded_model_from_asset_cache: bool = false
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
@@ -93,17 +95,23 @@ func refresh_character_model() -> void:
 	# Build the replacement first. If an optional character asset is unavailable,
 	# keep the currently visible model instead of deleting it and leaving the player invisible.
 	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" else asset_id
+	var model_signature := "%s|%s|%s" % [model_asset_id, GameState.active_protagonist_id, asset_id]
+	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty() and (loaded_model_from_asset_cache or not CharacterAssets.has_character(model_asset_id)):
+		return
 	# Ensure the selected protagonist's model is actually requested; without this,
 	# Brad could remain on Franklin's fallback model indefinitely on a fresh install.
 	CharacterAssets.request_character_model(model_asset_id)
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
+	var loaded_from_asset_cache := model != null
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
 				var packed := load(model_path) as PackedScene
 				if packed != null:
-					model = packed.instantiate()
-					break
+					var fallback_model := packed.instantiate() as Node3D
+					if fallback_model != null:
+						model = fallback_model
+						break
 	if model == null:
 		push_warning("Character model unavailable for %s; keeping the current player model." % GameState.active_protagonist_id)
 		return
@@ -126,6 +134,8 @@ func refresh_character_model() -> void:
 	_apply_character_material_quality(model)
 	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
+	loaded_model_signature = model_signature
+	loaded_model_from_asset_cache = loaded_from_asset_cache
 	combat_model = model
 	_find_model_animations(model)
 	_find_combat_skeleton(model)
@@ -300,7 +310,7 @@ func _apply_combat_pose(delta: float) -> void:
 
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
-		animation_player = node
+		animation_player = node as AnimationPlayer
 		for animation_name in animation_player.get_animation_list():
 			var lower := str(animation_name).to_lower()
 			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
@@ -356,7 +366,7 @@ func _physics_process(delta: float) -> void:
 	direction.y = 0.0
 	direction = direction.normalized()
 	var sprinting := Input.is_action_pressed("sprint")
-	var walk_limit := 7.2 if not sprinting else 9.4
+	var walk_limit := maxf(move_speed, 0.1) if not sprinting else maxf(move_speed * 1.3, 0.1)
 	var analog_speed := lerpf(1.35, walk_limit, move_amount)
 	var target_velocity := direction * analog_speed
 	var move_acceleration := acceleration * (1.0 if not sprinting else 1.18)
@@ -373,7 +383,8 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
 	move_and_slide()
 	var actual_speed := Vector2(velocity.x, velocity.z).length()
-	_update_model_animation(actual_speed / (9.4 if Input.is_action_pressed("sprint") else 7.2))
+	var animation_speed_limit := maxf(move_speed * (1.3 if Input.is_action_pressed("sprint") else 1.0), 0.1)
+	_update_model_animation(actual_speed / animation_speed_limit)
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity, -PI, PI)

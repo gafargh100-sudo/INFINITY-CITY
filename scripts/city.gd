@@ -60,6 +60,7 @@ var prison_schedule_started: bool = false
 var prison_gate_close_timer: float = 0.0
 var last_prison_schedule_hour: int = -1
 var _game_zone_asset_ids_added: Dictionary = {}
+var _npcs_created: bool = false
 var _last_cinematic_story_stage: int = -1
 var _last_cinematic_friend_stage: int = -1
 var _last_cinematic_patient_stage: int = -1
@@ -1939,8 +1940,6 @@ func _create_player() -> void:
 	GameState.set_player(player)
 
 func _spawn_released_npcs() -> void:
-	if not navigation_ready:
-		return
 	for record in GameState.take_released_npcs():
 		_spawn_released_npc_record(record)
 	# Rebuild recruited companions from the save file after a game restart; keep their saved release position.
@@ -1960,9 +1959,12 @@ func _spawn_released_npc_record(record: Dictionary) -> void:
 	var npc_name := str(record.get("name", "Former inmate"))
 	var asset_id := str(record.get("asset", "casual-woman"))
 	_add_npc(npc_id, npc_name, restored_position, Color.WHITE)
-	var residents := get_tree().get_nodes_in_group("talkable_npcs")
-	if not residents.is_empty():
-		var restored: Node = residents.back()
+	var restored: Node = null
+	for resident in get_tree().get_nodes_in_group("talkable_npcs"):
+		if str(resident.get("npc_id")) == npc_id:
+			restored = resident
+			break
+	if is_instance_valid(restored):
 		restored.set("character_asset_id", asset_id)
 		restored.set("is_companion", bool(record.get("companion", false)))
 		if restored.has_method("_load_character_model"):
@@ -1985,7 +1987,8 @@ func _setup_navigation_world() -> void:
 	nav_mesh.agent_max_climb = 0.3
 	nav_mesh.agent_max_slope = 38.0
 	nav_mesh.cell_size = 0.35
-	nav_mesh.cell_height = 0.2
+	# Match the default NavigationServer map height to avoid rasterization mismatch warnings.
+	nav_mesh.cell_height = 0.25
 	nav_mesh.filter_walkable_low_height_spans = true
 	navigation_region.navigation_mesh = nav_mesh
 	add_child(navigation_region)
@@ -2006,8 +2009,12 @@ func _on_navigation_bake_finished() -> void:
 	# Let the NavigationServer synchronize the freshly baked map before agents query it.
 	await get_tree().physics_frame
 	var baked_mesh: NavigationMesh = navigation_region.navigation_mesh
+	if _npcs_created:
+		return
+	_npcs_created = true
 	if baked_mesh == null or baked_mesh.get_polygon_count() == 0:
-		GameState.set_notice("City navigation could not be built. Pedestrians are paused to prevent wall-walking.")
+		GameState.set_notice("City navigation could not be built. Residents are present but pedestrian movement is paused.")
+		_create_npcs()
 		return
 	navigation_ready = true
 	_create_npcs()
@@ -2203,6 +2210,9 @@ func _update_brad_building_routine(delta: float) -> void:
 		return
 
 func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: Color, _prison_population: bool = false, character_asset_override: String = "") -> void:
+	for existing in get_tree().get_nodes_in_group("talkable_npcs"):
+		if str(existing.get("npc_id")) == npc_id:
+			return
 	for prisoner in GameState.npc_prisoners:
 		if str(prisoner.get("id", "")) == npc_id:
 			return

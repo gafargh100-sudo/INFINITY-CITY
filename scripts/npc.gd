@@ -651,7 +651,8 @@ func configure_daily_life(profile: Dictionary) -> void:
 	life_last_hour = -1
 	life_arrived = false
 	wander_speed = 1.55
-	var home: Vector3 = life_profile.get("home", global_position)
+	var fallback_home := global_position if is_inside_tree() else position
+	var home: Vector3 = life_profile.get("home", fallback_home)
 	home_position = home
 	if is_instance_valid(navigation_agent) and navigation_ready:
 		_update_life_schedule(true)

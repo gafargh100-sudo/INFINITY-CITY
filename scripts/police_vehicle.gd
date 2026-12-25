@@ -25,6 +25,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
+		AudioManager.set_police_siren(self, false)
+		if is_instance_valid(red_light):
+			red_light.light_energy = 0.0
+		if is_instance_valid(blue_light):
+			blue_light.light_energy = 0.0
 		return
 	var npc_target: Node3D = null
 	var npc_distance: float = 999999.0
