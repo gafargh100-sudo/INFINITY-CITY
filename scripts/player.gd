@@ -33,6 +33,7 @@ var cinematic_camera_override: bool = false
 var dialogue_emotion: String = "neutral"
 var dialogue_gesture: String = "talking"
 var dialogue_performance_active: bool = false
+var story_cinematic_active: bool = false
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -180,6 +181,11 @@ func play_mission_cinematic(focus_position: Vector3, duration: float = 3.2, targ
 	cinematic_shot_side = -1.0 if shot_side < 0.0 else 1.0
 
 
+func set_story_cinematic_active(active: bool) -> void:
+	story_cinematic_active = active
+	if active:
+		velocity = Vector3.ZERO
+
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	dialogue_emotion = emotion
 	dialogue_gesture = gesture
@@ -300,6 +306,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
+	if story_cinematic_active:
+		velocity = Vector3.ZERO
+		_update_model_animation(0.0)
+		return
 	if GameState.is_in_prison:
 		velocity = Vector3.ZERO
 		_update_model_animation(0.0)
