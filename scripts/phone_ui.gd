@@ -495,9 +495,19 @@ func _build_properties() -> void:
 func _build_garage() -> void:
 	page_title.text = "Garage & Equipment"
 	_section("ACTIVE VEHICLE")
-	_note("Current car: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "No vehicle registered") + "\nSecurity: " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED"))
+	var active_vehicle = city_node.get("owned_vehicle") if is_instance_valid(city_node) else null
+	var condition_text := "UNKNOWN"
+	if is_instance_valid(active_vehicle):
+		condition_text = "%d%%" % roundi(float(active_vehicle.get("vehicle_condition")))
+	_note("Current car: " + (GameState.active_vehicle_id if GameState.active_vehicle_id != "" else "No vehicle registered") + "\nSecurity: " + ("LOCKED" if GameState.car_is_locked else "UNLOCKED") + "\nVehicle condition: " + condition_text)
 	_action("LOCK PARKED VEHICLE", GameState.lock_owned_car)
 	_action("UNLOCK VEHICLE", GameState.unlock_owned_car)
+	_action("CALL MOBILE MECHANIC  •  REPAIR VEHICLE", func():
+		if is_instance_valid(city_node) and city_node.has_method("repair_active_vehicle"):
+			city_node.call("repair_active_vehicle")
+		else:
+			GameState.set_notice("Mobile mechanic service is unavailable right now.")
+	)
 	_section("VEHICLE SHOWROOM")
 	for vehicle_id in GameState.VEHICLE_CATALOG:
 		var vehicle: Dictionary = GameState.VEHICLE_CATALOG[vehicle_id]
