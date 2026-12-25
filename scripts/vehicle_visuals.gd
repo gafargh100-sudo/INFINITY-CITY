@@ -280,6 +280,46 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	_add_box(root, "ExhaustTipRight", Vector3(0.10, 0.08, 0.18), Vector3(width * 0.28, 0.40, -rear - 0.06), chrome)
 
 
+static func add_vehicle_identity_details(root: Node3D, vehicle_id: String, width: float = 2.05, length: float = 4.25) -> void:
+	var dark := _material(Color(0.025, 0.032, 0.038), 0.28, 0.52)
+	var trim := _material(Color(0.32, 0.36, 0.39), 0.68, 0.32)
+	var paint_accent := _material(Color(0.68, 0.70, 0.72), 0.62, 0.28)
+	var half := width * 0.5
+	var rear := length * 0.5
+	if vehicle_id in ["premium_suv", "luxury_suv"]:
+		for side in [-1.0, 1.0]:
+			_add_box(root, "SUV_RoofRail", Vector3(0.075, 0.07, length * 0.62), Vector3(side * width * 0.34, 1.98, -0.02), trim)
+			_add_box(root, "SUV_WheelArchAccent", Vector3(0.10, 0.16, 0.96), Vector3(side * (half + 0.035), 0.79, 0.0), dark)
+	elif vehicle_id == "offroad_4x4":
+		var spare := MeshInstance3D.new()
+		spare.name = "Offroad_RearSpareWheel"
+		var spare_mesh := CylinderMesh.new()
+		spare_mesh.top_radius = 0.39
+		spare_mesh.bottom_radius = 0.39
+		spare_mesh.height = 0.19
+		spare.mesh = spare_mesh
+		spare.material_override = dark
+		spare.rotation.x = PI * 0.5
+		spare.position = Vector3(0.0, 1.05, -rear - 0.20)
+		root.add_child(spare)
+		for side in [-1.0, 1.0]:
+			_add_box(root, "Offroad_FenderFlare", Vector3(0.12, 0.16, 0.96), Vector3(side * (half + 0.045), 0.79, 0.0), dark)
+			_add_box(root, "Offroad_SideStep", Vector3(0.16, 0.11, length * 0.48), Vector3(side * (half + 0.08), 0.48, 0.0), trim)
+	elif vehicle_id in ["sport_coupe", "performance_coupe", "grand_tourer", "hypercar", "ultra_luxury_gt"]:
+		_add_box(root, "Sport_RearDiffuser", Vector3(width * 0.72, 0.10, 0.24), Vector3(0.0, 0.43, -rear - 0.05), dark)
+		_add_box(root, "Sport_RearWing", Vector3(width * 0.72, 0.055, 0.20), Vector3(0.0, 1.47, -rear * 0.76), paint_accent)
+		for side in [-1.0, 1.0]:
+			_add_box(root, "Sport_WingSupport", Vector3(0.055, 0.20, 0.06), Vector3(side * width * 0.26, 1.36, -rear * 0.76), dark)
+	elif vehicle_id == "delivery_van":
+		for side in [-1.0, 1.0]:
+			_add_box(root, "Van_SlidingDoorSeam", Vector3(0.025, 0.76, length * 0.38), Vector3(side * (half + 0.015), 1.0, -0.12), trim)
+			_add_box(root, "Van_CargoProtection", Vector3(0.035, 0.12, length * 0.34), Vector3(side * (half + 0.025), 0.58, -0.12), dark)
+		_add_box(root, "Van_RearStep", Vector3(width * 0.64, 0.12, 0.28), Vector3(0.0, 0.42, -rear - 0.12), dark)
+	elif vehicle_id in ["city_micro", "economy_hatch"]:
+		_add_box(root, "Micro_FrontProtection", Vector3(width * 0.82, 0.13, 0.13), Vector3(0.0, 0.48, rear + 0.08), dark)
+		_add_box(root, "Micro_RearRoofSpoiler", Vector3(width * 0.48, 0.055, 0.18), Vector3(0.0, 1.88, -rear * 0.54), trim)
+
+
 static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> void:
 	var item := MeshInstance3D.new()
 	item.name = label
