@@ -60,6 +60,10 @@ var prison_schedule_started: bool = false
 var prison_gate_close_timer: float = 0.0
 var last_prison_schedule_hour: int = -1
 var _game_zone_asset_ids_added: Dictionary = {}
+var _last_cinematic_story_stage: int = -1
+var _last_cinematic_friend_stage: int = -1
+var _last_cinematic_patient_stage: int = -1
+var _last_cinematic_brad_job_stage: int = -1
 
 func _ready() -> void:
 	_setup_input_actions()
@@ -70,6 +74,7 @@ func _ready() -> void:
 	_create_city_furniture()
 	_setup_game_zone_assets()
 	_create_street_objects()
+	_create_environment_detail_pass()
 	_create_traffic()
 	_create_traffic_signals()
 	_create_taxis()
@@ -82,6 +87,10 @@ func _ready() -> void:
 	_create_destination_buildings()
 	_setup_navigation_world()
 	_create_player()
+	_last_cinematic_story_stage = GameState.story_stage
+	_last_cinematic_friend_stage = GameState.friend_mission_stage
+	_last_cinematic_patient_stage = GameState.patient_transport_stage
+	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
 	_create_title_marker()
@@ -128,6 +137,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
 		AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
+	_update_mission_cinematic_triggers()
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
 	_update_prison_schedule(delta)
@@ -549,6 +559,77 @@ func _create_street_objects() -> void:
 	end_line.material_override = parking_paint
 	end_line.position = Vector3(88.5, 0.035, -18.0)
 	add_child(end_line)
+
+func _create_environment_detail_pass() -> void:
+	# Low-cost sidewalk joints and planted corners add scale at street level.
+	var joint_material := StandardMaterial3D.new()
+	joint_material.albedo_color = Color(0.27, 0.30, 0.31)
+	joint_material.roughness = 0.96
+	for side in [-1.0, 1.0]:
+		for index in range(1, 18):
+			var x := -81.0 + float(index) * 9.0
+			_add_street_box("SidewalkExpansionJoint", Vector3(0.035, 0.012, 2.8), Vector3(x, 0.035, side * 8.55), joint_material)
+			var z := -81.0 + float(index) * 9.0
+			_add_street_box("SidewalkExpansionJoint", Vector3(2.8, 0.012, 0.035), Vector3(side * 8.55, 0.035, z), joint_material)
+	var planter_material := StandardMaterial3D.new()
+	planter_material.albedo_color = Color(0.30, 0.28, 0.23)
+	planter_material.roughness = 0.94
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color(0.12, 0.31, 0.17)
+	leaf_material.roughness = 0.92
+	for planter_position in [Vector3(-30.0, 0.0, -9.1), Vector3(30.0, 0.0, 9.1), Vector3(-9.1, 0.0, 30.0), Vector3(9.1, 0.0, -30.0)]:
+		var planter := Node3D.new()
+		planter.position = planter_position
+		add_child(planter)
+		_add_street_box_to(planter, "ConcretePlanter", Vector3(2.6, 0.52, 1.05), Vector3.ZERO, planter_material)
+		for shrub_index in range(3):
+			var shrub := MeshInstance3D.new()
+			var shrub_mesh := SphereMesh.new()
+			shrub_mesh.radius = 0.43
+			shrub_mesh.height = 0.72
+			shrub.mesh = shrub_mesh
+			shrub.material_override = leaf_material
+			shrub.position = Vector3(-0.72 + float(shrub_index) * 0.72, 0.48, 0.0)
+			planter.add_child(shrub)
+	# Short protective bollards mark the corners without blocking pedestrian paths.
+	var bollard_material := StandardMaterial3D.new()
+	bollard_material.albedo_color = Color(0.16, 0.19, 0.21)
+	bollard_material.metallic = 0.42
+	bollard_material.roughness = 0.52
+	for corner in [Vector2(-7.5, -7.5), Vector2(7.5, -7.5), Vector2(-7.5, 7.5), Vector2(7.5, 7.5)]:
+		for offset in [-0.72, 0.72]:
+			var bollard := MeshInstance3D.new()
+			var bollard_mesh := CylinderMesh.new()
+			bollard_mesh.top_radius = 0.075
+			bollard_mesh.bottom_radius = 0.095
+			bollard_mesh.height = 0.72
+			bollard.mesh = bollard_mesh
+			bollard.material_override = bollard_material
+			bollard.position = Vector3(corner.x + offset, 0.36, corner.y)
+			add_child(bollard)
+
+
+func _update_mission_cinematic_triggers() -> void:
+	var changed := false
+	if GameState.story_stage != _last_cinematic_story_stage:
+		changed = GameState.story_stage > 0
+		_last_cinematic_story_stage = GameState.story_stage
+	if GameState.friend_mission_stage != _last_cinematic_friend_stage:
+		changed = changed or GameState.friend_mission_stage > 0
+		_last_cinematic_friend_stage = GameState.friend_mission_stage
+	if GameState.patient_transport_stage != _last_cinematic_patient_stage:
+		changed = changed or GameState.patient_transport_stage > 0
+		_last_cinematic_patient_stage = GameState.patient_transport_stage
+	if GameState.brad_network_job_stage != _last_cinematic_brad_job_stage:
+		changed = changed or GameState.brad_network_job_stage > 0
+		_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
+	if not changed or not is_instance_valid(GameState.player):
+		return
+	var focus := GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
+	if is_instance_valid(objective_marker) and objective_marker.visible:
+		focus = objective_marker.global_position + Vector3(0.0, 1.0, 0.0)
+	GameState.player.call("play_mission_cinematic", focus, 3.0, 63.0)
+
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
