@@ -441,10 +441,6 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	var face_mesh := MeshInstance3D.new()
 	var face_mesh_data := ArrayMesh.new()
 	face_mesh_data.add_blend_shape("mouthSmileLeft")
-	var face_arrays: Array = []
-	face_arrays.resize(Mesh.ARRAY_MAX)
-	face_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
-	face_mesh_data.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, face_arrays)
 	face_mesh.mesh = face_mesh_data
 	var face_report := CONVERSATION_PERFORMANCE.get_facial_rig_report(face_mesh)
 	_expect(bool(face_report.get("has_facial_controls", false)) and int(face_report.get("blend_shapes", 0)) == 1, "facial rig inspection detects imported blend shapes", failures)
@@ -471,4 +467,12 @@ func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
 	var deformed_arrays := deformed_mesh.surface_get_arrays(0)
 	var deformed_vertices: PackedVector3Array = deformed_arrays[Mesh.ARRAY_VERTEX]
 	_expect(panel.mesh != source_mesh and deformed_vertices[0].y < 0.0, "vehicle collision creates a localized vertex dent in compatible body panels", failures)
+	var previous_profile: Dictionary = GameState.vehicle_damage_profiles.get("test_vehicle", {}).duplicate(true)
+	GameState.set_vehicle_damage_profile("test_vehicle", {"condition": 64.0, "impacts": [{"position": Vector3.ZERO, "normal": Vector3.UP, "damage": 12.0}]})
+	var restored_profile := GameState.get_vehicle_damage_profile("test_vehicle")
+	_expect(is_equal_approx(float(restored_profile.get("condition", 100.0)), 64.0) and (restored_profile.get("impacts", []) as Array).size() == 1, "vehicle condition and collision records persist in the save profile", failures)
+	if previous_profile.is_empty():
+		GameState.vehicle_damage_profiles.erase("test_vehicle")
+	else:
+		GameState.vehicle_damage_profiles["test_vehicle"] = previous_profile
 	vehicle.free()
