@@ -70,6 +70,7 @@ var conversation_emotion: String = "neutral"
 var conversation_gesture: String = "talking"
 var dialogue_performance_active: bool = false
 var story_performance_active: bool = false
+var story_cinematic_hold: bool = false
 
 func _process(delta: float) -> void:
 	var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
@@ -81,6 +82,11 @@ func _process(delta: float) -> void:
 func set_conversation_performance(emotion: String, gesture: String) -> void:
 	conversation_emotion = emotion
 	conversation_gesture = gesture
+
+func set_story_cinematic_hold(active: bool) -> void:
+	story_cinematic_hold = active
+	if active:
+		velocity = Vector3.ZERO
 
 func set_story_performance_active(active: bool) -> void:
 	story_performance_active = active
@@ -282,6 +288,16 @@ func _physics_process(delta: float) -> void:
 			_set_character_model_visible(character_model, player_distance <= max_visible_distance)
 		if player_distance <= max_visible_distance and not model_load_attempted:
 			_load_character_model()
+	if story_cinematic_hold:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		else:
+			velocity.y = 0.0
+		move_and_slide()
+		_play_animation(false)
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
