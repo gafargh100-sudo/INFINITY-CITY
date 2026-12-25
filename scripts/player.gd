@@ -13,6 +13,7 @@ var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravi
 var camera_pivot: Node3D
 var visual_root: Node3D
 var loaded_model_signature: String = ""
+var loaded_model_from_asset_cache: bool = false
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
@@ -92,12 +93,13 @@ func refresh_character_model() -> void:
 	# keep the currently visible model instead of deleting it and leaving the player invisible.
 	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" else asset_id
 	var model_signature := "%s|%s|%s" % [model_asset_id, GameState.active_protagonist_id, asset_id]
-	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty():
+	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty() and (loaded_model_from_asset_cache or not CharacterAssets.has_character(model_asset_id)):
 		return
 	# Ensure the selected protagonist's model is actually requested; without this,
 	# Brad could remain on Franklin's fallback model indefinitely on a fresh install.
 	CharacterAssets.request_character_model(model_asset_id)
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
+	var loaded_from_asset_cache := model != null
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
@@ -130,6 +132,7 @@ func refresh_character_model() -> void:
 	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
 	loaded_model_signature = model_signature
+	loaded_model_from_asset_cache = loaded_from_asset_cache
 	combat_model = model
 	_find_model_animations(model)
 	_find_combat_skeleton(model)
