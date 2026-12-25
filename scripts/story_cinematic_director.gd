@@ -85,6 +85,8 @@ func play_mission_intro(player: Node3D, featured_actor: Node3D, title: String, s
 			featured_actor.call("set_conversation_performance", "neutral", "listening")
 		if featured_actor.has_method("set_story_performance_active"):
 			featured_actor.call("set_story_performance_active", true)
+		if featured_actor.has_method("set_story_cinematic_hold"):
+			featured_actor.call("set_story_cinematic_hold", true)
 		if featured_actor.has_method("set_story_look_target"):
 			featured_actor.call("set_story_look_target", actor_a)
 	var line := actor_b - actor_a
@@ -130,6 +132,8 @@ func _finish(player: Node3D) -> void:
 		player.call("set_story_cinematic_active", false)
 	if is_instance_valid(_active_actor) and _active_actor.has_method("set_story_performance_active"):
 		_active_actor.call("set_story_performance_active", false)
+	if is_instance_valid(_active_actor) and _active_actor.has_method("set_story_cinematic_hold"):
+		_active_actor.call("set_story_cinematic_hold", false)
 	_active_player = null
 	_active_actor = null
 	_playing = false
