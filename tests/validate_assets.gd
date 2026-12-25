@@ -99,7 +99,7 @@ func _run_validation() -> void:
 		"car_horn", "car_door_open", "car_door_close",
 		"engine_start", "engine_turn_off"
 	]:
-		var sound_path := "res://assets/audio/" + sound_id + ".ogg"
+		var sound_path: String = "res://assets/audio/" + sound_id + ".ogg"
 		if not ResourceLoader.exists(sound_path) or not (load(sound_path) is AudioStreamOggVorbis):
 			_fail("Could not import OGG audio " + sound_id)
 	if failures.is_empty():

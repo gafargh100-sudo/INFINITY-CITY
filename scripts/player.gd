@@ -24,6 +24,8 @@ var combat_model: Node3D
 var combat_bones: Dictionary = {}
 var combat_base_rotations: Dictionary = {}
 var vehicle_camera_mode: bool = false
+# Where the player has swiped the on-foot camera to (pitch, yaw).
+var look_rotation: Vector3 = Vector3.ZERO
 var cinematic_time_remaining: float = 0.0
 var cinematic_focus_position: Vector3 = Vector3.ZERO
 var cinematic_fov: float = 62.0
@@ -39,6 +41,7 @@ var story_cinematic_active: bool = false
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
 	vehicle_camera_mode = enabled
+	look_rotation = Vector3.ZERO
 	if not is_instance_valid(camera_pivot):
 		camera_pivot = get_node_or_null("CameraPivot") as Node3D
 	if not is_instance_valid(camera_pivot):
@@ -249,7 +252,9 @@ func _update_cinematic_camera(delta: float) -> void:
 	else:
 		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.55, 0.0), minf(1.0, delta * 3.0))
-		camera_pivot.rotation = camera_pivot.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 3.0))
+		# Keep the swiped view; ease back to it after a cinematic moves the camera.
+		var blend := minf(1.0, delta * 12.0)
+		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, look_rotation.x, blend), lerp_angle(camera_pivot.rotation.y, look_rotation.y, blend), lerp_angle(camera_pivot.rotation.z, 0.0, blend))
 	if is_instance_valid(camera):
 		var default_fov := 74.0 if vehicle_camera_mode else 70.0
 		camera.fov = lerpf(camera.fov, default_fov, minf(1.0, delta * 2.2))
@@ -313,7 +318,8 @@ func _update_model_animation(speed_ratio: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if story_cinematic_active:
 		return
-	if event is InputEventMouseButton and event.pressed:
+	# Touches also arrive as emulated mouse events; ignore those so a swipe counts once.
+	if event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative)
@@ -370,8 +376,10 @@ func _physics_process(delta: float) -> void:
 	_update_model_animation(actual_speed / (9.4 if Input.is_action_pressed("sprint") else 7.2))
 
 func _rotate_camera(delta_motion: Vector2) -> void:
-	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
-	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity, -PI, PI)
+	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+	if not vehicle_camera_mode and cinematic_time_remaining <= 0.0:
+		camera_pivot.rotation = look_rotation
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:
