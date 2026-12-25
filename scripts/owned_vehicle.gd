@@ -394,6 +394,11 @@ func exit_vehicle() -> void:
 	if absf(current_speed) > 0.8:
 		GameState.set_notice("Bring the car to a complete stop before getting out.")
 		return
+	if not is_instance_valid(city_root):
+		city_root = get_parent() as Node3D
+	if not is_instance_valid(city_root):
+		GameState.set_notice("Vehicle exit is temporarily unavailable. Please try again.")
+		return
 	var player := driver
 	driver = null
 	var camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
@@ -420,6 +425,7 @@ func exit_vehicle() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
+	velocity = Vector3.ZERO
 	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
 	GameState.car_is_parked = true
