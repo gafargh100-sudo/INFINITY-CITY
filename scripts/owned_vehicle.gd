@@ -23,9 +23,13 @@ var impact_cooldowns: Dictionary = {}
 var vehicle_condition: float = 100.0
 var collision_damage_cooldown: float = 0.0
 var damage_mark_count: int = 0
+var damage_records: Array[Dictionary] = []
+var front_lamp_damaged: bool = false
+var rear_lamp_damaged: bool = false
 
 func _ready() -> void:
 	_build_vehicle()
+	_restore_vehicle_damage_profile()
 	add_to_group("owned_player_vehicle")
 	_vehicle_asset_id = _select_vehicle_asset()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
@@ -51,14 +55,17 @@ func _physics_process(delta: float) -> void:
 	if gas > 0.05 and brake <= 0.05:
 		var forward_ratio := clampf(current_speed / maxf(max_speed, 0.1), 0.0, 1.0)
 		var engine_pull := lerpf(1.0, 0.48, forward_ratio)
-		current_speed = move_toward(current_speed, max_speed, acceleration * gas * engine_pull * delta)
+		var condition_ratio := clampf(vehicle_condition / 100.0, 0.0, 1.0)
+		var damaged_max_speed := max_speed * lerpf(0.52, 1.0, condition_ratio)
+		current_speed = move_toward(current_speed, damaged_max_speed, acceleration * lerpf(0.48, 1.0, condition_ratio) * gas * engine_pull * delta)
 	elif brake > 0.05:
 		if current_speed > 0.45 or current_speed < -0.45:
 			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
 		else:
 			# Reverse is deliberately slower than forward travel and engages only
 			# after the car has nearly stopped, like a simple automatic gearbox.
-			current_speed = move_toward(current_speed, -max_speed * 0.32, acceleration * 0.42 * brake * delta)
+			var reverse_condition_ratio := clampf(vehicle_condition / 100.0, 0.0, 1.0)
+			current_speed = move_toward(current_speed, -max_speed * lerpf(0.20, 0.32, reverse_condition_ratio), acceleration * 0.42 * reverse_condition_ratio * brake * delta)
 	else:
 		var rolling_resistance := 1.35 + absf(current_speed) * 0.075
 		current_speed = move_toward(current_speed, 0.0, rolling_resistance * delta)
@@ -67,7 +74,8 @@ func _physics_process(delta: float) -> void:
 	# at speed. Reverse steering follows the direction of travel.
 	var steering_response := lerpf(1.38, 0.48, speed_ratio)
 	if absf(current_speed) > 0.18:
-		rotation.y += steer * steering_rate * steering_response * delta * signf(current_speed)
+		var steering_damage := (1.0 - clampf(vehicle_condition / 100.0, 0.0, 1.0)) * 0.18
+		rotation.y += (steer + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
 	# Preserve a little lateral momentum so turns feel like a car with weight,
 	# while tyre grip steadily pulls the vehicle back toward its heading.
@@ -86,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		if impact != null:
 			_apply_collision_damage(impact, impact_speed)
 			var impact_normal := impact.get_normal()
-		current_speed *= 0.28
+			current_speed *= 0.28
 			var planar_after_impact := Vector3(velocity.x, 0.0, velocity.z).slide(impact_normal)
 			velocity.x = planar_after_impact.x
 			velocity.z = planar_after_impact.z
@@ -129,13 +137,30 @@ func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: floa
 	collision_damage_cooldown = 0.85
 	var damage := clampf((impact_speed - 4.0) * 2.4, 4.0, 32.0)
 	vehicle_condition = maxf(0.0, vehicle_condition - damage)
-	if not is_instance_valid(visual_root) or damage_mark_count >= 8:
+	if not is_instance_valid(visual_root):
+		_save_vehicle_damage_profile()
 		return
 	var local_hit := visual_root.to_local(collision.get_position())
-	var local_normal := visual_root.global_transform.basis.inverse() * collision.get_normal()
+	var local_normal := (visual_root.global_transform.basis.inverse() * collision.get_normal()).normalized()
 	local_hit.y = clampf(local_hit.y, 0.48, 1.45)
+	_add_collision_visual(local_hit, local_normal, damage, damage_mark_count)
+	damage_records.append({"position": local_hit, "normal": local_normal, "damage": damage})
+	_deform_vehicle_panels(collision.get_position(), collision.get_normal(), damage)
+	damage_mark_count += 1
+	if local_hit.z > 0.7 and impact_speed > 10.0:
+		front_lamp_damaged = true
+	elif local_hit.z < -0.7 and impact_speed > 10.0:
+		rear_lamp_damaged = true
+	_apply_lamp_damage()
+	_save_vehicle_damage_profile()
+	GameState.set_notice("%s damaged in the collision. Vehicle condition: %d%%." % [display_name, roundi(vehicle_condition)])
+
+
+func _add_collision_visual(local_hit: Vector3, local_normal: Vector3, damage: float, index: int) -> void:
+	if not is_instance_valid(visual_root):
+		return
 	var mark := MeshInstance3D.new()
-	mark.name = "CollisionDamageMark_%02d" % damage_mark_count
+	mark.name = "CollisionDamageMark_%02d" % index
 	var mark_mesh := BoxMesh.new()
 	mark_mesh.size = Vector3(0.24 + damage * 0.004, 0.075 + damage * 0.001, 0.025)
 	mark.mesh = mark_mesh
@@ -143,20 +168,87 @@ func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: floa
 	scrape_material.albedo_color = Color(0.12, 0.13, 0.14)
 	scrape_material.roughness = 0.94
 	mark.material_override = scrape_material
-	mark.position = local_hit + local_normal.normalized() * 0.025
+	mark.position = local_hit + local_normal * 0.025
 	mark.rotation.y = PI * 0.5 if absf(local_normal.x) > absf(local_normal.z) else 0.0
 	visual_root.add_child(mark)
-	_deform_vehicle_panels(collision.get_position(), collision.get_normal(), damage)
-	damage_mark_count += 1
-	if local_hit.z > 0.7 and impact_speed > 10.0:
+
+
+func _restore_vehicle_damage_profile() -> void:
+	if vehicle_id.is_empty() or not is_instance_valid(visual_root):
+		return
+	var saved: Dictionary = GameState.get_vehicle_damage_profile(vehicle_id)
+	if saved.is_empty():
+		return
+	vehicle_condition = clampf(float(saved.get("condition", 100.0)), 0.0, 100.0)
+	front_lamp_damaged = bool(saved.get("front_lamp_damaged", false))
+	rear_lamp_damaged = bool(saved.get("rear_lamp_damaged", false))
+	var impacts: Array = saved.get("impacts", [])
+	damage_mark_count = 0
+	for impact in impacts:
+		if not impact is Dictionary:
+			continue
+		var local_hit: Vector3 = impact.get("position", Vector3.ZERO)
+		var local_normal: Vector3 = impact.get("normal", Vector3.UP)
+		var impact_damage := clampf(float(impact.get("damage", 8.0)), 1.0, 32.0)
+		_add_collision_visual(local_hit, local_normal, impact_damage, damage_mark_count)
+		var world_hit := visual_root.to_global(local_hit)
+		var world_normal := (visual_root.global_transform.basis * local_normal).normalized()
+		_deform_vehicle_panels(world_hit, world_normal, impact_damage)
+		damage_mark_count += 1
+	_apply_lamp_damage()
+
+
+func _apply_lamp_damage() -> void:
+	if not is_instance_valid(visual_root):
+		return
+	if front_lamp_damaged:
 		var front_lamp := visual_root.find_child("Headlamp", true, false) as Node3D
 		if is_instance_valid(front_lamp):
 			front_lamp.visible = false
-	elif local_hit.z < -0.7 and impact_speed > 10.0:
+	if rear_lamp_damaged:
 		var rear_lamp := visual_root.find_child("TailLamp", true, false) as Node3D
 		if is_instance_valid(rear_lamp):
 			rear_lamp.visible = false
-	GameState.set_notice("%s damaged in the collision. Vehicle condition: %d%%." % [display_name, roundi(vehicle_condition)])
+
+
+func _save_vehicle_damage_profile() -> void:
+	var impacts: Array = []
+	if is_instance_valid(visual_root):
+		for node in visual_root.get_children():
+			if not str(node.name).begins_with("CollisionDamageMark_"):
+				continue
+			var index := int(str(node.name).trim_prefix("CollisionDamageMark_"))
+			if index >= 0 and index < damage_records.size():
+				impacts.append(damage_records[index])
+	GameState.set_vehicle_damage_profile(vehicle_id, {
+		"condition": vehicle_condition,
+		"impacts": damage_records.duplicate(true),
+		"front_lamp_damaged": front_lamp_damaged,
+		"rear_lamp_damaged": rear_lamp_damaged
+	})
+
+
+func repair_vehicle() -> void:
+	vehicle_condition = 100.0
+	damage_mark_count = 0
+	damage_records.clear()
+	front_lamp_damaged = false
+	rear_lamp_damaged = false
+	if is_instance_valid(visual_root):
+		_restore_original_vehicle_meshes(visual_root)
+		for child in visual_root.get_children():
+			if str(child.name).begins_with("CollisionDamageMark_") or str(child.name).begins_with("CollisionDent_"):
+				child.queue_free()
+	_apply_lamp_damage()
+	GameState.clear_vehicle_damage_profile(vehicle_id)
+	GameState.set_notice("%s has been repaired. Vehicle condition restored to 100%%." % display_name)
+
+
+func _restore_original_vehicle_meshes(node: Node) -> void:
+	if node is MeshInstance3D and node.has_meta("undamaged_mesh"):
+		(node as MeshInstance3D).mesh = node.get_meta("undamaged_mesh")
+	for child in node.get_children():
+		_restore_original_vehicle_meshes(child)
 
 
 func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: float) -> void:
@@ -198,6 +290,8 @@ func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: f
 			if material != null:
 				rebuilt.surface_set_material(surface_index, material)
 		if changed:
+			if not panel.has_meta("undamaged_mesh"):
+				panel.set_meta("undamaged_mesh", source)
 			panel.mesh = rebuilt
 			deformed_any = true
 	if not deformed_any and damage_mark_count < 8:
@@ -436,6 +530,7 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	for child in visual_root.get_children():
 		visual_root.remove_child(child)
 		child.queue_free()
+	damage_mark_count = 0
 	model.name = "ImportedVehicleModel"
 	visual_root.add_child(model)
 	_fit_imported_vehicle_collision(model)
@@ -443,6 +538,7 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	if is_instance_valid(fitted_box):
 		VehicleVisuals.add_vehicle_identity_details(visual_root, vehicle_id, fitted_box.size.x, fitted_box.size.z)
 	_using_imported_vehicle = true
+	_restore_vehicle_damage_profile()
 	if is_instance_valid(driver):
 		driver.position = Vector3(0.42, 0.42, -0.45)
 
