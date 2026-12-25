@@ -650,11 +650,42 @@ func _update_dialogue_cinematic() -> void:
 	if signature == _last_dialogue_camera_signature:
 		return
 	_last_dialogue_camera_signature = signature
-	var focus := GameState.player.global_position + Vector3(0.0, 1.1, 0.0)
 	var speaker := _find_nearest_talkable_npc(24.0, GameState.dialogue_npc_id)
-	if is_instance_valid(speaker):
-		focus = speaker.global_position + Vector3(0.0, 1.15, 0.0)
-	GameState.player.call("play_mission_cinematic", focus, 2.6, 58.0, -1.0 if not GameState.dialogue_player_text.is_empty() else 1.0)
+	if not is_instance_valid(speaker):
+		GameState.player.call("play_mission_cinematic", GameState.player.global_position + Vector3(0.0, 1.1, 0.0), 2.2, 60.0)
+		return
+	var player_speaking := not GameState.dialogue_player_text.is_empty()
+	var line := GameState.dialogue_player_text if player_speaking else GameState.dialogue_text
+	var lower_line := line.to_lower()
+	var emotion := "neutral"
+	var gesture := "talking"
+	if lower_line.contains("sorry") or lower_line.contains("apolog") or lower_line.contains("let you down"):
+		emotion = "sad"
+		gesture = "apologetic"
+	elif lower_line.contains("angry") or lower_line.contains("furious") or lower_line.contains("unacceptable"):
+		emotion = "angry"
+		gesture = "angry"
+	elif lower_line.contains("thank") or lower_line.contains("great") or lower_line.contains("happy") or lower_line.contains("friend"):
+		emotion = "happy"
+		gesture = "welcoming"
+	elif lower_line.contains("help") or lower_line.contains("because") or lower_line.contains("opportunity") or lower_line.contains("listen"):
+		emotion = "concerned"
+		gesture = "explaining"
+	else:
+		gesture = "explaining" if player_speaking else "talking"
+	var speaker_gesture := gesture if not player_speaking else "talking"
+	if speaker.has_method("set_conversation_performance"):
+		speaker.call("set_conversation_performance", emotion if not player_speaking else "neutral", speaker_gesture)
+	if GameState.player.has_method("set_conversation_performance"):
+		GameState.player.call("set_conversation_performance", emotion if player_speaking else "neutral", gesture if player_speaking else "listening")
+	var player_head := GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
+	var npc_head := speaker.global_position + Vector3(0.0, 1.15, 0.0)
+	var midpoint := (player_head + npc_head) * 0.5
+	var line_direction := (npc_head - player_head).normalized()
+	var side_direction := Vector3.UP.cross(line_direction).normalized()
+	var side := -1.0 if player_speaking else 1.0
+	var camera_position := midpoint + side_direction * (3.7 * side) + line_direction * 2.2 + Vector3.UP * 1.0
+	GameState.player.call("play_dialogue_cutscene", camera_position, midpoint, 2.4, side)
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
