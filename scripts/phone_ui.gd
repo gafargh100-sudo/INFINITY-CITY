@@ -58,6 +58,7 @@ func _build_shell() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
 	page_title.add_theme_font_size_override("font_size", 23)
 	page_title.add_theme_color_override("font_color", WHITE)
+	page_title.clip_text = true
 	heading_column.add_child(page_title)
 	var subtitle := Label.new()
 	subtitle.text = "YOUR CITY. YOUR LIFE. YOUR MOVE."
@@ -65,8 +66,8 @@ func _build_shell() -> void:
 	subtitle.add_theme_color_override("font_color", MUTED)
 	heading_column.add_child(subtitle)
 	var close := Button.new()
-	close.text = "×"
-	close.custom_minimum_size = Vector2(56, 56)
+	close.text = "✕ CLOSE"
+	close.custom_minimum_size = Vector2(110, 56)
 	close.pressed.connect(func(): visible = false)
 	_style_button(close, CARD_ALT, WHITE)
 	header.add_child(close)
@@ -122,6 +123,7 @@ func _open_page(page: String) -> void:
 		"justice": _build_justice()
 		"transport": _build_transport()
 	TOUCH.pass_drags_through(page_root)
+	_wrap_long_text(page_root)
 	_state_hash = _current_state_hash()
 	page_scroll.set_deferred("scroll_vertical", offset)
 
@@ -622,6 +624,14 @@ func _city_insight() -> String:
 	if GameState.employer_id == "":
 		return "You are self-employed. Apply for a career or accept a premium contract to build steady income."
 	return "Keep building your career, relationships and property portfolio. New opportunities appear as your city life develops."
+
+# Long lines would otherwise widen the whole phone.
+func _wrap_long_text(node: Node) -> void:
+	if (node is Label and node.text.length() > 24) or (node is Button and node.text.length() > 12):
+		node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for child in node.get_children():
+		_wrap_long_text(child)
 
 func refresh() -> void:
 	# The HUD updates every game minute. Rebuilding then would reset scrolling,

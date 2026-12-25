@@ -2549,17 +2549,16 @@ func _create_hud() -> void:
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
 	phone_panel.set("city_node", self)
-	phone_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	phone_panel.offset_left = -390
-	phone_panel.offset_right = -12
-	phone_panel.offset_top = -160
-	phone_panel.offset_bottom = 160
-	phone_panel.custom_minimum_size = Vector2(0, 0)
 	phone_panel.visible = false
 	hud_layer.add_child(phone_panel)
-	phone_panel.custom_minimum_size = Vector2(0, 0)
-	phone_panel.size = Vector2(378, maxf(240.0, get_viewport().get_visible_rect().size.y - 24.0))
-	phone_panel.position.y = 0
+	# Fill the height and grow leftwards, so wide pages never push CLOSE off screen.
+	phone_panel.custom_minimum_size = Vector2.ZERO
+	phone_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	phone_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	phone_panel.offset_left = -402
+	phone_panel.offset_right = -12
+	phone_panel.offset_top = 12
+	phone_panel.offset_bottom = -12
 	phone_panel.connect("map_requested", _toggle_map)
 
 func _on_character_download_status(message: String) -> void:
