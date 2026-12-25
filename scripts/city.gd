@@ -654,7 +654,7 @@ func _update_dialogue_cinematic() -> void:
 	var speaker := _find_nearest_talkable_npc(24.0, GameState.dialogue_npc_id)
 	if is_instance_valid(speaker):
 		focus = speaker.global_position + Vector3(0.0, 1.15, 0.0)
-	GameState.player.call("play_mission_cinematic", focus, 2.6, 58.0)
+	GameState.player.call("play_mission_cinematic", focus, 2.6, 58.0, -1.0 if not GameState.dialogue_player_text.is_empty() else 1.0)
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
