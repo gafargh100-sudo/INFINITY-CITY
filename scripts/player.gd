@@ -330,8 +330,13 @@ func _apply_character_material_quality(node: Node) -> void:
 				var source := mesh_instance.get_active_material(surface_index)
 				if source is StandardMaterial3D:
 					var material := source.duplicate() as StandardMaterial3D
-					material.roughness = clampf(material.roughness, 0.42, 0.88)
-					material.metallic = minf(material.metallic, 0.22)
+					# Keep skin and fabric matte under the city sun, with a subtle
+					# per-pixel rim response so silhouettes read cleanly in motion.
+					material.roughness = clampf(material.roughness, 0.48, 0.92)
+					material.metallic = minf(material.metallic, 0.08)
+					material.rim_enabled = true
+					material.rim = 0.10
+					material.rim_tint = 0.16
 					mesh_instance.set_surface_override_material(surface_index, material)
 	for child in node.get_children():
 		_apply_character_material_quality(child)
