@@ -199,12 +199,15 @@ func _update_cinematic_camera(delta: float) -> void:
 			lateral_motion = clampf(vehicle.velocity.dot(vehicle.global_transform.basis.x) / 18.0, -1.0, 1.0)
 		var target_length := lerpf(5.7, 7.1, speed_ratio)
 		spring.spring_length = lerpf(spring.spring_length, target_length, minf(1.0, delta * 2.4))
-		camera_pivot.position.y = lerpf(camera_pivot.position.y, lerpf(1.72, 1.95, speed_ratio), minf(1.0, delta * 2.0))
-		camera_pivot.rotation.z = lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5))
+		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, lerpf(1.72, 1.95, speed_ratio), 0.05), minf(1.0, delta * 2.0))
+		camera_pivot.rotation = Vector3(lerpf_angle(camera_pivot.rotation.x, -0.055, minf(1.0, delta * 2.0)), lerpf_angle(camera_pivot.rotation.y, 0.0, minf(1.0, delta * 2.0)), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
 	else:
 		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
-		camera_pivot.position.y = lerpf(camera_pivot.position.y, 1.55, minf(1.0, delta * 3.0))
-		camera_pivot.rotation.z = lerpf(camera_pivot.rotation.z, 0.0, minf(1.0, delta * 3.0))
+		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.55, 0.0), minf(1.0, delta * 3.0))
+		camera_pivot.rotation = camera_pivot.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 3.0))
+	if is_instance_valid(camera):
+		var default_fov := 74.0 if vehicle_camera_mode else 70.0
+		camera.fov = lerpf(camera.fov, default_fov, minf(1.0, delta * 2.2))
 
 
 func _apply_combat_pose(delta: float) -> void:
