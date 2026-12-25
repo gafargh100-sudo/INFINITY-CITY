@@ -29,5 +29,11 @@ static func play_locomotion(player: AnimationPlayer, idle_clip: String, walk_cli
 		clip = walk_clip if walk_clip != "" else idle_clip
 	if speed_ratio >= run_threshold and run_clip != "":
 		clip = run_clip
-	if clip != "" and player.current_animation != clip:
+	if clip == "":
+		return
+	var animation := player.get_animation(clip)
+	if animation != null and animation.loop_mode == Animation.LOOP_NONE:
+		animation.loop_mode = Animation.LOOP_LINEAR
+	player.speed_scale = lerpf(0.82, 1.22, clampf(speed_ratio, 0.0, 1.0))
+	if player.current_animation != clip:
 		player.play(clip, blend_time)
