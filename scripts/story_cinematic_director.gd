@@ -7,6 +7,8 @@ var _top_bar: ColorRect
 var _bottom_bar: ColorRect
 var _title: Label
 var _subtitle: Label
+var _active_player: Node3D
+var _active_actor: Node3D
 
 func _ready() -> void:
 	_build_overlay()
@@ -62,14 +64,29 @@ func play_mission_intro(player: Node3D, featured_actor: Node3D, title: String, s
 	if _playing or not is_instance_valid(player):
 		return
 	_playing = true
+	_active_player = player
+	_active_actor = featured_actor
 	_layer.visible = true
 	_title.text = title
 	_subtitle.text = subtitle
 	_set_overlay_alpha(0.0)
 	if player.has_method("set_story_cinematic_active"):
 		player.call("set_story_cinematic_active", true)
+	if player.has_method("set_story_performance_active"):
+		player.call("set_story_performance_active", true)
+	if player.has_method("set_conversation_performance"):
+		player.call("set_conversation_performance", "concerned", "explaining")
 	var actor_a := player.global_position + Vector3(0.0, 1.15, 0.0)
 	var actor_b := featured_actor.global_position + Vector3(0.0, 1.15, 0.0) if is_instance_valid(featured_actor) else actor_a + Vector3(0.0, 0.0, -3.0)
+	if player.has_method("set_story_look_target"):
+		player.call("set_story_look_target", actor_b)
+	if is_instance_valid(featured_actor):
+		if featured_actor.has_method("set_conversation_performance"):
+			featured_actor.call("set_conversation_performance", "neutral", "listening")
+		if featured_actor.has_method("set_story_performance_active"):
+			featured_actor.call("set_story_performance_active", true)
+		if featured_actor.has_method("set_story_look_target"):
+			featured_actor.call("set_story_look_target", actor_a)
 	var line := actor_b - actor_a
 	line.y = 0.0
 	if line.length_squared() < 0.1:
@@ -88,11 +105,13 @@ func play_mission_intro(player: Node3D, featured_actor: Node3D, title: String, s
 		_finish(player)
 		return
 	# Featured character close-up, then a reverse over-the-shoulder shot.
+	_subtitle.text = "The people you meet can change your direction."
 	player.call("play_dialogue_cutscene", actor_b + side * 2.8 + line * 0.8 + Vector3.UP * 0.9, actor_b, 1.45, 1.0)
 	await get_tree().create_timer(1.45).timeout
 	if not is_instance_valid(player):
 		_finish(player)
 		return
+	_subtitle.text = "What happens next is shaped by your choices."
 	player.call("play_dialogue_cutscene", actor_a - side * 2.8 - line * 0.8 + Vector3.UP * 0.9, actor_a, 1.45, -1.0)
 	await get_tree().create_timer(1.45).timeout
 	if not is_instance_valid(player):
@@ -105,8 +124,14 @@ func play_mission_intro(player: Node3D, featured_actor: Node3D, title: String, s
 	_finish(player)
 
 func _finish(player: Node3D) -> void:
+	if is_instance_valid(player) and player.has_method("set_story_performance_active"):
+		player.call("set_story_performance_active", false)
 	if is_instance_valid(player) and player.has_method("set_story_cinematic_active"):
 		player.call("set_story_cinematic_active", false)
+	if is_instance_valid(_active_actor) and _active_actor.has_method("set_story_performance_active"):
+		_active_actor.call("set_story_performance_active", false)
+	_active_player = null
+	_active_actor = null
 	_playing = false
 	if is_instance_valid(_layer):
 		_layer.visible = false
