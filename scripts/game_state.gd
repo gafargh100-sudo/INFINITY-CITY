@@ -2,6 +2,7 @@ extends Node
 
 signal hud_updated
 
+const NPC_MIND := preload("res://scripts/npc_mind.gd")
 const SAVE_PATH := "user://infinity_city_save.cfg"
 const EMPLOYERS := {
 	"metro": {"name":"Metro Logistics","role":"Courier Associate","salary":120,"bonus":35},
@@ -717,16 +718,10 @@ func talk_to_npc(npc: Node3D) -> void:
 	else:
 		if bool(npc.get("life_enabled")):
 			var profile: Dictionary = npc.get("life_profile")
-			var relationship := str(profile.get("relationship", "Private"))
-			var goal := str(profile.get("goal", "Make a better life"))
-			var home_name := str(profile.get("home_name", "a home nearby"))
-			var family := str(profile.get("family", "keeps personal life private"))
-			var vehicle_text := "I drive my own car." if bool(profile.get("owns_vehicle", false)) else "I usually walk or use public transport."
 			var activity_value: Variant = npc.get("life_activity")
 			var activity := str(activity_value) if activity_value != null else "living my day"
-			var task_text := str(profile.get("work_action", "handling my daily responsibilities"))
-			var current_routine := "Right now I'm %s." % task_text if activity == "working" else "Right now I'm %s." % activity
-			notice = "%s: I work as a %s. I live at %s. I'm %s and %s. I'm trying to %s. %s %s" % [npc_name, str(profile.get("job", "city resident")), home_name, relationship.to_lower(), family, goal, vehicle_text, current_routine]
+			var days_since := -1 if previous_encounters.is_empty() else world_day - int(previous_encounters.back().get("day", world_day))
+			notice = "%s: %s" % [npc_name, NPC_MIND.opening_line(profile, activity, game_hour, affinity, days_since, active_protagonist_name(), wanted_level, hunger)]
 		elif npc_id == "stranger_1" and mission_stage == 3:
 			if side_mission_stage == 0 or side_mission_stage == 3:
 				side_mission_contact = npc
@@ -758,7 +753,7 @@ func talk_to_npc(npc: Node3D) -> void:
 	if affinity >= 3 and str(relationship_status.get(npc_id, "")) == "":
 		relationship_status[npc_id] = "Friend"
 		notice += " %s is now a friend." % npc_name
-	if not previous_encounters.is_empty():
+	if not previous_encounters.is_empty() and not bool(npc.get("life_enabled")):
 		var last_encounter: Dictionary = previous_encounters.back()
 		notice += " I remember we last spoke about %s on day %d." % [str(last_encounter.get("type", "our lives")).replace("_", " "), int(last_encounter.get("day", world_day))]
 	dialogue_speaker = npc_name
