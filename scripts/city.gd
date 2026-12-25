@@ -623,26 +623,35 @@ func _update_mission_cinematic_triggers() -> void:
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	if not changed or not is_instance_valid(GameState.player):
 		return
-	var focus := GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
 	var focus_npc_id := ""
+	var title := "A NEW CHAPTER"
+	var subtitle := "The city keeps moving. Your story moves with it."
 	if story_changed:
 		focus_npc_id = "brad"
+		title = "INFINITY CITY"
+		subtitle = "A new chapter with Brad."
 	elif patient_changed:
 		focus_npc_id = "stranger_6"
+		title = "A LIFE IN YOUR HANDS"
+		subtitle = "Grace is counting on you."
 	elif friend_changed:
 		focus_npc_id = "stranger_1" if GameState.friend_mission_stage in [1, 3] else "stranger_2"
+		title = "PEOPLE REMEMBER"
+		subtitle = "A friendship opens another door."
 	elif brad_job_changed:
 		focus_npc_id = "brad"
-	if not focus_npc_id.is_empty():
-		var mission_character := _find_nearest_talkable_npc(80.0, focus_npc_id)
-		if is_instance_valid(mission_character):
-			focus = mission_character.global_position + Vector3(0.0, 1.1, 0.0)
-	elif is_instance_valid(objective_marker) and objective_marker.visible:
-		focus = objective_marker.global_position + Vector3(0.0, 1.0, 0.0)
-	GameState.player.call("play_mission_cinematic", focus, 3.4, 60.0)
-
+		title = "BUSINESS BETWEEN FRIENDS"
+		subtitle = "Brad has an opportunity to discuss."
+	var mission_character := _find_nearest_talkable_npc(80.0, focus_npc_id) if not focus_npc_id.is_empty() else null
+	if StoryCinematicDirector.has_method("play_mission_intro"):
+		StoryCinematicDirector.call("play_mission_intro", GameState.player, mission_character, title, subtitle)
+	else:
+		var focus := mission_character.global_position + Vector3(0.0, 1.1, 0.0) if is_instance_valid(mission_character) else GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
+		GameState.player.call("play_mission_cinematic", focus, 3.4, 60.0)
 
 func _update_dialogue_cinematic() -> void:
+	if StoryCinematicDirector.is_playing():
+		return
 	if not GameState.dialogue_active or not is_instance_valid(GameState.player):
 		_last_dialogue_camera_signature = ""
 		return
