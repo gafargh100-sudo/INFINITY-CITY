@@ -1,11 +1,23 @@
 extends RefCounted
 ## Runtime facial blend-shape and upper-body performance for dialogue scenes.
 
+const DIALOGUE_UPDATE_INTERVAL := 0.1
+
 static func apply(root: Node, emotion: String, gesture: String, delta: float) -> void:
 	if not is_instance_valid(root):
 		return
+
+	# Facial rigs can contain many blend shapes and bones. Updating the entire
+	# hierarchy every rendered frame stalls mobile gameplay during conversations.
+	# Accumulate frame time and update dialogue posing at 10 Hz instead.
+	var elapsed := float(root.get_meta("dialogue_performance_elapsed", 0.0)) + maxf(delta, 0.0)
+	if elapsed < DIALOGUE_UPDATE_INTERVAL:
+		root.set_meta("dialogue_performance_elapsed", elapsed)
+		return
+	root.set_meta("dialogue_performance_elapsed", 0.0)
+
 	_apply_face_recursive(root, emotion, gesture)
-	_apply_gesture_recursive(root, emotion, gesture, delta)
+	_apply_gesture_recursive(root, emotion, gesture, elapsed)
 
 static func _apply_face_recursive(node: Node, emotion: String, gesture: String) -> void:
 	var phase := float(Time.get_ticks_msec()) * 0.001
@@ -13,14 +25,13 @@ static func _apply_face_recursive(node: Node, emotion: String, gesture: String) 
 		var mesh_instance := node as MeshInstance3D
 		var mesh := mesh_instance.mesh
 		if mesh != null:
-			for index in range(mesh.get_blend_shape_count()):
+			for index: int in range(int(mesh.get_blend_shape_count())):
 				var shape_name := str(mesh.get_blend_shape_name(index)).to_lower().replace("_", "").replace("-", "")
 				mesh_instance.set_blend_shape_value(index, _expression_weight(shape_name, emotion, gesture, phase))
 	for child in node.get_children():
 		_apply_face_recursive(child, emotion, gesture)
 
 static func _expression_weight(shape_name: String, emotion: String, gesture: String = "neutral", phase: float = 0.0) -> float:
-	shape_name = shape_name.to_lower().replace("_", "").replace("-", "")
 	if shape_name.contains("blink"):
 		var blink_phase := fposmod(phase, 3.7)
 		return 1.0 if blink_phase > 3.58 and blink_phase < 3.70 else 0.0
@@ -151,7 +162,7 @@ static func _collect_facial_rig_report(node: Node, report: Dictionary) -> void:
 	if node is MeshInstance3D:
 		var mesh := (node as MeshInstance3D).mesh
 		if mesh != null:
-			for index in range(mesh.get_blend_shape_count()):
+			for index: int in range(int(mesh.get_blend_shape_count())):
 				report["blend_shapes"] = int(report["blend_shapes"]) + 1
 	if node is Skeleton3D:
 		report["skeletons"] = int(report["skeletons"]) + 1
