@@ -1,11 +1,23 @@
 extends RefCounted
 ## Runtime facial blend-shape and upper-body performance for dialogue scenes.
 
+const DIALOGUE_UPDATE_INTERVAL := 0.1
+
 static func apply(root: Node, emotion: String, gesture: String, delta: float) -> void:
 	if not is_instance_valid(root):
 		return
+
+	# Facial rigs can contain many blend shapes and bones. Updating the entire
+	# hierarchy every rendered frame stalls mobile gameplay during conversations.
+	# Accumulate frame time and update dialogue posing at 10 Hz instead.
+	var elapsed := float(root.get_meta("dialogue_performance_elapsed", 0.0)) + maxf(delta, 0.0)
+	if elapsed < DIALOGUE_UPDATE_INTERVAL:
+		root.set_meta("dialogue_performance_elapsed", elapsed)
+		return
+	root.set_meta("dialogue_performance_elapsed", 0.0)
+
 	_apply_face_recursive(root, emotion, gesture)
-	_apply_gesture_recursive(root, emotion, gesture, delta)
+	_apply_gesture_recursive(root, emotion, gesture, elapsed)
 
 static func _apply_face_recursive(node: Node, emotion: String, gesture: String) -> void:
 	var phase := float(Time.get_ticks_msec()) * 0.001
