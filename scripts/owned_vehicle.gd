@@ -34,6 +34,8 @@ func _ready() -> void:
 	_vehicle_asset_id = _select_vehicle_asset()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle(_vehicle_asset_id)
+	GameZoneAssets.assets_updated.connect(_apply_shared_style)
+	call_deferred("_apply_shared_style")
 
 func _physics_process(delta: float) -> void:
 	collision_damage_cooldown = maxf(0.0, collision_damage_cooldown - delta)
@@ -82,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	var steering_response := lerpf(1.38, 0.48, speed_ratio)
 	if absf(current_speed) > 0.18:
 		var steering_damage := (1.0 - clampf(vehicle_condition / 100.0, 0.0, 1.0)) * 0.18
-		rotation.y += steer * (1.0 + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
+		rotation.y -= steer * (1.0 + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
 	# Preserve a little lateral momentum so turns feel like a car with weight,
 	# while tyre grip steadily pulls the vehicle back toward its heading.
@@ -118,15 +120,15 @@ func _physics_process(delta: float) -> void:
 			var front_left := visual_root.find_child("wheel-front-left", true, false) as Node3D
 			var front_right := visual_root.find_child("wheel-front-right", true, false) as Node3D
 			if is_instance_valid(front_left):
-				front_left.rotation.y = _last_steer * 0.34
+				front_left.rotation.y = -_last_steer * 0.34
 			if is_instance_valid(front_right):
-				front_right.rotation.y = _last_steer * 0.34
+				front_right.rotation.y = -_last_steer * 0.34
 		else:
 			for visual in visual_root.get_children():
 				if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
 					visual.rotation.x += current_speed * delta / 0.43
 				if str(visual.name).begins_with("FrontTyre_"):
-					visual.rotation.y = _last_steer * 0.34
+					visual.rotation.y = -_last_steer * 0.34
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera) and float(driver.get("cinematic_time_remaining")) <= 0.0:
@@ -135,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(steering_wheel):
 			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
 		if is_instance_valid(steering_wheel):
-			steering_wheel.rotation.z = -_last_steer * 0.52
+			steering_wheel.rotation.z = _last_steer * 0.52
 
 
 func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: float) -> void:
@@ -412,7 +414,9 @@ func exit_vehicle() -> void:
 	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
 	player.global_position = exit_position
-	player.rotation.y = rotation.y
+	# The body stays world-aligned; only the camera takes the car's heading.
+	player.rotation = Vector3.ZERO
+	player.set("look_rotation", Vector3(-0.12, wrapf(rotation.y + PI, -PI, PI), 0.0))
 	player.set_physics_process(true)
 	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if player_collision:
@@ -535,6 +539,20 @@ func _select_vehicle_asset() -> String:
 	# Previously every non-SUV silently received the compact city-car model,
 	# making owned cars look undersized beside the boardable taxis.
 	return "saloon"
+
+
+var _using_shared_style := false
+
+func _apply_shared_style() -> void:
+	if _using_shared_style or not VehicleStyle.apply(visual_root):
+		return
+	_using_shared_style = true
+	_using_imported_vehicle = true
+	damage_mark_count = 0
+	_fit_imported_vehicle_collision(visual_root.get_child(0) as Node3D)
+	_restore_vehicle_damage_profile()
+	if is_instance_valid(driver):
+		driver.position = Vector3(0.42, 0.42, -0.45)
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:

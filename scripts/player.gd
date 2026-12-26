@@ -39,6 +39,8 @@ var dialogue_gesture: String = "talking"
 var dialogue_performance_active: bool = false
 var story_performance_active: bool = false
 var story_cinematic_active: bool = false
+# Seconds since the camera was last swiped, used to recentre behind the car.
+var _look_idle: float = 0.0
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -53,10 +55,10 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 	if enabled:
 		# Third-person chase view: keep the whole car and the road ahead visible.
 		# The spring arm also shortens automatically when a wall is behind the car.
-		camera_pivot.position = Vector3(0.0, 1.72, 0.05)
-		camera_pivot.rotation = Vector3(-0.055, 0.0, 0.0)
+		camera_pivot.position = Vector3(0.0, 1.9, 0.0) - position
+		camera_pivot.rotation = Vector3(-0.2, PI, 0.0)
 		if is_instance_valid(spring):
-			spring.spring_length = 5.6
+			spring.spring_length = 6.6
 			spring.margin = 0.18
 			var vehicle_parent := get_parent() as CollisionObject3D
 			if is_instance_valid(vehicle_parent):
@@ -76,10 +78,12 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 			camera.position = Vector3.ZERO
 			camera.rotation = Vector3.ZERO
 			camera.fov = 70.0
+		look_rotation = Vector3(-0.12, 0.0, 0.0)
 
 func _ready() -> void:
 	process_priority = 100
 	camera_pivot = get_node("CameraPivot")
+	look_rotation = camera_pivot.rotation
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
 	add_child(visual_root)
@@ -252,22 +256,37 @@ func _update_cinematic_camera(delta: float) -> void:
 		var vehicle := get_parent() as CharacterBody3D
 		var speed_ratio := 0.0
 		var lateral_motion := 0.0
+		var reversing := false
+		var moving := false
 		if is_instance_valid(vehicle):
-			speed_ratio = clampf(vehicle.velocity.length() / 34.0, 0.0, 1.0)
-			lateral_motion = clampf(vehicle.velocity.dot(vehicle.global_transform.basis.x) / 18.0, -1.0, 1.0)
-		var target_length := lerpf(5.7, 7.1, speed_ratio)
+			var right_speed := vehicle.velocity.dot(vehicle.global_transform.basis.x)
+			var planar_speed := Vector2(vehicle.velocity.x, vehicle.velocity.z).length()
+			speed_ratio = clampf(planar_speed / 34.0, 0.0, 1.0)
+			lateral_motion = clampf(right_speed / 18.0, -1.0, 1.0)
+			reversing = vehicle.velocity.dot(vehicle.global_transform.basis.z) < -0.5
+			moving = planar_speed > 1.0
+		# Ease a swiped view back behind the car once it is under way again.
+		_look_idle += delta
+		if moving and _look_idle > 1.6:
+			var ease_back := minf(1.0, delta * 2.5)
+			look_rotation = Vector3(lerp_angle(look_rotation.x, 0.0, ease_back), lerp_angle(look_rotation.y, 0.0, ease_back), 0.0)
+		var target_length := 8.0 if reversing else lerpf(6.6, 7.8, speed_ratio)
 		spring.spring_length = lerpf(spring.spring_length, target_length, minf(1.0, delta * 2.4))
-		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, lerpf(1.72, 1.95, speed_ratio), 0.05), minf(1.0, delta * 2.0))
-		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, -0.055, minf(1.0, delta * 2.0)), lerp_angle(camera_pivot.rotation.y, 0.0, minf(1.0, delta * 2.0)), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
+		# The seat is off-centre; cancel that offset so the camera sits on the car's axis.
+		var anchor := Vector3(0.0, lerpf(1.9, 2.05, speed_ratio), 0.0) - position
+		camera_pivot.position = camera_pivot.position.lerp(anchor, minf(1.0, delta * 8.0))
+		# The car's nose is +Z, so a yaw of PI puts the camera behind it looking forward.
+		var turn := minf(1.0, delta * 9.0)
+		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, -0.2 + look_rotation.x, turn), lerp_angle(camera_pivot.rotation.y, PI + look_rotation.y, turn), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
 	else:
 		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.55, 0.0), minf(1.0, delta * 3.0))
 		# Keep the swiped view; ease back to it after a cinematic moves the camera.
 		var blend := minf(1.0, delta * 12.0)
 		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, look_rotation.x, blend), lerp_angle(camera_pivot.rotation.y, look_rotation.y, blend), lerp_angle(camera_pivot.rotation.z, 0.0, blend))
-	if is_instance_valid(camera):
-		var default_fov := 74.0 if vehicle_camera_mode else 70.0
-		camera.fov = lerpf(camera.fov, default_fov, minf(1.0, delta * 2.2))
+		# Vehicles animate their own field of view, so only restore it on foot.
+		if is_instance_valid(camera):
+			camera.fov = lerpf(camera.fov, 70.0, minf(1.0, delta * 2.2))
 
 
 func _apply_combat_pose(delta: float) -> void:
@@ -343,11 +362,6 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_update_model_animation(0.0)
 		return
-	if GameState.is_in_prison:
-		velocity = Vector3.ZERO
-		_update_model_animation(0.0)
-		move_and_slide()
-		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
@@ -388,7 +402,8 @@ func _physics_process(delta: float) -> void:
 
 func _rotate_camera(delta_motion: Vector2) -> void:
 	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity, -PI, PI)
-	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-50.0), 0.2 if vehicle_camera_mode else deg_to_rad(35.0))
+	_look_idle = 0.0
 	if not vehicle_camera_mode and cinematic_time_remaining <= 0.0:
 		camera_pivot.rotation = look_rotation
 

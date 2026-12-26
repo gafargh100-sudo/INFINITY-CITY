@@ -197,7 +197,9 @@ func exit_passenger() -> void:
 		return
 	player.reparent(destination_parent, true)
 	player.global_position = global_position + global_transform.basis.x * 1.5
-	player.rotation.y = rotation.y
+	# The body stays world-aligned; only the camera takes the car's heading.
+	player.rotation = Vector3.ZERO
+	player.set("look_rotation", Vector3(-0.12, wrapf(rotation.y + PI, -PI, PI), 0.0))
 	player.set_physics_process(true)
 	var shape := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if is_instance_valid(shape):
@@ -276,16 +278,8 @@ func _on_driver_asset_ready(asset_id: String) -> void:
 	add_child(driver_model)
 
 func _on_game_zone_assets_updated() -> void:
-	if _using_game_zone_model or not is_instance_valid(visual_root):
+	if _using_game_zone_model or not VehicleStyle.apply(visual_root):
 		return
-	var model := GameZoneAssets.get_taxi_model(taxi_id - 1)
-	if model == null:
-		return
-	for child in visual_root.get_children():
-		visual_root.remove_child(child)
-		child.queue_free()
-	model.name = "VinishTaxiVehicle"
-	visual_root.add_child(model)
 	_using_game_zone_model = true
 	_using_imported_vehicle = true
 

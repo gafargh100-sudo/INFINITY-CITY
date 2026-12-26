@@ -196,6 +196,97 @@ var pending_prison_after_hospital: bool = false
 var npc_prisoners: Array[Dictionary] = []
 var npc_release_queue: Array[Dictionary] = []
 var npc_crew: Array[Dictionary] = []
+var collected_tokens: Array = []
+var _activity_hours: Dictionary = {}
+
+const VENUE_SERVICES := {
+	"infinity_mall": {"prompt": "SHOP ($40)", "cost": 40, "mood": 12, "energy": -3, "health": 0, "hunger": 0, "text": "You picked up something new at Infinity Mall."},
+	"city_library": {"prompt": "STUDY (FREE)", "cost": 0, "mood": 3, "energy": -8, "health": 0, "hunger": -3, "xp": 20, "text": "A focused study session at City Library."},
+	"star_cinema": {"prompt": "WATCH FILM ($25)", "cost": 25, "mood": 20, "energy": 5, "health": 0, "hunger": 0, "text": "You enjoyed a film at Starlight Cinema."},
+	"harbor_grill": {"prompt": "EAT ($35)", "cost": 35, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "text": "A hot plate at Harbor Grill."},
+	"bayview_hotel": {"prompt": "REST ($80)", "cost": 80, "mood": 15, "energy": 100, "health": 30, "hunger": -5, "text": "You rested in a Bayview Hotel suite."},
+	"iron_gym": {"prompt": "TRAIN ($30)", "cost": 30, "mood": 6, "energy": -20, "health": 15, "hunger": -10, "xp": 10, "text": "A solid session at Iron Temple Gym."},
+	"neon_club": {"prompt": "DANCE ($20)", "cost": 20, "mood": 22, "energy": -15, "health": 0, "hunger": -5, "text": "You danced the stress away at Neon Lounge."},
+	"pixel_arcade": {"prompt": "PLAY ($10)", "cost": 10, "mood": 14, "energy": -5, "health": 0, "hunger": 0, "text": "A new high score at Pixel Arcade."},
+	"fire_station": {"prompt": "VOLUNTEER", "cost": -60, "mood": 8, "energy": -25, "health": 0, "hunger": -10, "xp": 25, "text": "You helped the crew and earned a $60 allowance."},
+	"police_hq": {"prompt": "PAY FINE ($300)", "cost": 300, "mood": 0, "energy": 0, "health": 0, "hunger": 0, "clear_wanted": true, "text": "Your fine is paid and the alert is cleared."},
+}
+
+func use_venue(venue_id: String) -> bool:
+	if not VENUE_SERVICES.has(venue_id) or is_in_prison:
+		return false
+	var service: Dictionary = VENUE_SERVICES[venue_id]
+	var cost := int(service.cost)
+	var clearing := bool(service.get("clear_wanted", false))
+	if clearing and wanted_level <= 0:
+		set_notice("Police Headquarters: you have no outstanding alert.")
+		return false
+	var hour_key := "%s|%d|%d" % [venue_id, world_day, game_hour]
+	if cost <= 0 and _activity_hours.has(hour_key):
+		set_notice("Come back in an hour.")
+		return false
+	if cost > wallet:
+		set_notice("You need $%d in your wallet." % cost)
+		return false
+	_activity_hours[hour_key] = true
+	wallet -= cost
+	mood = clampi(mood + int(service.mood), 0, 100)
+	energy = clampi(energy + int(service.energy), 0, 100)
+	health = clampi(health + int(service.health), 0, 100)
+	hunger = clampi(hunger + int(service.hunger), 0, 100)
+	experience += int(service.get("xp", 0))
+	if clearing:
+		wanted_level = 0
+		police_response_timer = 0.0
+	set_notice(str(service.text))
+	save_game()
+	return true
+
+func prison_activity(activity_id: String) -> bool:
+	if not is_in_prison:
+		return false
+	var phase := PrisonComplex.phase_for_hour(game_hour)
+	if activity_id == "canteen" and not str(phase.id) in ["breakfast", "lunch"]:
+		set_notice("The serving counter opens at 07:00 and 12:00.")
+		return false
+	var hour_key := "%s|%d|%d" % [activity_id, world_day, game_hour]
+	if _activity_hours.has(hour_key):
+		set_notice("You already did that this hour.")
+		return false
+	_activity_hours[hour_key] = true
+	match activity_id:
+		"bunk":
+			energy = mini(100, energy + 25)
+			set_notice("You rested on your bunk. Energy restored.")
+		"canteen":
+			hunger = 100
+			set_notice("You ate your prison meal.")
+		"payphone":
+			mood = mini(100, mood + 10)
+			set_notice("You called home. It lifted your mood.")
+		"weights":
+			health = mini(100, health + 5)
+			energy = maxi(0, energy - 10)
+			set_notice("Weights session complete. Health improved.")
+		"hoops":
+			mood = mini(100, mood + 8)
+			energy = maxi(0, energy - 6)
+			set_notice("You sank a few shots on the court.")
+		_:
+			return false
+	save_game()
+	return true
+
+func collect_token(index: int, total: int) -> void:
+	if index in collected_tokens:
+		return
+	collected_tokens.append(index)
+	var reward := 100
+	if collected_tokens.size() >= total:
+		reward += 2000
+	wallet += reward
+	set_notice("INFINITY TOKEN %d/%d found. +$%d" % [collected_tokens.size(), total, reward])
+	save_game()
 
 func _update_game_clock(delta: float) -> void:
 	game_minute_accumulator += delta
@@ -239,8 +330,8 @@ func _update_prison_hour_routine() -> void:
 	elif game_hour == 12:
 		hunger = 100
 		notice = "PRISON: Lunch break. Inmates are gathering in the dining hall."
-	elif game_hour == 16:
-		notice = "PRISON: Yard period is open. Take exercise and speak with other inmates."
+	elif game_hour == 10 or game_hour == 16:
+		notice = "PRISON: Recreation is open. Use the yard, weights and court."
 	elif game_hour == 20:
 		notice = "PRISON: Evening count. Return to your cell block."
 	elif game_hour == 22:
@@ -430,7 +521,7 @@ func set_player(value: Node3D) -> void:
 	player = value
 	if is_instance_valid(player):
 		if is_in_prison and active_protagonist_id == "franklin":
-			player.global_position = Vector3(0.0, 0.2, 75.0)
+			player.global_position = PrisonComplex.CELL_SPAWN
 		elif protagonist_profiles.has(active_protagonist_id):
 			player.global_position = protagonist_profiles[active_protagonist_id].get("location", player.global_position)
 		if player.has_method("refresh_character_model"):
@@ -647,6 +738,13 @@ func talk_to_npc(npc: Node3D) -> void:
 	var pending_promise: Dictionary = npc_promises.get(npc_id, {})
 	if not pending_promise.is_empty() and str(pending_promise.get("status", "")) == "open":
 		notice += "\nYou remember telling %s you would help. They are still waiting." % npc_name
+	if bool(npc.get("is_citizen")):
+		var lines := ["Good to see you around.", "The new districts are busy today.", "Have you tried the Harbor Grill?", "I heard there are gold tokens hidden around town.", "Watch your speed on Ringway."]
+		notice = "%s (%s): %s" % [npc_name, str(npc.get("citizen_job")), lines[(npc_id.hash() + affinity) % lines.size()]]
+		AudioManager.play_interaction()
+		save_game()
+		hud_updated.emit()
+		return
 	if bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
 		match role:
@@ -1847,7 +1945,7 @@ func arrest_player() -> void:
 	shift_active = false
 	job_delivery_stage = 0
 	if is_instance_valid(player):
-		player.global_position = Vector3(0.0, 0.2, 75.0)
+		player.global_position = PrisonComplex.CELL_SPAWN
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
@@ -1882,7 +1980,7 @@ func bail_and_recruit_prisoner(prisoner_id: String) -> void:
 		notice = "You cannot recruit anyone while serving your own sentence."
 		hud_updated.emit()
 		return
-	if not _is_near_store(Vector2(8.0, 75.0)):
+	if not _is_near_store(Vector2(-80.0, 102.6)):
 		notice = "Visit City Correctional Facility in person to arrange bail."
 		hud_updated.emit()
 		return
@@ -1908,7 +2006,7 @@ func bail_and_recruit_prisoner(prisoner_id: String) -> void:
 	wallet -= fee
 	npc_prisoners.remove_at(prisoner_index)
 	record.erase("days")
-	record["position"] = Vector3(8.0, 0.2, 75.0)
+	record["position"] = PrisonComplex.RELEASE_POINT
 	record["companion"] = true
 	record["wage"] = 100
 	record["recruited_day"] = world_day
@@ -2161,7 +2259,7 @@ func _finish_hospital_recovery() -> void:
 	if pending_prison_after_hospital:
 		pending_prison_after_hospital = false
 		if is_instance_valid(player):
-			player.global_position = Vector3(-4.0, 0.2, 75.0)
+			player.global_position = PrisonComplex.RELEASE_POINT
 		arrest_player()
 	else:
 		if is_instance_valid(player):
@@ -2183,7 +2281,7 @@ func release_from_prison() -> void:
 	prison_days_remaining = 0
 	last_crime_reason = ""
 	if is_instance_valid(player):
-		player.global_position = Vector3(8.0, 0.2, 75.0)
+		player.global_position = PrisonComplex.RELEASE_POINT
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
@@ -2315,6 +2413,7 @@ func save_game() -> void:
 	config.set_value("justice", "npc_prisoners", npc_prisoners)
 	config.set_value("justice", "npc_release_queue", npc_release_queue)
 	config.set_value("justice", "npc_crew", npc_crew)
+	config.set_value("world", "collected_tokens", collected_tokens)
 	var error := config.save(SAVE_PATH)
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
@@ -2429,6 +2528,7 @@ func load_game() -> void:
 	last_crime_reason = str(config.get_value("justice", "last_crime_reason", last_crime_reason))
 	hospital_recovery_timer = float(config.get_value("justice", "hospital_recovery_timer", hospital_recovery_timer))
 	pending_prison_after_hospital = bool(config.get_value("justice", "pending_prison_after_hospital", pending_prison_after_hospital))
+	collected_tokens = config.get_value("world", "collected_tokens", collected_tokens)
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
 	npc_crew = config.get_value("justice", "npc_crew", npc_crew)

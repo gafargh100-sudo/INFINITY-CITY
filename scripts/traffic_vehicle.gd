@@ -211,16 +211,8 @@ func _on_driver_asset_ready(asset_id: String) -> void:
 	add_child(driver_model)
 
 func _on_game_zone_assets_updated() -> void:
-	if _using_game_zone_model or not is_instance_valid(visual_root):
+	if _using_game_zone_model or not VehicleStyle.apply(visual_root):
 		return
-	var model := GameZoneAssets.get_traffic_model(route_offset)
-	if model == null:
-		return
-	for child in visual_root.get_children():
-		visual_root.remove_child(child)
-		child.queue_free()
-	model.name = "VinishTrafficVehicle"
-	visual_root.add_child(model)
 	_using_game_zone_model = true
 	_using_imported_vehicle = true
 

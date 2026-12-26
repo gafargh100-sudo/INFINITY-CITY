@@ -19,6 +19,8 @@ func _ready() -> void:
 	_build_car()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle("police")
+	GameZoneAssets.assets_updated.connect(_apply_shared_style)
+	call_deferred("_apply_shared_style")
 	AudioManager.attach_vehicle_engine(self, -11.0)
 	AudioManager.attach_police_siren(self)
 
@@ -124,6 +126,16 @@ func _build_car() -> void:
 	collision.position.y = 0.9
 	add_child(collision)
 	VehicleVisuals.add_exterior_details(visual_root, 2.1, 4.2, true)
+
+
+var _using_shared_style := false
+
+func _apply_shared_style() -> void:
+	if _using_shared_style or not VehicleStyle.apply(visual_root):
+		return
+	_using_shared_style = true
+	_using_imported_vehicle = true
+	beacon_pivot = null
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:

@@ -13,8 +13,10 @@ const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance
 @export var is_attendant: bool = false
 @export var attendant_role: String = ""
 @export var is_inmate: bool = false
+var is_citizen: bool = false
+var citizen_job: String = ""
 var prison_cell_position: Vector3 = Vector3.ZERO
-var prison_yard_position: Vector3 = Vector3(26.0, 0.2, 75.0)
+var prison_yard_position: Vector3 = Vector3(-80.0, 0.2, 111.0)
 var prison_yard_mode: bool = false
 var prison_returning_to_cell: bool = false
 
@@ -332,7 +334,7 @@ func _physics_process(delta: float) -> void:
 		_restore_hit_pose(delta)
 
 	crime_event_timer -= delta
-	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate:
+	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate and not is_citizen:
 		crime_event_timer = rng.randf_range(150.0, 260.0)
 		if rng.randf() < 0.035:
 			add_to_group("npc_wanted")
@@ -533,7 +535,7 @@ func _set_navigation_target(raw_target: Vector3) -> bool:
 	avoidance_velocity_ready = false
 	return true
 
-func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(26.0, 0.2, 75.0)) -> void:
+func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(-80.0, 0.2, 111.0)) -> void:
 	if not is_inmate:
 		return
 	prison_yard_mode = enabled
@@ -564,8 +566,9 @@ func _choose_wander_destination() -> void:
 			if not prison_yard_mode:
 				return
 			# Yard wandering is bounded by the secure outer exercise compound.
-			candidate.x = clampf(candidate.x, 16.5, 35.5)
-			candidate.z = clampf(candidate.z, 64.5, 85.5)
+			var yard: Rect2 = PrisonComplex.YARD_WANDER_RECT
+			candidate.x = clampf(candidate.x, yard.position.x, yard.end.x)
+			candidate.z = clampf(candidate.z, yard.position.y, yard.end.y)
 		var map := navigation_agent.get_navigation_map()
 		if not map.is_valid():
 			return

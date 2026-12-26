@@ -73,6 +73,7 @@ var _started := false
 var _downloaded := 0
 var _total := 0
 var _failed_ids: Array[String] = []
+var _style_templates: Dictionary = {}
 
 func _ready() -> void:
 	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
@@ -90,7 +91,11 @@ func _start_download_queue() -> void:
 	if _started:
 		return
 	_started = true
-	for model_id in MODEL_URLS:
+	# The shared car body is fetched first so vehicles restyle as early as possible.
+	var order: Array = MODEL_URLS.keys()
+	order.erase(VehicleStyle.STYLE_MODEL_ID)
+	order.push_front(VehicleStyle.STYLE_MODEL_ID)
+	for model_id in order:
 		var cache_path := _cache_path(model_id)
 		var bundled_path := _bundled_path(model_id)
 		if FileAccess.file_exists(cache_path) and not _is_valid_glb_file(cache_path):
@@ -208,6 +213,20 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 	if TRAFFIC_IDS.is_empty():
 		return null
 	return _load_model(TRAFFIC_IDS[posmod(model_index, TRAFFIC_IDS.size())])
+
+# Parses a vehicle body once and hands out copies; every road vehicle shares it.
+func get_style_model(model_id: String) -> Node3D:
+	if not _style_templates.has(model_id):
+		var template := _load_model(model_id)
+		if template == null:
+			return null
+		_style_templates[model_id] = template
+	return (_style_templates[model_id] as Node3D).duplicate() as Node3D
+
+func _exit_tree() -> void:
+	for template in _style_templates.values():
+		(template as Node).free()
+	_style_templates.clear()
 
 func get_status() -> String:
 	if not _started:

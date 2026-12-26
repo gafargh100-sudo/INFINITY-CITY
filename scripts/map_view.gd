@@ -21,7 +21,7 @@ const LOCATIONS := [
 	{"id":"old_town_cafe","name":"Old Town Café","district":"Old Town","category":"Food","position":Vector2(-70, -75),"building_position":Vector2(-75,-75),"building_type":"cafe"},
 	{"id":"weapons_store","name":"INFINITY ARMORY","district":"West Market District","category":"Weapons Shop","position":Vector2(-66.5, -15),"building_position":Vector2(-75,-15),"building_type":"weapons"},
 	{"id":"car_dealership","name":"INFINITY MOTORS","district":"Financial Quarter","category":"Car Dealership","position":Vector2(63.5, -15),"building_position":Vector2(75,-15),"building_type":"dealership"},
-	{"id":"city_prison","name":"City Correctional Facility","district":"Civic District","category":"Justice","position":Vector2(12, 75),"building_position":Vector2(0,75),"building_type":"prison"},
+	{"id":"city_prison","name":"City Correctional Facility","district":"Correctional District","category":"Justice","position":Vector2(-80, 102.6),"building_position":Vector2(-80,120),"building_type":"prison"},
 	{"id":"home_west_market","name":"West Market Apartments","district":"West Market District","category":"Resident Home","position":Vector2(-78, 17),"building_position":Vector2(-78,12),"building_type":"home"},
 	{"id":"home_financial_quarter","name":"Financial Quarter Flats","district":"Financial Quarter","category":"Resident Home","position":Vector2(78, -7),"building_position":Vector2(78,-12),"building_type":"home"},
 	{"id":"home_riverside","name":"Riverside Family House","district":"Riverside District","category":"Resident Home","position":Vector2(48, 83),"building_position":Vector2(48,78),"building_type":"home"},
@@ -30,10 +30,20 @@ const LOCATIONS := [
 	{"id":"home_university","name":"University Staff Housing","district":"University District","category":"Resident Home","position":Vector2(-78, 47),"building_position":Vector2(-78,42),"building_type":"home"},
 	{"id":"taxi_rank_central","name":"Central Taxi Rank","district":"Central District","category":"Transport","position":Vector2(3, 14),"building_position":Vector2(3,14),"building_type":"taxi"},
 	{"id":"taxi_rank_west","name":"West Market Taxi Rank","district":"West Market District","category":"Transport","position":Vector2(-58, 9),"building_position":Vector2(-58,9),"building_type":"taxi"},
-	{"id":"taxi_rank_financial","name":"Financial Quarter Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(58, -9),"building_position":Vector2(58,-9),"building_type":"taxi"}
+	{"id":"taxi_rank_financial","name":"Financial Quarter Taxi Rank","district":"Financial Quarter","category":"Transport","position":Vector2(58, -9),"building_position":Vector2(58,-9),"building_type":"taxi"},
+	{"id":"infinity_mall","name":"Infinity Mall","district":"Innovation Park","category":"Shopping","position":Vector2(-45, -111),"building_position":Vector2(-45,-120),"building_type":"mall","venue":true,"color":Color(0.20, 0.45, 0.70)},
+	{"id":"city_library","name":"City Library","district":"Innovation Park","category":"Education","position":Vector2(45, -111),"building_position":Vector2(45,-120),"building_type":"library","venue":true,"color":Color(0.45, 0.32, 0.20)},
+	{"id":"star_cinema","name":"Starlight Cinema","district":"Innovation Park","category":"Leisure","position":Vector2(80, -111),"building_position":Vector2(80,-120),"building_type":"cinema","venue":true,"color":Color(0.55, 0.16, 0.22)},
+	{"id":"harbor_grill","name":"Harbor Grill","district":"Harbor District","category":"Food","position":Vector2(120, -36),"building_position":Vector2(120,-45),"building_type":"restaurant","venue":true,"color":Color(0.70, 0.34, 0.16)},
+	{"id":"bayview_hotel","name":"Bayview Hotel","district":"Harbor District","category":"Hotel","position":Vector2(120, 54),"building_position":Vector2(120,45),"building_type":"hotel","venue":true,"color":Color(0.14, 0.40, 0.45)},
+	{"id":"iron_gym","name":"Iron Temple Gym","district":"Sunset Heights","category":"Fitness","position":Vector2(-120, -36),"building_position":Vector2(-120,-45),"building_type":"gym","venue":true,"color":Color(0.60, 0.18, 0.14)},
+	{"id":"neon_club","name":"Neon Lounge","district":"Sunset Heights","category":"Leisure","position":Vector2(-120, 54),"building_position":Vector2(-120,45),"building_type":"club","venue":true,"color":Color(0.42, 0.14, 0.58)},
+	{"id":"pixel_arcade","name":"Pixel Arcade","district":"Garden Estates","category":"Leisure","position":Vector2(-45, 129),"building_position":Vector2(-45,120),"building_type":"arcade","venue":true,"color":Color(0.12, 0.45, 0.40)},
+	{"id":"fire_station","name":"Central Fire Station","district":"Garden Estates","category":"Services","position":Vector2(45, 129),"building_position":Vector2(45,120),"building_type":"fire","venue":true,"color":Color(0.72, 0.12, 0.08)},
+	{"id":"police_hq","name":"Police Headquarters","district":"Garden Estates","category":"Services","position":Vector2(80, 129),"building_position":Vector2(80,120),"building_type":"police","venue":true,"color":Color(0.12, 0.22, 0.52)}
 ]
 
-const ROAD_GRID := [-60.0, -30.0, 0.0, 30.0, 60.0]
+const ROAD_GRID := [-140.0, -100.0, -60.0, -30.0, 0.0, 30.0, 60.0, 100.0, 140.0]
 
 var zoom: float = 2.6
 var pan := Vector2.ZERO
@@ -64,17 +74,17 @@ func _draw() -> void:
 	# while the four parallel streets in each direction are 7 m wide.
 	for road_x in ROAD_GRID:
 		var road_width := 12.0 if is_zero_approx(road_x) else 7.0
-		_draw_world_rect(Vector2(road_x, 0), Vector2(road_width, 180), world_center, center, Color(0.17,0.23,0.27))
+		_draw_world_rect(Vector2(road_x, 0), Vector2(road_width, 356), world_center, center, Color(0.17,0.23,0.27))
 	for road_z in ROAD_GRID:
 		var road_width := 12.0 if is_zero_approx(road_z) else 7.0
-		_draw_world_rect(Vector2(0, road_z), Vector2(180, road_width), world_center, center, Color(0.17,0.23,0.27))
+		_draw_world_rect(Vector2(0, road_z), Vector2(356, road_width), world_center, center, Color(0.17,0.23,0.27))
 	if not mini_mode:
-		for x in range(-90, 91, 15):
-			var p := _world_to_map(Vector2(x, -90), world_center, center)
-			draw_line(p, _world_to_map(Vector2(x, 90), world_center, center), Color(0.09,0.15,0.18), 1.0)
-		for z in range(-90, 91, 15):
-			var p := _world_to_map(Vector2(-90, z), world_center, center)
-			draw_line(p, _world_to_map(Vector2(90, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
+		for x in range(-180, 181, 30):
+			var p := _world_to_map(Vector2(x, -180), world_center, center)
+			draw_line(p, _world_to_map(Vector2(x, 180), world_center, center), Color(0.09,0.15,0.18), 1.0)
+		for z in range(-180, 181, 30):
+			var p := _world_to_map(Vector2(-180, z), world_center, center)
+			draw_line(p, _world_to_map(Vector2(180, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
 
 	# Existing generic building footprints.
 	for lot in [Vector2(-22,-22),Vector2(22,-22),Vector2(-22,22),Vector2(22,22),Vector2(-48,-18),Vector2(48,-18),Vector2(-48,18),Vector2(48,18),Vector2(-18,-48),Vector2(18,-48),Vector2(-18,48),Vector2(18,48)]:
@@ -97,6 +107,8 @@ func _draw() -> void:
 			footprint_size = Vector2(17.0,14.0)
 		elif kind == "dealership":
 			footprint_size = Vector2(23.0,19.0)
+		elif kind == "prison":
+			footprint_size = Vector2(32.0,32.0)
 		draw_rect(Rect2(footprint_center - footprint_size * 0.5 * zoom, footprint_size * zoom), Color(0.43,0.49,0.52), true)
 
 	# Route follows the connected street grid, with short walking connectors at both ends.
@@ -186,7 +198,11 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		{"name":"RIVERSIDE DISTRICT","pos":Vector2(42,32)},
 		{"name":"RESIDENTIAL DISTRICT","pos":Vector2(58,82)},
 		{"name":"UNIVERSITY DISTRICT","pos":Vector2(-35,70)},
-		{"name":"CIVIC DISTRICT","pos":Vector2(-12,82)}
+		{"name":"CORRECTIONAL DISTRICT","pos":Vector2(-96,140)},
+		{"name":"INNOVATION PARK","pos":Vector2(-18,-150)},
+		{"name":"HARBOR DISTRICT","pos":Vector2(112,-8)},
+		{"name":"SUNSET HEIGHTS","pos":Vector2(-160,-8)},
+		{"name":"GARDEN ESTATES","pos":Vector2(8,152)}
 	]
 	for district in districts:
 		draw_string(ThemeDB.fallback_font, _world_to_map(district.pos,world_center,map_center), district.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 13, Color(0.45,0.7,0.72,0.9))
@@ -221,8 +237,8 @@ func _gui_input(event: InputEvent) -> void:
 	var center := size * 0.5 + pan
 	var world_center := player_pos - pan / zoom
 	var world_target := _map_to_world(tap_position, world_center, center)
-	world_target.x = clampf(world_target.x, -88.0, 88.0)
-	world_target.y = clampf(world_target.y, -88.0, 88.0)
+	world_target.x = clampf(world_target.x, -176.0, 176.0)
+	world_target.y = clampf(world_target.y, -176.0, 176.0)
 	var matched_location: Dictionary = {}
 	var nearest_pin_distance := 7.0 / maxf(zoom, 0.1)
 	for location in LOCATIONS:

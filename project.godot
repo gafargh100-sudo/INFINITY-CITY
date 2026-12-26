@@ -12,6 +12,11 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
+[navigation]
+
+3d/default_cell_size=0.5
+3d/default_cell_height=0.25
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
