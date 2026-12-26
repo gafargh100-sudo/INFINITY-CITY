@@ -58,10 +58,11 @@ jobs:
           curl -fL --retry 3 --retry-all-errors \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" \
             -o /tmp/godot/export_templates.tpz
-          unzip -q /tmp/godot/export_templates.tpz \
-            -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p /tmp/godot/export_templates
+          unzip -q /tmp/godot/export_templates.tpz -d /tmp/godot/export_templates
+          cp -a /tmp/godot/export_templates/templates/. "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           godot --version
-          test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/templates/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
 
       - name: Configure Android export tools and temporary debug signing
         shell: bash
