@@ -2,9 +2,9 @@ name: Godot Validation
 
 on:
   push:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'fix/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'integration/**']
   workflow_dispatch:
 
 jobs:
