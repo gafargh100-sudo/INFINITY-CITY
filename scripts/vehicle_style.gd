@@ -1,33 +1,48 @@
 extends RefCounted
 class_name VehicleStyle
 
-# One body style for every road vehicle: the car Zara (the hospital nurse) drives.
-# Change STYLE_MODEL_ID here to restyle the whole city.
+# Every road vehicle gets its own body from the car pack, so streets look varied.
 
-const STYLE_MODEL_ID := "rally-car-01"
-const TARGET_LENGTH := 4.2
+const TRAFFIC_STYLES := ["sedan-01", "suv-01", "hatchback-01", "sports-car-01", "pickup-truck-01", "delivery-van-01", "rally-car-01", "race-car-01", "black-suv-cab", "box-truck-01", "crossover-taxi", "city-bus-01"]
+const TAXI_STYLES := ["yellow-city-cab", "cream-saloon-taxi", "hybrid-taxi", "electric-taxi", "crossover-taxi", "black-suv-cab"]
+const LENGTHS := {"sedan-01": 4.4, "suv-01": 4.5, "hatchback-01": 3.8, "sports-car-01": 4.2, "pickup-truck-01": 4.9, "delivery-van-01": 4.9, "rally-car-01": 4.0, "race-car-01": 4.2, "box-truck-01": 6.0, "city-bus-01": 8.0, "police-car-01": 4.5}
+const DEFAULT_LENGTH := 4.4
+
+# Showroom id keyword to body, checked in order.
+const OWNED_STYLES := [["super", "race-car-01"], ["sport", "sports-car-01"], ["coupe", "sports-car-01"], ["gt", "sports-car-01"], ["convertible", "sports-car-01"], ["rally", "rally-car-01"], ["wagon", "rally-car-01"], ["micro", "hatchback-01"], ["hatch", "hatchback-01"], ["pickup", "pickup-truck-01"], ["truck", "pickup-truck-01"], ["van", "delivery-van-01"], ["suv", "suv-01"], ["crossover", "suv-01"], ["4x4", "suv-01"]]
 
 
-static func create() -> Node3D:
-	var model := GameZoneAssets.get_style_model(STYLE_MODEL_ID)
+static func length_of(model_id: String) -> float:
+	return float(LENGTHS.get(model_id, DEFAULT_LENGTH))
+
+
+static func owned_style(vehicle_id: String) -> String:
+	for entry in OWNED_STYLES:
+		if vehicle_id.contains(entry[0]):
+			return entry[1]
+	return "sedan-01"
+
+
+static func create(model_id: String) -> Node3D:
+	var model := GameZoneAssets.get_style_model(model_id)
 	if model == null:
 		return null
 	var holder := Node3D.new()
-	holder.name = "NurseStyleVehicle"
+	holder.name = "StyledVehicle"
 	holder.add_child(model)
-	_fit(model)
+	_fit(model, length_of(model_id))
 	return holder
 
 
 # Normalises authoring scale, heading and origin: nose along Z, wheels on the road.
-static func _fit(model: Node3D) -> void:
+static func _fit(model: Node3D, target_length: float) -> void:
 	var bounds := _bounds(model, Transform3D.IDENTITY)
 	if bounds.size.length() < 0.01:
 		return
 	if bounds.size.x > bounds.size.z:
 		model.rotate_y(PI * 0.5)
 		bounds = _bounds(model, Transform3D.IDENTITY)
-	var factor := TARGET_LENGTH / maxf(bounds.size.z, 0.01)
+	var factor := target_length / maxf(bounds.size.z, 0.01)
 	model.scale *= factor
 	model.position *= factor
 	bounds = _bounds(model, Transform3D.IDENTITY)
@@ -52,12 +67,12 @@ static func _bounds(node: Node, parent: Transform3D) -> AABB:
 	return result
 
 
-# Replaces a vehicle's visual children with the shared style. Returns false while
+# Replaces a vehicle's visual children with the chosen body. Returns false while
 # the model is still downloading so the caller keeps its fallback body.
-static func apply(visual_root: Node3D) -> bool:
+static func apply(visual_root: Node3D, model_id: String) -> bool:
 	if not is_instance_valid(visual_root):
 		return false
-	var model := create()
+	var model := create(model_id)
 	if model == null:
 		return false
 	for child in visual_root.get_children():

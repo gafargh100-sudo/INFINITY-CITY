@@ -45,7 +45,7 @@ func _ready() -> void:
 
 
 func _build_sidewalks() -> void:
-	var paving := MATERIALS.concrete(Color(0.55, 0.56, 0.55))
+	var paving := preload("res://scripts/visual_style.gd").paving(Color(0.56, 0.54, 0.51))
 	for road in MAP_SCRIPT.ROAD_GRID:
 		if is_zero_approx(road):
 			continue

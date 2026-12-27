@@ -51,6 +51,14 @@ var dragging := false
 var last_pointer := Vector2.ZERO
 var destination: Dictionary = {}
 var mini_mode: bool = false
+# The tracked mission spot, drawn as a gold star even when the GPS points elsewhere.
+var objective_point: Variant = null
+var _touches: Dictionary = {}
+var _press_position := Vector2.ZERO
+var _moved := false
+const MIN_ZOOM := 1.1
+const MAX_ZOOM := 6.0
+const DRAG_SLOP := 16.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -62,7 +70,7 @@ func set_destination(location: Dictionary) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.055, 0.075, 0.98), true)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.65, 0.68), false, 2.0)
-	var center := size * 0.5 + pan
+	var center := size * 0.5
 	var player_pos := Vector2.ZERO
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
@@ -136,58 +144,66 @@ func _draw() -> void:
 		var p := _world_to_map(location.position, world_center, center)
 		var is_target: bool = not destination.is_empty() and str(location.get("id", "")) == str(destination.get("id", ""))
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
-		if not mini_mode and zoom >= 2.0:
+		# Names only when zoomed in enough for them not to pile up.
+		if not mini_mode and (zoom >= 2.6 or (is_target and zoom >= 1.1)):
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
+	if objective_point != null:
+		var star := _world_to_map(objective_point, world_center, center)
+		if mini_mode:
+			# Keep the mission on the minimap edge when it is out of range.
+			star = star.clamp(Vector2(9, 9), size - Vector2(9, 9))
+		var points := PackedVector2Array()
+		for index in range(10):
+			points.append(star + Vector2(0, -(11.0 if index % 2 == 0 else 4.5)).rotated(TAU * float(index) / 10.0))
+		draw_colored_polygon(points, Color(1.0, 0.86, 0.2))
 
 	if not mini_mode:
 		for npc in get_tree().get_nodes_in_group("talkable_npcs"):
 			if is_instance_valid(npc):
 				draw_circle(_world_to_map(Vector2(npc.global_position.x,npc.global_position.z),world_center,center),3.5,Color(0.45,0.75,1.0))
-	draw_circle(center, 8.0, Color(0.18,0.65,1.0))
+	var here := _world_to_map(player_pos, world_center, center)
+	draw_circle(here, 8.0, Color(0.18,0.65,1.0))
 	if is_instance_valid(GameState.player):
 		# The CharacterBody stays world-aligned; HumanVisual is what actually
 		# turns as the player changes facing direction.
-		var facing_root := GameState.player.get_node_or_null("HumanVisual") as Node3D
-		var facing_basis := facing_root.global_transform.basis if is_instance_valid(facing_root) else GameState.player.global_transform.basis
-		var forward := -facing_basis.z
-		var heading := Vector2(forward.x, forward.z).normalized()
+		var heading := player_heading()
 		if heading.length_squared() > 0.001:
-			draw_colored_polygon(PackedVector2Array([center + heading * 15.0, center + heading.rotated(2.45) * 10.0, center + heading.rotated(-2.45) * 10.0]), Color.WHITE)
+			draw_colored_polygon(PackedVector2Array([here + heading * 15.0, here + heading.rotated(2.45) * 10.0, here + heading.rotated(-2.45) * 10.0]), Color.WHITE)
 	if not mini_mode:
 		draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
-		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "YOU  •  PLACES  •  DESTINATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
+		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "DRAG to move  •  PINCH or +/- to zoom  •  TAP to choose", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
 
 func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
-	var start_road := Vector2(_nearest_road(start.x), _nearest_road(start.y))
-	var target_road := Vector2(_nearest_road(target.x), _nearest_road(target.y))
-	var points := PackedVector2Array()
-	points.append(start)
-	var start_approach := Vector2(start_road.x, start.y)
-	if points[points.size()-1].distance_to(start_approach) > 0.5:
-		points.append(start_approach)
-	if points[points.size()-1].distance_to(start_road) > 0.5:
-		points.append(start_road)
-	var horizontal_turn := Vector2(target_road.x, start_road.y)
-	if points[points.size()-1].distance_to(horizontal_turn) > 0.5:
-		points.append(horizontal_turn)
-	if points[points.size()-1].distance_to(target_road) > 0.5:
-		points.append(target_road)
-	var target_approach := Vector2(target_road.x, target.y)
-	if points[points.size()-1].distance_to(target_approach) > 0.5:
-		points.append(target_approach)
-	if points[points.size()-1].distance_to(target) > 0.5:
-		points.append(target)
-	return points
+	return RoadRouter.route(start, target)
 
 func _nearest_road(value: float) -> float:
-	var selected := ROAD_GRID[0]
-	var best_distance := absf(value - selected)
-	for road in ROAD_GRID:
-		var distance := absf(value - road)
-		if distance < best_distance:
-			best_distance = distance
-			selected = road
-	return selected
+	return RoadRouter.nearest_road(value)
+
+# Which way the player, or the car they are sitting in, is facing.
+static func player_heading() -> Vector2:
+	var player: Node3D = GameState.player
+	if not is_instance_valid(player):
+		return Vector2.UP
+	var forward: Vector3
+	var vehicle := player.get_parent() as CharacterBody3D
+	if vehicle != null:
+		forward = vehicle.global_transform.basis.z
+	else:
+		var visual := player.get_node_or_null("HumanVisual") as Node3D
+		forward = -(visual if is_instance_valid(visual) else player).global_transform.basis.z
+	return Vector2(forward.x, forward.z).normalized()
+
+func zoom_by(factor: float, anchor: Vector2 = Vector2.INF) -> void:
+	var old := zoom
+	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	# Keep the spot under the fingers where it is.
+	var offset := Vector2.ZERO if anchor == Vector2.INF else anchor - size * 0.5
+	pan = offset - (offset - pan) * (zoom / old)
+	queue_redraw()
+
+func recentre() -> void:
+	pan = Vector2.ZERO
+	queue_redraw()
 
 func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 	var districts := [
@@ -217,33 +233,78 @@ func _world_to_map(world_pos: Vector2, world_center: Vector2, map_center: Vector
 func _gui_input(event: InputEvent) -> void:
 	if mini_mode:
 		return
-	var tapped := false
-	var tap_position := Vector2.ZERO
-	if event is InputEventScreenTouch and event.pressed:
-		tapped = true
-		var local_touch := make_input_local(event) as InputEventScreenTouch
-		tap_position = local_touch.position
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		tapped = true
-		var local_mouse := make_input_local(event) as InputEventMouseButton
-		tap_position = local_mouse.position
-	if not tapped or size.x <= 0.0 or size.y <= 0.0:
+	# Android also sends a fake mouse event for every touch; counting both made
+	# each tap fire twice.
+	if (event is InputEventMouse) and event.device == InputEvent.DEVICE_ID_EMULATION:
+		accept_event()
 		return
-	# Convert the tapped map pixel into the same world X/Z coordinates used by
-	# the city. Clamp to the playable city bounds, then retain the exact pin.
+	# Positions inside _gui_input are already local to the map.
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+			if _touches.size() == 1:
+				_press_position = event.position
+				_moved = false
+			else:
+				_moved = true
+		else:
+			_touches.erase(event.index)
+			if _touches.is_empty() and not _moved:
+				choose_at(event.position)
+		accept_event()
+	elif event is InputEventScreenDrag:
+		if _touches.size() >= 2:
+			var others := _touches.keys().filter(func(key): return key != event.index)
+			var other: Vector2 = _touches[others[0]]
+			var before: Variant = (event.position - event.relative).distance_to(other)
+			if before > 8.0:
+				zoom_by(event.position.distance_to(other) / before, (event.position + other) * 0.5)
+		else:
+			if event.position.distance_to(_press_position) > DRAG_SLOP:
+				_moved = true
+			if _moved:
+				pan += event.relative
+				queue_redraw()
+		_touches[event.index] = event.position
+		accept_event()
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			zoom_by(1.15, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			zoom_by(1.0 / 1.15, event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_press_position = event.position
+				_moved = false
+				dragging = true
+			else:
+				dragging = false
+				if not _moved:
+					choose_at(event.position)
+		accept_event()
+	elif event is InputEventMouseMotion and dragging:
+		if event.position.distance_to(_press_position) > DRAG_SLOP:
+			_moved = true
+		if _moved:
+			pan += event.relative
+			queue_redraw()
+		accept_event()
+
+# Turns a tap on the map into a named place or a dropped pin.
+func choose_at(tap_position: Vector2) -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
 	var player_pos := Vector2.ZERO
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var center := size * 0.5 + pan
-	var world_center := player_pos - pan / zoom
-	var world_target := _map_to_world(tap_position, world_center, center)
+	var world_target := _map_to_world(tap_position, player_pos - pan / zoom, size * 0.5)
 	world_target.x = clampf(world_target.x, -176.0, 176.0)
 	world_target.y = clampf(world_target.y, -176.0, 176.0)
 	var matched_location: Dictionary = {}
-	var nearest_pin_distance := 7.0 / maxf(zoom, 0.1)
+	# A fingertip is wide: accept anything within about 28 screen pixels.
+	var nearest_pin_distance := 28.0 / maxf(zoom, 0.1)
 	for location in LOCATIONS:
-		var pin_position: Vector2 = location.position
-		var pin_distance := pin_position.distance_to(world_target)
+		var pin_distance: float = (location.position as Vector2).distance_to(world_target)
 		if pin_distance <= nearest_pin_distance:
 			nearest_pin_distance = pin_distance
 			matched_location = location
@@ -258,7 +319,6 @@ func _gui_input(event: InputEvent) -> void:
 			"building_type": "custom"
 		}
 	destination_selected.emit(matched_location)
-	accept_event()
 
 func _map_to_world(map_position: Vector2, world_center: Vector2, map_center: Vector2) -> Vector2:
 	return world_center + (map_position - map_center) / zoom

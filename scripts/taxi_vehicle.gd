@@ -20,6 +20,9 @@ var current_speed: float = 0.0
 var available: bool = true
 var _using_imported_vehicle := false
 var _using_game_zone_model := false
+var _stall_time := 0.0
+var style_id := "yellow-city-cab"
+var _stall_from := Vector3.ZERO
 var _router
 var driver_model: Node3D
 var driver_asset_id: String = "business-man"
@@ -30,6 +33,8 @@ func _ready() -> void:
 	add_to_group("city_taxis")
 	_router = MAP_VIEW_SCRIPT.new()
 	_build_taxi()
+	style_id = VehicleStyle.TAXI_STYLES[posmod(taxi_id - 1, VehicleStyle.TAXI_STYLES.size())]
+	RoadTraffic.register(self, VehicleStyle.length_of(style_id) * 0.5)
 	GameZoneAssets.assets_updated.connect(_on_game_zone_assets_updated)
 	call_deferred("_on_game_zone_assets_updated")
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
@@ -75,7 +80,12 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		AudioManager.update_vehicle_engine(self, current_speed, false)
 		return
-	current_speed = move_toward(current_speed, cruise_speed, 5.0 * delta)
+	var clear := RoadTraffic.speed_factor(self, direction)
+	_recover_if_stalled(delta, target)
+	# After a long queue the driver squeezes past rather than waiting forever.
+	if _stall_time > 3.0:
+		clear = maxf(clear, 0.3)
+	current_speed = move_toward(current_speed, cruise_speed * clear, (16.0 if cruise_speed * clear < current_speed else 5.0) * delta)
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
 	velocity.y = -ProjectSettings.get_setting("physics/3d/default_gravity") * delta
@@ -125,14 +135,13 @@ func board(player: CharacterBody3D, world: Node3D) -> bool:
 static func calculate_fare_for_distance(distance: float) -> int:
 	return maxi(20, 20 + roundi(maxf(0.0, distance) * 2.2))
 
+# The taxi stops at the kerb nearest the destination, never inside a building.
 func _route_to_location(location: Dictionary) -> PackedVector2Array:
-	var target: Vector2 = location.get("position", Vector2.ZERO)
-	# Named city destinations store their actual street entrance. A free-form
-	# dropped pin may be inside a building, so use its nearest road junction.
-	if str(location.get("building_type", "")) == "custom":
-		target = Vector2(_router._nearest_road(target.x), _router._nearest_road(target.y))
 	var start := Vector2(global_position.x, global_position.z)
-	return _router._build_road_route(start, target)
+	var points := RoadTraffic.keep_right(RoadRouter.drive(start, location.get("position", Vector2.ZERO)))
+	if start.distance_to(points[0]) > 0.5:
+		points.insert(0, start)
+	return points
 
 func quote_fare(location: Dictionary) -> int:
 	var route: PackedVector2Array = _route_to_location(location)
@@ -148,7 +157,7 @@ func start_trip(location: Dictionary) -> bool:
 		return false
 	var route: PackedVector2Array = _route_to_location(location)
 	if route.size() < 2:
-		GameState.set_notice("Taxi route unavailable. Choose another destination.")
+		GameState.set_notice("You are already there.")
 		return false
 	var distance := 0.0
 	for index in range(route.size() - 1):
@@ -165,9 +174,34 @@ func start_trip(location: Dictionary) -> bool:
 	for point in route:
 		route_points.append(Vector3(point.x, 0.0, point.y))
 	route_index = 1 if route_points.size() > 1 else 0
+	_stall_time = 0.0
+	_stall_from = global_position
 	trip_active = true
 	GameState.set_notice("Taxi to %s. $%d paid. Your driver is following the city roads." % [destination_name, fare_quote])
 	return true
+
+# Jumps to the end of a paid ride.
+func skip_trip() -> void:
+	if not trip_active or route_points.size() < 2:
+		return
+	var last := route_points[route_points.size() - 1]
+	var heading := last - route_points[route_points.size() - 2]
+	global_position = Vector3(last.x, global_position.y, last.z)
+	if heading.length_squared() > 0.01:
+		rotation.y = atan2(heading.x, heading.z)
+	route_index = route_points.size()
+	_finish_trip()
+
+# Traffic can box a taxi in; after a few seconds, move on to the next corner.
+func _recover_if_stalled(delta: float, target: Vector3) -> void:
+	_stall_time += delta
+	if _stall_time < 4.0:
+		return
+	if global_position.distance_to(_stall_from) < 1.5:
+		global_position = Vector3(target.x, global_position.y, target.z)
+		route_index += 1
+	_stall_time = 0.0
+	_stall_from = global_position
 
 func _finish_trip() -> void:
 	trip_active = false
@@ -278,7 +312,7 @@ func _on_driver_asset_ready(asset_id: String) -> void:
 	add_child(driver_model)
 
 func _on_game_zone_assets_updated() -> void:
-	if _using_game_zone_model or not VehicleStyle.apply(visual_root):
+	if _using_game_zone_model or not VehicleStyle.apply(visual_root, style_id):
 		return
 	_using_game_zone_model = true
 	_using_imported_vehicle = true
@@ -301,15 +335,15 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 func dispatch_pickup(target: Vector3) -> bool:
 	if not available or trip_active or pickup_active or pickup_arrived or is_instance_valid(passenger):
 		return false
-	var road_target := Vector2(target.x, target.z)
-	var start := Vector2(global_position.x, global_position.z)
-	var route: PackedVector2Array = _router._build_road_route(start, road_target)
+	var route := _route_to_location({"position": Vector2(target.x, target.z)})
 	route_points = PackedVector3Array()
 	for point in route:
 		route_points.append(Vector3(point.x, 0.0, point.y))
 	if route_points.size() < 2:
 		return false
 	route_index = 1
+	_stall_time = 0.0
+	_stall_from = global_position
 	pickup_active = true
 	available = false
 	if is_instance_valid(availability_marker):

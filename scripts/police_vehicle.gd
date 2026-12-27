@@ -17,6 +17,7 @@ var _using_imported_vehicle := false
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
 	_build_car()
+	RoadTraffic.register(self, 2.25)
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle("police")
 	GameZoneAssets.assets_updated.connect(_apply_shared_style)
@@ -69,6 +70,9 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	var direction: Vector3 = offset.normalized()
+	# Patrols queue like everyone else; a pursuit does not.
+	if not target_is_player and not is_instance_valid(npc_target):
+		move_speed *= maxf(0.15, RoadTraffic.speed_factor(self, direction))
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	if direction.length() > 0.1:
@@ -131,7 +135,7 @@ func _build_car() -> void:
 var _using_shared_style := false
 
 func _apply_shared_style() -> void:
-	if _using_shared_style or not VehicleStyle.apply(visual_root):
+	if _using_shared_style or not VehicleStyle.apply(visual_root, "police-car-01"):
 		return
 	_using_shared_style = true
 	_using_imported_vehicle = true

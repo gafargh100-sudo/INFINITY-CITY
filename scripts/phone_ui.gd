@@ -122,6 +122,9 @@ func _open_page(page: String) -> void:
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
 		"transport": _build_transport()
+		"gigs": _build_gigs()
+		"progress": _build_progress()
+		"settings": _build_settings()
 	TOUCH.pass_drags_through(page_root)
 	_wrap_long_text(page_root)
 	_state_hash = _current_state_hash()
@@ -169,7 +172,10 @@ func _build_home() -> void:
 		{"id":"transport","icon":"TAXI","name":"CITY TAXI","detail":"Request a nearby taxi to your current location","color":Color(0.48,0.36,0.12)},
 		{"id":"properties","icon":"⌂","name":"PROPERTIES","detail":"Homes and property ownership","color":Color(0.40,0.32,0.18)},
 		{"id":"lifestyle","icon":"♡","name":"LIFESTYLE","detail":"Personal needs and everyday services","color":Color(0.48,0.22,0.32)},
-		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)}
+		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)},
+		{"id":"gigs","icon":"▣","name":"COURIER GIGS","detail":"Quick paid deliveries across the city","color":Color(0.45,0.27,0.13)},
+		{"id":"progress","icon":"★","name":"CITY PROGRESS","detail":"Places found, tokens and records","color":Color(0.42,0.36,0.12)},
+		{"id":"settings","icon":"⚙","name":"SETTINGS","detail":"Camera, sound and navigation options","color":Color(0.22,0.27,0.34)}
 	]:
 		_app_tile(apps, str(item.id), str(item.icon), str(item.name), str(item.detail), item.color)
 	var intel := _card()
@@ -505,6 +511,16 @@ func _build_properties() -> void:
 
 func _build_garage() -> void:
 	page_title.text = "Garage & Equipment"
+	_section("MY REGISTERED CARS")
+	if GameState.owned_vehicles.is_empty():
+		_note("You have no registered car yet. Buy one in the showroom below and it appears here, ready to call.")
+	for owned_id in GameState.owned_vehicles:
+		var info: Dictionary = GameState.VEHICLE_CATALOG.get(owned_id, {})
+		_action("CALL MY %s" % str(info.get("name", owned_id)).to_upper(), func():
+			if is_instance_valid(city_node) and city_node.call("call_vehicle", str(owned_id)):
+				visible = false
+			else:
+				_open_page("garage"), GameState.is_in_prison)
 	_section("ACTIVE VEHICLE")
 	var active_vehicle = city_node.get("owned_vehicle") if is_instance_valid(city_node) else null
 	var condition_text := "UNKNOWN"
@@ -601,6 +617,52 @@ func _build_justice() -> void:
 			_note("%s  •  CREW MEMBER\nRole: Personal backup • Status: Follows you around the city." % str(recruit.get("name", "Crew member")))
 	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
+
+func _build_gigs() -> void:
+	page_title.text = "Courier Gigs"
+	_note("Collect a parcel and deliver it before the timer runs out. The GPS guides both legs, and a delivery streak raises your pay by up to 50%.")
+	if GameState.courier_stage == 0:
+		_action("FIND A DELIVERY JOB", func():
+			GameState.start_courier_gig()
+			_open_page("gigs"), GameState.is_in_prison)
+	else:
+		_note("%s\nPay: $%d\nTime left: %d seconds" % ["Collect the parcel" if GameState.courier_stage == 1 else "Deliver the parcel", GameState.courier_pay, int(GameState.courier_time_remaining)])
+		_action("CANCEL THIS GIG", func():
+			GameState.cancel_courier_gig()
+			_open_page("gigs"))
+	_note("Deliveries completed: %d\nCurrent streak: %d" % [GameState.gigs_completed, GameState.courier_streak])
+
+func _build_progress() -> void:
+	page_title.text = "City Progress"
+	var total: int = GameState._place_list().size()
+	_section("EXPLORATION")
+	_note("Places visited: %d / %d\nEach new place pays $25. Visiting all of them pays $1,000." % [GameState.discovered_places.size(), total])
+	_section("RECORDS")
+	_note("Gold tokens: %d\nTaxi rides: %d\nCourier deliveries: %d\nJobs completed: %d\nLevel %d" % [GameState.collected_tokens.size(), GameState.taxi_rides, GameState.gigs_completed, GameState.completed_jobs, GameState.player_level])
+
+func _build_settings() -> void:
+	page_title.text = "Settings"
+	_section("CAMERA SENSITIVITY")
+	for choice in [["LOW", 0.6], ["NORMAL", 1.0], ["HIGH", 1.6]]:
+		_setting_choice("look_sensitivity", choice[0], choice[1])
+	_section("SOUND")
+	for choice in [["OFF", 0.0], ["QUIET", 0.4], ["FULL", 1.0]]:
+		_setting_choice("volume", choice[0], choice[1])
+	_section("GPS ARROWS ON THE ROAD")
+	for choice in [["SHOW", true], ["HIDE", false]]:
+		_setting_choice("route_arrows", choice[0], choice[1])
+	_section("GRAPHICS")
+	for choice in [["HIGH QUALITY", "high"], ["SMOOTH (FASTER PHONE)", "smooth"]]:
+		_setting_choice("graphics", choice[0], choice[1])
+	_section("FRAME RATE COUNTER")
+	for choice in [["SHOW", true], ["HIDE", false]]:
+		_setting_choice("show_fps", choice[0], choice[1])
+
+func _setting_choice(key: String, label: String, value: Variant) -> void:
+	var current: bool = GameState.settings.get(key) == value
+	_action(("●  " if current else "○  ") + label, func():
+		GameState.set_setting(key, value)
+		_open_page(current_page))
 
 func _city_insight() -> String:
 	if GameState.days_without_food >= 6:

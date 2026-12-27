@@ -91,10 +91,11 @@ func _start_download_queue() -> void:
 	if _started:
 		return
 	_started = true
-	# The shared car body is fetched first so vehicles restyle as early as possible.
+	# Car bodies are fetched first so vehicles restyle as early as possible.
 	var order: Array = MODEL_URLS.keys()
-	order.erase(VehicleStyle.STYLE_MODEL_ID)
-	order.push_front(VehicleStyle.STYLE_MODEL_ID)
+	for style_id in VehicleStyle.TRAFFIC_STYLES + VehicleStyle.TAXI_STYLES:
+		order.erase(style_id)
+		order.push_front(style_id)
 	for model_id in order:
 		var cache_path := _cache_path(model_id)
 		var bundled_path := _bundled_path(model_id)
@@ -214,7 +215,7 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 		return null
 	return _load_model(TRAFFIC_IDS[posmod(model_index, TRAFFIC_IDS.size())])
 
-# Parses a vehicle body once and hands out copies; every road vehicle shares it.
+# Parses each vehicle body once and hands out copies.
 func get_style_model(model_id: String) -> Node3D:
 	if not _style_templates.has(model_id):
 		var template := _load_model(model_id)

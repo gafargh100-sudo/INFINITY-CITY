@@ -1,14 +1,23 @@
 extends Node3D
 
+const VISUAL_STYLE = preload("res://scripts/visual_style.gd")
+const SURFACES = preload("res://scripts/material_library.gd")
 const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
 const CONTROLS_HELP := preload("res://scripts/controls_help.gd")
 const TOUCH := preload("res://scripts/touch_scroll.gd")
 const DAY_NIGHT := preload("res://scripts/day_night.gd")
 var lit_window_glass: StandardMaterial3D
+var sun_light: DirectionalLight3D
+var world_environment: Environment
+var _smooth_graphics := false
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
+const OBJECTIVES = preload("res://scripts/objective_guide.gd")
+const ROUTE_GUIDE_SCRIPT = preload("res://scripts/route_guide.gd")
+const COMPASS_SCRIPT = preload("res://scripts/compass_arrow.gd")
+const ROUTER = preload("res://scripts/road_router.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
@@ -38,6 +47,22 @@ var objective_marker: Node3D
 var map_panel: PanelContainer
 var map_view: Control
 var mini_map_view: Control
+var tracked_objective_id := ""
+var tracked_objective: Dictionary = {}
+var route_guide: Node3D
+var compass_arrow: Control
+var next_objective_button: Button
+var sit_button: Button
+var leave_button: Button
+var taxi_card: PanelContainer
+var taxi_card_label: Label
+var taxi_pay_button: Button
+var taxi_skip_button: Button
+var taxi_pick_button: Button
+var taxi_pending: Dictionary = {}
+var places_column: VBoxContainer
+var places_filter := "all"
+var _dialogue_end_timer := 0.0
 var current_building_id: String = ""
 var current_building_exit: Vector3 = Vector3.ZERO
 var navigation_label: Label
@@ -122,40 +147,14 @@ func _ready() -> void:
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
+	VISUAL_STYLE.cull_small_details(self)
+	GameState.hud_updated.connect(_apply_graphics_quality)
+	_apply_graphics_quality()
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
-	if is_instance_valid(objective_marker):
-		objective_marker.visible = GameState.mission_stage == 1 or GameState.side_mission_stage == 1 or (GameState.shift_active and GameState.job_delivery_stage == 1) or GameState.contract_stage == 1 or GameState.money_favour_active or GameState.friend_mission_stage in [1, 2, 3] or GameState.patient_transport_stage in [1, 2, 3] or GameState.hospital_service_stage > 0 or GameState.brad_meeting_active or GameState.brad_meeting_arrived or GameState.brad_network_job_stage in [1, 2, 3]
-		if GameState.money_favour_active:
-			objective_marker.position = GameState.money_favour_target
-		elif GameState.hospital_service_stage == 1 or GameState.hospital_service_stage == 3:
-			objective_marker.position = Vector3(-70.0, 0.0, -45.0)
-		elif GameState.hospital_service_stage == 2:
-			objective_marker.position = Vector3(70.0, 0.0, 45.0)
-		elif GameState.brad_network_job_stage in [1, 2, 3]:
-			objective_marker.position = GameState.brad_network_job_target
-		elif GameState.brad_meeting_active or GameState.brad_meeting_arrived:
-			objective_marker.position = GameState.brad_meeting_target
-		elif GameState.contract_stage == 1:
-			objective_marker.position = GameState.contract_target
-		elif GameState.shift_active and GameState.job_delivery_stage == 1:
-			objective_marker.position = GameState.active_job_target
-		elif GameState.patient_transport_stage in [1, 2]:
-			objective_marker.position = GameState.patient_transport_pickup
-		elif GameState.patient_transport_stage == 3:
-			objective_marker.position = GameState.patient_transport_destination
-		elif GameState.friend_mission_stage in [1, 2]:
-			objective_marker.position = GameState.friend_mission_target
-		elif GameState.friend_mission_stage == 3:
-			var daniel_npc := GameState.call("_find_talkable_npc", "stranger_1") as Node3D
-			objective_marker.position = daniel_npc.global_position if is_instance_valid(daniel_npc) else Vector3(-8.0, 0.0, 7.0)
-		elif GameState.side_mission_stage == 1:
-			objective_marker.position = GameState.side_mission_target
-		else:
-			objective_marker.position = GameState.objective_position
 	if not StoryCinematicDirector.is_playing():
 		if Input.is_action_just_pressed("interact"):
 			_interact_with_nearest_npc()
@@ -170,25 +169,24 @@ func _process(delta: float) -> void:
 	_update_brad_building_routine(delta)
 	_update_prison_schedule(delta)
 	_update_aim_marker()
-	if is_instance_valid(GameState.player) and GameState.player.has_method("set_combat_stance"):
-		var stance := ""
-		if is_instance_valid(aimed_target):
-			stance = "shoot" if _has_equipped_weapon() else "melee"
-		elif Input.is_action_pressed("shoot") and _has_equipped_weapon():
-			stance = "shoot"
-		GameState.player.call("set_combat_stance", stance, aimed_target)
+	if is_instance_valid(GameState.player) and is_instance_valid(aimed_target) and _has_equipped_weapon():
+		GameState.player.call("set_combat_stance", "shoot", aimed_target)
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
 	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
 		_fire_at_aimed_target()
 	_sync_objective_navigation()
-	_update_navigation_guidance()
+	_update_navigation_guidance(delta)
 	_update_interaction_prompt()
+	_update_context_buttons()
+	_watch_dialogue(delta)
 	if is_instance_valid(mini_map_view):
 		mini_map_view.queue_redraw()
 	# Keep the full-screen map's live player marker and facing arrow current
 	# whenever the map is open, not only on the minimap.
 	if is_instance_valid(map_panel) and map_panel.visible and is_instance_valid(map_view):
 		map_view.queue_redraw()
+	if is_instance_valid(performance_label):
+		performance_label.visible = bool(GameState.settings.show_fps)
 	performance_refresh_timer -= delta
 	if performance_refresh_timer <= 0.0 and is_instance_valid(performance_label):
 		performance_label.text = "FPS %d  •  NODES %d" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
@@ -208,6 +206,17 @@ func _add_key_action(action_name: String, key: Key) -> void:
 	event.physical_keycode = key
 	InputMap.action_add_event(action_name, event)
 
+## HIGH keeps shadows, bloom and smooth edges; SMOOTH trades them for frame rate.
+func _apply_graphics_quality() -> void:
+	var smooth := str(GameState.settings.get("graphics", "high")) == "smooth"
+	if smooth == _smooth_graphics:
+		return
+	_smooth_graphics = smooth
+	sun_light.shadow_enabled = not smooth
+	world_environment.glow_enabled = not smooth
+	get_viewport().scaling_3d_scale = 0.75 if smooth else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if smooth else Viewport.MSAA_2X
+
 func _create_lighting() -> void:
 	# A warmer, more natural daylight rig with softer shadows and a controlled distance haze.
 	var sun := DirectionalLight3D.new()
@@ -215,7 +224,10 @@ func _create_lighting() -> void:
 	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.light_energy = 1.28
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 92.0
+	# Two cascades keep nearby shadows sharp at a phone-friendly cost.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 70.0
+	sun.directional_shadow_blend_splits = false
 	sun.shadow_bias = 0.045
 	sun.shadow_blur = 1.25
 	sun.light_angular_distance = 0.38
@@ -223,38 +235,35 @@ func _create_lighting() -> void:
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
-	sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
-	sky_material.ground_bottom_color = Color(0.12, 0.14, 0.13)
-	sky_material.ground_horizon_color = Color(0.48, 0.52, 0.48)
-	sky_material.sun_angle_max = 18.0
-	sky_material.energy_multiplier = 1.05
+	var sky_material := VISUAL_STYLE.sky_material()
 	env.sky = Sky.new()
 	env.sky.sky_material = sky_material
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.72, 0.78, 0.86)
-	env.ambient_light_energy = 0.72
-	env.ambient_light_sky_contribution = 0.48
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.55
+	env.ambient_light_sky_contribution = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.95
+	env.tonemap_white = 1.6
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.70, 0.76)
-	env.fog_density = 0.00075
+	env.fog_density = 0.0012
 	env.fog_sun_scatter = 0.10
-	env.fog_aerial_perspective = 0.08
+	env.fog_aerial_perspective = 0.25
 	env.fog_sky_affect = 0.18
 	env.glow_enabled = true
-	env.glow_intensity = 0.16
+	env.glow_intensity = 0.35
 	env.glow_bloom = 0.025
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.02
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.04
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.14
 	environment.environment = env
 	add_child(environment)
 	lit_window_glass = StandardMaterial3D.new()
 	lit_window_glass.albedo_color = Color(0.16, 0.28, 0.38)
-	lit_window_glass.metallic = 0.5
+	lit_window_glass.metallic = 0.6
 	lit_window_glass.roughness = 0.12
 	lit_window_glass.emission_enabled = true
 	lit_window_glass.emission = Color(1.0, 0.76, 0.42)
@@ -264,7 +273,11 @@ func _create_lighting() -> void:
 	day_night.env = env
 	day_night.sky = sky_material
 	day_night.lit_glass = lit_window_glass
+	day_night.skyline_glass = StandardMaterial3D.new()
+	VISUAL_STYLE.add_skyline(self, day_night.skyline_glass)
 	add_child(day_night)
+	sun_light = sun
+	world_environment = env
 
 # Noise at full contrast reads as camouflage; keep it as a faint surface grain.
 func _soft_grain(darkest: float) -> Gradient:
@@ -286,49 +299,13 @@ func _create_materials() -> void:
 	facade_noise_texture.seamless = true
 	facade_noise_texture.noise = facade_noise
 	facade_noise_texture.color_ramp = _soft_grain(0.84)
-	var colors := [Color(0.16, 0.24, 0.34), Color(0.23, 0.31, 0.42), Color(0.34, 0.38, 0.46), Color(0.18, 0.34, 0.38), Color(0.39, 0.30, 0.24)]
-	for color in colors:
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		material.albedo_texture = facade_noise_texture
-		material.uv1_triplanar = true
-		material.uv1_scale = Vector3(0.3, 0.3, 0.3)
-		material.roughness = 0.91
-		building_materials.append(material)
-	var asphalt_noise := FastNoiseLite.new()
-	asphalt_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	asphalt_noise.frequency = 0.12
-	asphalt_noise.fractal_octaves = 4
-	var asphalt_texture := NoiseTexture2D.new()
-	asphalt_texture.width = 256
-	asphalt_texture.height = 256
-	asphalt_texture.seamless = true
-	asphalt_texture.noise = asphalt_noise
-	asphalt_texture.color_ramp = _soft_grain(0.80)
-	road_surface_material = StandardMaterial3D.new()
-	road_surface_material.albedo_color = Color(0.22, 0.24, 0.26)
-	road_surface_material.albedo_texture = asphalt_texture
-	road_surface_material.uv1_triplanar = true
-	road_surface_material.uv1_scale = Vector3(0.25, 0.25, 0.25)
-	road_surface_material.roughness = 0.94
-	road_surface_material.roughness_texture = asphalt_texture
-	var ground_noise := FastNoiseLite.new()
-	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	ground_noise.frequency = 0.055
-	ground_noise.fractal_octaves = 3
-	var ground_texture := NoiseTexture2D.new()
-	ground_texture.width = 256
-	ground_texture.height = 256
-	ground_texture.seamless = true
-	ground_texture.noise = ground_noise
-	ground_texture.color_ramp = _soft_grain(0.78)
-	ground_surface_material = StandardMaterial3D.new()
-	ground_surface_material.albedo_color = Color(0.20, 0.28, 0.20)
-	ground_surface_material.albedo_texture = ground_texture
-	ground_surface_material.uv1_triplanar = true
-	ground_surface_material.uv1_scale = Vector3(0.12, 0.12, 0.12)
-	ground_surface_material.roughness = 1.0
-	ground_surface_material.roughness_texture = ground_texture
+	building_materials.append(SURFACES.concrete(Color(0.24, 0.35, 0.50)))
+	building_materials.append(SURFACES.brick(Color(0.60, 0.30, 0.22)))
+	building_materials.append(SURFACES.concrete(Color(0.62, 0.62, 0.66)))
+	building_materials.append(SURFACES.concrete(Color(0.22, 0.46, 0.50)))
+	building_materials.append(SURFACES.brick(Color(0.70, 0.50, 0.32)))
+	road_surface_material = VISUAL_STYLE.surface(Color(0.17, 0.175, 0.185), 0.09, 5.0, 0.62, 0.82, 0.55)
+	ground_surface_material = VISUAL_STYLE.surface(Color(0.23, 0.34, 0.15), 0.035, 9.0, 0.55, 1.0, 0.7)
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -357,12 +334,7 @@ func _create_roads() -> void:
 	_add_sidewalks()
 
 func _add_sidewalks() -> void:
-	var concrete := StandardMaterial3D.new()
-	concrete.albedo_color = Color(0.34,0.37,0.39)
-	concrete.albedo_texture = facade_noise_texture
-	concrete.uv1_triplanar_enabled = true
-	concrete.uv1_scale = Vector3(8.0, 8.0, 8.0)
-	concrete.roughness = 0.95
+	var concrete := VISUAL_STYLE.paving(Color(0.56, 0.54, 0.51))
 	for offset in [-7.8,7.8]:
 		var horizontal := MeshInstance3D.new()
 		var horizontal_mesh := BoxMesh.new()
@@ -736,6 +708,8 @@ func _update_dialogue_cinematic() -> void:
 		speaker.call("set_conversation_performance", emotion if not player_speaking else "neutral", speaker_gesture)
 	if GameState.player.has_method("set_conversation_performance"):
 		GameState.player.call("set_conversation_performance", emotion if player_speaking else "neutral", gesture if player_speaking else "listening")
+	if not current_building_id.is_empty() or GameState.is_in_prison:
+		return
 	var player_head := GameState.player.global_position + Vector3(0.0, 1.15, 0.0)
 	var npc_head := speaker.global_position + Vector3(0.0, 1.15, 0.0)
 	var midpoint := (player_head + npc_head) * 0.5
@@ -792,7 +766,7 @@ func _create_traffic() -> void:
 	var loops: Array = [[-101.8, -101.8, 101.8, 101.8], [-141.8, -141.8, 141.8, 141.8], [31.8, -141.8, 141.8, -31.8], [-141.8, 31.8, -31.8, 141.8]]
 	for i in range(12):
 		var edge: Array = loops[i % loops.size()]
-		var corners: Array[Vector3] = [Vector3(edge[0], 0, edge[1]), Vector3(edge[2], 0, edge[1]), Vector3(edge[2], 0, edge[3]), Vector3(edge[0], 0, edge[3])]
+		var corners: Array[Vector3] = [Vector3(edge[0], 0, edge[1]), Vector3(edge[0], 0, edge[3]), Vector3(edge[2], 0, edge[3]), Vector3(edge[2], 0, edge[1])]
 		var ambient := CharacterBody3D.new()
 		ambient.name = "RingTraffic_%02d" % i
 		ambient.set_script(TRAFFIC_SCRIPT)
@@ -889,9 +863,7 @@ func _create_residential_homes() -> void:
 		building.name = "ResidentialHome_%02d" % index
 		building.position = home.position
 		add_child(building)
-		var wall_material := StandardMaterial3D.new()
-		wall_material.albedo_color = home.color
-		wall_material.roughness = 0.86
+		var wall_material := SURFACES.brick(home.color)
 		var walls := MeshInstance3D.new()
 		var wall_mesh := BoxMesh.new()
 		wall_mesh.size = Vector3(9.0, 5.2, 7.5)
@@ -998,8 +970,8 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	# the wall show through and flattened the storefront windows on mobile.
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.025, 0.075, 0.095)
-	glass.metallic = 0.38
-	glass.roughness = 0.19
+	glass.metallic = 0.7
+	glass.roughness = 0.08
 	var dark_frame := StandardMaterial3D.new()
 	dark_frame.albedo_color = Color(0.055, 0.07, 0.075)
 	dark_frame.metallic = 0.42
@@ -1095,8 +1067,8 @@ func _add_windows(parent: Node3D, size: Vector3) -> void:
 	# artifacts because the procedural facade remains solid behind each pane.
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.035, 0.095, 0.135)
-	glass.metallic = 0.42
-	glass.roughness = 0.2
+	glass.metallic = 0.75
+	glass.roughness = 0.08
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color(0.075, 0.095, 0.12)
 	frame.metallic = 0.48
@@ -1222,7 +1194,7 @@ func _create_destination_buildings() -> void:
 				depth = 19.0
 				height = 8.0
 		wall_material.albedo_texture = facade_noise_texture
-		wall_material.uv1_triplanar_enabled = true
+		wall_material.uv1_triplanar = true
 		wall_material.uv1_scale = Vector3(3.0, 3.0, 3.0)
 		wall_material.roughness = 0.9
 		building.position.y = height * 0.5
@@ -1762,12 +1734,12 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 		vehicle.add_child(lamp)
 	VehicleVisuals.add_exterior_details(vehicle, 2.15, 4.25)
 	# Showroom stock matches the street cars once the shared body is available.
-	GameZoneAssets.assets_updated.connect(_restyle_showroom_vehicle.bind(vehicle))
+	GameZoneAssets.assets_updated.connect(func(): _restyle_showroom_vehicle(vehicle))
 	_restyle_showroom_vehicle.call_deferred(vehicle)
 
 
 func _restyle_showroom_vehicle(vehicle: Node3D) -> void:
-	if is_instance_valid(vehicle) and not vehicle.has_meta("restyled") and VehicleStyle.apply(vehicle):
+	if is_instance_valid(vehicle) and not vehicle.has_meta("restyled") and VehicleStyle.apply(vehicle, VehicleStyle.TRAFFIC_STYLES[absi(roundi(vehicle.global_position.x + vehicle.global_position.z * 3.0)) % 9]):
 		vehicle.set_meta("restyled", true)
 
 func _create_open_landmark(location: Dictionary, centre: Vector2, kind: String) -> void:
@@ -1868,6 +1840,8 @@ func _enter_destination_building(location: Dictionary) -> void:
 			GameState.player.global_position = Vector3(inside_x, 0.2, centre.y)
 	if is_instance_valid(GameState.player) and GameState.player is CharacterBody3D:
 		(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
+	if is_instance_valid(GameState.player):
+		GameState.player.call("face_direction", Vector3(0.0, 0.0, -1.0))
 	AudioManager.set_interior_audio(true, kind)
 	GameState.interact_with_location(current_building_id)
 	GameState.set_notice("Inside %s. Explore the furnished interior; use INTERACT to leave." % str(location.name))
@@ -1880,6 +1854,16 @@ func _exit_destination_building() -> void:
 		if GameState.player is CharacterBody3D:
 			(GameState.player as CharacterBody3D).velocity = Vector3.ZERO
 	var exited_id := current_building_id
+	# Step out looking away from the door so "forward" walks into the street.
+	if is_instance_valid(GameState.player):
+		var outward := Vector3(0.0, 0.0, 1.0)
+		for location in MAP_SCRIPT.LOCATIONS:
+			if str(location.id) == exited_id:
+				var centre: Vector2 = location.get("building_position", location.position)
+				var away: Vector2 = (location.position as Vector2) - centre
+				if away.length() > 0.5:
+					outward = Vector3(away.x, 0.0, away.y).normalized()
+		GameState.player.call("face_direction", outward)
 	current_building_id = ""
 	GameState.player_inside_home = false
 	if is_instance_valid(current_home_interior):
@@ -2080,7 +2064,10 @@ func _create_prison_population() -> void:
 		{"id":"inmate_01","name":"Marcus","position":PrisonComplex.cell_centre(0),"cell":PrisonComplex.cell_centre(0),"yard":Vector3(-86.0,0.2,110.0),"asset":"casual-man"},
 		{"id":"inmate_02","name":"Tunde","position":PrisonComplex.cell_centre(1),"cell":PrisonComplex.cell_centre(1),"yard":Vector3(-82.0,0.2,114.0),"asset":"construction-worker"},
 		{"id":"inmate_03","name":"Andre","position":PrisonComplex.cell_centre(3),"cell":PrisonComplex.cell_centre(3),"yard":Vector3(-76.0,0.2,108.0),"asset":"business-man"},
-		{"id":"inmate_04","name":"Kelvin","position":PrisonComplex.cell_centre(4),"cell":PrisonComplex.cell_centre(4),"yard":Vector3(-70.0,0.2,114.0),"asset":"soldier"}
+		{"id":"inmate_04","name":"Kelvin","position":PrisonComplex.cell_centre(4),"cell":PrisonComplex.cell_centre(4),"yard":Vector3(-70.0,0.2,114.0),"asset":"soldier"},
+		# Two cellmates share the player's own cell.
+		{"id":"inmate_05","name":"Femi","position":Vector3(-81.7,0.2,129.2),"cell":Vector3(-81.7,0.2,129.2),"yard":Vector3(-84.0,0.2,108.0),"asset":"casual-man"},
+		{"id":"inmate_06","name":"Chinedu","position":Vector3(-78.5,0.2,133.0),"cell":Vector3(-78.5,0.2,133.0),"yard":Vector3(-78.0,0.2,115.0),"asset":"construction-worker"}
 	]
 	for record in inmates:
 		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
@@ -2249,28 +2236,37 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 
 func _create_objective_marker() -> void:
 	objective_marker = Node3D.new()
-	objective_marker.position = GameState.objective_position
 	add_child(objective_marker)
-	var marker := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.75
-	cylinder.bottom_radius = 0.75
-	cylinder.height = 0.12
-	marker.mesh = cylinder
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.78, 0.18)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.55, 0.05)
-	marker.material_override = material
-	marker.position.y = 0.12
-	objective_marker.add_child(marker)
+	var gold := StandardMaterial3D.new()
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold.albedo_color = Color(1.0, 0.74, 0.14)
+	var glow := gold.duplicate() as StandardMaterial3D
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1.0, 0.78, 0.2, 0.22)
+	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for part in [[1.1, 0.1, 0.12, gold], [0.35, 26.0, 13.0, glow]]:
+		var mesh := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius = part[0]
+		cylinder.bottom_radius = part[0]
+		cylinder.height = part[1]
+		cylinder.cap_top = part[1] < 1.0
+		cylinder.cap_bottom = false
+		mesh.mesh = cylinder
+		mesh.material_override = part[3]
+		mesh.position.y = part[2]
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		objective_marker.add_child(mesh)
 	var tag := Label3D.new()
-	tag.text = "MISSION / WORK OBJECTIVE"
-	tag.position.y = 1.6
-	tag.font_size = 28
-	tag.modulate = Color(1.0, 0.82, 0.28)
+	tag.name = "Title"
+	tag.position.y = 3.4
+	tag.font_size = 40
+	tag.outline_size = 12
+	tag.modulate = Color(1.0, 0.86, 0.35)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	objective_marker.add_child(tag)
+	route_guide = ROUTE_GUIDE_SCRIPT.new()
+	add_child(route_guide)
 
 func _create_hud() -> void:
 	var hud_layer := CanvasLayer.new()
@@ -2449,6 +2445,27 @@ func _create_hud() -> void:
 	vehicle_speed_label.text = "D  •  0 km/h"
 	vehicle_speed_label.visible = false
 	hud_layer.add_child(vehicle_speed_label)
+	compass_arrow = COMPASS_SCRIPT.new()
+	compass_arrow.anchor_left = 0.5
+	compass_arrow.anchor_right = 0.5
+	compass_arrow.offset_left = -110
+	compass_arrow.offset_right = 110
+	compass_arrow.offset_top = 64
+	compass_arrow.offset_bottom = 164
+	compass_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	compass_arrow.visible = false
+	hud_layer.add_child(compass_arrow)
+	next_objective_button = _hud_button(hud_layer, "NEXT GOAL ▸", _cycle_objective)
+	next_objective_button.position = Vector2(414, 16)
+	next_objective_button.size = Vector2(150, 48)
+	sit_button = _hud_button(hud_layer, "SIT", _toggle_sit)
+	_anchor_bottom_centre(sit_button, -300.0, -190.0)
+	leave_button = _hud_button(hud_layer, "EXIT", _exit_destination_building)
+	_anchor_bottom_centre(leave_button, 190.0, 300.0)
+	taxi_pick_button = _hud_button(hud_layer, "PICK DESTINATION", _toggle_map)
+	_anchor_bottom_centre(taxi_pick_button, 190.0, 390.0)
+	taxi_skip_button = _hud_button(hud_layer, "SKIP RIDE ⏩", _skip_taxi_ride)
+	_anchor_bottom_centre(taxi_skip_button, 190.0, 350.0)
 	var map_button := Button.new()
 	map_button.text = "MAP"
 	map_button.anchor_left = 1.0
@@ -2501,6 +2518,20 @@ func _create_hud() -> void:
 	map_column.add_child(map_help)
 	var map_actions := HBoxContainer.new()
 	map_column.add_child(map_actions)
+	for tool in [["  +  ", func(): map_view.zoom_by(1.35)], ["  −  ", func(): map_view.zoom_by(0.74)], ["CENTRE ON ME", func(): map_view.recentre()]]:
+		var tool_button := Button.new()
+		tool_button.text = tool[0]
+		tool_button.custom_minimum_size = Vector2(56, 40)
+		tool_button.pressed.connect(tool[1])
+		map_actions.add_child(tool_button)
+	for entry in [["ALL", "all"], ["WORK", "work"], ["FOOD & FUN", "fun"], ["SERVICES", "service"]]:
+		var filter_button := Button.new()
+		filter_button.text = entry[0]
+		filter_button.custom_minimum_size = Vector2(64, 40)
+		filter_button.pressed.connect(func():
+			places_filter = entry[1]
+			_fill_places())
+		map_actions.add_child(filter_button)
 	var clear_route_button := Button.new()
 	clear_route_button.text = "CLEAR GPS ROUTE"
 	clear_route_button.custom_minimum_size = Vector2(0, 40)
@@ -2518,7 +2549,7 @@ func _create_hud() -> void:
 	map_view.destination_selected.connect(_set_navigation_destination)
 	var places_scroll := ScrollContainer.new()
 	places_scroll.name = "DiscoverPlacesScroll"
-	places_scroll.custom_minimum_size = Vector2(150, 0)
+	places_scroll.custom_minimum_size = Vector2(250, 0)
 	places_scroll.size_flags_horizontal = Control.SIZE_FILL
 	places_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	places_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2526,25 +2557,47 @@ func _create_hud() -> void:
 	places_scroll.scroll_deadzone = 8
 	places_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_content.add_child(places_scroll)
-	var places_column := VBoxContainer.new()
-	places_column.custom_minimum_size.x = 150
+	places_column = VBoxContainer.new()
+	places_column.custom_minimum_size.x = 240
 	places_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	places_scroll.add_child(places_column)
-	var places_heading := Label.new()
-	places_heading.text = "DISCOVER PLACES"
-	places_column.add_child(places_heading)
-	for location in MAP_SCRIPT.LOCATIONS:
-		var place_button := Button.new()
-		place_button.text = "%s  ·  %s" % [location.name, location.district]
-		place_button.custom_minimum_size.y = 56
-		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		place_button.pressed.connect(_set_navigation_destination.bind(location))
-		places_column.add_child(place_button)
-	TOUCH.pass_drags_through(places_column)
+	_fill_places()
 	var map_close := Button.new()
 	map_close.text = "CLOSE MAP"
 	map_close.pressed.connect(_toggle_map)
 	map_column.add_child(map_close)
+	taxi_card = PanelContainer.new()
+	taxi_card.set_anchors_preset(Control.PRESET_CENTER)
+	taxi_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	taxi_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	taxi_card.z_index = 130
+	taxi_card.visible = false
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.03, 0.05, 0.09, 0.98)
+	card_style.border_color = Color(0.95, 0.75, 0.25)
+	card_style.set_border_width_all(3)
+	card_style.set_corner_radius_all(16)
+	card_style.set_content_margin_all(20.0)
+	taxi_card.add_theme_stylebox_override("panel", card_style)
+	hud_layer.add_child(taxi_card)
+	var card_column := VBoxContainer.new()
+	card_column.add_theme_constant_override("separation", 12)
+	taxi_card.add_child(card_column)
+	taxi_card_label = Label.new()
+	taxi_card_label.custom_minimum_size = Vector2(440, 0)
+	taxi_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	taxi_card_label.add_theme_font_size_override("font_size", 22)
+	card_column.add_child(taxi_card_label)
+	taxi_pay_button = Button.new()
+	taxi_pay_button.custom_minimum_size.y = 68
+	taxi_pay_button.add_theme_font_size_override("font_size", 22)
+	taxi_pay_button.pressed.connect(_confirm_taxi_ride)
+	card_column.add_child(taxi_pay_button)
+	var cancel_button := Button.new()
+	cancel_button.text = "CANCEL"
+	cancel_button.custom_minimum_size.y = 56
+	cancel_button.pressed.connect(func(): taxi_card.visible = false)
+	card_column.add_child(cancel_button)
 	phone_panel = preload("res://scripts/phone_ui.gd").new() as PanelContainer
 	phone_panel.name = "InfinitySmartphone"
 	phone_panel.set("city_node", self)
@@ -2654,7 +2707,11 @@ func _update_interaction_prompt() -> void:
 		_set_interaction_prompt(str(GameState.VENUE_SERVICES[current_building_id].prompt), true)
 		return
 	if not current_building_id.is_empty():
-		_set_interaction_prompt("EXIT BUILDING", true)
+		var staff := _find_nearest_talkable_npc(3.6)
+		if is_instance_valid(staff):
+			_set_interaction_prompt("TALK TO %s" % str(staff.get("npc_name")).to_upper(), true)
+		else:
+			_set_interaction_prompt("EXIT BUILDING", true)
 		return
 	if not is_instance_valid(GameState.player):
 		_set_interaction_prompt("INTERACT", false)
@@ -2719,17 +2776,23 @@ func _at_venue_counter() -> bool:
 
 func _interact_with_nearest_npc() -> void:
 	if _at_venue_counter():
-		GameState.use_venue(current_building_id)
+		if GameState.use_venue(current_building_id):
+			_act_out(current_building_id)
 		return
 	if not current_building_id.is_empty():
-		_exit_destination_building()
+		var staff := _find_nearest_talkable_npc(3.6)
+		if is_instance_valid(staff):
+			GameState.talk_to_npc(staff)
+		else:
+			_exit_destination_building()
 		return
 	if GameState.is_in_prison:
 		if not is_instance_valid(GameState.player):
 			return
 		var activity := PrisonComplex.nearest_activity(GameState.player.global_position)
 		if not activity.is_empty():
-			GameState.prison_activity(str(activity.id))
+			if GameState.prison_activity(str(activity.id)):
+				_act_out(str(activity.id))
 			return
 		var cellmate := _find_nearest_talkable_npc(2.6)
 		if is_instance_valid(cellmate):
@@ -2783,6 +2846,12 @@ func _interact_with_nearest_npc() -> void:
 		GameState.set_notice("Move closer to a person or a marked destination to interact.")
 
 
+# The player is seen doing the thing, not just reading a notice about it.
+func _act_out(activity_id: String) -> void:
+	var poses := {"bunk": "sit", "canteen": "sit_eat", "payphone": "phone", "weights": "curls", "hoops": "hoops", "iron_gym": "curls", "neon_club": "dance", "harbor_grill": "sit_eat", "city_library": "sit_read", "star_cinema": "sit", "pixel_arcade": "type", "bayview_hotel": "sit", "fire_station": "sweep", "infinity_mall": "phone"}
+	if poses.has(activity_id) and is_instance_valid(GameState.player):
+		GameState.player.call("perform_activity", poses[activity_id], 7.0)
+
 func _set_navigation_destination(location: Dictionary) -> void:
 	AudioManager.play_ui()
 	if is_instance_valid(boarded_taxi) and bool(boarded_taxi.get("trip_active")):
@@ -2790,28 +2859,37 @@ func _set_navigation_destination(location: Dictionary) -> void:
 		return
 	navigation_destination = location.duplicate(true)
 	navigation_user_selected = true
+	_apply_destination()
+	GameState.set_notice("GPS destination set: %s. Follow the arrows." % str(location.get("name", "Dropped Pin")))
+	if is_instance_valid(boarded_taxi):
+		_offer_taxi_ride(navigation_destination)
+		return
+	_toggle_map()
+
+func _apply_destination() -> void:
 	if is_instance_valid(map_view):
 		map_view.set_destination(navigation_destination)
 	if is_instance_valid(mini_map_view):
 		mini_map_view.set_destination(navigation_destination)
-	GameState.set_notice("GPS destination set: %s. Follow the route and on-screen directions." % str(location.get("name", "Dropped Pin")))
+
+func _offer_taxi_ride(destination: Dictionary) -> void:
+	taxi_pending = destination.duplicate(true)
+	var fare := int(boarded_taxi.call("quote_fare", taxi_pending))
+	taxi_card_label.text = "TAXI TO %s\nFare: $%d    Your cash: $%d" % [str(destination.get("name", "Dropped Pin")).to_upper(), fare, GameState.wallet]
+	taxi_pay_button.text = "PAY $%d AND RIDE" % fare if GameState.wallet >= fare else "NOT ENOUGH CASH"
+	taxi_pay_button.disabled = GameState.wallet < fare
+	taxi_card.visible = true
+
+func _confirm_taxi_ride() -> void:
+	taxi_card.visible = false
+	if is_instance_valid(boarded_taxi) and bool(boarded_taxi.call("start_trip", taxi_pending)):
+		GameState.taxi_rides += 1
+		if is_instance_valid(map_panel):
+			map_panel.visible = false
+
+func _skip_taxi_ride() -> void:
 	if is_instance_valid(boarded_taxi):
-		var selected_destination := navigation_destination.duplicate(true)
-		var fare := int(boarded_taxi.call("quote_fare", selected_destination))
-		var confirmation := ConfirmationDialog.new()
-		confirmation.title = "CONFIRM TAXI JOURNEY"
-		confirmation.dialog_text = "Destination: %s\nEstimated fare: $%d\nYour cash balance: $%d\n\nPay the fare and start the journey?" % [str(selected_destination.get("name", "Dropped Pin")), fare, GameState.wallet]
-		confirmation.ok_button_text = "PAY $%d AND RIDE" % fare
-		confirmation.confirmed.connect(func():
-			if is_instance_valid(boarded_taxi) and bool(boarded_taxi.call("start_trip", selected_destination)):
-				_toggle_map()
-			confirmation.queue_free()
-		)
-		confirmation.canceled.connect(func(): confirmation.queue_free())
-		get_tree().root.add_child(confirmation)
-		confirmation.popup_centered()
-		return
-	_toggle_map()
+		boarded_taxi.call("skip_trip")
 
 func _clear_navigation_destination() -> void:
 	AudioManager.play_ui()
@@ -2824,148 +2902,176 @@ func _clear_navigation_destination() -> void:
 	_sync_objective_navigation()
 	GameState.set_notice("GPS destination cleared.")
 
-func _sync_objective_navigation() -> void:
-	# A destination chosen by the player takes priority over automatic mission GPS.
-	if navigation_user_selected:
+func _cycle_objective() -> void:
+	var goals := OBJECTIVES.list(GameState)
+	if goals.is_empty():
 		return
-	var next_destination: Dictionary = {}
-	if GameState.money_favour_active:
-		next_destination = {"id":"money_favour","name":"Contact's Favour","district":"Central District","position":Vector2(GameState.money_favour_target.x, GameState.money_favour_target.z)}
-	elif GameState.hospital_service_stage == 1 or GameState.hospital_service_stage == 3:
-		next_destination = {"id":"hospital_debt_service","name":"Hospital Community Service","district":"Old Town","position":Vector2(-70.0,-45.0)}
-	elif GameState.hospital_service_stage == 2:
-		next_destination = {"id":"hospital_supply_pickup","name":"Collect Hospital Supplies","district":"Riverside District","position":Vector2(70.0,45.0)}
-	elif GameState.brad_network_job_stage in [1, 2, 3]:
-		var job_names := {1:"Meet Brad",2:"Infinity Motors vehicle broker",3:"Executive client handover"}
-		var job_districts := {1:"Riverside District",2:"Dealership District",3:"Central District"}
-		next_destination = {"id":"brad_network_job","name":str(job_names[GameState.brad_network_job_stage]),"district":str(job_districts[GameState.brad_network_job_stage]),"position":Vector2(GameState.brad_network_job_target.x,GameState.brad_network_job_target.z)}
-	elif GameState.brad_meeting_active or GameState.brad_meeting_arrived:
-		next_destination = {"id":"brad_meeting","name":"Meet Brad","district":"Agreed Meeting Point","position":Vector2(GameState.brad_meeting_target.x,GameState.brad_meeting_target.z)}
-	elif GameState.contract_stage == 1:
-		next_destination = {"id":"special_contract","name":"Contract Objective","district":"Central District","position":Vector2(GameState.contract_target.x, GameState.contract_target.z)}
-	elif GameState.shift_active and GameState.job_delivery_stage == 1:
-		next_destination = {"id":"work_delivery","name":"Work Delivery","district":"Central District","position":Vector2(GameState.active_job_target.x,GameState.active_job_target.z)}
-	elif GameState.shift_active and GameState.job_delivery_stage == 2:
-		var workplace_ids := {"metro":"metro_office","bank":"city_bank","market":"riverside_market","hospital":"old_town_hospital"}
-		var workplace_id := str(workplace_ids.get(GameState.employer_id,""))
-		for location in MAP_SCRIPT.LOCATIONS:
-			if str(location.id) == workplace_id:
-				next_destination = location
-				break
-	elif GameState.friend_mission_stage in [1, 2]:
-		next_destination = {"id":"friend_delivery_am","name":"Amina's Workplace","district":"Old Town","position":Vector2(GameState.friend_mission_target.x,GameState.friend_mission_target.z)}
-	elif GameState.friend_mission_stage == 3:
-		var daniel_position := Vector2(-8.0,7.0)
-		var daniel_npc := GameState.call("_find_talkable_npc", "stranger_1") as Node3D
-		if is_instance_valid(daniel_npc):
-			daniel_position = Vector2(daniel_npc.global_position.x, daniel_npc.global_position.z)
-		next_destination = {"id":"friend_delivery_daniel","name":"Return to Daniel","district":"Central District","position":daniel_position}
-	elif GameState.side_mission_stage == 1:
-		next_destination = {"id":"daniel_phone","name":"Daniel's Lost Phone","district":"Central District","position":Vector2(GameState.side_mission_target.x,GameState.side_mission_target.z)}
-	elif GameState.side_mission_stage == 2:
-		var daniel_position := Vector2(-8,7)
-		if is_instance_valid(GameState.side_mission_contact):
-			daniel_position = Vector2(GameState.side_mission_contact.global_position.x,GameState.side_mission_contact.global_position.z)
-		next_destination = {"id":"return_to_daniel","name":"Return to Daniel","district":"Central District","position":daniel_position}
-	elif GameState.mission_stage == 1:
-		next_destination = {"id":"lost_parcel","name":"Maya's Lost Parcel","district":"Central District","position":Vector2(GameState.objective_position.x,GameState.objective_position.z)}
-	elif GameState.mission_stage == 2:
-		var maya_position := Vector2(5,9)
-		if is_instance_valid(GameState.mission_contact):
-			maya_position = Vector2(GameState.mission_contact.global_position.x,GameState.mission_contact.global_position.z)
-		next_destination = {"id":"return_to_maya","name":"Return to Maya","district":"Central District","position":maya_position}
-	if not next_destination.is_empty():
-		if str(navigation_destination.get("id","")) != str(next_destination.id):
-			navigation_destination = next_destination
-			if is_instance_valid(map_view):
-				map_view.set_destination(navigation_destination)
-			if is_instance_valid(mini_map_view):
-				mini_map_view.set_destination(navigation_destination)
-	elif str(navigation_destination.get("id","")) in ["work_delivery","lost_parcel","return_to_maya","daniel_phone","return_to_daniel","friend_delivery_am","friend_delivery_daniel","special_contract","money_favour","hospital_debt_service","hospital_supply_pickup","brad_meeting","brad_network_job"]:
-		navigation_destination = {}
-		if is_instance_valid(map_view):
-			map_view.set_destination({})
-		if is_instance_valid(mini_map_view):
-			mini_map_view.set_destination({})
+	var index := 0
+	for i in goals.size():
+		if str(goals[i].id) == tracked_objective_id:
+			index = (i + 1) % goals.size()
+	tracked_objective_id = str(goals[index].id)
+	navigation_user_selected = false
+	GameState.set_notice("Now tracking: %s. %s" % [goals[index].title, goals[index].hint])
 
-func _update_navigation_guidance() -> void:
+func _sync_objective_navigation() -> void:
+	var goals := OBJECTIVES.list(GameState)
+	tracked_objective = {}
+	for goal in goals:
+		if str(goal.id) == tracked_objective_id:
+			tracked_objective = goal
+	if tracked_objective.is_empty() and not goals.is_empty():
+		tracked_objective = goals[0]
+		tracked_objective_id = str(tracked_objective.id)
+	next_objective_button.visible = goals.size() > 1
+	var target: Variant = tracked_objective.get("position")
+	objective_marker.visible = target != null and current_building_id.is_empty()
+	if target != null:
+		objective_marker.position = Vector3((target as Vector2).x, 0.0, (target as Vector2).y)
+		(objective_marker.get_node("Title") as Label3D).text = str(tracked_objective.title).to_upper()
+	# A place the player picked wins until they reach it.
+	if navigation_user_selected:
+		var chosen: Vector2 = navigation_destination.get("position", Vector2.ZERO)
+		if is_instance_valid(GameState.player) and Vector2(GameState.player.global_position.x, GameState.player.global_position.z).distance_to(chosen) < 9.0 and not is_instance_valid(boarded_taxi):
+			navigation_user_selected = false
+			GameState.set_notice("You have arrived at %s." % str(navigation_destination.get("name", "your destination")))
+		else:
+			return
+	var next: Dictionary = {}
+	if target != null:
+		next = {"id": tracked_objective.id, "name": tracked_objective.title, "district": tracked_objective.hint, "position": target}
+	if str(next.get("id", "")) != str(navigation_destination.get("id", "")) or (not next.is_empty() and (next.position as Vector2).distance_to(navigation_destination.get("position", Vector2.ZERO)) > 1.0):
+		navigation_destination = next
+		_apply_destination()
+
+func _update_navigation_guidance(delta: float) -> void:
 	if not is_instance_valid(navigation_label):
 		return
+	compass_arrow.visible = false
 	if navigation_destination.is_empty() or not is_instance_valid(GameState.player):
-		navigation_label.text = "GPS  •  No destination selected. Open MAP and tap anywhere."
+		route_guide.clear()
+		navigation_label.text = "" if tracked_objective.is_empty() else "%s  •  %s" % [tracked_objective.title, tracked_objective.hint]
 		return
 	var target: Vector2 = navigation_destination.get("position", Vector2.ZERO)
 	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var route := _build_navigation_route(current, target)
-	var route_distance := 0.0
-	for i in range(route.size() - 1):
-		route_distance += route[i].distance_to(route[i + 1])
-	var district := str(navigation_destination.get("district", "Custom Destination"))
 	var destination_name := str(navigation_destination.get("name", "Dropped Pin"))
-	if route_distance < 3.0 or current.distance_to(target) < 3.0:
-		navigation_label.text = "ARRIVED  •  %s (%s)" % [destination_name, district]
+	if current.distance_to(target) < 4.0:
+		route_guide.clear()
+		navigation_label.text = "ARRIVED  •  %s" % destination_name
 		return
-	var next_waypoint: Vector2 = route[1] if route.size() > 1 else target
-	var direction := next_waypoint - current
-	if direction.length_squared() < 0.25:
-		direction = target - current
-	var bearing := "N"
-	if absf(direction.x) > absf(direction.y):
-		bearing = "E" if direction.x > 0.0 else "W"
+	var route := ROUTER.route(current, target)
+	var total := ROUTER.length(route)
+	var waypoint: Vector2 = route[1] if route.size() > 1 else target
+	if current.distance_to(waypoint) < 3.0 and route.size() > 2:
+		waypoint = route[2]
+	var direction := (waypoint - current).normalized()
+	var heading: Vector2 = MAP_SCRIPT.player_heading()
+	var instruction := "Go straight"
+	if heading.dot(direction) < -0.5:
+		instruction = "Turn around"
+	elif heading.dot(direction) < 0.7:
+		instruction = "Turn right" if heading.cross(direction) > 0.0 else "Turn left"
+	navigation_label.text = "GPS  •  %s  •  %dm\n%s" % [destination_name, roundi(total), instruction]
+	var indoors := not current_building_id.is_empty() or GameState.is_in_prison
+	if indoors or not bool(GameState.settings.route_arrows):
+		route_guide.clear()
 	else:
-		bearing = "S" if direction.y > 0.0 else "N"
-	var instruction := "Continue %s" % bearing
-	var visual := GameState.player.get_node_or_null("HumanVisual") as Node3D
-	var forward := -visual.global_transform.basis.z if is_instance_valid(visual) else -GameState.player.global_transform.basis.z
-	var heading := Vector2(forward.x, forward.z).normalized()
-	var desired := direction.normalized()
-	if heading.length_squared() > 0.01:
-		var cross := heading.x * desired.y - heading.y * desired.x
-		var dot := heading.dot(desired)
-		if dot < 0.35:
-			instruction = "Turn right" if cross > 0.0 else "Turn left"
-	var next_distance := current.distance_to(next_waypoint)
-	if next_distance < 2.0:
-		instruction = "Continue %s" % bearing
-		next_distance = route_distance
-	navigation_label.text = "GPS  •  %s  •  %dm left\n%s in %dm" % [destination_name, roundi(route_distance), instruction, roundi(next_distance)]
+		route_guide.show_route(route, delta)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and not indoors and (not is_instance_valid(map_panel) or not map_panel.visible) and not GameState.dialogue_active:
+		var forward := -camera.global_transform.basis.z
+		compass_arrow.angle = Vector2(forward.x, forward.z).normalized().angle_to(direction)
+		compass_arrow.caption = "%dm" % roundi(total)
+		compass_arrow.visible = true
+		compass_arrow.queue_redraw()
 
-func _build_navigation_route(start: Vector2, target: Vector2) -> PackedVector2Array:
-	var roads: Array = MAP_SCRIPT.ROAD_GRID
-	var start_road := Vector2(_nearest_road_coordinate(start.x, roads), _nearest_road_coordinate(start.y, roads))
-	var target_road := Vector2(_nearest_road_coordinate(target.x, roads), _nearest_road_coordinate(target.y, roads))
-	var route := PackedVector2Array([start])
-	var start_approach := Vector2(start_road.x, start.y)
-	if route[route.size() - 1].distance_to(start_approach) > 0.5:
-		route.append(start_approach)
-	if route[route.size() - 1].distance_to(start_road) > 0.5:
-		route.append(start_road)
-	var horizontal_turn := Vector2(target_road.x, start_road.y)
-	if route[route.size() - 1].distance_to(horizontal_turn) > 0.5:
-		route.append(horizontal_turn)
-	if route[route.size() - 1].distance_to(target_road) > 0.5:
-		route.append(target_road)
-	var target_approach := Vector2(target_road.x, target.y)
-	if route[route.size() - 1].distance_to(target_approach) > 0.5:
-		route.append(target_approach)
-	if route[route.size() - 1].distance_to(target) > 0.5:
-		route.append(target)
-	return route
+func _fill_places() -> void:
+	for child in places_column.get_children():
+		places_column.remove_child(child)
+		child.queue_free()
+	var groups := {"work": ["office", "bank", "university", "dealership", "weapons"], "fun": ["cafe", "market", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "mall"], "service": ["hospital", "atm", "police", "fire", "prison", "library", "hotel", "player_home", "home", "taxi"]}
+	var here := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		here = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	var places: Array = MAP_SCRIPT.LOCATIONS.duplicate()
+	places.sort_custom(func(a, b): return here.distance_to(a.position) < here.distance_to(b.position))
+	for location in places:
+		if places_filter != "all" and not str(location.get("building_type", "")) in groups[places_filter]:
+			continue
+		var place_button := Button.new()
+		place_button.text = "%s\n%dm • %s" % [location.name, roundi(here.distance_to(location.position)), location.district]
+		place_button.custom_minimum_size.y = 56
+		place_button.clip_text = true
+		place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		place_button.pressed.connect(_set_navigation_destination.bind(location))
+		places_column.add_child(place_button)
+	TOUCH.pass_drags_through(places_column)
 
-func _nearest_road_coordinate(value: float, roads: Array) -> float:
-	var selected: float = roads[0]
-	var best_distance := absf(value - selected)
-	for road_value in roads:
-		var candidate := absf(value - float(road_value))
-		if candidate < best_distance:
-			best_distance = candidate
-			selected = float(road_value)
-	return selected
+func _hud_button(layer: CanvasLayer, text_value: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 17)
+	button.visible = false
+	button.z_index = 100
+	button.pressed.connect(action)
+	layer.add_child(button)
+	return button
+
+func _anchor_bottom_centre(button: Button, left: float, right: float) -> void:
+	button.anchor_left = 0.5
+	button.anchor_right = 0.5
+	button.anchor_top = 0.82
+	button.anchor_bottom = 0.82
+	button.offset_left = left
+	button.offset_right = right
+	button.offset_top = 0.0
+	button.offset_bottom = 64.0
+
+func _toggle_sit() -> void:
+	if is_instance_valid(GameState.player):
+		GameState.player.call("toggle_sit")
+
+func _update_context_buttons() -> void:
+	var player := GameState.player
+	if not is_instance_valid(player) or not is_instance_valid(sit_button):
+		return
+	var riding := is_instance_valid(boarded_taxi)
+	var driving := is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver"))
+	var busy := GameState.dialogue_active or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+	sit_button.visible = not riding and not driving and not busy
+	sit_button.text = "STAND" if bool(player.get("sitting")) else "SIT"
+	leave_button.visible = not current_building_id.is_empty() and not busy
+	var moving_taxi := riding and bool(boarded_taxi.get("trip_active"))
+	taxi_skip_button.visible = moving_taxi and not busy
+	taxi_pick_button.visible = riding and not moving_taxi and not busy
+	if not riding and is_instance_valid(taxi_card):
+		taxi_card.visible = false
+
+func _watch_dialogue(delta: float) -> void:
+	if not GameState.dialogue_active:
+		_dialogue_end_timer = 0.0
+		return
+	var speaker := _find_nearest_talkable_npc(9.0, GameState.dialogue_npc_id)
+	if not is_instance_valid(speaker):
+		_close_character_dialogue()
+		return
+	# After a goodbye the panel closes by itself.
+	if GameState.dialogue_choices.is_empty():
+		_dialogue_end_timer += delta
+		if _dialogue_end_timer > 2.2:
+			_close_character_dialogue()
+	else:
+		_dialogue_end_timer = 0.0
 
 func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.visible = not map_panel.visible
 		if map_panel.visible and is_instance_valid(map_view):
+			if is_instance_valid(phone_panel):
+				phone_panel.visible = false
+			_fill_places()
+			map_view.recentre()
 			map_view.queue_redraw()
 
 func _toggle_phone() -> void:
@@ -3235,6 +3341,56 @@ func _sync_owned_vehicle() -> void:
 			var speed := float(owned_vehicle.get("current_speed"))
 			var gear := "R" if speed < -0.2 else "D"
 			vehicle_speed_label.text = "%s  •  %d km/h" % [gear, roundi(absf(speed) * 3.6)]
+
+# Brings any registered car to the kerb beside the player.
+func call_vehicle(vehicle_id: String) -> bool:
+	var player := GameState.player
+	if not GameState.owned_vehicles.has(vehicle_id) or not is_instance_valid(player):
+		return false
+	if GameState.is_in_prison:
+		GameState.set_notice("Cars cannot be delivered to the correctional facility.")
+		return false
+	if not current_building_id.is_empty():
+		GameState.set_notice("Step outside first, then call your car.")
+		return false
+	if is_instance_valid(boarded_taxi) or (is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver"))):
+		GameState.set_notice("Leave your current vehicle before calling another.")
+		return false
+	GameState.active_vehicle_id = vehicle_id
+	# Delivered locked, so a parked car cannot be stolen; DRIVE unlocks it.
+	GameState.car_is_locked = true
+	GameState.car_is_parked = true
+	_sync_owned_vehicle()
+	var here := Vector2(player.global_position.x, player.global_position.z)
+	var road := ROUTER.kerb(here)
+	var vertical := is_equal_approx(road.x, ROUTER.nearest_road(road.x))
+	var along := Vector2(0.0, 1.0) if vertical else Vector2(1.0, 0.0)
+	var across := Vector2(1.0, 0.0) if vertical else Vector2(0.0, 1.0)
+	var side := signf((here - road).dot(across))
+	if side == 0.0:
+		side = 1.0
+	# Park on the player's side of the street, never on top of them.
+	var spot := road + across * side * 2.4
+	for step in [0.0, 5.0, -5.0, 10.0, -10.0]:
+		var candidate: Vector2 = road + across * side * 2.4 + along * float(step)
+		var clear := candidate.distance_to(here) > 3.2
+		for other in get_tree().get_nodes_in_group("road_vehicles"):
+			if Vector2(other.global_position.x, other.global_position.z).distance_to(candidate) < 5.0:
+				clear = false
+		if clear:
+			spot = candidate
+			break
+	owned_vehicle.global_position = Vector3(spot.x, 0.05, spot.y)
+	owned_vehicle.rotation = Vector3(0.0, 0.0 if vertical else PI * 0.5, 0.0)
+	owned_vehicle.set("velocity", Vector3.ZERO)
+	owned_vehicle.set("current_speed", 0.0)
+	owned_vehicle.set("locked", true)
+	AudioManager.play_horn_at(owned_vehicle)
+	var info: Dictionary = GameState.VEHICLE_CATALOG.get(vehicle_id, {})
+	GameState.set_notice("Your %s has arrived, %dm away. Walk over and tap UNLOCK & DRIVE." % [str(info.get("name", "car")), roundi(spot.distance_to(here))])
+	navigation_user_selected = false
+	GameState.save_game()
+	return true
 
 func _toggle_vehicle_entry() -> void:
 	if GameState.is_in_prison:

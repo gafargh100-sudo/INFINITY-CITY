@@ -3,6 +3,7 @@ extends CharacterBody3D
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
+const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
@@ -21,10 +22,7 @@ var run_animation := ""
 var combat_stance := ""
 var combat_target: Node3D
 var combat_attack_timer := 0.0
-var combat_skeleton: Skeleton3D
 var combat_model: Node3D
-var combat_bones: Dictionary = {}
-var combat_base_rotations: Dictionary = {}
 var vehicle_camera_mode: bool = false
 # Where the player has swiped the on-foot camera to (pitch, yaw).
 var look_rotation: Vector3 = Vector3.ZERO
@@ -41,6 +39,12 @@ var story_performance_active: bool = false
 var story_cinematic_active: bool = false
 # Seconds since the camera was last swiped, used to recentre behind the car.
 var _look_idle: float = 0.0
+var body_animator: Node
+var sitting: bool = false
+var activity_pose: String = ""
+var activity_time: float = 0.0
+var seat: Node3D
+var _combat_hold: float = 0.0
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
@@ -127,9 +131,7 @@ func refresh_character_model() -> void:
 	walk_animation = ""
 	run_animation = ""
 	combat_model = null
-	combat_skeleton = null
-	combat_bones.clear()
-	combat_base_rotations.clear()
+	body_animator = null
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
 	# The downloaded rig faces +Z; Godot character movement faces -Z.
@@ -142,30 +144,7 @@ func refresh_character_model() -> void:
 	loaded_model_from_asset_cache = loaded_from_asset_cache
 	combat_model = model
 	_find_model_animations(model)
-	_find_combat_skeleton(model)
-func _find_combat_skeleton(node: Node) -> void:
-	if node is Skeleton3D and not is_instance_valid(combat_skeleton):
-		combat_skeleton = node as Skeleton3D
-		combat_bones.clear()
-		combat_base_rotations.clear()
-		for bone_index in range(combat_skeleton.get_bone_count()):
-			var bone_name := str(combat_skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
-			if bone_name.contains("rightarm") and not bone_name.contains("forearm"):
-				combat_bones["right_arm"] = bone_index
-			elif bone_name.contains("leftarm") and not bone_name.contains("forearm"):
-				combat_bones["left_arm"] = bone_index
-			elif bone_name.contains("rightforearm"):
-				combat_bones["right_forearm"] = bone_index
-			elif bone_name.contains("leftforearm"):
-				combat_bones["left_forearm"] = bone_index
-			elif bone_name == "spine1" or (bone_name == "spine" and not combat_bones.has("spine")):
-				combat_bones["spine"] = bone_index
-			combat_base_rotations[bone_index] = combat_skeleton.get_bone_pose_rotation(bone_index)
-		return
-	for child in node.get_children():
-		_find_combat_skeleton(child)
-
-
+	body_animator = BODY_ANIMATOR.attach(model)
 func set_combat_stance(stance: String, target: Node3D = null) -> void:
 	combat_stance = stance
 	combat_target = target
@@ -178,8 +157,80 @@ func set_combat_stance(stance: String, target: Node3D = null) -> void:
 
 
 func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
+	stand_up()
 	set_combat_stance(stance, target)
-	combat_attack_timer = 0.24
+	combat_attack_timer = 0.34
+	_combat_hold = 2.2
+	if stance == "melee" and is_instance_valid(body_animator):
+		body_animator.call("punch")
+
+
+# Play an activity (exercise, meal, rest) for a few seconds; moving cancels it.
+func perform_activity(pose: String, seconds: float = 6.0) -> void:
+	sitting = false
+	activity_pose = pose
+	activity_time = seconds
+
+
+func toggle_sit() -> void:
+	sitting = not sitting
+	activity_time = 0.0
+
+
+func stand_up() -> void:
+	sitting = false
+	activity_time = 0.0
+
+
+# Put the camera and body back under control after a teleport or cutscene.
+func face_direction(direction: Vector3) -> void:
+	stand_up()
+	_end_combat()
+	cinematic_time_remaining = 0.0
+	cinematic_camera_override = false
+	story_cinematic_active = false
+	velocity = Vector3.ZERO
+	var yaw := atan2(-direction.x, -direction.z)
+	look_rotation = Vector3(-0.12, yaw, 0.0)
+	if is_instance_valid(camera_pivot):
+		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
+		camera_pivot.rotation = look_rotation
+	if is_instance_valid(visual_root):
+		visual_root.rotation.y = yaw
+
+
+func _end_combat() -> void:
+	combat_stance = ""
+	combat_target = null
+	_combat_hold = 0.0
+
+
+func _update_pose(delta: float) -> void:
+	_combat_hold = maxf(0.0, _combat_hold - delta)
+	if combat_stance != "" and (_combat_hold <= 0.0 or not is_instance_valid(combat_target)):
+		_end_combat()
+	activity_time = maxf(0.0, activity_time - delta)
+	var pose := ""
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
+	if moving:
+		sitting = false
+		activity_time = 0.0
+	elif combat_stance != "":
+		pose = "shoot" if combat_stance == "shoot" else "fight"
+	elif GameState.dialogue_active:
+		pose = "sit_talk" if sitting else ("talk" if not GameState.dialogue_player_text.is_empty() and fposmod(Time.get_ticks_msec() * 0.001, 6.0) > 3.5 else "listen")
+	elif activity_time > 0.0:
+		pose = activity_pose
+	elif sitting:
+		pose = "sit"
+	if is_instance_valid(body_animator):
+		body_animator.call("set_pose", pose)
+	var seated: bool = pose in BODY_ANIMATOR.SEATED
+	if seated and not is_instance_valid(seat):
+		seat = BODY_ANIMATOR.make_seat()
+		visual_root.add_child(seat)
+	if is_instance_valid(seat):
+		seat.visible = seated
 
 
 func _process(delta: float) -> void:
@@ -188,7 +239,7 @@ func _process(delta: float) -> void:
 		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if use_performance else "neutral", dialogue_gesture if use_performance else "neutral", delta)
 	dialogue_performance_active = GameState.dialogue_active
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
-	_apply_combat_pose(delta)
+	_update_pose(delta)
 	_update_cinematic_camera(delta)
 
 
@@ -289,44 +340,6 @@ func _update_cinematic_camera(delta: float) -> void:
 			camera.fov = lerpf(camera.fov, 70.0, minf(1.0, delta * 2.2))
 
 
-func _apply_combat_pose(delta: float) -> void:
-	if is_instance_valid(combat_model):
-		combat_model.rotation.x = lerpf(combat_model.rotation.x, -0.10 if combat_stance == "shoot" else (-0.16 if combat_stance == "melee" else 0.0), minf(1.0, delta * 9.0))
-	if not is_instance_valid(combat_skeleton):
-		return
-	for key in combat_bones:
-		var bone_index: int = int(combat_bones[key])
-		var base_rotation: Quaternion = combat_base_rotations.get(bone_index, Quaternion.IDENTITY)
-		var offset := Quaternion.IDENTITY
-		if combat_stance == "shoot":
-			match str(key):
-				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-72.0 if combat_attack_timer > 0.0 else -62.0))
-				"left_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(62.0))
-				"right_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
-				"left_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
-				"spine":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-8.0))
-		elif combat_stance == "melee":
-			match str(key):
-				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-92.0 if combat_attack_timer > 0.0 else -48.0))
-				"left_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(38.0))
-				"right_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-82.0))
-				"left_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-28.0))
-				"spine":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-13.0))
-		var target_rotation: Quaternion = base_rotation * offset
-		var current_rotation := combat_skeleton.get_bone_pose_rotation(bone_index)
-		combat_skeleton.set_bone_pose_rotation(bone_index, current_rotation.slerp(target_rotation, minf(1.0, delta * 12.0)))
-
-
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
 		animation_player = node as AnimationPlayer
@@ -401,8 +414,8 @@ func _physics_process(delta: float) -> void:
 	_update_model_animation(actual_speed / animation_speed_limit)
 
 func _rotate_camera(delta_motion: Vector2) -> void:
-	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity, -PI, PI)
-	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-50.0), 0.2 if vehicle_camera_mode else deg_to_rad(35.0))
+	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity * float(GameState.settings.look_sensitivity), -PI, PI)
+	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity * float(GameState.settings.look_sensitivity), deg_to_rad(-50.0), 0.2 if vehicle_camera_mode else deg_to_rad(35.0))
 	_look_idle = 0.0
 	if not vehicle_camera_mode and cinematic_time_remaining <= 0.0:
 		camera_pivot.rotation = look_rotation

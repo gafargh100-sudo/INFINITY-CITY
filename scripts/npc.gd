@@ -4,6 +4,7 @@ const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 const CITY_LIFE_DIRECTOR = preload("res://scripts/city_life_director.gd")
 const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
+const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 
 @export var npc_id: String = "stranger"
 @export var npc_name: String = "Stranger"
@@ -73,6 +74,15 @@ var conversation_gesture: String = "talking"
 var dialogue_performance_active: bool = false
 var story_performance_active: bool = false
 var story_cinematic_hold: bool = false
+var body_animator: Node
+var activity_pose: String = ""
+var activity_timer: float = 0.0
+var greet_timer: float = 0.0
+var greet_cooldown: float = 0.0
+var fight_timer: float = 0.0
+var flee_timer: float = 0.0
+var punch_cooldown: float = 0.8
+var seat: Node3D
 
 func _process(delta: float) -> void:
 	var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
@@ -114,7 +124,10 @@ func _ready() -> void:
 	navigation_agent.name = "NavigationAgent3D"
 	navigation_agent.radius = 0.38
 	navigation_agent.height = 1.75
-	navigation_agent.path_desired_distance = 0.45
+	# The baked mesh sits about 0.4 m above the walking surface. Without this
+	# correction an agent never "reaches" its first waypoint and stands still.
+	navigation_agent.path_height_offset = 0.4
+	navigation_agent.path_desired_distance = 0.65
 	navigation_agent.target_desired_distance = 0.75
 	navigation_agent.avoidance_enabled = true
 	navigation_agent.max_speed = 5.0
@@ -184,6 +197,7 @@ func _load_character_model() -> void:
 	add_child(character)
 	_find_animations(character)
 	character_rest_rotation = character.rotation
+	body_animator = BODY_ANIMATOR.attach(character)
 
 func _set_character_model_visible(root: Node, visibility_state: bool) -> void:
 	if root is VisualInstance3D:
@@ -252,6 +266,16 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_for
 	if is_instance_valid(animation_player) and hit_animation != "":
 		animation_player.play(hit_animation, 0.06)
 	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
+	if is_instance_valid(body_animator):
+		body_animator.call("flinch")
+	if melee and not is_attendant and not is_companion and not is_meeting and health > 0:
+		# Most people hit back; the timid ones run for it.
+		if health > 30 and (is_inmate or absi(npc_id.hash()) % 3 != 0):
+			fight_timer = 14.0
+			flee_timer = 0.0
+		else:
+			fight_timer = 0.0
+			flee_timer = 7.0
 	if melee and not assault_reported:
 		assault_reported = true
 		GameState.report_crime("assault against %s" % npc_name)
@@ -284,6 +308,11 @@ func should_avoid_player_after_broken_promise() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_behave(delta)
+	_update_pose(delta)
+
+
+func _behave(delta: float) -> void:
 	if is_instance_valid(GameState.player):
 		var player_distance := global_position.distance_to(GameState.player.global_position)
 		if is_instance_valid(character_model):
@@ -332,6 +361,17 @@ func _physics_process(delta: float) -> void:
 		return
 	else:
 		_restore_hit_pose(delta)
+
+	if GameState.dialogue_active and GameState.dialogue_npc_id == npc_id:
+		_stop_and_slide(delta)
+		if is_instance_valid(GameState.player):
+			_face_position(GameState.player.global_position, delta)
+		_play_animation(false)
+		return
+
+	if fight_timer > 0.0 or flee_timer > 0.0:
+		_behave_in_fight(delta)
+		return
 
 	crime_event_timer -= delta
 	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate and not is_citizen:
@@ -485,7 +525,10 @@ func _physics_process(delta: float) -> void:
 			_play_animation(false)
 		return
 
-	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.0:
+	# Inmates heading out for recreation should not freeze just because the
+	# player is standing nearby in the cell.
+	var notice_radius := 1.6 if is_inmate and prison_yard_mode else 3.0
+	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < notice_radius:
 		_stop_and_slide(delta)
 		_face_position(GameState.player.global_position, delta)
 		_play_animation(false)
@@ -501,7 +544,9 @@ func _physics_process(delta: float) -> void:
 		_stop_and_slide(delta)
 		_play_animation(false)
 		_choose_wander_destination()
-		wait_time = rng.randf_range(1.0, 4.0)
+		# Stay long enough to actually do something before moving on.
+		wait_time = rng.randf_range(5.0, 13.0)
+		activity_timer = 0.0
 		return
 
 	_follow_navigation_path(wander_speed, delta, next_path_position)
@@ -716,3 +761,145 @@ func _apply_character_material_quality(node: Node) -> void:
 					mesh_instance.set_surface_override_material(surface_index, material)
 	for child in node.get_children():
 		_apply_character_material_quality(child)
+
+
+func _behave_in_fight(delta: float) -> void:
+	var player := GameState.player
+	if not is_instance_valid(player):
+		fight_timer = 0.0
+		flee_timer = 0.0
+		return
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	var distance := offset.length()
+	if flee_timer > 0.0:
+		flee_timer -= delta
+		if distance < 14.0 and offset.length_squared() > 0.01:
+			var away := -offset.normalized()
+			velocity.x = away.x * 3.6
+			velocity.z = away.z * 3.6
+			rotation.y = lerp_angle(rotation.y, atan2(-away.x, -away.z), 8.0 * delta)
+			move_and_slide()
+			_play_animation(true)
+		else:
+			_stop_and_slide(delta)
+			_play_animation(false)
+		return
+	fight_timer -= delta
+	if distance > 12.0 or GameState.health <= 20:
+		fight_timer = 0.0
+		return
+	_face_position(player.global_position, delta)
+	if distance > 1.25:
+		var toward := offset.normalized()
+		velocity.x = toward.x * 2.6
+		velocity.z = toward.z * 2.6
+		move_and_slide()
+		_play_animation(true)
+		return
+	_stop_and_slide(delta)
+	punch_cooldown -= delta
+	if punch_cooldown <= 0.0:
+		punch_cooldown = rng.randf_range(0.9, 1.6)
+		if is_instance_valid(body_animator):
+			body_animator.call("punch")
+		AudioManager.play_melee_impact()
+		GameState.hurt_player(3, npc_name)
+
+
+func _update_pose(delta: float) -> void:
+	if not is_instance_valid(body_animator):
+		return
+	greet_timer = maxf(0.0, greet_timer - delta)
+	greet_cooldown = maxf(0.0, greet_cooldown - delta)
+	activity_timer -= delta
+	var next := ""
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.25
+	if defeated or moving or hit_reaction_timer > 0.0:
+		next = ""
+		if moving:
+			activity_timer = 0.0
+	elif fight_timer > 0.0:
+		next = "fight"
+	elif GameState.dialogue_active and GameState.dialogue_npc_id == npc_id:
+		next = "talk" if GameState.dialogue_player_text.is_empty() or fposmod(Time.get_ticks_msec() * 0.001, 6.0) < 3.5 else "listen"
+	elif story_cinematic_hold or story_performance_active:
+		next = "talk"
+	else:
+		var player_near := is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < 3.2
+		if player_near and greet_cooldown <= 0.0:
+			greet_cooldown = 40.0
+			greet_timer = 1.8
+		if greet_timer > 0.0:
+			next = "wave"
+		else:
+			if activity_timer <= 0.0:
+				_pick_activity()
+			next = activity_pose
+			# Someone standing next to the player turns their attention to them.
+			if player_near and greet_cooldown > 34.0 and not next in BODY_ANIMATOR.SEATED:
+				next = "listen"
+	body_animator.call("set_pose", next)
+	_show_seat(next in BODY_ANIMATOR.SEATED)
+
+
+func _pick_activity() -> void:
+	activity_timer = rng.randf_range(6.0, 14.0)
+	var options: Array = ["phone", "text", "sit", "fold_arms", "stretch"]
+	if is_attendant:
+		options = ["type", "serve", "serve", "fold_arms", "text"]
+	elif is_inmate:
+		var phase := str(PrisonComplex.phase_for_hour(GameState.game_hour).id)
+		match phase:
+			"recreation":
+				options = ["curls", "squats", "jacks", "hoops", "fight", "stretch", "sit_talk", "talk"]
+			"breakfast", "lunch":
+				options = ["sit_eat"]
+			"association":
+				options = ["sit_talk", "talk", "sit_read", "stretch"]
+			_:
+				options = ["sit", "sit_read", "squats", "stretch", "fold_arms", "sit_talk"]
+	elif life_enabled and life_activity == "working":
+		var action := str(life_profile.get("work_action", "")).to_lower()
+		if action.contains("clean") or action.contains("sweep"):
+			options = ["sweep"]
+		elif action.contains("serv") or action.contains("cook") or action.contains("sell") or action.contains("stock") or action.contains("repair"):
+			options = ["serve", "serve", "talk"]
+		else:
+			options = ["type", "type", "sit_read", "phone"]
+	elif life_enabled:
+		options = ["sit", "sit_eat", "phone", "dance", "stretch", "sit_talk"]
+	if not is_attendant and _has_company():
+		options = ["talk", "listen"] if not is_inmate or activity_pose != "fight" else ["fight"]
+	activity_pose = str(options[rng.randi() % options.size()])
+
+
+func _has_company() -> bool:
+	for other in get_tree().get_nodes_in_group("talkable_npcs"):
+		if other == self or not (other is Node3D):
+			continue
+		var offset: Vector3 = (other as Node3D).global_position - global_position
+		if offset.length() < 2.4 and (other as Node3D).visible:
+			rotation.y = atan2(-offset.x, -offset.z)
+			return true
+	return false
+
+
+func _show_seat(wanted: bool) -> void:
+	if not wanted:
+		if is_instance_valid(seat):
+			seat.visible = false
+		return
+	if not is_instance_valid(seat):
+		seat = BODY_ANIMATOR.make_seat()
+		add_child(seat)
+	seat.visible = true
+
+
+func describe_activity() -> String:
+	var names := {"sit": "taking a break", "sit_talk": "sitting and chatting", "sit_eat": "having a meal", "sit_read": "reading", "talk": "catching up with someone", "listen": "catching up with someone", "phone": "on a call", "text": "answering messages", "type": "working", "serve": "serving people", "sweep": "cleaning up", "curls": "lifting weights", "squats": "working out", "jacks": "exercising", "hoops": "shooting hoops", "fight": "practising some boxing", "dance": "dancing", "stretch": "stretching my legs", "fold_arms": "watching the street"}
+	if is_instance_valid(body_animator) and names.has(activity_pose):
+		return names[activity_pose]
+	if life_enabled:
+		return life_activity
+	return "walking around"

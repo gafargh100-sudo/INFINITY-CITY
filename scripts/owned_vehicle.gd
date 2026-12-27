@@ -544,7 +544,7 @@ func _select_vehicle_asset() -> String:
 var _using_shared_style := false
 
 func _apply_shared_style() -> void:
-	if _using_shared_style or not VehicleStyle.apply(visual_root):
+	if _using_shared_style or not VehicleStyle.apply(visual_root, VehicleStyle.owned_style(vehicle_id)):
 		return
 	_using_shared_style = true
 	_using_imported_vehicle = true

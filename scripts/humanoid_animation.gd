@@ -22,7 +22,7 @@ static func find_clip(player: AnimationPlayer, keywords: Array) -> String:
 	return ""
 
 static func play_locomotion(player: AnimationPlayer, idle_clip: String, walk_clip: String, run_clip: String, speed_ratio: float, run_threshold: float = 0.72, blend_time: float = 0.18) -> void:
-	if not is_instance_valid(player):
+	if not is_instance_valid(player) or bool(player.get_meta("posing", false)):
 		return
 	var clip := idle_clip
 	if speed_ratio > 0.08:
@@ -35,5 +35,5 @@ static func play_locomotion(player: AnimationPlayer, idle_clip: String, walk_cli
 	if animation != null and animation.loop_mode == Animation.LOOP_NONE:
 		animation.loop_mode = Animation.LOOP_LINEAR
 	player.speed_scale = lerpf(0.82, 1.22, clampf(speed_ratio, 0.0, 1.0))
-	if player.current_animation != clip:
+	if player.current_animation != clip or not player.is_playing():
 		player.play(clip, blend_time)

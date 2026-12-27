@@ -61,7 +61,7 @@ static func _expression_weight(shape_name: String, emotion: String, gesture: Str
 			return 0.0
 
 static func _apply_gesture_recursive(node: Node, emotion: String, gesture: String, delta: float) -> void:
-	if node is Skeleton3D:
+	if node is Skeleton3D and not node.has_meta("body_animator"):
 		var skeleton := node as Skeleton3D
 		var base_pose: Dictionary = skeleton.get_meta("dialogue_base_pose", {})
 		if base_pose.is_empty():
