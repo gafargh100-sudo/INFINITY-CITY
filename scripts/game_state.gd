@@ -1855,6 +1855,16 @@ func meet_brad() -> void:
 	save_game()
 	hud_updated.emit()
 
+## The "Meet Brad" step of his vehicle deal, confirmed face to face.
+func meet_brad_for_deal() -> void:
+	if brad_network_job_stage != 1:
+		return
+	brad_network_job_stage = 2
+	brad_network_job_target = Vector3(72.0, 0.0, -42.0)
+	notice = "Brad: Good, you made it. Now go and see the vehicle broker."
+	save_game()
+	hud_updated.emit()
+
 func call_brad_for_backup() -> void:
 	call_brad_to_meeting("plaza")
 

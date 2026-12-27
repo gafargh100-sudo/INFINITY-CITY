@@ -1,5 +1,6 @@
 extends Node3D
 
+const INTERACTION_MENU = preload("res://scripts/interaction_menu.gd")
 const VISUAL_STYLE = preload("res://scripts/visual_style.gd")
 const SURFACES = preload("res://scripts/material_library.gd")
 const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
@@ -84,6 +85,8 @@ var aim_marker: MeshInstance3D
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
 var interaction_button: Button
+var interaction_menu: PanelContainer
+var _menu_opened_at := Vector3.ZERO
 var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
 var brad_building_visit_timer: float = 65.0
@@ -157,7 +160,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not StoryCinematicDirector.is_playing():
 		if Input.is_action_just_pressed("interact"):
-			_interact_with_nearest_npc()
+			_on_interaction_pressed()
 		if Input.is_action_just_pressed("phone"):
 			_toggle_phone()
 		if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
@@ -1816,7 +1819,7 @@ func _create_location_entrance(location: Dictionary) -> void:
 
 func _on_city_location_entered(body: Node3D, location: Dictionary) -> void:
 	if body == GameState.player:
-		GameState.set_notice("Entrance: %s. Tap TALK to enter." % str(location.name))
+		GameState.set_notice("Entrance: %s. Tap the action button to enter." % str(location.name))
 
 func _enter_destination_building(location: Dictionary) -> void:
 	AudioManager.play_door()
@@ -2133,7 +2136,7 @@ func _update_brad_building_routine(delta: float) -> void:
 		if is_instance_valid(candidate):
 			brad = candidate
 			break
-	if not is_instance_valid(brad) or not brad.has_method("start_building_visit"):
+	if not is_instance_valid(brad) or not brad.has_method("start_building_visit") or GameState.brad_meeting_active or GameState.brad_meeting_arrived:
 		return
 	var destinations := ["city_bank", "riverside_market", "old_town_cafe", "old_town_hospital", "university", "car_dealership"]
 	var wanted_id: String = destinations[brad_building_visit_index % destinations.size()]
@@ -2395,8 +2398,10 @@ func _create_hud() -> void:
 	interaction_button.z_index = 100
 	# Use the Button's pressed signal so mouse and Android touch share
 	# the same reliable activation path.
-	interaction_button.pressed.connect(_interact_with_nearest_npc)
+	interaction_button.pressed.connect(_on_interaction_pressed)
 	hud_layer.add_child(interaction_button)
+	interaction_menu = INTERACTION_MENU.new()
+	interaction_menu.chosen.connect(_on_interaction_chosen)
 	var phone_button := Button.new()
 	phone_button.text = "PHONE"
 	phone_button.anchor_left = 1.0
@@ -2612,6 +2617,7 @@ func _create_hud() -> void:
 	phone_panel.offset_top = 12
 	phone_panel.offset_bottom = -12
 	phone_panel.connect("map_requested", _toggle_map)
+	hud_layer.add_child(interaction_menu)
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)
@@ -2690,79 +2696,162 @@ func _find_nearest_taxi(max_distance: float = 4.5) -> Node3D:
 			nearest = candidate
 	return nearest
 
+# --- Contextual interaction -------------------------------------------------
+# Every valid action is collected first. One action runs straight away; two or
+# more open a menu so the player always decides.
+
+const INTERACT_NPC_RANGE := 4.5
+const INTERACT_PLACE_RANGE := 5.5
+const OBJECTIVE_NPCS := {"meet_maya": "maya", "return_maya": "maya", "retry_maya": "maya", "talk_daniel": "stranger_1", "retry_daniel": "stranger_1", "return_phone": "stranger_1", "friend_daniel": "stranger_1", "friend_amina": "stranger_2", "patient_confirm": "stranger_6"}
+
+func _action(id: String, label: String, run: Callable) -> Dictionary:
+	return {"id": id, "label": label, "run": run}
+
+func _npcs_within(reach: float) -> Array:
+	var near: Array = []
+	var here: Vector3 = GameState.player.global_position
+	for npc in get_tree().get_nodes_in_group("talkable_npcs"):
+		if is_instance_valid(npc) and npc.visible and npc.global_position.distance_to(here) <= reach:
+			near.append(npc)
+	near.sort_custom(func(x, y): return x.global_position.distance_squared_to(here) < y.global_position.distance_squared_to(here))
+	return near
+
+## True when the player is standing with Brad for a meeting they arranged.
+func _brad_meeting_ready(brad: Node3D) -> bool:
+	if GameState.brad_meeting_arrived:
+		return true
+	if not GameState.brad_meeting_active:
+		return false
+	# Brad may still be walking the last steps; being together there is enough.
+	var here: Vector3 = GameState.player.global_position
+	return here.distance_to(GameState.brad_meeting_target) <= 8.0 or here.distance_to(GameState.brad_meeting_entrance) <= 8.0 or brad.global_position.distance_to(GameState.brad_meeting_target) <= 3.0
+
+func _npc_actions(reach: float) -> Array:
+	var actions: Array = []
+	var objective_ids := {}
+	for objective in OBJECTIVES.list(GameState):
+		if OBJECTIVE_NPCS.has(str(objective.id)):
+			objective_ids[OBJECTIVE_NPCS[str(objective.id)]] = true
+	for npc in _npcs_within(reach):
+		if current_building_id.is_empty() and bool(npc.get("is_attendant")) and _behind_wall(npc):
+			continue
+		var id := str(npc.get("npc_id"))
+		var display := str(npc.get("npc_name")).to_upper()
+		if id == "brad":
+			if _brad_meeting_ready(npc):
+				actions.append(_action("meet_brad", "★ MEET BRAD", _meet_brad_here))
+			if GameState.brad_network_job_stage == 1:
+				actions.append(_action("brad_deal", "★ MEET BRAD ABOUT THE DEAL", GameState.meet_brad_for_deal))
+		var label := "TALK TO %s" % display
+		if id == "maya" and GameState.mission_stage == 2:
+			label = "★ GIVE PARCEL TO MAYA"
+		elif objective_ids.has(id):
+			label = "★ " + label
+		actions.append(_action("talk_" + id, label, _talk_to.bind(npc)))
+	return actions
+
+## Staff serving indoors cannot be talked to from the street through a wall.
+func _behind_wall(npc: Node3D) -> bool:
+	var lift := Vector3(0.0, 1.5, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(GameState.player.global_position + lift, npc.global_position + lift)
+	var skip: Array[RID] = [(GameState.player as CollisionObject3D).get_rid()]
+	for other in get_tree().get_nodes_in_group("talkable_npcs"):
+		skip.append((other as CollisionObject3D).get_rid())
+	query.exclude = skip
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+func _talk_to(npc: Node3D) -> void:
+	if is_instance_valid(npc):
+		GameState.talk_to_npc(npc)
+
+func _meet_brad_here() -> void:
+	if GameState.brad_meeting_active:
+		GameState.brad_arrived_at_meeting()
+	GameState.meet_brad()
+
+func _available_interactions() -> Array:
+	var actions: Array = []
+	var player := GameState.player
+	if not is_instance_valid(player) or GameState.dialogue_active:
+		return actions
+	if is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver")):
+		actions.append(_action("leave_car", "EXIT CAR", _exit_owned_vehicle))
+		return actions
+	if is_instance_valid(boarded_taxi):
+		if not bool(boarded_taxi.get("trip_active")):
+			actions.append(_action("leave_taxi", "EXIT TAXI", _leave_taxi))
+			actions.append(_action("taxi_destination", "CHOOSE TAXI DESTINATION", _toggle_map))
+		return actions
+	if GameState.is_in_prison:
+		var activity := PrisonComplex.nearest_activity(player.global_position)
+		if not activity.is_empty():
+			actions.append(_action("prison_" + str(activity.id), str(activity.prompt), _do_prison_activity.bind(str(activity.id))))
+		actions.append_array(_npc_actions(2.6))
+		return actions
+	if not current_building_id.is_empty():
+		if _at_venue_counter():
+			actions.append(_action("venue", str(GameState.VENUE_SERVICES[current_building_id].prompt), _use_venue_counter))
+		actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
+		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
+		return actions
+	actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
+	var here := Vector2(player.global_position.x, player.global_position.z)
+	var places: Array = []
+	for location in MAP_SCRIPT.LOCATIONS:
+		if here.distance_to(location.position) < INTERACT_PLACE_RANGE:
+			places.append(location)
+	places.sort_custom(func(x, y): return here.distance_squared_to(x.position) < here.distance_squared_to(y.position))
+	for location in places:
+		var kind := str(location.get("building_type", ""))
+		var verb := "VIEW: " if kind in ["plaza", "park", "atm", "taxi"] else "ENTER "
+		actions.append(_action("place_" + str(location.id), verb + str(location.name).to_upper(), _use_location.bind(location)))
+	var taxi := _find_nearest_taxi()
+	if is_instance_valid(taxi):
+		actions.append(_action("board_taxi", "BOARD TAXI", _board_taxi.bind(taxi)))
+	if is_instance_valid(owned_vehicle) and player.global_position.distance_to(owned_vehicle.global_position) <= 4.5:
+		actions.append(_action("drive_car", "UNLOCK & DRIVE YOUR CAR" if GameState.car_is_locked else "DRIVE YOUR CAR", _toggle_vehicle_entry))
+	return actions
+
 func _update_interaction_prompt() -> void:
 	if not is_instance_valid(interaction_button):
 		return
-	if GameState.is_in_prison:
-		var activity := PrisonComplex.nearest_activity(GameState.player.global_position) if is_instance_valid(GameState.player) else {}
-		var cellmate := _find_nearest_talkable_npc(2.6)
-		if not activity.is_empty():
-			_set_interaction_prompt(str(activity.prompt), true)
-		elif is_instance_valid(cellmate):
-			_set_interaction_prompt("TALK TO %s" % str(cellmate.get("npc_name")).to_upper(), true)
-		else:
-			_set_interaction_prompt(str(PrisonComplex.phase_for_hour(GameState.game_hour).name), false)
-		return
-	if _at_venue_counter():
-		_set_interaction_prompt(str(GameState.VENUE_SERVICES[current_building_id].prompt), true)
-		return
-	if not current_building_id.is_empty():
-		var staff := _find_nearest_talkable_npc(3.6)
-		if is_instance_valid(staff):
-			_set_interaction_prompt("TALK TO %s" % str(staff.get("npc_name")).to_upper(), true)
-		else:
-			_set_interaction_prompt("EXIT BUILDING", true)
-		return
-	if not is_instance_valid(GameState.player):
-		_set_interaction_prompt("INTERACT", false)
-		return
-	if is_instance_valid(boarded_taxi):
-		var taxi_moving := bool(boarded_taxi.get("trip_active"))
-		_set_interaction_prompt("TAXI EN ROUTE" if taxi_moving else "EXIT TAXI", not taxi_moving)
-		return
-	var nearby_taxi := _find_nearest_taxi()
-	if is_instance_valid(nearby_taxi):
-		_set_interaction_prompt("BOARD TAXI • CHOOSE DESTINATION", true)
-		return
-	# Mission delivery takes priority over ordinary conversation.
-	if GameState.mission_stage == 2:
-		var maya := _find_nearest_talkable_npc(5.0, "maya")
-		if is_instance_valid(maya):
-			_set_interaction_prompt("GIVE PARCEL TO MAYA", true)
-			return
-	var nearest_npc := _find_nearest_talkable_npc(4.5)
-	if is_instance_valid(nearest_npc):
-		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
-			_set_interaction_prompt("MEET BRAD", true)
-		else:
-			_set_interaction_prompt("TALK TO %s" % str(nearest_npc.get("npc_name")).to_upper(), true)
-		return
-	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	var nearest_location: Dictionary = {}
-	var nearest_distance := 5.5
-	for location in MAP_SCRIPT.LOCATIONS:
-		var target: Vector2 = location.position
-		var distance := player_position.distance_to(target)
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest_location = location
-	if not nearest_location.is_empty():
-		var kind := str(nearest_location.get("building_type", ""))
-		var prompt := "ENTER %s" % str(nearest_location.name).to_upper() if kind not in ["plaza", "park", "atm", "taxi"] else "VIEW: %s" % str(nearest_location.name).to_upper()
-		_set_interaction_prompt(prompt, true)
+	var actions := _available_interactions()
+	if is_instance_valid(interaction_menu) and interaction_menu.visible:
+		# Close a menu that no longer matches where the player is.
+		var moved := is_instance_valid(GameState.player) and GameState.player.global_position.distance_to(_menu_opened_at) > 2.0
+		var covered := (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+		if moved or covered or actions.is_empty() or StoryCinematicDirector.is_playing():
+			interaction_menu.close()
+	if actions.size() >= 2:
+		_set_interaction_prompt("CHOOSE ACTION  (%d)" % actions.size(), true)
+	elif actions.size() == 1:
+		_set_interaction_prompt(str(actions[0].label), true)
+	elif GameState.is_in_prison and is_instance_valid(GameState.player):
+		_set_interaction_prompt(str(PrisonComplex.phase_for_hour(GameState.game_hour).name), false)
+	elif is_instance_valid(boarded_taxi):
+		_set_interaction_prompt("TAXI EN ROUTE", false)
 	else:
 		_set_interaction_prompt("MOVE CLOSER TO INTERACT", false)
 
-func _on_interaction_button_gui_input(event: InputEvent) -> void:
-	# Handle touch-down directly; ignore disabled/inactive states.
-	if not is_instance_valid(interaction_button) or interaction_button.disabled:
+func _on_interaction_pressed() -> void:
+	if StoryCinematicDirector.is_playing():
 		return
-	if event is InputEventScreenTouch and event.pressed:
-		interaction_button.accept_event()
-		_interact_with_nearest_npc()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		interaction_button.accept_event()
-		_interact_with_nearest_npc()
+	var actions := _available_interactions()
+	if actions.size() >= 2:
+		_menu_opened_at = GameState.player.global_position
+		interaction_menu.open(actions)
+	elif actions.size() == 1:
+		(actions[0].run as Callable).call()
+	else:
+		GameState.set_notice("Move closer to a person or a marked destination to interact.")
+
+func _on_interaction_chosen(action_id: String) -> void:
+	# Look the action up again: the person or car may have moved away since.
+	for action in _available_interactions():
+		if str(action.id) == action_id:
+			(action.run as Callable).call()
+			return
+	GameState.set_notice("That is no longer within reach. Move closer and try again.")
 
 func _at_venue_counter() -> bool:
 	if not GameState.VENUE_SERVICES.has(current_building_id) or not is_instance_valid(GameState.player):
@@ -2774,76 +2863,32 @@ func _at_venue_counter() -> bool:
 	return false
 
 
-func _interact_with_nearest_npc() -> void:
-	if _at_venue_counter():
-		if GameState.use_venue(current_building_id):
-			_act_out(current_building_id)
-		return
-	if not current_building_id.is_empty():
-		var staff := _find_nearest_talkable_npc(3.6)
-		if is_instance_valid(staff):
-			GameState.talk_to_npc(staff)
-		else:
-			_exit_destination_building()
-		return
-	if GameState.is_in_prison:
-		if not is_instance_valid(GameState.player):
-			return
-		var activity := PrisonComplex.nearest_activity(GameState.player.global_position)
-		if not activity.is_empty():
-			if GameState.prison_activity(str(activity.id)):
-				_act_out(str(activity.id))
-			return
-		var cellmate := _find_nearest_talkable_npc(2.6)
-		if is_instance_valid(cellmate):
-			GameState.talk_to_npc(cellmate)
-		return
-	if not is_instance_valid(GameState.player):
-		return
+func _use_venue_counter() -> void:
+	if GameState.use_venue(current_building_id):
+		_act_out(current_building_id)
+
+func _do_prison_activity(activity_id: String) -> void:
+	if GameState.prison_activity(activity_id):
+		_act_out(activity_id)
+
+func _leave_taxi() -> void:
 	if is_instance_valid(boarded_taxi):
-		if bool(boarded_taxi.get("trip_active")):
-			GameState.set_notice("The taxi is still travelling. You can exit when it reaches your destination.")
-		else:
-			boarded_taxi.call("exit_passenger")
-			boarded_taxi = null
-		return
-	var taxi := _find_nearest_taxi()
-	if is_instance_valid(taxi):
-		if bool(taxi.call("board", GameState.player, self)):
-			boarded_taxi = taxi as CharacterBody3D
-			_toggle_map()
-		return
-	if GameState.mission_stage == 2:
-		var maya := _find_nearest_talkable_npc(5.0, "maya")
-		if is_instance_valid(maya):
-			GameState.talk_to_npc(maya)
-			return
-	var nearest_npc := _find_nearest_talkable_npc(4.5)
-	if is_instance_valid(nearest_npc):
-		if str(nearest_npc.get("npc_id")) == "brad" and GameState.brad_meeting_arrived:
-			GameState.meet_brad()
-		else:
-			GameState.talk_to_npc(nearest_npc)
-		return
-	var nearest_location: Dictionary = {}
-	var location_distance := 5.5
-	var player_position := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	for location in MAP_SCRIPT.LOCATIONS:
-		var target: Vector2 = location.position
-		var distance := player_position.distance_to(target)
-		if distance < location_distance:
-			location_distance = distance
-			nearest_location = location
-	if not nearest_location.is_empty():
-		var kind := str(nearest_location.get("building_type", ""))
-		if kind == "taxi":
-			GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(nearest_location.get("name", "Destination")))
-		elif kind not in ["plaza", "park", "atm"]:
-			_enter_destination_building(nearest_location)
-		else:
-			GameState.interact_with_location(str(nearest_location.id))
+		boarded_taxi.call("exit_passenger")
+		boarded_taxi = null
+
+func _board_taxi(taxi: Node3D) -> void:
+	if is_instance_valid(taxi) and bool(taxi.call("board", GameState.player, self)):
+		boarded_taxi = taxi as CharacterBody3D
+		_toggle_map()
+
+func _use_location(location: Dictionary) -> void:
+	var kind := str(location.get("building_type", ""))
+	if kind == "taxi":
+		GameState.set_notice("%s is marked on your city map. Use GPS to navigate there." % str(location.get("name", "Destination")))
+	elif kind not in ["plaza", "park", "atm"]:
+		_enter_destination_building(location)
 	else:
-		GameState.set_notice("Move closer to a person or a marked destination to interact.")
+		GameState.interact_with_location(str(location.id))
 
 
 # The player is seen doing the thing, not just reading a notice about it.

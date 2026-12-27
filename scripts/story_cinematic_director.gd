@@ -125,7 +125,8 @@ func play_mission_intro(player: Node3D, featured_actor: Node3D, title: String, s
 	await _fade_overlay(1.0, 0.0, 0.4)
 	_finish(player)
 
-func _finish(player: Node3D) -> void:
+# Untyped: the player may already have been freed by a scene change.
+func _finish(player: Variant) -> void:
 	if is_instance_valid(player) and player.has_method("set_story_performance_active"):
 		player.call("set_story_performance_active", false)
 	if is_instance_valid(player) and player.has_method("set_story_cinematic_active"):

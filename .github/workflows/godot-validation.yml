@@ -96,6 +96,15 @@ jobs:
         run: |
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --scene res://tests/core_validation.tscn --quit-after 180 2>&1 | tee godot-core-tests.log
+            godot-interaction-tests.log
+
+      - name: Test the interaction button and choice menu
+        id: interaction_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/interaction_validation.tscn --fixed-fps 60 2>&1 | tee godot-interaction-tests.log
 
       - name: Smoke test main scene startup
         id: main_scene_smoke
@@ -106,7 +115,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --quit-after 5 2>&1 | tee godot-smoke.log
 
       - name: Package Godot project with curated assets
-        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
+        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail
@@ -132,5 +141,6 @@ jobs:
             model-report.log
             godot-smoke.log
             godot-core-tests.log
+            godot-interaction-tests.log
           if-no-files-found: warn
           retention-days: 14

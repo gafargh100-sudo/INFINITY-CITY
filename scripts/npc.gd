@@ -51,6 +51,7 @@ var is_meeting: bool = false
 var meeting_target: Vector3 = Vector3.ZERO
 var meeting_entrance: Vector3 = Vector3.ZERO
 var meeting_inside: bool = false
+var meeting_elapsed: float = 0.0
 var hit_damage_received: int = 25
 var assault_reported: bool = false
 var crime_event_timer: float = 120.0
@@ -437,6 +438,15 @@ func _behave(delta: float) -> void:
 		return
 
 	if is_meeting:
+		# Never leave the player waiting on a blocked route.
+		meeting_elapsed += delta
+		if meeting_elapsed > 60.0:
+			global_position = meeting_target
+			velocity = Vector3.ZERO
+			meeting_inside = true
+			is_meeting = false
+			GameState.brad_arrived_at_meeting()
+			return
 		if navigation_agent.is_navigation_finished():
 			_stop_and_slide(delta)
 			_play_animation(false)
@@ -457,6 +467,14 @@ func _behave(delta: float) -> void:
 			_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
 			target_refresh_timer = 1.0
 		_follow_navigation_path(5.0, delta, next_path_position)
+		return
+
+	# Brad stays at the agreed spot until the player has met him.
+	if npc_id == "brad" and GameState.brad_meeting_arrived:
+		_stop_and_slide(delta)
+		if is_instance_valid(GameState.player):
+			_face_position(GameState.player.global_position, delta)
+		_play_animation(false)
 		return
 
 	# A resident who remembers a broken promise keeps their distance until the
@@ -553,6 +571,8 @@ func _behave(delta: float) -> void:
 
 func set_meeting_route(entrance: Vector3, final_target: Vector3) -> bool:
 	is_meeting = true
+	meeting_elapsed = 0.0
+	building_visit_active = false
 	is_companion = false
 	meeting_entrance = entrance
 	meeting_target = final_target
