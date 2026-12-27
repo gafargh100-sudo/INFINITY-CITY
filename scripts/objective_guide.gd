@@ -4,6 +4,7 @@ extends RefCounted
 # Each entry: id, title, hint, and "position" (Vector2) when there is a place to go.
 
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
+const STORY = preload("res://scripts/story_mode.gd")
 
 
 static func list(state: Node) -> Array:
@@ -49,14 +50,12 @@ static func list(state: Node) -> Array:
 		1: found.append(_entry("daniel_phone", "Find Daniel's phone", "Search the marked spot", _flat(state.side_mission_target)))
 		2: found.append(_entry("return_phone", "Return the phone", "Give it back to Daniel", _npc(state, "stranger_1", Vector2(-8, 7))))
 		3: found.append(_entry("retry_daniel", "Make it up to Daniel", "Talk to him to try again", _npc(state, "stranger_1", Vector2(-8, 7))))
-	match int(state.mission_stage):
-		0: found.append(_entry("meet_maya", "Meet Maya", "Hear her request", _npc(state, "maya", Vector2(5, 9))))
-		1: found.append(_entry("lost_parcel", "Find Maya's parcel", "Search the marked spot", _flat(state.objective_position)))
-		2: found.append(_entry("return_maya", "Return the parcel", "Take it to Maya", _npc(state, "maya", Vector2(5, 9))))
-		3:
-			if int(state.side_mission_stage) == 0:
-				found.append(_entry("talk_daniel", "Meet Daniel", "He may need help", _npc(state, "stranger_1", Vector2(-8, 7))))
-		4: found.append(_entry("retry_maya", "Rebuild Maya's trust", "Talk to her to try again", _npc(state, "maya", Vector2(5, 9))))
+	var goal := STORY.objective(state)
+	if not goal.is_empty():
+		var place: Variant = goal.position
+		if not str(goal.npc).is_empty():
+			place = _npc(state, str(goal.npc), goal.position)
+		found.append(_entry(str(goal.id), str(goal.title), str(goal.hint), place))
 	return found
 
 

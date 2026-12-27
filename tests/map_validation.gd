@@ -8,6 +8,8 @@ func _ready() -> void:
 	var existed := FileAccess.file_exists(GameState.SAVE_PATH)
 	var backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if existed else PackedByteArray()
 	get_tree().root.size = Vector2i(1280, 720)
+	# The opening cutscene has its own test; skip it here.
+	GameState.story_flags["intro_seen"] = true
 	city = load("res://scenes/main.tscn").instantiate()
 	add_child(city)
 	for i in 1800:

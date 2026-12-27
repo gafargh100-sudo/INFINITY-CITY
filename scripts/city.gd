@@ -11,10 +11,13 @@ var lit_window_glass: StandardMaterial3D
 var sun_light: DirectionalLight3D
 var world_environment: Environment
 var _smooth_graphics := false
+var controls_help: CanvasLayer
+var hud_layer: CanvasLayer
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
+const STORY = preload("res://scripts/story_mode.gd")
 const OBJECTIVES = preload("res://scripts/objective_guide.gd")
 const ROUTE_GUIDE_SCRIPT = preload("res://scripts/route_guide.gd")
 const COMPASS_SCRIPT = preload("res://scripts/compass_arrow.gd")
@@ -147,7 +150,8 @@ func _ready() -> void:
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
-	add_child(CONTROLS_HELP.new())
+	controls_help = CONTROLS_HELP.new()
+	add_child(controls_help)
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
@@ -637,11 +641,31 @@ func _create_environment_detail_pass() -> void:
 			add_child(bollard)
 
 
+## Plays the title card for the opening and for each new chapter.
+func _update_chapter_card() -> bool:
+	var player := GameState.player
+	if not is_instance_valid(player) or GameState.is_in_prison or GameState.dialogue_active or StoryCinematicDirector.is_playing():
+		return false
+	if is_instance_valid(controls_help) or (is_instance_valid(phone_panel) and phone_panel.visible) or not current_building_id.is_empty() or player.get_parent() != self:
+		return false
+	var seen_key := "intro_seen" if GameState.chapter == 1 else "card_%d" % GameState.chapter
+	if GameState.story_flags.has(seen_key) or not STORY.active(GameState):
+		return false
+	GameState.story_flags[seen_key] = true
+	GameState.save_game()
+	var card: Dictionary = STORY.CHAPTERS[mini(GameState.chapter, STORY.LAST_CHAPTER + 1)]
+	var focus := _find_nearest_talkable_npc(30.0, "brad")
+	StoryCinematicDirector.play_mission_intro(player, focus, STORY.chapter_heading(GameState.chapter), str(card.lines[0]), card.lines.slice(1))
+	return true
+
 func _update_mission_cinematic_triggers() -> void:
 	var story_changed := GameState.story_stage != _last_cinematic_story_stage
 	var friend_changed := GameState.friend_mission_stage != _last_cinematic_friend_stage
 	var patient_changed := GameState.patient_transport_stage != _last_cinematic_patient_stage
 	var brad_job_changed := GameState.brad_network_job_stage != _last_cinematic_brad_job_stage
+	if _update_chapter_card():
+		return
+	story_changed = false # Chapter cards announce the story now.
 	var changed := (story_changed and GameState.story_stage > 0) or (friend_changed and GameState.friend_mission_stage > 0) or (patient_changed and GameState.patient_transport_stage > 0) or (brad_job_changed and GameState.brad_network_job_stage > 0)
 	_last_cinematic_story_stage = GameState.story_stage
 	_last_cinematic_friend_stage = GameState.friend_mission_stage
@@ -2274,7 +2298,7 @@ func _create_objective_marker() -> void:
 	add_child(route_guide)
 
 func _create_hud() -> void:
-	var hud_layer := CanvasLayer.new()
+	hud_layer = CanvasLayer.new()
 	hud_layer.name = "GameHUD"
 	add_child(hud_layer)
 	var top := PanelContainer.new()
@@ -2284,7 +2308,7 @@ func _create_hud() -> void:
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY  •  FRANKLIN"
+	heading.text = "INFINITY CITY  •  DAYO"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
@@ -2714,7 +2738,7 @@ func _find_nearest_taxi(max_distance: float = 4.5) -> Node3D:
 
 const INTERACT_NPC_RANGE := 4.5
 const INTERACT_PLACE_RANGE := 5.5
-const OBJECTIVE_NPCS := {"meet_maya": "maya", "return_maya": "maya", "retry_maya": "maya", "talk_daniel": "stranger_1", "retry_daniel": "stranger_1", "return_phone": "stranger_1", "friend_daniel": "stranger_1", "friend_amina": "stranger_2", "patient_confirm": "stranger_6"}
+const OBJECTIVE_NPCS := {"meet_maya": "maya", "return_maya": "maya", "retry_maya": "maya", "talk_daniel": "stranger_1", "retry_daniel": "stranger_1", "return_phone": "stranger_1", "friend_daniel": "stranger_1", "friend_amina": "stranger_2", "patient_confirm": "stranger_6", "story_brad": "brad", "story_report": "brad", "story_deal": "brad", "friend_start": "stranger_1"}
 
 func _action(id: String, label: String, run: Callable) -> Dictionary:
 	return {"id": id, "label": label, "run": run}
@@ -2781,6 +2805,20 @@ func _meet_brad_here() -> void:
 		GameState.brad_arrived_at_meeting()
 	GameState.meet_brad()
 
+## Things to do for the current story step that are not talking to someone.
+func _story_actions() -> Array:
+	var actions: Array = []
+	var step: String = STORY.step(GameState)
+	var here := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	if step == "clue_cafe" and here.distance_to(STORY.CAFE_DOOR) < 8.0:
+		actions.append(_action(step, "★ ASK ABOUT MAYA'S PARCEL", GameState.story_find_clue.bind(step)))
+	elif step == "clue_market" and here.distance_to(STORY.MARKET_DOOR) < 8.0:
+		actions.append(_action(step, "★ ASK THE TRADERS", GameState.story_find_clue.bind(step)))
+	elif step == "lost_parcel" and GameState.player.global_position.distance_to(GameState.objective_position) < 4.5:
+		actions.append(_action("parcel_sealed", "★ TAKE IT TO MAYA UNTOUCHED", GameState.story_take_parcel.bind(true)))
+		actions.append(_action("parcel_cash", "★ KEEP $200 FOR YOURSELF", GameState.story_take_parcel.bind(false)))
+	return actions
+
 func _available_interactions() -> Array:
 	var actions: Array = []
 	var player := GameState.player
@@ -2806,6 +2844,7 @@ func _available_interactions() -> Array:
 		actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions
+	actions.append_array(_story_actions())
 	actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 	var here := Vector2(player.global_position.x, player.global_position.z)
 	var places: Array = []
@@ -3113,7 +3152,11 @@ func _update_context_buttons() -> void:
 func _update_touch_controls() -> void:
 	if not is_instance_valid(mobile_controls):
 		return
-	var covered := (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+	# Cutscenes get a clean screen.
+	var cutscene := StoryCinematicDirector.is_playing()
+	if is_instance_valid(hud_layer):
+		hud_layer.visible = not cutscene
+	var covered := cutscene or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
 	if mobile_controls.visible == covered:
 		mobile_controls.visible = not covered
 		if covered:
@@ -3122,6 +3165,9 @@ func _update_touch_controls() -> void:
 func _watch_dialogue(delta: float) -> void:
 	if not GameState.dialogue_active:
 		_dialogue_end_timer = 0.0
+		return
+	# Story narration has nobody to walk away from; it waits for CONTINUE.
+	if GameState.dialogue_npc_id.is_empty():
 		return
 	var speaker := _find_nearest_talkable_npc(9.0, GameState.dialogue_npc_id)
 	if not is_instance_valid(speaker):

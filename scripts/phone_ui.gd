@@ -223,7 +223,7 @@ func _build_home() -> void:
 	xp_bar.show_percentage = false
 	xp_bar.custom_minimum_size.y = 12
 	feed_body.add_child(xp_bar)
-	_action("SWITCH CHARACTER  •  PLAY AS " + ("FRANKLIN" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
+	_action("SWITCH CHARACTER  •  PLAY AS " + ("DAYO" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
 	var map_button := Button.new()
 	map_button.text = "⌖  OPEN CITY MAP & GPS"
 	map_button.custom_minimum_size.y = 44
@@ -254,7 +254,7 @@ func _build_wallet() -> void:
 	body.add_child(snapshot)
 	_note("Bank transfers are completed at Infinity City Bank. Property purchases can combine wallet cash and bank savings.")
 	_section("CASH ACCESS")
-	_note("Withdrawals require Franklin to be physically at Infinity ATM or Infinity City Bank. Cash is needed for shops, food and everyday purchases.")
+	_note("Withdrawals require Dayo to be physically at Infinity ATM or Infinity City Bank. Cash is needed for shops, food and everyday purchases.")
 	for amount in [100, 250, 500]:
 		_action("WITHDRAW $%d" % amount, GameState.withdraw_cash.bind(amount), GameState.bank_balance < amount)
 	if GameState.cash_debt > 0:
@@ -308,7 +308,7 @@ func _build_jobs() -> void:
 		if int(contract.reward) >= 200000:
 			var label := "%s\nTOTAL $%s  •  YOUR TEAM SHARE $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), _money(int(floor(float(contract.reward) * 0.6))), int(contract.deadline)]
 			_action(label + "\nTAKE SOLO  •  KEEP 100%", GameState.accept_high_value_contract.bind(str(contract_id), false), GameState.contract_stage != 0)
-			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
+			_action("TAKE WITH BRAD  •  DAYO 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
 	if GameState.friend_mission_stage >= 4:
 		_section("AMINA'S PATIENT TRANSPORT REFERRALS")
 		_note("Use your own vehicle. Follow the live GPS marker to Grace, park your vehicle nearby, let her board, then drive her to Old Town Hospital. Keep the appointment promise to earn $700.")
@@ -344,7 +344,7 @@ func _build_social() -> void:
 	brad.add_theme_color_override("font_color", ACCENT)
 	body.add_child(brad)
 	if GameState.active_protagonist_id == "brad":
-		_action("SWITCH BACK TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
+		_action("SWITCH BACK TO DAYO", GameState.switch_protagonist.bind("franklin"))
 	else:
 		_action("PLAY AS BRAD", GameState.switch_protagonist.bind("brad"))
 		_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
@@ -552,7 +552,7 @@ func _build_garage() -> void:
 func _build_lifestyle() -> void:
 	page_title.text = "Lifestyle & Home"
 	_section("HUNGER & NUTRITION")
-	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Franklin is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
+	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Dayo is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
 	_action("EAT A HOT MEAL  •  %d IN BAG" % int(GameState.inventory.get("meal", 0)), GameState.eat_food.bind("meal"), int(GameState.inventory.get("meal", 0)) <= 0)
 	_action("EAT HOME-COOKED MEAL  •  %d IN BAG" % int(GameState.inventory.get("home_cooked_meal", 0)), GameState.eat_food.bind("home_cooked_meal"), int(GameState.inventory.get("home_cooked_meal", 0)) <= 0)
 	_action("OPEN RIVERSIDE MARKET ON MAP", func(): map_requested.emit())

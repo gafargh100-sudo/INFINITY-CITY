@@ -113,6 +113,14 @@ jobs:
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/map_validation.tscn --fixed-fps 60 2>&1 | tee godot-map-tests.log
 
+      - name: Play story mode from a new game through Chapter 4
+        id: story_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/story_validation.tscn --fixed-fps 60 2>&1 | tee godot-story-tests.log
+
       - name: Smoke test main scene startup
         id: main_scene_smoke
         if: always()
@@ -122,7 +130,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --quit-after 5 2>&1 | tee godot-smoke.log
 
       - name: Package Godot project with curated assets
-        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.map_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
+        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.map_tests.outcome == 'success' && steps.story_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail
@@ -150,5 +158,6 @@ jobs:
             godot-core-tests.log
             godot-interaction-tests.log
             godot-map-tests.log
+            godot-story-tests.log
           if-no-files-found: warn
           retention-days: 14
