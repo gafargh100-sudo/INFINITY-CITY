@@ -125,6 +125,7 @@ func _open_page(page: String) -> void:
 		"gigs": _build_gigs()
 		"progress": _build_progress()
 		"settings": _build_settings()
+		"places": _build_places()
 	TOUCH.pass_drags_through(page_root)
 	_wrap_long_text(page_root)
 	_state_hash = _current_state_hash()
@@ -165,6 +166,7 @@ func _build_home() -> void:
 	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_root.add_child(apps)
 	for item in [
+		{"id":"places","icon":"◉","name":"PLACES & GPS","detail":"Every location in the city. Tap one to be guided there","color":Color(0.12,0.38,0.55)},
 		{"id":"jobs","icon":"✦","name":"CAREERS & WORK","detail":"Jobs, shifts and paid contracts","color":Color(0.15,0.42,0.47)},
 		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
 		{"id":"wallet","icon":"$","name":"MONEY & BANKING","detail":"Cash, bank balance and transfers","color":Color(0.13,0.40,0.32)},
@@ -657,6 +659,48 @@ func _build_settings() -> void:
 	_section("FRAME RATE COUNTER")
 	for choice in [["SHOW", true], ["HIDE", false]]:
 		_setting_choice("show_fps", choice[0], choice[1])
+
+# --- Places & GPS ----------------------------------------------------------
+const PLACE_GROUPS := [["ALL", "all"], ["WORK & SHOPS", "work"], ["FOOD & FUN", "fun"], ["SERVICES", "service"], ["HOMES & TAXIS", "home"]]
+const PLACE_KINDS := {"work": ["office", "bank", "university", "dealership", "weapons", "market", "mall"], "fun": ["cafe", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "library", "hotel"], "service": ["hospital", "atm", "police", "fire", "prison"], "home": ["player_home", "home", "taxi"]}
+var places_group := "all"
+
+func _build_places() -> void:
+	page_title.text = "Places & GPS"
+	if GameState.is_in_prison:
+		_note("GPS is unavailable while you are serving your sentence.")
+		return
+	var current: Dictionary = city_node.navigation_destination
+	if city_node.navigation_user_selected and not current.is_empty():
+		_note("GPS is guiding you to: %s" % str(current.get("name", "Dropped Pin")))
+		_action("STOP GUIDING ME", func():
+			city_node._clear_navigation_destination()
+			_open_page(current_page))
+	# Compact filters, so the places themselves are on screen straight away.
+	var filters := HFlowContainer.new()
+	page_root.add_child(filters)
+	for group in PLACE_GROUPS:
+		var chip := Button.new()
+		chip.text = ("● " if places_group == group[1] else "") + group[0]
+		chip.custom_minimum_size = Vector2(112, 46)
+		chip.add_theme_font_size_override("font_size", 13)
+		chip.pressed.connect(func():
+			places_group = group[1]
+			_open_page(current_page))
+		_style_button(chip, CARD_ALT, WHITE)
+		filters.add_child(chip)
+	var here := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		here = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+		if not str(city_node.current_building_id).is_empty():
+			# Indoors, measure from the street door rather than the room.
+			here = Vector2(city_node.current_building_exit.x, city_node.current_building_exit.z)
+	var places: Array = city_node.MAP_SCRIPT.LOCATIONS.filter(func(place): return places_group == "all" or str(place.building_type) in PLACE_KINDS[places_group])
+	places.sort_custom(func(a, b): return here.distance_squared_to(a.position) < here.distance_squared_to(b.position))
+	_section("%d PLACES  •  NEAREST FIRST  •  TAP TO GO" % places.size())
+	for place in places:
+		_action("%s\n%dm  •  %s" % [place.name, roundi(here.distance_to(place.position)), place.district], city_node._set_navigation_destination.bind(place))
+		page_root.get_child(page_root.get_child_count() - 1).set_meta("place_id", str(place.id))
 
 func _setting_choice(key: String, label: String, value: Variant) -> void:
 	var current: bool = GameState.settings.get(key) == value

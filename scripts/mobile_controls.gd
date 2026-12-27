@@ -95,7 +95,15 @@ func _draw_joystick(draw_layer: Control) -> void:
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
 
+func release_all() -> void:
+	_release_stick()
+	for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back"]:
+		Input.action_release(action)
+
 func _input(event: InputEvent) -> void:
+	# A hidden joystick must not swallow taps meant for the map or phone.
+	if not visible:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:

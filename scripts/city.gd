@@ -86,6 +86,7 @@ var shoot_cooldown: float = 0.0
 var combat_status_label: Label
 var interaction_button: Button
 var interaction_menu: PanelContainer
+var mobile_controls: CanvasLayer
 var _menu_opened_at := Vector3.ZERO
 var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
@@ -181,6 +182,7 @@ func _process(delta: float) -> void:
 	_update_navigation_guidance(delta)
 	_update_interaction_prompt()
 	_update_context_buttons()
+	_update_touch_controls()
 	_watch_dialogue(delta)
 	if is_instance_valid(mini_map_view):
 		mini_map_view.queue_redraw()
@@ -2509,6 +2511,13 @@ func _create_hud() -> void:
 	map_panel.offset_bottom = 0
 	map_panel.custom_minimum_size = Vector2(0, 0)
 	map_panel.visible = false
+	var map_style := StyleBoxFlat.new()
+	map_style.bg_color = Color(0.03, 0.05, 0.08)
+	map_style.set_corner_radius_all(14)
+	map_style.set_content_margin_all(10.0)
+	map_panel.add_theme_stylebox_override("panel", map_style)
+	# Solid and above the HUD buttons, so nothing shows through the map.
+	map_panel.z_index = 110
 	hud_layer.add_child(map_panel)
 	var map_column := VBoxContainer.new()
 	map_panel.add_child(map_column)
@@ -2543,6 +2552,8 @@ func _create_hud() -> void:
 	clear_route_button.pressed.connect(_clear_navigation_destination)
 	map_actions.add_child(clear_route_button)
 	var map_content := HBoxContainer.new()
+	# Without this the row, and so the whole map, collapses to zero height.
+	map_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_column.add_child(map_content)
 	map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_view.gd"))
@@ -2550,6 +2561,7 @@ func _create_hud() -> void:
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_view.clip_contents = true
 	map_content.add_child(map_view)
 	map_view.destination_selected.connect(_set_navigation_destination)
 	var places_scroll := ScrollContainer.new()
@@ -2906,10 +2918,14 @@ func _set_navigation_destination(location: Dictionary) -> void:
 	navigation_user_selected = true
 	_apply_destination()
 	GameState.set_notice("GPS destination set: %s. Follow the arrows." % str(location.get("name", "Dropped Pin")))
+	# Selections come from the map or the phone, so close whichever is open.
+	if is_instance_valid(phone_panel):
+		phone_panel.visible = false
 	if is_instance_valid(boarded_taxi):
 		_offer_taxi_ride(navigation_destination)
 		return
-	_toggle_map()
+	if is_instance_valid(map_panel):
+		map_panel.visible = false
 
 func _apply_destination() -> void:
 	if is_instance_valid(map_view):
@@ -3093,6 +3109,16 @@ func _update_context_buttons() -> void:
 	if not riding and is_instance_valid(taxi_card):
 		taxi_card.visible = false
 
+## The joystick and action buttons step aside while the map or phone is open.
+func _update_touch_controls() -> void:
+	if not is_instance_valid(mobile_controls):
+		return
+	var covered := (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+	if mobile_controls.visible == covered:
+		mobile_controls.visible = not covered
+		if covered:
+			mobile_controls.call("release_all")
+
 func _watch_dialogue(delta: float) -> void:
 	if not GameState.dialogue_active:
 		_dialogue_end_timer = 0.0
@@ -3113,6 +3139,8 @@ func _toggle_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.visible = not map_panel.visible
 		if map_panel.visible and is_instance_valid(map_view):
+			# Above every HUD button, so none of them steals a tap on the map.
+			map_panel.move_to_front()
 			if is_instance_valid(phone_panel):
 				phone_panel.visible = false
 			_fill_places()
@@ -3123,6 +3151,7 @@ func _toggle_phone() -> void:
 	if is_instance_valid(phone_panel):
 		phone_panel.visible = not phone_panel.visible
 		if phone_panel.visible:
+			phone_panel.move_to_front()
 			phone_panel.modulate.a = 0.0
 			phone_panel.create_tween().tween_property(phone_panel, "modulate:a", 1.0, 0.18)
 		_refresh_hud()
@@ -3137,8 +3166,8 @@ func _create_title_marker() -> void:
 	add_child(label)
 
 func _create_mobile_controls() -> void:
-	var controls := MOBILE_CONTROLS_SCENE.instantiate()
-	add_child(controls)
+	mobile_controls = MOBILE_CONTROLS_SCENE.instantiate()
+	add_child(mobile_controls)
 
 
 func _unhandled_input(event: InputEvent) -> void:
