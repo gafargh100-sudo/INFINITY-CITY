@@ -84,6 +84,11 @@ jobs:
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tests/validate_assets.gd 2>&1 | tee godot-assets.log
 
+      - name: Report model rigs, clips and sizes
+        if: always()
+        shell: bash
+        run: GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tools/inspect_models.gd 2>&1 | tee model-report.log
+
       - name: Run gameplay regression suite
         id: gameplay_regression
         if: always()
@@ -124,6 +129,7 @@ jobs:
             godot-install.log
             godot-import.log
             godot-assets.log
+            model-report.log
             godot-smoke.log
             godot-core-tests.log
           if-no-files-found: warn
