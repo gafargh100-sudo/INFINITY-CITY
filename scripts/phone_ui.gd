@@ -19,6 +19,15 @@ var city_node: Node
 const TOUCH := preload("res://scripts/touch_scroll.gd")
 var page_scroll: ScrollContainer
 var _state_hash := 0
+## Fingers currently on the screen; the page is never rebuilt under them.
+var _fingers: Dictionary = {}
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_fingers[event.index] = true
+		else:
+			_fingers.erase(event.index)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(370, 590)
@@ -749,7 +758,7 @@ func _wrap_long_text(node: Node) -> void:
 func refresh() -> void:
 	# The HUD updates every game minute. Rebuilding then would reset scrolling,
 	# drop taps and erase typed messages, so rebuild only when something changed.
-	if not is_inside_tree() or not visible or _current_state_hash() == _state_hash:
+	if not is_inside_tree() or not visible or not _fingers.is_empty() or _current_state_hash() == _state_hash:
 		return
 	_open_page(current_page)
 
@@ -757,6 +766,9 @@ func _current_state_hash() -> int:
 	var values: Array = [current_page]
 	for property in GameState.get_property_list():
 		if not (property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		# Only the home page shows the latest message.
+		if property.name == "notice" and current_page != "home":
 			continue
 		if property.name == "game_minute" or not property.type in [TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_ARRAY, TYPE_DICTIONARY]:
 			continue

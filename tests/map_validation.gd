@@ -121,6 +121,20 @@ func _run() -> void:
 	var view: Rect2 = phone.page_scroll.get_global_rect()
 	await _swipe(view.get_center() + Vector2(0, 150), view.get_center() - Vector2(0, 150))
 	_check(phone.page_scroll.scroll_vertical > 100 and not city.navigation_user_selected and phone.visible, "swiping scrolls without selecting: %d" % phone.page_scroll.scroll_vertical)
+	# A message arriving must not rebuild the list, nor anything under a finger.
+	GameState.notice = "A new message while you read the list."
+	phone.refresh()
+	_check(is_instance_valid(entries[0]) and entries[0].is_inside_tree(), "a new message leaves the place list alone")
+	var title: Vector2 = phone.page_title.get_global_rect().get_center()
+	_touch(title, true) # A finger resting on the heading, which does nothing.
+	await _frames(2)
+	GameState.wallet += 1
+	phone.refresh()
+	_check(is_instance_valid(entries[0]) and entries[0].is_inside_tree(), "the page is not rebuilt under your finger")
+	_touch(title, false)
+	GameState.wallet -= 1
+	await _frames(4)
+	entries = phone.page_root.get_children().filter(func(node): return node.has_meta("place_id") and not node.is_queued_for_deletion())
 	var far: Button = entries.back()
 	phone.page_scroll.ensure_control_visible(far)
 	await _frames(4)
