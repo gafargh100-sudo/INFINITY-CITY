@@ -597,7 +597,7 @@ func _build_justice() -> void:
 	_kicker(body, "CURRENT STATUS")
 	var status := Label.new()
 	if GameState.is_in_prison:
-		status.text = "IN CUSTODY  •  %d DAYS  •  %02d:%02d" % [GameState.prison_days_remaining, GameState.game_hour, GameState.game_minute]
+		status.text = "IN CUSTODY  •  %s LEFT  •  %02d:%02d" % [GameState.prison_time_text(), GameState.game_hour, GameState.game_minute]
 	elif GameState.wanted_level > 0:
 		status.text = "WANTED  •  %d / 5 STARS" % GameState.wanted_level
 	else:
@@ -606,7 +606,7 @@ func _build_justice() -> void:
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
 	if GameState.is_in_prison:
-		_note("Sentence time advances automatically: 1 real minute = 1 game hour. One full prison day takes 24 real minutes. Keep to the prison schedule; the phone cannot skip time.")
+		_note("Your sentence runs on real time: 20 minutes, plus 5 for every fight. The day inside: breakfast 07:00, showers 08:00, work 09:00, lunch 12:00, free time 13:00, evening meal 18:00, locked in from 19:00.")
 	_section("BAIL & RECRUIT")
 	_note("Visit City Correctional Facility in person. Pay an inmate's bail and, if they agree, they will be released and join your crew. Recruits follow you through the city. Crew limit: 3.")
 	if GameState.npc_prisoners.is_empty():
@@ -723,7 +723,7 @@ func _city_insight() -> String:
 	if GameState.hunger <= 40:
 		return "Your hunger is getting low. Pick up food at Riverside Market or cook at home before the next day."
 	if GameState.is_in_prison:
-		return "Your priority is serving the remaining %d-day sentence. Keep your routine steady; city opportunities will still be there after release." % GameState.prison_days_remaining
+		return "Your priority is serving your sentence: %s left. Follow the officers and stay out of fights; the city will still be there." % GameState.prison_time_text()
 	if GameState.wanted_level >= 4:
 		return "Police pressure is critical. Avoid risky activity and focus on survival. Four- and five-star pursuits are difficult to shake."
 	if GameState.wanted_level > 0:

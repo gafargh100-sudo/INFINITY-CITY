@@ -185,7 +185,13 @@ var patient_passenger_npc: Node3D
 var patient_passenger_collision_layer: int = 1
 var patient_passenger_collision_mask: int = 1
 var is_in_prison: bool = false
-var prison_days_remaining: int = 0
+## Real seconds left to serve.
+var prison_seconds_left: float = 0.0
+const PRISON_SENTENCE := 1200.0
+const PRISON_FIGHT_PENALTY := 300.0
+const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall", "lockup": "cell 18, upstairs, west side"}
+var _fight_penalty_ready_at: int = 0
+var _prison_save_timer: float = 0.0
 # Clock scale: one real second advances one in-game minute.
 # Therefore one in-game hour takes 60 real seconds and one day takes 24 minutes.
 var game_hour: int = 8
@@ -266,8 +272,8 @@ func prison_activity(activity_id: String) -> bool:
 	if not is_in_prison:
 		return false
 	var phase := PrisonComplex.phase_for_hour(game_hour)
-	if activity_id == "canteen" and not str(phase.id) in ["breakfast", "lunch"]:
-		set_notice("The serving counter opens at 07:00 and 12:00.")
+	if activity_id == "canteen" and not str(phase.id) in ["breakfast", "lunch", "dinner"]:
+		set_notice("The serving counter opens at 07:00, 12:00 and 18:00.")
 		return false
 	var hour_key := "%s|%d|%d" % [activity_id, world_day, game_hour]
 	if _activity_hours.has(hour_key):
@@ -288,6 +294,14 @@ func prison_activity(activity_id: String) -> bool:
 			health = mini(100, health + 5)
 			energy = maxi(0, energy - 10)
 			set_notice("Weights session complete. Health improved.")
+		"shower":
+			mood = mini(100, mood + 6)
+			set_notice("A quick shower. You feel like yourself again.")
+		"workshop":
+			energy = maxi(0, energy - 8)
+			experience += 10
+			set_notice("Workshop shift done. You learned something (+10 XP).")
+			_check_level_up()
 		"hoops":
 			mood = mini(100, mood + 8)
 			energy = maxi(0, energy - 6)
@@ -371,6 +385,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_update_game_clock(delta)
+	_update_sentence(delta)
 	_sync_story()
 	_update_courier(delta)
 	_update_discovery(delta)
@@ -850,22 +865,8 @@ func talk_to_npc(npc: Node3D) -> void:
 				notice = "Officer: Keep to the marked areas. Inmates have scheduled yard time, meals and lock-up. Speak calmly and do not enter restricted cells."
 			_:
 				notice = "%s: Welcome. How can I help you today?" % npc_name
-	elif bool(npc.get("is_inmate")):
-		match npc_id:
-			"inmate_01":
-				notice = "Marcus: First time in here? Keep your head down, learn the routine and do not get involved in other people's trouble."
-			"inmate_02":
-				notice = "Tunde: The yard is the only place we get fresh air. I am counting every day until I can go home."
-			"inmate_03":
-				notice = "Andre: I used to run a small business outside. I am trying to make better decisions when I get released."
-			"inmate_04":
-				notice = "Kelvin: Meals are served on schedule. If you miss the count, the officers will send everyone back inside."
-			"inmate_05":
-				notice = "Femi: So you are the new cellmate. Top bunk is mine. Keep the place tidy and we will get along fine."
-			"inmate_06":
-				notice = "Chinedu: Welcome to Cell 3. It is small, but we look out for each other in here."
-			_:
-				notice = "%s: Just doing my time. Stay out of trouble." % npc_name
+	elif bool(npc.get("is_inmate")) or bool(npc.get("is_guard")):
+		notice = "%s: %s" % [npc_name, str(npc.get("greeting"))]
 	elif npc_id == "maya":
 		if mission_stage == 0 and chapter == 1 and story_stage == 0:
 			notice = "Maya: Sorry, I can't stop, I've lost something. Aren't you the one Brad is waiting for? He's by the fountain."
@@ -986,9 +987,13 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 		dialogue_npc_life["activity"] = str(activity_value) if activity_value != null else "living my day"
 	dialogue_choices.clear()
 	dialogue_asked.clear()
-	dialogue_kind = "attendant" if bool(npc.get("is_attendant")) else ("inmate" if bool(npc.get("is_inmate")) else "resident")
+	dialogue_kind = "attendant" if bool(npc.get("is_attendant")) else ("inmate" if bool(npc.get("is_inmate")) else ("guard" if bool(npc.get("is_guard")) else "resident"))
 	if dialogue_npc_life.is_empty():
 		dialogue_npc_life = CONVERSATION.persona(dialogue_npc_id)
+	if npc.has_method("prison_context"):
+		dialogue_npc_life.merge(npc.prison_context(), true)
+		dialogue_npc_life["schedule"] = str(PrisonComplex.phase_for_hour(game_hour).name).to_lower()
+		dialogue_npc_life["my_time"] = prison_time_text()
 		if bool(npc.get("is_citizen")):
 			dialogue_npc_role = str(npc.get("citizen_job"))
 	dialogue_npc_life["activity"] = str(npc.call("describe_activity")) if npc.has_method("describe_activity") else str(dialogue_npc_life.get("activity", "out and about"))
@@ -1200,7 +1205,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 				reply = "%s: I remember. You told me %s. I have not forgotten that. I will let you know when I need your help." % [dialogue_npc_name, promise_detail]
 		"invite_hangout":
 			var invited_npc := _find_talkable_npc(dialogue_npc_id)
-			if is_instance_valid(invited_npc) and not bool(invited_npc.get("is_companion")) and not bool(invited_npc.get("is_attendant")) and not bool(invited_npc.get("is_inmate")):
+			if is_instance_valid(invited_npc) and not bool(invited_npc.get("is_companion")) and not bool(invited_npc.get("is_attendant")) and not bool(invited_npc.get("is_inmate")) and not bool(invited_npc.get("is_guard")):
 				invited_npc.set("is_companion", true)
 				reply = "%s: Sure. It will be nice to get out of my usual routine. Lead the way; I will walk with you." % dialogue_npc_name
 				record_social_memory(dialogue_npc_id, "accepted_hangout_invitation")
@@ -1695,6 +1700,9 @@ func _check_level_up() -> void:
 		notice += " Level up! You are now level %d." % player_level
 
 func get_mission_text() -> String:
+	if is_in_prison:
+		var phase := PrisonComplex.phase_for_hour(game_hour)
+		return "SERVING TIME  •  %s left\n%s: %s" % [prison_time_text(), str(phase.name).capitalize(), PRISON_ORDERS.get(str(phase.id), "")]
 	if brad_network_job_stage == 1:
 		return "BRAD'S JOINT DEAL: Meet Brad at Riverside Apartment — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
 	if brad_network_job_stage == 2:
@@ -2011,7 +2019,7 @@ func arrest_player() -> void:
 	if is_in_prison:
 		return
 	is_in_prison = true
-	prison_days_remaining = 2
+	prison_seconds_left = PRISON_SENTENCE
 	wanted_level = 0
 	police_response_timer = 0.0
 	police_nearby = false
@@ -2030,7 +2038,7 @@ func arrest_player() -> void:
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "BUSTED: You were caught for %s. Your sentence is 2 in-game days. Follow the prison routine until release." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	notice = "BUSTED: You were caught for %s. Your sentence is 20 minutes. Follow the officers' orders until release." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
 	save_game()
 	hud_updated.emit()
 
@@ -2123,16 +2131,8 @@ func _update_brad_independent_life() -> void:
 func advance_world_day() -> void:
 	world_day += 1
 	if is_in_prison:
-		prison_days_remaining = maxi(0, prison_days_remaining - 1)
 		days_without_food = 0
-		hunger = 100
-		energy = 100
-		mood = maxi(0, mood - 3)
 		health = mini(100, health + 2)
-		if prison_days_remaining <= 0:
-			release_from_prison()
-		else:
-			notice = "INMATE DAY COMPLETE: Your sentence has %d game day(s) remaining." % prison_days_remaining
 		hud_updated.emit()
 	if active_protagonist_id == "franklin":
 		_update_brad_independent_life()
@@ -2352,21 +2352,46 @@ func _finish_hospital_recovery() -> void:
 func serve_prison_day() -> void:
 	# Kept for compatibility with older UI references; never advances time instantly.
 	if is_in_prison:
-		notice = "Prison time advances naturally. One real minute equals one game hour."
+		notice = "Your sentence runs on real time: %s left." % prison_time_text()
 	else:
 		notice = "You are not serving a prison sentence."
 	hud_updated.emit()
 
+func prison_time_text() -> String:
+	var seconds := int(ceil(prison_seconds_left))
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+## Fighting inside costs five more minutes, counted once per scuffle.
+func punish_prison_fight(opponent: String) -> void:
+	if not is_in_prison or Time.get_ticks_msec() < _fight_penalty_ready_at:
+		return
+	_fight_penalty_ready_at = Time.get_ticks_msec() + 30000
+	prison_seconds_left += PRISON_FIGHT_PENALTY
+	mood = maxi(0, mood - 5)
+	set_notice("FIGHTING: 5 minutes added for attacking %s. %s left to serve." % [opponent, prison_time_text()])
+	save_game()
+
+func _update_sentence(delta: float) -> void:
+	if not is_in_prison:
+		return
+	prison_seconds_left -= delta
+	_prison_save_timer += delta
+	if prison_seconds_left <= 0.0:
+		release_from_prison()
+	elif _prison_save_timer > 20.0:
+		_prison_save_timer = 0.0
+		save_game()
+
 func release_from_prison() -> void:
 	is_in_prison = false
-	prison_days_remaining = 0
+	prison_seconds_left = 0.0
 	last_crime_reason = ""
 	if is_instance_valid(player):
 		player.global_position = PrisonComplex.RELEASE_POINT
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "RELEASED: Your 2-day sentence is complete. You are free to return to city life."
+	notice = "RELEASED: Your sentence is complete. You are free to return to city life."
 	save_game()
 	hud_updated.emit()
 
@@ -2482,7 +2507,7 @@ func save_game() -> void:
 	config.set_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining)
 	config.set_value("progress", "brad_network_job_target", brad_network_job_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
-	config.set_value("justice", "prison_days_remaining", prison_days_remaining)
+	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
 	config.set_value("justice", "game_hour", game_hour)
 	config.set_value("justice", "game_minute", game_minute)
 	config.set_value("justice", "world_day", world_day)
@@ -2622,7 +2647,7 @@ func load_game() -> void:
 	brad_network_job_time_remaining = float(config.get_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining))
 	brad_network_job_target = config.get_value("progress", "brad_network_job_target", brad_network_job_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
-	prison_days_remaining = int(config.get_value("justice", "prison_days_remaining", prison_days_remaining))
+	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
 	game_minute = int(config.get_value("justice", "game_minute", game_minute))
 	world_day = int(config.get_value("justice", "world_day", world_day))

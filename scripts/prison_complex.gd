@@ -1,319 +1,488 @@
 extends Node3D
 class_name PrisonComplex
 
-# Walled correctional compound: five cells, a day room and an exercise yard.
-# Gates live in a separate node so navigation is baked with every doorway open.
+# The correctional facility, on its own ground beyond the city limits: a two-tier
+# cell block, dining hall, showers, workshop, yard and watchtowers. The old city
+# plot is the gatehouse, where visitors call and released prisoners come out.
+#
+# People inside walk along fixed, clear routes. Every route starts at HUB, so
+# going anywhere is: walk back to where the two routes part, then walk out.
 
 const MATERIALS = preload("res://scripts/material_library.gd")
+const DATA = preload("res://scripts/prison_data.gd")
 
-const CENTRE := Vector3(-80.0, 0.0, 120.0)
-const CELL_SPAWN := Vector3(-80.0, 0.2, 131.0)
+const ORIGIN := Vector3(0.0, 0.0, 270.0)
+const HUB := ORIGIN + Vector3(0.0, 0.0, 3.0)
+const TIER_HEIGHT := 3.2
+const CELL_COUNT := 25
+const CELL_SPAWN := ORIGIN + Vector3(-13.4, 3.25, 27.9)
 const RELEASE_POINT := Vector3(-80.0, 0.2, 102.6)
-const OFFICER_POSITION := Vector3(-68.0, 0.2, 121.0)
-const CELL_WIDTH := 6.4
-const CELL_FRONT_Z := 126.0
-const YARD_FENCE_Z := 119.0
-const PLAYER_CELL_RECT := Rect2(-82.7, 126.4, 5.4, 9.0)
-const CELLBLOCK_RECT := Rect2(-95.4, 119.4, 30.8, 16.0)
-const FULL_RECT := Rect2(-95.4, 104.6, 30.8, 30.8)
-const YARD_WANDER_RECT := Rect2(-94.0, 106.0, 28.0, 11.5)
+const OFFICER_POSITION := Vector3(-76.0, 0.2, 104.0)
+const GATEHOUSE_RECT := Rect2(-95.4, 104.6, 30.8, 30.8)
+const FULL_RECT := Rect2(-46.0, 229.0, 92.0, 88.0)
 
 const ACTIVITIES := [
-	{"id": "bunk", "prompt": "REST ON BUNK", "position": Vector3(-81.6, 0.0, 133.8), "radius": 2.0},
-	{"id": "canteen", "prompt": "COLLECT MEAL", "position": Vector3(-89.0, 0.0, 122.5), "radius": 2.6},
-	{"id": "payphone", "prompt": "CALL HOME", "position": Vector3(-73.0, 0.0, 119.8), "radius": 2.0},
-	{"id": "weights", "prompt": "LIFT WEIGHTS", "position": Vector3(-91.0, 0.0, 109.0), "radius": 2.8},
-	{"id": "hoops", "prompt": "SHOOT HOOPS", "position": Vector3(-73.0, 0.0, 111.0), "radius": 4.0},
+	{"id": "bunk", "prompt": "REST ON BUNK", "position": ORIGIN + Vector3(-14.6, 3.2, 30.0), "radius": 1.9},
+	{"id": "canteen", "prompt": "COLLECT MEAL", "position": ORIGIN + Vector3(-38.0, 0.0, 18.0), "radius": 3.0},
+	{"id": "shower", "prompt": "TAKE A SHOWER", "position": ORIGIN + Vector3(31.0, 0.0, 12.0), "radius": 7.0},
+	{"id": "workshop", "prompt": "WORK A SHIFT", "position": ORIGIN + Vector3(27.0, 0.0, 30.0), "radius": 3.0},
+	{"id": "payphone", "prompt": "CALL HOME", "position": ORIGIN + Vector3(-17.2, 0.0, 34.0), "radius": 2.0},
+	{"id": "weights", "prompt": "LIFT WEIGHTS", "position": ORIGIN + Vector3(-31.0, 0.0, -18.0), "radius": 4.0},
+	{"id": "hoops", "prompt": "SHOOT HOOPS", "position": ORIGIN + Vector3(28.0, 0.0, -18.0), "radius": 5.0},
 ]
+
+const POSTS := {
+	"gate": [Vector3(4.0, 0.0, -36.0)],
+	"block_door": [Vector3(3.2, 0.0, 4.2)],
+	"hall": [Vector3(0.0, 0.0, 20.0), Vector3(0.0, 0.0, 38.0)],
+	"upper_west": [Vector3(-10.4, 3.2, 16.0), Vector3(-10.4, 3.2, 41.0)],
+	"upper_east": [Vector3(10.4, 3.2, 41.0), Vector3(10.4, 3.2, 16.0)],
+	"dining": [Vector3(-22.0, 0.0, 15.0)],
+	"dining_back": [Vector3(-39.0, 0.0, 27.0)],
+	"showers": [Vector3(21.5, 0.0, 15.5)],
+	"workshop": [Vector3(21.5, 0.0, 27.0)],
+	"yard_west": [Vector3(-36.0, 0.0, -8.0), Vector3(-12.0, 0.0, -30.0)],
+	"yard_east": [Vector3(14.0, 0.0, -30.0), Vector3(36.0, 0.0, -6.0)],
+	"tower_sw": [Vector3(-44.0, 7.2, -38.0)],
+	"tower_se": [Vector3(44.0, 7.2, -38.0)],
+	"tower_nw": [Vector3(-44.0, 7.2, 46.0)],
+	"tower_ne": [Vector3(44.0, 7.2, 46.0)],
+}
+
+## Cell doors stay open this long after lock-up so everyone can walk in.
+const LOCKUP_GRACE := 45.0
 
 var _gates: Array[Dictionary] = []
 var _sign: Label3D
+var _phase_serial := 0
+var _batches: Dictionary = {}
+var _solids: StaticBody3D
 
 
+# 07 breakfast, 08 showers, 09-11 work, 12 lunch, 13-17 free time, 18 dinner,
+# then locked in from 19:00 until breakfast.
 static func phase_for_hour(hour: int) -> Dictionary:
+	var id := "lockup"
+	var title := "CELL LOCK-UP"
 	if hour == 7:
-		return {"id": "breakfast", "name": "BREAKFAST", "cells_open": true, "yard_open": false}
-	if hour == 12:
-		return {"id": "lunch", "name": "LUNCH", "cells_open": true, "yard_open": false}
-	if (hour >= 10 and hour < 12) or (hour >= 16 and hour < 19):
-		return {"id": "recreation", "name": "YARD RECREATION", "cells_open": true, "yard_open": true}
-	if hour == 19:
-		return {"id": "association", "name": "DAY ROOM ASSOCIATION", "cells_open": true, "yard_open": false}
-	return {"id": "lockup", "name": "CELL LOCK-UP", "cells_open": false, "yard_open": false}
+		id = "breakfast"; title = "BREAKFAST"
+	elif hour == 8:
+		id = "showers"; title = "SHOWERS"
+	elif hour >= 9 and hour < 12:
+		id = "work"; title = "WORK AND YARD"
+	elif hour == 12:
+		id = "lunch"; title = "LUNCH"
+	elif hour >= 13 and hour < 18:
+		id = "recreation"; title = "FREE TIME"
+	elif hour == 18:
+		id = "dinner"; title = "EVENING MEAL"
+	return {"id": id, "name": title, "cells_open": id != "lockup", "yard_open": id != "lockup"}
 
 
-static func allowed_rect(phase: Dictionary) -> Rect2:
-	if bool(phase.get("yard_open", false)):
-		return FULL_RECT
-	if bool(phase.get("cells_open", false)):
-		return CELLBLOCK_RECT
-	return PLAYER_CELL_RECT
+static func cell_side(cell: int) -> float:
+	# Ground tier: 0-6 west, 7-13 east. Upper tier: 14-20 west, 21-24 east.
+	return -1.0 if (cell < 7 or (cell >= 14 and cell < 21)) else 1.0
+
+static func cell_height(cell: int) -> float:
+	return TIER_HEIGHT if cell >= 14 else 0.0
+
+static func cell_z(cell: int) -> float:
+	return 16.1 + 4.2 * float(cell % 7)
+
+static func cell_centre(cell: int) -> Vector3:
+	return ORIGIN + Vector3(cell_side(cell) * 13.9, cell_height(cell), cell_z(cell))
+
+static func in_cell(at: Vector3, cell: int) -> bool:
+	var local := at - ORIGIN
+	var x := local.x * cell_side(cell)
+	return x > 11.9 and x < 16.2 and absf(local.z - cell_z(cell)) < 2.2 and absf(local.y - cell_height(cell)) < 1.6
+
+static func inside_compound(at: Vector3) -> bool:
+	return FULL_RECT.has_point(Vector2(at.x, at.z)) and at.y > -1.0 and at.y < 12.0
 
 
-## The walk home from wherever an inmate is: through the yard gate, along the
-## clear aisles of the day room and in at the cell door.
-static func route_home(from: Vector3, cell: Vector3) -> Array[Vector3]:
-	var route: Array[Vector3] = []
-	var in_same_cell := from.z > CELL_FRONT_Z and absf(from.x - cell.x) < CELL_WIDTH * 0.5
-	if not in_same_cell:
-		if from.z < YARD_FENCE_Z + 0.5:
-			route.append(Vector3(-80.0, cell.y, YARD_FENCE_Z - 1.2))
-			route.append(Vector3(-80.0, cell.y, 120.5))
-			route.append(Vector3(-80.0, cell.y, 125.2))
-		elif from.z > CELL_FRONT_Z:
-			route.append(Vector3(from.x, cell.y, CELL_FRONT_Z + 1.2))
-			route.append(Vector3(from.x, cell.y, 125.2))
-		else:
-			route.append(Vector3(from.x, cell.y, 125.2))
-		route.append(Vector3(cell.x, cell.y, 125.2))
-		route.append(Vector3(cell.x, cell.y, CELL_FRONT_Z + 1.2))
-	route.append(cell)
-	return route
+static func _path(points: Array) -> Array[Vector3]:
+	var result: Array[Vector3] = [HUB]
+	for point in points:
+		result.append(ORIGIN + point)
+	return result
+
+## Route from the hub to a bed in a cell; "bed" is 0 or 1.
+static func path_to_cell(cell: int, bed: int) -> Array[Vector3]:
+	var side := cell_side(cell)
+	var y := cell_height(cell)
+	var z := cell_z(cell)
+	var rest := Vector3(side * (13.3 + 1.2 * bed), y, z + (0.9 if bed == 0 else -0.9))
+	if y < 1.0:
+		return _path([Vector3(0, 0, 4.5), Vector3(0, 0, 8.5), Vector3(side * 7.0, 0, 12.0), Vector3(side * 7.0, 0, z), Vector3(side * 11.3, 0, z), rest])
+	return _path([Vector3(0, 0, 4.5), Vector3(0, 0, 8.5), Vector3(side * 10.9, 0, 6.8), Vector3(side * 10.9, 3.2, 13.6), Vector3(side * 10.9, 3.2, z), Vector3(side * 12.4, 3.2, z), rest])
+
+static func path_to_seat(index: int) -> Array[Vector3]:
+	var table := index / 8
+	var seat := index % 8
+	var x := (-36.0 if table % 2 == 0 else -27.0) - 2.1 + 1.4 * float(seat % 4)
+	var z: float = [10.0, 14.5, 21.5, 26.0][table / 2] + (-1.0 if seat < 4 else 1.0)
+	return _path([Vector3(-18, 0, 3), Vector3(-18, 0, 18), Vector3(-21, 0, 18), Vector3(-31.5, 0, 18), Vector3(-31.5, 0, z), Vector3(x, 0, z)])
+
+static func path_to_shower(index: int) -> Array[Vector3]:
+	var spot := Vector3(24.0 + 1.7 * float(index % 10), 0, 8.0 + 2.0 * float(index / 10))
+	return _path([Vector3(18, 0, 3), Vector3(18, 0, 12), Vector3(21.5, 0, 12), Vector3(22.5, 0, spot.z), spot])
+
+static func path_to_workshop(index: int) -> Array[Vector3]:
+	var spot := Vector3(25.0 + 3.2 * float(index % 5), 0, 26.0 + 3.6 * float(index / 5))
+	return _path([Vector3(18, 0, 3), Vector3(18, 0, 30), Vector3(21.5, 0, 30), Vector3(23.0, 0, spot.z), spot])
+
+static func path_to_yard(index: int) -> Array[Vector3]:
+	# Small groups spread around the weights, court, benches and open ground.
+	var groups := [Vector3(-31, 0, -18), Vector3(28, 0, -18), Vector3(-14, 0, -12), Vector3(12, 0, -24), Vector3(-18, 0, -30), Vector3(2, 0, -14), Vector3(33, 0, -31), Vector3(-34, 0, -31)]
+	var angle := float(index) * 2.4
+	var spot: Vector3 = groups[index % groups.size()] + Vector3(cos(angle), 0, sin(angle)) * (1.3 + float((index / groups.size()) % 3) * 0.8)
+	return _path([spot])
 
 
-static func cell_centre(index: int) -> Vector3:
-	return Vector3(-96.0 + CELL_WIDTH * (float(index) + 0.5), 0.2, 131.0)
+static func allowed(at: Vector3, phase: Dictionary) -> bool:
+	if not bool(phase.get("cells_open", false)):
+		return in_cell(at, DATA.PLAYER_CELL)
+	return inside_compound(at)
 
 
 static func nearest_activity(at: Vector3) -> Dictionary:
 	for activity in ACTIVITIES:
 		var spot: Vector3 = activity.position
-		if Vector2(at.x - spot.x, at.z - spot.z).length() <= float(activity.radius):
+		if absf(at.y - spot.y) < 1.6 and Vector2(at.x - spot.x, at.z - spot.z).length() <= float(activity.radius):
 			return activity
 	return {}
 
 
 func _ready() -> void:
 	name = "PrisonComplex"
-	_build_shell()
-	_build_cells()
-	_build_day_room()
+	_solids = StaticBody3D.new()
+	_solids.add_to_group("prison_solids")
+	add_child(_solids)
+	_build_ground_and_walls()
+	_build_cell_block()
+	_build_dining()
+	_build_showers_and_workshop()
 	_build_yard()
-	preload("res://scripts/interior_decor.gd").cull_small_props(self, 90.0)
+	_flush_batches()
 
 
-func _build_shell() -> void:
+func _build_ground_and_walls() -> void:
 	var concrete := MATERIALS.concrete(Color(0.52, 0.55, 0.56))
-	var floor_material := MATERIALS.concrete(Color(0.40, 0.42, 0.43))
+	var paving := MATERIALS.concrete(Color(0.40, 0.42, 0.43))
 	var steel := MATERIALS.metal(Color(0.16, 0.19, 0.22))
-	_box(self, Vector3(32.0, 0.06, 32.0), Vector3(-80.0, 0.03, 120.0), floor_material, false)
-	_box(self, Vector3(32.6, 5.0, 0.6), Vector3(-80.0, 2.5, 136.0), concrete, true)
-	_box(self, Vector3(0.6, 5.0, 32.6), Vector3(-96.0, 2.5, 120.0), concrete, true)
-	_box(self, Vector3(0.6, 5.0, 32.6), Vector3(-64.0, 2.5, 120.0), concrete, true)
-	_box(self, Vector3(13.0, 5.0, 0.6), Vector3(-89.5, 2.5, 104.0), concrete, true)
-	_box(self, Vector3(13.0, 5.0, 0.6), Vector3(-70.5, 2.5, 104.0), concrete, true)
-	_box(self, Vector3(6.0, 4.6, 0.3), Vector3(-80.0, 2.3, 104.0), steel, true)
-	for bar in range(13):
-		_box(self, Vector3(0.1, 4.6, 0.1), Vector3(-83.0 + float(bar) * 0.5, 2.3, 103.8), steel, false)
-	for x in [-96.0, -64.0]:
-		for z in [104.0, 136.0]:
-			_box(self, Vector3(1.6, 8.0, 1.6), Vector3(x, 4.0, z), concrete, true)
-			_box(self, Vector3(3.0, 0.25, 3.0), Vector3(x, 8.1, z), steel, false)
-			_box(self, Vector3(3.2, 0.2, 3.2), Vector3(x, 10.0, z), steel, false)
+	_box(Vector3(92, 0.2, 88), Vector3(0, -0.1, 3), paving, true)
+	for x in [-45.6, 45.6]:
+		_box(Vector3(0.8, 6.0, 88), Vector3(x, 3.0, 3), concrete, true)
+	for z in [-40.6, 46.6]:
+		_box(Vector3(92, 6.0, 0.8), Vector3(0, 3.0, z), concrete, true)
+	_box(Vector3(8.0, 4.6, 0.2), Vector3(0, 2.3, -40.1), steel, false)
+	for x in [-44.0, 44.0]:
+		for z in [-38.0, 46.0]:
+			_box(Vector3(0.5, 7.0, 0.5), Vector3(x - 1.4 * signf(x), 3.5, z), steel, true)
+			_box(Vector3(3.4, 0.25, 3.4), Vector3(x, 7.0, z), steel, true)
+			_box(Vector3(3.8, 0.2, 3.8), Vector3(x, 10.0, z), steel, false)
+			for corner in [Vector2(-1.6, -1.6), Vector2(1.6, -1.6), Vector2(-1.6, 1.6), Vector2(1.6, 1.6)]:
+				_box(Vector3(0.14, 3.0, 0.14), Vector3(x + corner.x, 8.5, z + corner.y), steel, false)
+	for x in [-30.0, 30.0]:
+		for z in [-22.0, 24.0]:
 			var lamp := OmniLight3D.new()
-			lamp.position = Vector3(x, 9.4, z)
+			lamp.position = ORIGIN + Vector3(x, 8.0, z)
 			lamp.light_color = Color(0.9, 0.95, 1.0)
-			lamp.omni_range = 16.0
-			lamp.light_energy = 0.5
+			lamp.omni_range = 26.0
+			lamp.light_energy = 0.45
 			add_child(lamp)
-	_label("CITY CORRECTIONAL FACILITY", Vector3(-80.0, 5.6, 103.6), 72, Color(0.86, 0.9, 0.94))
-	_sign = _label("", Vector3(-80.0, 4.4, 119.0), 40, Color(1.0, 0.82, 0.35))
+	_label("CITY CORRECTIONAL FACILITY", Vector3(0, 7.0, -39.8), 140, Color(0.86, 0.9, 0.94))
+	_sign = _label("", Vector3(0, 5.6, 5.4), 60, Color(1.0, 0.82, 0.35))
 
 
-func _build_cells() -> void:
-	var wall := MATERIALS.brick(Color(0.62, 0.63, 0.60))
-	var steel := MATERIALS.metal(Color(0.20, 0.23, 0.26))
+func _build_cell_block() -> void:
+	var wall := MATERIALS.brick(Color(0.66, 0.66, 0.62))
+	var floor_material := MATERIALS.concrete(Color(0.46, 0.47, 0.47))
+	var steel := MATERIALS.metal(Color(0.24, 0.27, 0.30))
+	var yellow := MATERIALS.flat(Color(0.95, 0.74, 0.10), 0.5)
 	var frame := MATERIALS.metal(Color(0.10, 0.12, 0.14))
 	var mattress := MATERIALS.fabric(Color(0.28, 0.34, 0.46))
-	var linen := MATERIALS.fabric(Color(0.82, 0.82, 0.78))
 	var porcelain := MATERIALS.flat(Color(0.88, 0.90, 0.90), 0.2)
-	var timber := MATERIALS.wood(Color(0.45, 0.32, 0.21))
-	for index in range(6):
-		var edge := -96.0 + CELL_WIDTH * float(index)
-		if index > 0 and index < 5:
-			_box(self, Vector3(0.25, 3.0, 10.0), Vector3(edge, 1.5, 131.0), wall, true)
-	for index in range(5):
-		var centre_x := cell_centre(index).x
-		# Fixed bars on both sides of the 2.4 m doorway.
-		for side in [-1.0, 1.0]:
-			_box(self, Vector3(2.0, 0.12, 0.14), Vector3(centre_x + side * 2.2, 2.95, CELL_FRONT_Z), steel, false)
-			_collider(self, Vector3(2.0, 3.0, 0.18), Vector3(centre_x + side * 2.2, 1.5, CELL_FRONT_Z))
-			for bar in range(7):
-				_box(self, Vector3(0.07, 3.0, 0.07), Vector3(centre_x + side * (1.3 + float(bar) * 0.3), 1.5, CELL_FRONT_Z), steel, false)
-		# Bunk beds with mattresses and pillows.
-		for level in [0.45, 1.65]:
-			_box(self, Vector3(1.2, 0.1, 2.5), Vector3(centre_x - 2.3, level, 134.4), frame, level < 1.0)
-			_box(self, Vector3(1.1, 0.16, 2.4), Vector3(centre_x - 2.3, level + 0.13, 134.4), mattress, false)
-			_box(self, Vector3(0.8, 0.14, 0.45), Vector3(centre_x - 2.3, level + 0.28, 135.2), linen, false)
-		for post_z in [133.2, 135.6]:
-			_box(self, Vector3(0.08, 2.0, 0.08), Vector3(centre_x - 1.75, 1.0, post_z), frame, false)
-		# Toilet, basin, mirror, desk, stool, shelf and barred window.
-		_box(self, Vector3(0.55, 0.45, 0.7), Vector3(centre_x + 2.5, 0.22, 135.2), porcelain, true)
-		_box(self, Vector3(0.55, 0.6, 0.2), Vector3(centre_x + 2.5, 0.7, 135.55), porcelain, false)
-		_box(self, Vector3(0.7, 0.18, 0.5), Vector3(centre_x + 1.4, 0.95, 135.4), porcelain, false)
-		_box(self, Vector3(0.6, 0.8, 0.04), Vector3(centre_x + 1.4, 1.7, 135.66), MATERIALS.metal(Color(0.7, 0.78, 0.82)), false)
-		_box(self, Vector3(0.8, 0.08, 1.3), Vector3(centre_x + 2.6, 0.85, 131.0), timber, true)
-		_box(self, Vector3(0.5, 0.5, 0.5), Vector3(centre_x + 1.8, 0.25, 131.0), timber, true)
-		_box(self, Vector3(0.35, 0.05, 1.5), Vector3(centre_x + 2.8, 1.75, 131.0), timber, false)
-		for book in range(5):
-			_box(self, Vector3(0.22, 0.32, 0.1), Vector3(centre_x + 2.8, 1.94, 130.5 + float(book) * 0.13), MATERIALS.flat(Color.from_hsv(float(book) * 0.19, 0.6, 0.6), 0.7), false)
-		_box(self, Vector3(1.4, 0.8, 0.05), Vector3(centre_x, 2.3, 135.66), MATERIALS.glow(Color(0.55, 0.72, 0.92), 0.8), false)
-		for bar in range(5):
-			_box(self, Vector3(0.05, 0.8, 0.05), Vector3(centre_x - 0.5 + float(bar) * 0.25, 2.3, 135.6), steel, false)
-		_label("CELL %d%s" % [index + 1, "  •  YOURS" if index == 2 else ""], Vector3(centre_x, 3.35, CELL_FRONT_Z), 30, Color(0.9, 0.92, 0.95))
+	# Shell, open to the sky like a skylit hall.
+	for x in [-16.3, 16.3]:
+		_box(Vector3(0.6, 7.2, 38.0), Vector3(x, 3.6, 25.0), wall, true)
+	_box(Vector3(33.2, 7.2, 0.6), Vector3(0, 3.6, 44.3), wall, true)
+	for x in [-9.35, 9.35]:
+		_box(Vector3(13.9, 7.2, 0.6), Vector3(x, 3.6, 6.0), wall, true)
+	_box(Vector3(4.8, 4.0, 0.6), Vector3(0, 5.2, 6.0), wall, true)
+	for z in range(12, 44, 8):
+		_box(Vector3(32.0, 0.18, 0.25), Vector3(0, 7.1, float(z)), steel, false)
+	for side in [-1.0, 1.0]:
+		# Upper floor: ceiling of the ground cells and the walkway.
+		_box(Vector3(6.2, 0.2, 30.4), Vector3(side * 12.9, 3.1, 28.8), floor_material, true)
+		# Yellow walkway rail.
+		for rail_y in [3.75, 4.3]:
+			_box(Vector3(0.1, 0.1, 30.4), Vector3(side * 9.85, rail_y, 28.8), yellow, false)
+		var post := 13.6
+		while post <= 44.0:
+			_box(Vector3(0.12, 1.1, 0.12), Vector3(side * 9.85, 3.75, post), yellow, false)
+			post += 1.4
+		_collider(Vector3(0.14, 1.2, 30.4), Vector3(side * 9.85, 3.8, 28.8))
+		# Open steel stair: visible treads over an invisible ramp.
+		for step in range(16):
+			_box(Vector3(2.0, 0.08, 0.38), Vector3(side * 10.9, 0.2 * float(step + 1) - 0.04, 7.2 + 0.4 * float(step) + 0.19), steel, false)
+		_ramp(Vector3(side * 10.9, 0.0, 7.2), Vector3(side * 10.9, 3.2, 13.6), 2.0)
+		for edge in [-1.02, 1.02]:
+			_collider(Vector3(0.08, 1.2, 3.4), Vector3(side * 10.9 + edge, 3.3, 11.9))
+		for i in range(8):
+			_box(Vector3(4.2, 6.4, 0.2), Vector3(side * 14.1, 3.2, 14.0 + 4.2 * float(i)), wall, true)
+	for cell in range(28):
+		var side := -1.0 if (cell < 7 or (cell >= 14 and cell < 21)) else 1.0
+		var y := cell_height(cell)
+		var z := cell_z(cell)
+		var front := side * 12.0
+		# Barred front with a 1.5 m doorway. The three spare slots are barred stores.
+		var bar := -1.95
+		while bar <= 1.96:
+			if absf(bar) > 0.75 or cell >= CELL_COUNT:
+				_box(Vector3(0.07, 3.0, 0.07), Vector3(front, y + 1.5, z + bar), steel, false)
+			bar += 0.3
+		_box(Vector3(0.14, 0.14, 4.0), Vector3(front, y + 2.95, z), steel, false)
+		if cell >= CELL_COUNT:
+			_collider(Vector3(0.18, 3.0, 4.0), Vector3(front, y + 1.5, z))
+			continue
+		for part in [-1.38, 1.38]:
+			_collider(Vector3(0.18, 3.0, 1.25), Vector3(front, y + 1.5, z + part))
+		# Bunks against the back wall, toilet and basin.
+		for level in [0.45, 1.6]:
+			_box(Vector3(1.1, 0.1, 2.4), Vector3(side * 15.4, y + level, z + 0.7), frame, false)
+			_box(Vector3(1.0, 0.16, 2.3), Vector3(side * 15.4, y + level + 0.13, z + 0.7), mattress, false)
+		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 15.6, y + 0.22, z - 1.6), porcelain, false)
+		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 15.8, y + 0.95, z - 0.9), porcelain, false)
+		_label("CELL %d%s" % [cell + 1, "  •  YOURS" if cell == DATA.PLAYER_CELL else ""], Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9))
+	# Day tables in the middle of the hall, and the pay phone outside the block.
+	for z in [24.0, 32.0]:
+		for x in [-3.6, 3.6]:
+			_box(Vector3(2.2, 0.1, 1.1), Vector3(x, 0.85, z), steel, true)
+			_box(Vector3(0.25, 0.8, 0.25), Vector3(x, 0.4, z), frame, false)
+			for bench in [-0.95, 0.95]:
+				_box(Vector3(2.2, 0.1, 0.35), Vector3(x, 0.5, z + bench), steel, false)
+	_box(Vector3(0.3, 1.0, 0.6), Vector3(-16.75, 1.4, 34.0), MATERIALS.flat(Color(0.08, 0.2, 0.45), 0.4), false)
+	for z in [18.0, 32.0]:
+		var lamp := OmniLight3D.new()
+		lamp.position = ORIGIN + Vector3(0, 6.6, z)
+		lamp.light_color = Color(1.0, 0.95, 0.85)
+		lamp.omni_range = 18.0
+		lamp.light_energy = 0.6
+		add_child(lamp)
 
 
-func _build_day_room() -> void:
+func _build_dining() -> void:
+	var wall := MATERIALS.brick(Color(0.60, 0.50, 0.42))
 	var steel := MATERIALS.metal(Color(0.34, 0.37, 0.40))
 	var table := MATERIALS.wood(Color(0.50, 0.38, 0.26))
-	var fence := MATERIALS.metal(Color(0.12, 0.15, 0.17))
-	for x in [-86.0, -75.0, -70.0]:  # keep the walk from your cell to the yard gate clear
-		_box(self, Vector3(2.4, 0.1, 1.2), Vector3(x, 0.85, 123.0), table, true)
-		_box(self, Vector3(0.2, 0.8, 0.2), Vector3(x, 0.4, 123.0), steel, false)
-		for bench_z in [121.9, 124.1]:
-			_box(self, Vector3(2.4, 0.1, 0.4), Vector3(x, 0.5, bench_z), steel, true)
-		_box(self, Vector3(0.5, 0.06, 0.35), Vector3(x - 0.5, 0.94, 123.0), MATERIALS.flat(Color(0.8, 0.5, 0.2), 0.6), false)
-	# Serving counter, pay phone and wall television.
-	_box(self, Vector3(4.0, 1.1, 1.0), Vector3(-92.0, 0.55, 122.5), steel, true)
-	for tray in range(4):
-		_box(self, Vector3(0.6, 0.12, 0.5), Vector3(-93.4 + float(tray) * 0.9, 1.17, 122.5), MATERIALS.flat(Color.from_hsv(0.07 + float(tray) * 0.07, 0.65, 0.75), 0.6), false)
-	_box(self, Vector3(0.6, 1.0, 0.3), Vector3(-73.0, 1.4, 119.4), MATERIALS.flat(Color(0.08, 0.2, 0.45), 0.4), false)
-	_box(self, Vector3(0.12, 3.0, 2.6), Vector3(-95.6, 2.6, 122.5), MATERIALS.glow(Color(0.2, 0.45, 0.65), 0.7), false)
-	# Fence between the day room and the yard, with a gate gap at x = -80.
-	for segment in [[-96.0, -82.0], [-78.0, -64.0]]:
-		var from: float = segment[0]
-		var to: float = segment[1]
-		var middle := (from + to) * 0.5
-		_collider(self, Vector3(to - from, 3.4, 0.2), Vector3(middle, 1.7, YARD_FENCE_Z))
-		for rail in [0.3, 3.35]:
-			_box(self, Vector3(to - from, 0.1, 0.1), Vector3(middle, rail, YARD_FENCE_Z), fence, false)
-		var x := from
-		while x <= to:
-			_box(self, Vector3(0.06, 3.4, 0.06), Vector3(x, 1.7, YARD_FENCE_Z), fence, false)
-			x += 0.5
+	_box(Vector3(0.6, 4.0, 24.0), Vector3(-43.0, 2.0, 18.0), wall, true)
+	for z in [6.0, 30.0]:
+		_box(Vector3(23.0, 4.0, 0.6), Vector3(-31.5, 2.0, z), wall, true)
+	for z in [10.75, 25.25]:
+		_box(Vector3(0.6, 4.0, 9.5), Vector3(-20.0, 2.0, z), wall, true)
+	for index in range(8):
+		var x := -36.0 if index % 2 == 0 else -27.0
+		var z: float = [10.0, 14.5, 21.5, 26.0][index / 2]
+		_box(Vector3(5.6, 0.1, 1.0), Vector3(x, 0.85, z), table, true)
+		for bench in [-0.95, 0.95]:
+			_box(Vector3(5.6, 0.1, 0.35), Vector3(x, 0.5, z + bench), steel, false)
+		for seat in range(4):
+			_box(Vector3(0.45, 0.05, 0.3), Vector3(x - 2.1 + 1.4 * float(seat), 0.93, z), MATERIALS.flat(Color(0.8, 0.5, 0.2), 0.6), false)
+	_box(Vector3(1.0, 1.1, 8.0), Vector3(-39.8, 0.55, 18.0), steel, true)
+	for tray in range(6):
+		_box(Vector3(0.7, 0.14, 0.9), Vector3(-39.8, 1.18, 15.0 + 1.2 * float(tray)), MATERIALS.flat(Color.from_hsv(0.05 + float(tray) * 0.05, 0.65, 0.75), 0.6), false)
+	_label("DINING HALL", Vector3(-19.6, 4.6, 18.0), 80, Color(1.0, 0.9, 0.7))
+
+
+func _build_showers_and_workshop() -> void:
+	var tile := MATERIALS.tile(Color(0.78, 0.86, 0.88))
+	var wall := MATERIALS.brick(Color(0.45, 0.52, 0.60))
+	var steel := MATERIALS.metal(Color(0.30, 0.34, 0.38))
+	var timber := MATERIALS.wood(Color(0.45, 0.32, 0.21))
+	for room in [[6.0, 18.0, 12.0, tile, "SHOWERS"], [22.0, 38.0, 30.0, wall, "WORKSHOP"]]:
+		var from: float = room[0]
+		var to: float = room[1]
+		var door: float = room[2]
+		_box(Vector3(0.6, 3.6, to - from), Vector3(43.0, 1.8, (from + to) * 0.5), room[3], true)
+		for z in [from, to]:
+			_box(Vector3(23.0, 3.6, 0.5), Vector3(31.5, 1.8, z), room[3], true)
+		for part in [[from, door - 2.0], [door + 2.0, to]]:
+			_box(Vector3(0.6, 3.6, part[1] - part[0]), Vector3(20.0, 1.8, (part[0] + part[1]) * 0.5), room[3], true)
+		_label(room[4], Vector3(19.6, 4.2, door), 80, Color(0.85, 0.95, 1.0))
+	_box(Vector3(20.0, 0.04, 10.8), Vector3(32.0, 0.03, 12.0), tile, false)
+	for index in range(10):
+		var x := 24.0 + 1.7 * float(index)
+		_box(Vector3(0.12, 2.3, 0.12), Vector3(x, 1.15, 6.5), steel, false)
+		_box(Vector3(0.3, 0.12, 0.45), Vector3(x, 2.3, 6.75), steel, false)
+	for row in range(4):
+		for bench in range(3):
+			var at := Vector3(26.4 + 4.8 * float(bench), 0.0, 27.6 + 3.2 * float(row))
+			_box(Vector3(2.2, 0.12, 0.9), at + Vector3(0, 0.9, 0), timber, true)
+			_box(Vector3(2.0, 0.85, 0.12), at + Vector3(0, 0.45, 0.3), steel, false)
+			_box(Vector3(0.5, 0.25, 0.3), at + Vector3(-0.4, 1.1, 0), steel, false)
 
 
 func _build_yard() -> void:
 	var court := MATERIALS.flat(Color(0.55, 0.26, 0.16), 0.9)
+	var grass := MATERIALS.flat(Color(0.22, 0.34, 0.16), 0.95)
 	var line := MATERIALS.flat(Color(0.92, 0.92, 0.88), 0.8)
 	var steel := MATERIALS.metal(Color(0.22, 0.25, 0.28))
 	var black := MATERIALS.flat(Color(0.04, 0.04, 0.05), 0.5)
 	var timber := MATERIALS.wood(Color(0.46, 0.33, 0.22))
-	_box(self, Vector3(10.0, 0.04, 9.0), Vector3(-73.0, 0.08, 111.0), court, false)
-	for offset in [-5.0, 0.0, 5.0]:
-		_box(self, Vector3(0.1, 0.02, 9.0), Vector3(-73.0 + offset, 0.11, 111.0), line, false)
-	for offset in [-4.5, 4.5]:
-		_box(self, Vector3(10.0, 0.02, 0.1), Vector3(-73.0, 0.11, 111.0 + offset), line, false)
-	_box(self, Vector3(0.16, 3.2, 0.16), Vector3(-67.6, 1.6, 111.0), steel, true)
-	_box(self, Vector3(0.1, 1.1, 1.8), Vector3(-67.8, 3.4, 111.0), line, false)
-	var hoop := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.28
-	ring.outer_radius = 0.34
-	hoop.mesh = ring
-	hoop.material_override = MATERIALS.flat(Color(0.95, 0.4, 0.08), 0.4)
-	hoop.position = Vector3(-68.2, 3.05, 111.0)
-	add_child(hoop)
-	for index in range(2):
-		var z := 107.5 + float(index) * 3.0
-		_box(self, Vector3(1.8, 0.18, 0.5), Vector3(-91.0, 0.5, z), black, true)
-		_box(self, Vector3(0.08, 0.08, 2.2), Vector3(-91.7, 1.15, z), steel, false)
+	_box(Vector3(34.0, 0.02, 20.0), Vector3(0, 0.02, -20.0), grass, false)
+	_box(Vector3(16.0, 0.03, 14.0), Vector3(28.0, 0.025, -18.0), court, false)
+	for offset in [-8.0, 0.0, 8.0]:
+		_box(Vector3(0.12, 0.02, 14.0), Vector3(28.0 + offset, 0.05, -18.0), line, false)
+	for offset in [-7.0, 7.0]:
+		_box(Vector3(16.0, 0.02, 0.12), Vector3(28.0, 0.05, -18.0 + offset), line, false)
+	_box(Vector3(0.2, 3.2, 0.2), Vector3(36.6, 1.6, -18.0), steel, true)
+	_box(Vector3(0.1, 1.1, 1.8), Vector3(36.4, 3.4, -18.0), line, false)
+	_box(Vector3(0.7, 0.06, 0.7), Vector3(35.9, 3.0, -18.0), MATERIALS.flat(Color(0.95, 0.4, 0.08), 0.4), false)
+	for index in range(4):
+		var z := -23.0 + 3.0 * float(index)
+		_box(Vector3(1.8, 0.18, 0.5), Vector3(-33.0, 0.5, z), black, true)
+		_box(Vector3(0.08, 0.08, 2.2), Vector3(-33.8, 1.15, z), steel, false)
 		for side in [-1.0, 1.0]:
-			_box(self, Vector3(0.14, 0.6, 0.14), Vector3(-91.7, 0.6, z + side * 0.6), steel, false)
-			_box(self, Vector3(0.14, 0.55, 0.55), Vector3(-91.7, 1.15, z + side * 1.0), black, false)
-	for x in [-88.0, -84.0]:
-		_box(self, Vector3(2.6, 0.14, 0.6), Vector3(x, 0.55, 105.4), timber, true)
-		_box(self, Vector3(2.6, 0.6, 0.12), Vector3(x, 1.0, 105.05), timber, false)
+			_box(Vector3(0.14, 0.6, 0.14), Vector3(-33.8, 0.6, z + side * 0.6), steel, false)
+			_box(Vector3(0.14, 0.55, 0.55), Vector3(-33.8, 1.15, z + side), black, false)
+	for x in [-20.0, -8.0, 8.0, 20.0]:
+		_box(Vector3(3.0, 0.14, 0.6), Vector3(x, 0.55, -38.0), timber, true)
+		_box(Vector3(3.0, 0.6, 0.12), Vector3(x, 1.0, -38.4), timber, false)
 
 
-# Builds the sliding cell doors and yard gate. Call after navigation is baked.
+## The city-side gatehouse on the old prison plot.
+static func build_gatehouse() -> Node3D:
+	var house := Node3D.new()
+	house.name = "PrisonGatehouse"
+	var body := StaticBody3D.new()
+	house.add_child(body)
+	var pieces := [
+		[Vector3(30.0, 6.0, 20.0), Vector3(-80.0, 3.0, 120.0), MATERIALS.concrete(Color(0.52, 0.55, 0.56)), true],
+		[Vector3(6.0, 4.2, 0.2), Vector3(-80.0, 2.1, 109.95), MATERIALS.metal(Color(0.16, 0.19, 0.22)), false],
+		[Vector3(31.0, 0.6, 21.0), Vector3(-80.0, 6.3, 120.0), MATERIALS.metal(Color(0.20, 0.23, 0.26)), false],
+	]
+	for piece in pieces:
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = piece[0]
+		mesh.mesh = box
+		mesh.material_override = piece[2]
+		mesh.position = piece[1]
+		house.add_child(mesh)
+		if piece[3]:
+			var shape := CollisionShape3D.new()
+			var solid := BoxShape3D.new()
+			solid.size = piece[0]
+			shape.shape = solid
+			shape.position = piece[1]
+			body.add_child(shape)
+	var sign := Label3D.new()
+	sign.text = "CORRECTIONAL FACILITY\nVISITORS AND BAIL"
+	sign.position = Vector3(-80.0, 5.2, 109.8)
+	sign.rotation.y = PI
+	sign.font_size = 90
+	house.add_child(sign)
+	return house
+
+
+# Builds the sliding cell doors.
 func build_gates(parent: Node3D) -> void:
-	var steel := MATERIALS.metal(Color(0.30, 0.34, 0.38))
-	for index in range(5):
-		_add_gate(parent, Vector3(cell_centre(index).x, 0.0, CELL_FRONT_Z), 2.4, "cell", steel)
-	_add_gate(parent, Vector3(-80.0, 0.0, YARD_FENCE_Z), 4.0, "yard", steel)
+	var steel := MATERIALS.metal(Color(0.34, 0.38, 0.42))
+	for cell in range(CELL_COUNT):
+		var gate := StaticBody3D.new()
+		gate.name = "CellDoor_%d" % (cell + 1)
+		gate.position = ORIGIN + Vector3(cell_side(cell) * 12.05, cell_height(cell), cell_z(cell))
+		parent.add_child(gate)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.14, 3.0, 1.5)
+		shape.shape = box
+		shape.position.y = 1.5
+		gate.add_child(shape)
+		var panel := MultiMeshInstance3D.new()
+		var pieces: Array[Transform3D] = []
+		for i in range(6):
+			pieces.append(Transform3D(Basis.from_scale(Vector3(0.07, 2.9, 0.07)), Vector3(0, 1.45, -0.7 + 0.28 * float(i))))
+		for rail in [0.12, 1.45, 2.85]:
+			pieces.append(Transform3D(Basis.from_scale(Vector3(0.09, 0.09, 1.5)), Vector3(0, rail, 0)))
+		panel.multimesh = _multimesh(pieces, steel)
+		panel.visibility_range_end = 110.0
+		gate.add_child(panel)
+		_gates.append({"node": gate, "shape": shape, "closed": gate.position, "open": false})
 
 
-func _add_gate(parent: Node3D, at: Vector3, width: float, kind: String, material: Material) -> void:
-	var gate := StaticBody3D.new()
-	gate.name = "Gate_%s_%d" % [kind, _gates.size()]
-	gate.position = at
-	parent.add_child(gate)
-	var shape := _collider(gate, Vector3(width, 3.0, 0.16), Vector3(0.0, 1.5, 0.0))
-	var bar := -width * 0.5
-	while bar <= width * 0.5 + 0.01:
-		_box(gate, Vector3(0.08, 3.0, 0.08), Vector3(bar, 1.5, 0.05), material, false)
-		bar += 0.3
-	for rail in [0.12, 1.5, 2.94]:
-		_box(gate, Vector3(width, 0.1, 0.12), Vector3(0.0, rail, 0.05), material, false)
-	_gates.append({"node": gate, "shape": shape, "kind": kind, "closed": at, "width": width})
-
-
-## Cell doors stay open this long after lock-up so everyone can walk in.
-const LOCKUP_GRACE := 30.0
-var _phase_serial := 0
-
-
-func apply_phase(phase: Dictionary) -> void:
+func apply_phase(phase: Dictionary, immediately := false) -> void:
 	_phase_serial += 1
-	if str(phase.get("id", "")) == "lockup" and not _gates.is_empty():
+	if is_instance_valid(_sign):
+		_sign.text = str(phase.get("name", ""))
+	var open := bool(phase.get("cells_open", false))
+	if not open and not immediately:
 		var serial := _phase_serial
-		if is_instance_valid(_sign):
-			_sign.text = str(phase.get("name", ""))
 		await get_tree().create_timer(LOCKUP_GRACE, false, true).timeout
 		if serial != _phase_serial:
 			return
 	for gate in _gates:
-		var open := bool(phase.get("yard_open" if gate.kind == "yard" else "cells_open", false))
+		gate.open = open
 		var node: Node3D = gate.node
-		var closed: Vector3 = gate.closed
-		node.position = closed + (Vector3(float(gate.width), 0.0, 0.12) if open else Vector3.ZERO)
+		node.position = gate.closed + (Vector3(0.14, 0.0, 1.45) if open else Vector3.ZERO)
 		(gate.shape as CollisionShape3D).set_deferred("disabled", open)
-	if is_instance_valid(_sign):
-		_sign.text = str(phase.get("name", ""))
+
+func doors_open() -> bool:
+	return not _gates.is_empty() and bool(_gates[0].open)
 
 
-func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material, solid: bool) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = at
+# All fixed boxes are drawn in one batch per material, which keeps phones fast.
+func _box(size: Vector3, at: Vector3, material: Material, solid: bool) -> void:
+	if not _batches.has(material):
+		var list: Array[Transform3D] = []
+		_batches[material] = list
+	_batches[material].append(Transform3D(Basis.from_scale(size), ORIGIN + at))
 	if solid:
-		var body := StaticBody3D.new()
-		body.position = at
-		mesh.position = Vector3.ZERO
-		body.add_child(mesh)
-		_collider(body, size, Vector3.ZERO)
-		body.add_to_group("prison_solids")
-		parent.add_child(body)
-	else:
-		parent.add_child(mesh)
+		_collider(size, at)
 
-
-func _collider(parent: Node3D, size: Vector3, at: Vector3) -> CollisionShape3D:
+func _collider(size: Vector3, at: Vector3) -> CollisionShape3D:
 	var shape_node := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
 	shape_node.shape = shape
-	shape_node.position = at
-	if parent is CollisionObject3D:
-		parent.add_child(shape_node)
-	else:
-		var body := StaticBody3D.new()
-		body.add_to_group("prison_solids")
-		body.add_child(shape_node)
-		parent.add_child(body)
+	shape_node.position = ORIGIN + at
+	_solids.add_child(shape_node)
 	return shape_node
 
+func _ramp(from: Vector3, to: Vector3, width: float) -> void:
+	var run := to - from
+	var angle := atan2(run.y, run.z)
+	var normal := Vector3(0.0, cos(angle), -sin(angle))
+	var shape := _collider(Vector3(width, 0.2, run.length()), (from + to) * 0.5 - normal * 0.1)
+	shape.rotation.x = -angle
+
+static func _multimesh(pieces: Array[Transform3D], material: Material) -> MultiMesh:
+	var mesh := BoxMesh.new()
+	mesh.material = material
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = pieces.size()
+	for i in pieces.size():
+		multi.set_instance_transform(i, pieces[i])
+	return multi
+
+func _flush_batches() -> void:
+	for material in _batches:
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = _multimesh(_batches[material], material)
+		add_child(instance)
+	_batches.clear()
 
 func _label(text: String, at: Vector3, font_size: int, tint: Color) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
-	label.position = at
+	label.position = ORIGIN + at
 	label.font_size = font_size
 	label.modulate = tint
 	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	label.visibility_range_end = 70.0
 	add_child(label)
 	return label

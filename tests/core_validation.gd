@@ -62,15 +62,13 @@ func _test_game_clock(failures: Array[String]) -> void:
 
 func _test_prison_sentence_clock(failures: Array[String]) -> void:
 	var previous_prison_state: bool = GameState.is_in_prison
-	var previous_sentence: int = GameState.prison_days_remaining
-	var previous_day: int = GameState.world_day
+	var previous_sentence: float = GameState.prison_seconds_left
 	GameState.is_in_prison = true
-	GameState.prison_days_remaining = 7
-	GameState.advance_world_day()
-	_expect(GameState.prison_days_remaining == 6, "a prison sentence loses exactly one day at an in-game day boundary", failures)
+	GameState.prison_seconds_left = GameState.PRISON_SENTENCE
+	GameState._update_sentence(60.0)
+	_expect(is_equal_approx(GameState.prison_seconds_left, 1140.0), "a 20 minute prison sentence counts down in real seconds", failures)
 	GameState.is_in_prison = previous_prison_state
-	GameState.prison_days_remaining = previous_sentence
-	GameState.world_day = previous_day
+	GameState.prison_seconds_left = previous_sentence
 
 func _test_protagonist_switching(failures: Array[String]) -> void:
 	var previous_id: String = GameState.active_protagonist_id

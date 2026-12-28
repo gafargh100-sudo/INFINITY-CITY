@@ -191,7 +191,7 @@ func _fill_blocks(taken: Array[Vector2]) -> void:
 			if maxf(absf(x), absf(z)) < 100.0:
 				continue
 			var spot := Vector2(x, z)
-			var blocked := PrisonComplex.FULL_RECT.grow(8.0).has_point(spot)
+			var blocked := PrisonComplex.GATEHOUSE_RECT.grow(8.0).has_point(spot)
 			for venue in taken:
 				if absf(venue.x - x) < 14.0 and absf(venue.y - z) < 14.0:
 					blocked = true

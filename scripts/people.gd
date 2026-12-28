@@ -3,10 +3,13 @@ extends RefCounted
 # Keeps every person's name and character model in agreement.
 
 const FEMALE := ["Ada", "Dami", "Funmi", "Halima", "Ife", "Kemi", "Ngozi", "Praise", "Rukayat", "Yemi", "Zainab",
-	"Maya", "Amina", "Sarah", "Grace", "Chika", "Zara", "Fatima", "Aisha", "Hauwa", "Nadia", "Amara", "Amaka"]
+	"Maya", "Amina", "Sarah", "Grace", "Chika", "Zara", "Fatima", "Aisha", "Hauwa", "Nadia", "Amara", "Amaka", "Blessing", "Joy", "Ruth", "Hadiza"]
 const MALE := ["Bayo", "Chidi", "Efe", "Gbenga", "Jide", "Lanre", "Musa", "Obinna", "Segun", "Tobi", "Uche", "Victor", "Wale",
 	"Daniel", "David", "Ibrahim", "Leo", "Brad", "Musty", "Yusuf", "Tunde", "Samuel", "Emeka", "Peter", "Kunle",
-	"Marcus", "Andre", "Kelvin", "Femi", "Chinedu", "Michael", "James", "Bello"]
+	"Marcus", "Andre", "Kelvin", "Femi", "Chinedu", "Michael", "James", "Bello", "Bola", "Nonso", "Kayode", "Ikenna", "Sani", "Rotimi", "Garba", "Seyi", "Ebuka", "Tayo", "Dele",
+	"Haruna", "Obi", "Ismail", "Chima", "Olumide", "Akin", "Bashir", "Idris", "Felix", "Gideon", "Isaac", "Jonah", "Kenneth", "Lucky",
+	"Matthew", "Nnamdi", "Osagie", "Paul", "Raymond", "Stephen", "Timothy", "Umar", "Vincent", "Wasiu", "Yakubu", "Zubair", "Ejike",
+	"Dike", "Moses", "Elijah", "Boma", "Kola", "Sunday", "Aliyu"]
 
 # Only models whose gender is certain; "doctor" is left out on purpose.
 const FEMALE_MODELS := ["casual-woman", "business-woman", "runner-woman", "woman-summer-dress", "woman-denim-jacket",

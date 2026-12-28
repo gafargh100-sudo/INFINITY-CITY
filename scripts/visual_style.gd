@@ -150,6 +150,9 @@ static func add_skyline(parent: Node3D, window_material: StandardMaterial3D) -> 
 		var reach := 1.0 / maxf(absf(direction.x), absf(direction.z))
 		var at := direction * reach * rng.randf_range(204.0, 265.0)
 		var dimensions := Vector3(rng.randf_range(11.0, 24.0), rng.randf_range(14.0, 62.0), rng.randf_range(11.0, 24.0))
+		# No tower may stand on, or crowd, the prison beyond the city limits.
+		if PrisonComplex.FULL_RECT.grow(34.0).has_point(Vector2(at.x, at.z)):
+			dimensions = Vector3.ZERO
 		many.set_instance_transform(index, Transform3D(Basis.from_scale(dimensions), at + Vector3.UP * dimensions.y * 0.5))
 		many.set_instance_color(index, tints[index % tints.size()])
 	var instance := MultiMeshInstance3D.new()

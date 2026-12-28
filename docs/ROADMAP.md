@@ -11,7 +11,7 @@ If interrupted, resume at the first unticked step.
       after yard recreation. NPC names and looks must match (male / female).
 - [x] 2. `scripts/conversation_performance.gd` lines 27 and 165: use `if mesh is ArrayMesh:`
       instead of `if mesh != null:`.
-- [ ] 3. Bigger, lively prison: up to 50 prisoners, 2 per cell, more blocks, cells and
+- [x] 3. Bigger, lively prison: up to 50 prisoners, 2 per cell, more blocks, cells and
       buildings; up to 20 guards with posts and shifts who give orders (come out, back to
       cell, shower, meals). Free by day, locked from evening meal to breakfast. Every
       prisoner has a story; talk to guards and prisoners; some are aggressive and are never

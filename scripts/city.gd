@@ -97,9 +97,10 @@ var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
 var brad_building_visit_timer: float = 65.0
 var brad_building_visit_index: int = 0
-var prison_yard_active: bool = false
 var prison_complex: PrisonComplex
-var prison_phase_id: String = ""
+const PRISON_DIRECTOR = preload("res://scripts/prison_director.gd")
+var prison_director: Node3D
+var prison_outside_time: float = 0.0
 var prisoner_confined: bool = false
 var district_expansion: Node3D
 var _game_zone_asset_ids_added: Dictionary = {}
@@ -133,13 +134,18 @@ func _ready() -> void:
 	district_expansion = DISTRICT_SCRIPT.new()
 	district_expansion.window_glass = lit_window_glass
 	add_child(district_expansion)
+	add_child(PrisonComplex.build_gatehouse())
+	_setup_navigation_world()
 	prison_complex = PrisonComplex.new()
 	add_child(prison_complex)
-	_setup_navigation_world()
 	var gates := Node3D.new()
 	gates.name = "PrisonGates"
 	add_child(gates)
 	prison_complex.build_gates(gates)
+	prison_director = PRISON_DIRECTOR.new()
+	prison_director.city = self
+	prison_director.complex = prison_complex
+	add_child(prison_director)
 	add_child(TOKEN_SCRIPT.new())
 	var citizens := CITIZEN_SCRIPT.new()
 	citizens.name = "CitizenDirector"
@@ -1305,23 +1311,12 @@ func _create_destination_buildings() -> void:
 
 
 func _update_prison_schedule(delta: float) -> void:
-	if not navigation_ready or not is_instance_valid(prison_complex):
+	if not navigation_ready:
 		return
-	var phase := PrisonComplex.phase_for_hour(GameState.game_hour)
-	if str(phase.id) != prison_phase_id:
-		prison_phase_id = str(phase.id)
-		prison_yard_active = bool(phase.yard_open)
-		prison_complex.apply_phase(phase)
-		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
-			if bool(inmate.get("is_inmate")):
-				var yard_position: Vector3 = inmate.get("prison_yard_position")
-				inmate.call("set_prison_yard_mode", prison_yard_active, yard_position)
-		if GameState.is_in_prison:
-			GameState.set_notice("PRISON ROUTINE: %s." % str(phase.name))
-	_confine_prisoner(phase)
+	_confine_prisoner(PrisonComplex.phase_for_hour(GameState.game_hour), delta)
 
 
-func _confine_prisoner(phase: Dictionary) -> void:
+func _confine_prisoner(phase: Dictionary, delta: float) -> void:
 	var player := GameState.player as CharacterBody3D
 	if not is_instance_valid(player):
 		return
@@ -1336,16 +1331,21 @@ func _confine_prisoner(phase: Dictionary) -> void:
 		prisoner_confined = true
 		_put_prisoner_in_cell(player)
 		return
-	var rect := PrisonComplex.allowed_rect(phase)
-	var flat := Vector2(player.global_position.x, player.global_position.z)
-	if rect.has_point(flat) and player.global_position.y < 2.5:
+	if PrisonComplex.allowed(player.global_position, phase):
+		prison_outside_time = 0.0
 		return
-	if str(phase.id) == "lockup":
+	if not PrisonComplex.inside_compound(player.global_position):
 		player.global_position = PrisonComplex.CELL_SPAWN
-		GameState.set_notice("An officer escorted you back to your cell.")
-	else:
-		player.global_position = Vector3(clampf(flat.x, rect.position.x, rect.end.x), 0.2, clampf(flat.y, rect.position.y, rect.end.y))
+		player.velocity = Vector3.ZERO
+		return
+	# Locked up but still out: you have until the doors close to walk back.
+	prison_outside_time += delta
+	if prison_outside_time < PrisonComplex.LOCKUP_GRACE:
+		return
+	prison_outside_time = 0.0
+	player.global_position = PrisonComplex.CELL_SPAWN
 	player.velocity = Vector3.ZERO
+	GameState.set_notice("An officer escorted you back to your cell.")
 
 
 func _put_prisoner_in_cell(player: CharacterBody3D) -> void:
@@ -1371,11 +1371,8 @@ func _put_prisoner_in_cell(player: CharacterBody3D) -> void:
 	player.rotation = Vector3.ZERO
 	player.velocity = Vector3.ZERO
 	player.set_vehicle_camera_mode(false)
-	player.set("look_rotation", Vector3(-0.8, 0.0, 0.0))
-	# Let the camera look over the cell walls instead of being squashed by them.
-	var spring := player.get_node("CameraPivot/SpringArm3D") as SpringArm3D
-	for solid in get_tree().get_nodes_in_group("prison_solids"):
-		spring.add_excluded_object((solid as CollisionObject3D).get_rid())
+	# Looking from the back of the cell, out through the bars to the landing.
+	player.call("face_direction", Vector3(1.0, 0.0, 0.0))
 
 
 func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:
@@ -2096,30 +2093,6 @@ func _create_npcs() -> void:
 		if is_instance_valid(commuter) and commuter.has_method("sync_resident_state"):
 			commuter.call("sync_resident_state")
 	_create_building_attendants()
-	_create_prison_population()
-
-
-func _create_prison_population() -> void:
-	# A small, distinct population is always present inside the correctional facility.
-	# Their wander targets are bounded by NPC.is_inmate so they cannot leave the prison.
-	var inmates := [
-		{"id":"inmate_01","name":"Marcus","position":PrisonComplex.cell_centre(0),"cell":PrisonComplex.cell_centre(0),"yard":Vector3(-86.0,0.2,110.0),"asset":"casual-man"},
-		{"id":"inmate_02","name":"Tunde","position":PrisonComplex.cell_centre(1),"cell":PrisonComplex.cell_centre(1),"yard":Vector3(-82.0,0.2,114.0),"asset":"construction-worker"},
-		{"id":"inmate_03","name":"Andre","position":PrisonComplex.cell_centre(3),"cell":PrisonComplex.cell_centre(3),"yard":Vector3(-76.0,0.2,108.0),"asset":"business-man"},
-		{"id":"inmate_04","name":"Kelvin","position":PrisonComplex.cell_centre(4),"cell":PrisonComplex.cell_centre(4),"yard":Vector3(-70.0,0.2,114.0),"asset":"soldier"},
-		# Two cellmates share the player's own cell.
-		{"id":"inmate_05","name":"Femi","position":Vector3(-81.7,0.2,129.2),"cell":Vector3(-81.7,0.2,129.2),"yard":Vector3(-84.0,0.2,108.0),"asset":"casual-man"},
-		{"id":"inmate_06","name":"Chinedu","position":Vector3(-78.5,0.2,133.0),"cell":Vector3(-78.5,0.2,133.0),"yard":Vector3(-78.0,0.2,115.0),"asset":"construction-worker"}
-	]
-	for record in inmates:
-		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true, str(record.asset))
-		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
-			if str(inmate.get("npc_id")) == str(record.id):
-				inmate.set("is_inmate", true)
-				inmate.set("prison_cell_position", record.cell)
-				inmate.set("prison_yard_position", record.yard)
-				inmate.set("wander_radius", 0.0)
-				break
 
 
 func _create_building_attendants() -> void:
@@ -2229,14 +2202,6 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		"stranger_6":
 			character_id = "runner-woman"
 		"stranger_7":
-			character_id = "soldier"
-		"inmate_01":
-			character_id = "casual-man"
-		"inmate_02":
-			character_id = "construction-worker"
-		"inmate_03":
-			character_id = "business-man"
-		"inmate_04":
 			character_id = "soldier"
 	if not character_asset_override.is_empty():
 		character_id = character_asset_override
@@ -2957,7 +2922,7 @@ func _use_location(location: Dictionary) -> void:
 
 # The player is seen doing the thing, not just reading a notice about it.
 func _act_out(activity_id: String) -> void:
-	var poses := {"bunk": "sit", "canteen": "sit_eat", "payphone": "phone", "weights": "curls", "hoops": "hoops", "iron_gym": "curls", "neon_club": "dance", "harbor_grill": "sit_eat", "city_library": "sit_read", "star_cinema": "sit", "pixel_arcade": "type", "bayview_hotel": "sit", "fire_station": "sweep", "infinity_mall": "phone"}
+	var poses := {"shower": "stretch", "workshop": "type", "bunk": "sit", "canteen": "sit_eat", "payphone": "phone", "weights": "curls", "hoops": "hoops", "iron_gym": "curls", "neon_club": "dance", "harbor_grill": "sit_eat", "city_library": "sit_read", "star_cinema": "sit", "pixel_arcade": "type", "bayview_hotel": "sit", "fire_station": "sweep", "infinity_mall": "phone"}
 	if poses.has(activity_id) and is_instance_valid(GameState.player):
 		GameState.player.call("perform_activity", poses[activity_id], 7.0)
 
@@ -3072,7 +3037,8 @@ func _update_navigation_guidance(delta: float) -> void:
 		route_guide.clear()
 		navigation_label.text = "ARRIVED  •  %s" % destination_name
 		return
-	var route := ROUTER.route(current, target)
+	# There are no city roads inside the prison: point straight at the spot.
+	var route := PackedVector2Array([current, target]) if GameState.is_in_prison else ROUTER.route(current, target)
 	var total := ROUTER.length(route)
 	var waypoint: Vector2 = route[1] if route.size() > 1 else target
 	if current.distance_to(waypoint) < 3.0 and route.size() > 2:
@@ -3288,9 +3254,7 @@ func _has_equipped_weapon() -> bool:
 
 
 func _fire_at_aimed_target() -> void:
-	if GameState.is_in_prison:
-		return
-	if not _has_equipped_weapon():
+	if GameState.is_in_prison or not _has_equipped_weapon():
 		_perform_melee_attack()
 		return
 	if not is_instance_valid(aimed_target):
@@ -3337,8 +3301,6 @@ func _find_melee_target() -> Node3D:
 
 
 func _perform_melee_attack() -> void:
-	if GameState.is_in_prison:
-		return
 	shoot_cooldown = 0.62
 	AudioManager.play_melee_swing()
 	if not is_instance_valid(GameState.player):

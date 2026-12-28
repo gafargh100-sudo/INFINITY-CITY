@@ -36,7 +36,7 @@ static func spawn_point(index: int) -> Vector3:
 			var value := point.y if index % 2 == 0 else point.x
 			if absf(value - float(other)) < 7.0:
 				on_crossroad = true
-		if not on_crossroad and not PrisonComplex.FULL_RECT.grow(4.0).has_point(point):
+		if not on_crossroad and not PrisonComplex.GATEHOUSE_RECT.grow(4.0).has_point(point):
 			return Vector3(point.x, 0.2, point.y)
 	return Vector3(9.0 + float(index % 10), 0.2, 12.0)
 

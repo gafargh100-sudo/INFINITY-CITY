@@ -45,6 +45,9 @@ const LINES := {
 	"encourage": ["ENCOURAGE THEM", "Keep your head up. You can make a better start when you get out."],
 	"ask_services": ["SERVICES?", "What can I get done here?"],
 	"ask_shift": ["HOW'S THE SHIFT?", "How is your shift going?"],
+	"ask_schedule": ["WHAT'S NEXT?", "What am I supposed to be doing now, officer?"],
+	"ask_my_time": ["MY TIME?", "How long do I have left, officer?"],
+	"ask_rules": ["THE RULES", "What gets a man into trouble in here?"],
 	"goodbye": ["SAY GOODBYE", "It was good talking to you. See you around."],
 }
 
@@ -81,10 +84,14 @@ const NEXT := {
 	"encourage": ["ask_family", "ask_goal", "ask_time_inside"],
 	"ask_services": ["ask_shift", "ask_work", "compliment"],
 	"ask_shift": ["ask_services", "wish_luck", "joke"],
+	"ask_schedule": ["ask_my_time", "ask_rules", "ask_shift"],
+	"ask_my_time": ["ask_rules", "ask_schedule", "ask_shift"],
+	"ask_rules": ["ask_schedule", "ask_my_time", "wish_luck"],
 }
 
 const OPENERS := {
 	"resident": ["ask_wellbeing", "ask_now", "ask_work", "ask_city", "ask_family", "about_me"],
+	"guard": ["ask_schedule", "ask_my_time", "ask_rules", "ask_shift", "compliment"],
 	"inmate": ["ask_wellbeing", "ask_story", "ask_time_inside", "ask_survive", "ask_yard", "encourage"],
 	"attendant": ["ask_services", "ask_shift", "ask_work", "compliment", "ask_city"],
 }
@@ -192,9 +199,19 @@ static func reply(id: String, context: Dictionary) -> String:
 			return "Good. Tell me what you think of it."
 		"not_keen":
 			return "Fair enough. Everyone has their own taste. What would you rather talk about?"
+		"ask_schedule":
+			return "It is %s. Follow the bell, do what the board says and we will have no problem." % str(context.get("schedule", "lock-up"))
+		"ask_my_time":
+			return "%s on the clock. Fight, and I add five minutes to it myself." % str(context.get("my_time", "Some time"))
+		"ask_rules":
+			return "Fists, for a start. After that, being out when the doors close. Meals at seven, noon and six; locked in from seven in the evening."
 		"ask_story":
+			if context.has("story"):
+				return str(context.story)
 			return _pick(["I trusted the wrong people and signed something I should not have.", "One bad night and one bad decision. I have had plenty of time to think about it.", "I drove recklessly and someone got hurt. I am not proud of it."], context, id)
 		"ask_time_inside":
+			if context.has("term"):
+				return str(context.term)
 			return "%d weeks, if I behave. I count every morning." % (3 + absi(str(context.get("name", "")).hash()) % 20)
 		"ask_survive":
 			return "Make your bed, use the yard, eat when the counter opens and keep out of other people's quarrels."
@@ -205,6 +222,8 @@ static func reply(id: String, context: Dictionary) -> String:
 		"ask_services":
 			return "Step up to the counter when you are ready. The phone app has the full list too."
 		"ask_shift":
+			if context.has("post") and not str(context.post).is_empty():
+				return "The %s shift on the %s post. Long, but someone has to watch you lot." % [str(context.get("shift", "day")), str(context.post)]
 			return _pick(["Busy, but steady. No complaints.", "Quiet so far. I will not say that too loudly.", "Long. Your visit is the nicest part of it."], context, id)
 		"goodbye":
 			return "Take care." if not close else "Take care, my friend. Do not be a stranger."

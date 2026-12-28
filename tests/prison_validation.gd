@@ -2,6 +2,7 @@ extends Node
 ## Plays the prison problems reported from the phone.
 
 const PEOPLE = preload("res://scripts/people.gd")
+const DATA = preload("res://scripts/prison_data.gd")
 var city: Node
 var failures := 0
 
@@ -39,15 +40,21 @@ func _check(ok: bool, what: String) -> void:
 		failures += 1
 
 func _inmates() -> Array:
-	return get_tree().get_nodes_in_group("talkable_npcs").filter(func(n): return bool(n.get("is_inmate")))
+	return city.prison_director.prisoners
 
 func _away_from_cell() -> Array:
 	var away: Array = []
-	for inmate in _inmates():
-		var cell: Vector3 = inmate.prison_cell_position
-		if Vector2(inmate.global_position.x - cell.x, inmate.global_position.z - cell.z).length() > 1.8:
-			away.append("%s %s" % [inmate.npc_name, str(inmate.global_position.snapped(Vector3.ONE))])
+	for index in _inmates().size():
+		var inmate: Node3D = _inmates()[index]
+		if not PrisonComplex.in_cell(inmate.global_position, DATA.cell_of(index)):
+			away.append("%s %s" % [inmate.npc_name, str((inmate.global_position - PrisonComplex.ORIGIN).snapped(Vector3.ONE * 0.1))])
 	return away
+
+## Hold the clock at one hour while people walk (a game hour lasts one real minute).
+func _hold(frames: int) -> void:
+	for i in frames:
+		GameState.game_minute = 0
+		await get_tree().physics_frame
 
 func _set_hour(hour: int) -> void:
 	GameState.game_hour = hour
@@ -85,15 +92,9 @@ func _run() -> void:
 	GameState.arrest_player()
 	await _walk_after_arrest("thumb lifted while the controls were hidden")
 
-	# Cellmates go to the yard and must all come home.
-	for round_hour in [[16, 20], [10, 12], [16, 19]]:
-		_set_hour(round_hour[0])
-		await _frames(1500)
-		var out := _away_from_cell().size()
-		_set_hour(round_hour[1])
-		await _frames(2400)
-		_check(out > 0 and _away_from_cell().is_empty(), "%d:00 yard then %d:00: all cellmates come back (%d went out, missing: %s)" % [round_hour[0], round_hour[1], out, str(_away_from_cell())])
+	await _run_prison()
 
+	# Arrested: the director wakes and everyone is there to be checked.
 	# Men look like men and women like women.
 	var wrong: Array = []
 	for npc in get_tree().get_nodes_in_group("talkable_npcs"):
@@ -102,3 +103,112 @@ func _run() -> void:
 		if female == null or looks == null or female != looks:
 			wrong.append("%s=%s" % [npc.npc_name, npc.character_asset_id])
 	_check(wrong.is_empty(), "%d people: every name matches its character model %s" % [get_tree().get_nodes_in_group("talkable_npcs").size(), str(wrong.slice(0, 12))])
+
+func _run_prison() -> void:
+	var director: Node3D = city.prison_director
+	var player := GameState.player as CharacterBody3D
+	Engine.time_scale = 1.0
+	_check(director.awake and _inmates().size() == 49 and director.guards.size() == 20, "49 prisoners and 20 officers live inside (%d, %d)" % [_inmates().size(), director.guards.size()])
+	var per_cell := {}
+	for index in 49:
+		per_cell[DATA.cell_of(index)] = int(per_cell.get(DATA.cell_of(index), 0)) + 1
+	var full: bool = per_cell.size() == 25
+	for cell in per_cell:
+		full = full and per_cell[cell] == (1 if cell == DATA.PLAYER_CELL else 2)
+	_check(full, "25 cells with two people each, you and one cellmate in yours")
+	var stories := {}
+	for record in DATA.PRISONERS:
+		stories[record[1]] = true
+	_check(stories.size() == 49, "every prisoner has a story of his own")
+	var day: Array = director.guards.filter(func(g): return str(g.guard_shift) == "day")
+	_set_hour(12)
+	await _frames(40)
+	var on_day: int = director.guards.filter(director.on_duty).size()
+	_set_hour(22)
+	await _frames(40)
+	var on_night: int = director.guards.filter(director.on_duty).size()
+	_check(on_day == day.size() and on_night == 20 - day.size(), "officers change shift (%d by day, %d by night)" % [on_day, on_night])
+
+	# The whole timetable: everyone reaches where they are sent, and comes home.
+	var places := {7: "breakfast", 8: "showers", 9: "work", 13: "recreation", 18: "dinner"}
+	for hour in places:
+		_set_hour(hour)
+		await _hold(3600)
+		var late: int = _inmates().filter(func(n): return not n.arrived()).size()
+		_check(late == 0, "%02d:00 %s: all 49 get there (%d still walking)" % [hour, places[hour], late])
+		_set_hour(19)
+		await _hold(3600)
+		_check(_away_from_cell().is_empty(), "lock-up after %s: everyone is back in their cell %s" % [places[hour], str(_away_from_cell().slice(0, 6))])
+	# A change of orders half way through a walk must not strand anyone.
+	_set_hour(7)
+	await _frames(500)
+	_set_hour(8)
+	await _frames(700)
+	_set_hour(19)
+	await _hold(4200)
+	_check(_away_from_cell().is_empty(), "orders changed mid-walk: everyone still gets home %s" % str(_away_from_cell().slice(0, 6)))
+
+	# You: free by day, escorted back if still out after lock-up.
+	_set_hour(14)
+	await _frames(60)
+	var yard := PrisonComplex.ORIGIN + Vector3(0, 0.2, -20)
+	player.global_position = yard
+	await _frames(120)
+	_check(player.global_position.distance_to(yard) < 1.5, "free time: you may stay in the yard")
+	_set_hour(19)
+	await _hold(60 * 60)
+	_check(PrisonComplex.in_cell(player.global_position, DATA.PLAYER_CELL), "lock-up: you are in your cell")
+
+	# You can walk to your cell on your own feet, up the stairs.
+	_set_hour(14)
+	await _frames(30)
+	var route := PrisonComplex.path_to_cell(DATA.PLAYER_CELL, 1)
+	player.global_position = route[0] + Vector3(0, 0.2, 0)
+	var reached := true
+	for point in route.slice(1):
+		var tries := 0
+		while Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length() > 0.35 and tries < 600:
+			var direction: Vector3 = point - player.global_position
+			direction.y = 0.0
+			player.set_physics_process(false)
+			player.velocity = direction.normalized() * 4.0 + Vector3(0, -0.2 if player.is_on_floor() else -4.0, 0)
+			player.move_and_slide()
+			await get_tree().physics_frame
+			tries += 1
+		reached = reached and tries < 600
+	player.set_physics_process(true)
+	_check(reached and PrisonComplex.in_cell(player.global_position, DATA.PLAYER_CELL), "you can walk from the courtyard up to cell 18 (ended %s)" % str((player.global_position - PrisonComplex.ORIGIN).snapped(Vector3.ONE * 0.1)))
+
+	# Officers and prisoners talk.
+	director.order("test")
+	var guard: Node3D = director.nearest_guard(player.global_position)
+	GameState.talk_to_npc(guard)
+	_check(GameState.dialogue_choices.any(func(c): return c.id == "ask_schedule"), "you can ask an officer what happens next")
+	GameState.dialogue_active = false
+	var inmate: Node3D = _inmates()[6]
+	GameState.talk_to_npc(inmate)
+	var story_at := -1
+	for i in GameState.dialogue_choices.size():
+		if GameState.dialogue_choices[i].id == "ask_story":
+			story_at = i
+	GameState.respond_to_dialogue(story_at)
+	_check(GameState.dialogue_text.ends_with(DATA.PRISONERS[6][1]), "a prisoner tells his own story")
+	GameState.dialogue_active = false
+
+	# Fighting costs five minutes, and nobody dies or disappears.
+	var before := GameState.prison_seconds_left
+	for i in 40:
+		inmate.take_melee_hit(25, player)
+	_check(is_equal_approx(GameState.prison_seconds_left, before + 300.0), "a fight adds five minutes once (%.0f)" % (GameState.prison_seconds_left - before))
+	await _frames(300)
+	_check(is_instance_valid(inmate) and not inmate.defeated, "a beaten prisoner stays in the prison")
+
+	# The sentence is 20 real minutes.
+	GameState.is_in_prison = false
+	GameState.arrest_player()
+	_check(is_equal_approx(GameState.prison_seconds_left, 1200.0), "an arrest means 20 minutes")
+	GameState.prison_seconds_left = 1.0
+	await _frames(90)
+	_check(not GameState.is_in_prison and player.global_position.distance_to(PrisonComplex.RELEASE_POINT) < 2.0, "time served: you walk out at the city gate")
+	await _frames(60)
+	_check(not director.awake, "back in the city the prison stops using the phone's power")

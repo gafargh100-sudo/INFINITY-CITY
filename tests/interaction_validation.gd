@@ -217,12 +217,13 @@ func _run() -> void:
 
 	# 8. Prison: activity and cellmate are both offered.
 	GameState.is_in_prison = true
+	GameState.prison_seconds_left = GameState.PRISON_SENTENCE
 	await _frames(60)
 	await _skip_cinematic()
 	var spot: Dictionary = PrisonComplex.ACTIVITIES[0]
 	var cellmate := _npc("inmate_05")
 	_place(player, spot.position)
 	_place(cellmate, spot.position + Vector3(1.2, 0, 0))
-	await _frames(2)
+	await _frames(45) # The prison refreshes who is in view twice a second.
 	_check(_ids().has("prison_" + str(spot.id)) and _ids().has("talk_inmate_05"), "prison offers activity and cellmate: %s" % str(_ids()))
 	GameState.is_in_prison = false

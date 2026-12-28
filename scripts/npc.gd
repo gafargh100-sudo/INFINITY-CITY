@@ -16,11 +16,7 @@ const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 @export var is_inmate: bool = false
 var is_citizen: bool = false
 var citizen_job: String = ""
-var prison_cell_position: Vector3 = Vector3.ZERO
-var _way_home: Array[Vector3] = []
-var prison_yard_position: Vector3 = Vector3(-80.0, 0.2, 111.0)
-var prison_yard_mode: bool = false
-var prison_returning_to_cell: bool = false
+var is_guard: bool = false
 
 var home_position: Vector3
 var destination: Vector3
@@ -146,12 +142,6 @@ func set_navigation_ready() -> void:
 	if navigation_ready or not is_instance_valid(navigation_agent):
 		return
 	navigation_ready = true
-	if is_inmate:
-		if prison_yard_mode:
-			_set_navigation_target(prison_yard_position)
-		else:
-			_set_navigation_target(prison_cell_position if prison_cell_position != Vector3.ZERO else home_position)
-		return
 	if is_meeting:
 		_set_navigation_target(meeting_entrance if not meeting_inside else meeting_target)
 	elif life_enabled:
@@ -391,14 +381,6 @@ func _behave(delta: float) -> void:
 	# including frames where this pedestrian is waiting or facing the player.
 	var next_path_position := navigation_agent.get_next_path_position()
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
-	if is_inmate and not prison_yard_mode:
-		if prison_returning_to_cell:
-			_walk_home(delta)
-		else:
-			_stop_and_slide(delta)
-			_play_animation(false)
-		return
-
 	if is_attendant:
 		_stop_and_slide(delta)
 		if is_instance_valid(GameState.player):
@@ -536,9 +518,7 @@ func _behave(delta: float) -> void:
 			_play_animation(false)
 		return
 
-	# Inmates heading out for recreation should not freeze just because the
-	# player is standing nearby in the cell.
-	var notice_radius := 1.6 if is_inmate and prison_yard_mode else 3.0
+	var notice_radius := 3.0
 	if is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) < notice_radius:
 		_stop_and_slide(delta)
 		_face_position(GameState.player.global_position, delta)
@@ -593,47 +573,6 @@ func _set_navigation_target(raw_target: Vector3) -> bool:
 	avoidance_velocity_ready = false
 	return true
 
-func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(-80.0, 0.2, 111.0)) -> void:
-	if not is_inmate:
-		return
-	prison_yard_mode = enabled
-	prison_returning_to_cell = not enabled
-	_way_home.clear()
-	if enabled:
-		prison_yard_position = yard_position
-		home_position = yard_position
-		wander_radius = 6.0
-		if navigation_ready:
-			_set_navigation_target(prison_yard_position)
-	else:
-		home_position = prison_cell_position
-		wander_radius = 0.0
-		_way_home = PrisonComplex.route_home(global_position, prison_cell_position)
-
-
-# Inmates follow a fixed, always-clear route so none is left outside at lock-up.
-func _walk_home(delta: float) -> void:
-	if _way_home.is_empty():
-		_way_home = PrisonComplex.route_home(global_position, prison_cell_position)
-	var target := _way_home[0]
-	var offset := Vector2(target.x - global_position.x, target.z - global_position.z)
-	var step := 2.4 * delta
-	if offset.length() <= step:
-		global_position.x = target.x
-		global_position.z = target.z
-		_way_home.remove_at(0)
-		if _way_home.is_empty():
-			prison_returning_to_cell = false
-			velocity = Vector3.ZERO
-			_play_animation(false)
-		return
-	var direction := offset.normalized()
-	global_position += Vector3(direction.x, 0.0, direction.y) * step
-	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.y), 8.0 * delta)
-	velocity = Vector3(direction.x, 0.0, direction.y) * 2.4
-	_play_animation(true)
-	velocity = Vector3.ZERO
-
 func _choose_wander_destination() -> void:
 	if not navigation_ready:
 		return
@@ -643,13 +582,6 @@ func _choose_wander_destination() -> void:
 			0.0,
 			rng.randf_range(-wander_radius, wander_radius)
 		)
-		if is_inmate:
-			if not prison_yard_mode:
-				return
-			# Yard wandering is bounded by the secure outer exercise compound.
-			var yard: Rect2 = PrisonComplex.YARD_WANDER_RECT
-			candidate.x = clampf(candidate.x, yard.position.x, yard.end.x)
-			candidate.z = clampf(candidate.z, yard.position.y, yard.end.y)
 		var map := navigation_agent.get_navigation_map()
 		if not map.is_valid():
 			return
@@ -884,17 +816,6 @@ func _pick_activity() -> void:
 	var options: Array = ["phone", "text", "sit", "fold_arms", "stretch"]
 	if is_attendant:
 		options = ["type", "serve", "serve", "fold_arms", "text"]
-	elif is_inmate:
-		var phase := str(PrisonComplex.phase_for_hour(GameState.game_hour).id)
-		match phase:
-			"recreation":
-				options = ["curls", "squats", "jacks", "hoops", "fight", "stretch", "sit_talk", "talk"]
-			"breakfast", "lunch":
-				options = ["sit_eat"]
-			"association":
-				options = ["sit_talk", "talk", "sit_read", "stretch"]
-			_:
-				options = ["sit", "sit_read", "squats", "stretch", "fold_arms", "sit_talk"]
 	elif life_enabled and life_activity == "working":
 		var action := str(life_profile.get("work_action", "")).to_lower()
 		if action.contains("clean") or action.contains("sweep"):
@@ -905,8 +826,8 @@ func _pick_activity() -> void:
 			options = ["type", "type", "sit_read", "phone"]
 	elif life_enabled:
 		options = ["sit", "sit_eat", "phone", "dance", "stretch", "sit_talk"]
-	if not is_attendant and _has_company():
-		options = ["talk", "listen"] if not is_inmate or activity_pose != "fight" else ["fight"]
+	if not is_attendant and not is_inmate and not is_guard and _has_company():
+		options = ["talk", "listen"]
 	activity_pose = str(options[rng.randi() % options.size()])
 
 

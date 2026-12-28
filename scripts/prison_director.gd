@@ -1,0 +1,263 @@
+extends Node3D
+
+# Runs the prison: fills it, moves everyone by the timetable, has officers give
+# orders, and only animates people close to the player. Outside, it sleeps.
+
+const NPC_SCRIPT = preload("res://scripts/prison_npc.gd")
+const DATA = preload("res://scripts/prison_data.gd")
+const PEOPLE = preload("res://scripts/people.gd")
+
+const SHOW_RADIUS := 55.0
+const MAX_SHOWN := 30
+const ORDERS := {
+	"breakfast": "Wake up! Breakfast in the dining hall. Move.",
+	"showers": "Shower block, now. Everybody.",
+	"work": "Work detail to the workshop. The rest of you, yard.",
+	"lunch": "Lunch is served. Dining hall.",
+	"recreation": "Free time. Yard, hall or workshop — behave yourselves.",
+	"dinner": "Evening meal. Last food before lock-up.",
+	"lockup": "Lock-up! Everyone to their cells. Doors close in forty-five seconds.",
+}
+
+var city: Node3D
+var complex: PrisonComplex
+var prisoners: Array = []
+var guards: Array = []
+var phase_id := ""
+var awake := false
+var _refresh := 0.0
+var _reminder := 0.0
+var _fight_time := 0.0
+var _provoke: Dictionary = {}
+var _provoke_cooldown := 45.0
+
+
+func _ready() -> void:
+	name = "PrisonDirector"
+	for index in DATA.PRISONERS.size():
+		var record: Array = DATA.PRISONERS[index]
+		var person := _spawn(DATA.prisoner_id(index), str(record[0]), PEOPLE.model_for(str(record[0]), index))
+		person.set("is_inmate", true)
+		person.set("story", record[1])
+		person.set("term", DATA.term_of(index))
+		person.set("aggressive", record[2])
+		person.set("greeting", _greeting(index))
+		prisoners.append(person)
+	for index in DATA.GUARDS.size():
+		var record: Array = DATA.GUARDS[index]
+		var officer := _spawn("guard_%02d" % (index + 1), str(record[0]), PEOPLE.model_for(str(record[0]), index * 3))
+		officer.set("is_guard", true)
+		officer.set("guard_post", record[1])
+		officer.set("guard_shift", record[2])
+		officer.set("greeting", record[3])
+		guards.append(officer)
+	_set_awake(false)
+
+
+func _greeting(index: int) -> String:
+	if DATA.prisoner_id(index) == DATA.CELLMATE:
+		return "So you are the new cellmate. Top bunk is mine. Keep the place tidy and we will get along fine."
+	if DATA.is_aggressive(index):
+		return ["What are you looking at?", "You are standing in my light.", "New face. I don't like new faces."][index % 3]
+	return ["First time in here? Keep your head down.", "Another day. How are you holding up?", "You need something, or just stretching your legs?", "Sit if you like. Nobody owns this spot."][index % 4]
+
+
+func _spawn(id: String, person_name: String, model: String) -> CharacterBody3D:
+	var npc := CharacterBody3D.new()
+	npc.set_script(NPC_SCRIPT)
+	npc.set("npc_id", id)
+	npc.set("npc_name", person_name)
+	npc.set("character_asset_id", model)
+	npc.set("max_visible_distance", SHOW_RADIUS)
+	npc.position = PrisonComplex.HUB
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.75
+	collision.shape = capsule
+	collision.position.y = 0.88
+	npc.add_child(collision)
+	var tag := Label3D.new()
+	tag.text = person_name
+	tag.position.y = 2.1
+	tag.font_size = 24
+	tag.modulate = Color(1.0, 0.62, 0.55) if id.begins_with("inmate") and DATA.is_aggressive(int(id.trim_prefix("inmate_")) - 1) else Color.WHITE
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.visibility_range_end = 14.0
+	npc.add_child(tag)
+	add_child(npc)
+	return npc
+
+
+## Where a prisoner should be in a given part of the day.
+static func route_for(index: int, phase: String) -> Array:
+	var cell := DATA.cell_of(index)
+	var bed := 0 if DATA.prisoner_id(index) == DATA.CELLMATE else (index - (1 if index > 4 else 0)) % 2
+	match phase:
+		"breakfast", "lunch", "dinner":
+			return [PrisonComplex.path_to_seat(index), "eat"]
+		"showers":
+			return [PrisonComplex.path_to_shower(index), "shower"]
+		"work":
+			if index % 3 == 0 and not DATA.is_aggressive(index):
+				return [PrisonComplex.path_to_workshop((index / 3) % 20), "work"]
+			return [PrisonComplex.path_to_yard(index), "yard"]
+		"recreation":
+			if index % 7 == 4:
+				return [PrisonComplex.path_to_cell(cell, bed), "cell"]
+			return [PrisonComplex.path_to_yard(index), "yard"]
+	return [PrisonComplex.path_to_cell(cell, bed), "cell"]
+
+
+func on_duty(officer: Node) -> bool:
+	var day := GameState.game_hour >= 6 and GameState.game_hour < 18
+	return (str(officer.get("guard_shift")) == "day") == day
+
+
+func _apply_phase(snap: bool) -> void:
+	for index in prisoners.size():
+		var route := route_for(index, phase_id)
+		var person: Node = prisoners[index]
+		person.set("phase_pose", route[1])
+		person.set("activity_timer", 0.0)
+		person.call("place" if snap else "go", route[0])
+
+
+func _post_guards() -> void:
+	for officer in guards:
+		var points: Array[Vector3] = []
+		for point in PrisonComplex.POSTS[officer.get("guard_post")]:
+			points.append(PrisonComplex.ORIGIN + point)
+		officer.call("set_patrol", points)
+
+
+func _set_awake(value: bool) -> void:
+	awake = value
+	for person in prisoners + guards:
+		person.visible = false
+		person.process_mode = Node.PROCESS_MODE_DISABLED
+		# Sleeping people are not part of the city's crowd.
+		if value:
+			person.add_to_group("talkable_npcs")
+		else:
+			person.remove_from_group("talkable_npcs")
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(city) or not is_instance_valid(GameState.player):
+		return
+	var needed := GameState.is_in_prison or PrisonComplex.inside_compound(GameState.player.global_position)
+	var phase := PrisonComplex.phase_for_hour(GameState.game_hour)
+	if needed != awake:
+		_set_awake(needed)
+		if needed:
+			phase_id = str(phase.id)
+			complex.apply_phase(phase, true)
+			_apply_phase(true)
+			_post_guards()
+			_refresh = 0.0
+	if not awake:
+		phase_id = ""
+		return
+	if str(phase.id) != phase_id:
+		phase_id = str(phase.id)
+		complex.apply_phase(phase)
+		_apply_phase(false)
+		_reminder = 25.0
+		order(ORDERS[phase_id])
+	_refresh -= delta
+	if _refresh <= 0.0:
+		_refresh = 0.5
+		_update_shown()
+	_remind(delta)
+	_update_trouble(delta)
+
+
+func _update_shown() -> void:
+	var origin := GameState.player.global_position
+	var near: Array = []
+	for person in prisoners + guards:
+		var on: bool = not bool(person.get("is_guard")) or on_duty(person)
+		var distance := origin.distance_to(person.global_position)
+		# People walking somewhere keep walking even when unseen.
+		person.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		if on and distance <= SHOW_RADIUS:
+			near.append([distance, person])
+		else:
+			person.visible = false
+		if on:
+			person.add_to_group("talkable_npcs")
+		else:
+			person.remove_from_group("talkable_npcs")
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for index in near.size():
+		near[index][1].visible = index < MAX_SHOWN
+
+
+func nearest_guard(at: Vector3) -> Node3D:
+	var best: Node3D
+	for officer in guards:
+		if on_duty(officer) and (best == null or at.distance_to(officer.global_position) < at.distance_to(best.global_position)):
+			best = officer
+	return best
+
+
+func order(words: String) -> void:
+	if not GameState.is_in_prison:
+		return
+	var officer := nearest_guard(GameState.player.global_position)
+	GameState.set_notice("%s: %s" % [str(officer.get("npc_name")).to_upper() if officer != null else "OFFICER", words])
+
+
+func _remind(delta: float) -> void:
+	if _reminder <= 0.0 or not GameState.is_in_prison:
+		return
+	_reminder -= delta
+	if _reminder > 0.0:
+		return
+	var at := GameState.player.global_position - PrisonComplex.ORIGIN
+	match phase_id:
+		"breakfast", "lunch", "dinner":
+			if not (at.x < -20.0 and at.z > 6.0 and at.z < 30.0):
+				order("You there! It is meal time. Dining hall, or you go hungry.")
+		"showers":
+			if not (at.x > 20.0 and at.z > 6.0 and at.z < 18.0):
+				order("I said showers. Get moving.")
+		"lockup":
+			if not PrisonComplex.in_cell(GameState.player.global_position, DATA.PLAYER_CELL):
+				order("Still out? Cell 18, upstairs, west side. Now.")
+
+
+# Hard men pick quarrels if you linger, and officers break fights up.
+func _update_trouble(delta: float) -> void:
+	_provoke_cooldown = maxf(0.0, _provoke_cooldown - delta)
+	if not GameState.is_in_prison:
+		return
+	var player := GameState.player
+	var fighting: Node = null
+	for person in prisoners:
+		if float(person.get("fight_timer")) > 0.0:
+			fighting = person
+	if fighting != null:
+		_fight_time += delta
+		if _fight_time > 7.0:
+			_fight_time = 0.0
+			fighting.set("fight_timer", 0.0)
+			order("Break it up! Both of you!")
+		return
+	_fight_time = 0.0
+	if _provoke_cooldown > 0.0 or phase_id == "lockup" or GameState.dialogue_active:
+		return
+	for person in prisoners:
+		var id := str(person.get("npc_id"))
+		var close: bool = bool(person.get("aggressive")) and person.visible and player.global_position.distance_to(person.global_position) < 2.2
+		var waited := float(_provoke.get(id, 0.0))
+		waited = waited + delta if close else 0.0
+		_provoke[id] = waited
+		if waited > 3.0 and waited - delta <= 3.0:
+			GameState.set_notice("%s: Step back. I am not going to say it twice." % person.get("npc_name"))
+		elif waited > 7.0:
+			_provoke[id] = 0.0
+			_provoke_cooldown = 90.0
+			person.set("fight_timer", 10.0)
+			GameState.set_notice("%s swings at you! Walk away, or fight and serve extra time." % person.get("npc_name"))
