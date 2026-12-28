@@ -4,7 +4,7 @@ Rules: do the steps in order, one at a time. After each step: test, push to
 `integration/city-expansion`, send the ZIP, tick it here, then start the next.
 If interrupted, resume at the first unticked step.
 
-- [ ] 0. Rename the hero Franklin to **Musty** (display name only; id stays `franklin`).
+- [x] 0. Rename the hero Franklin to **Musty** (display name only; id stays `franklin`).
       Story movie scenes of 1-2 minutes before each chapter's gameplay objective;
       player can watch or skip to the mission.
 - [ ] 1. Player walks by himself on first prison spawn (fix). Cellmates must come back

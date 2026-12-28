@@ -450,7 +450,7 @@ func _process(delta: float) -> void:
 					brad_profile["business_reputation"] = int(brad_profile.get("business_reputation", 12)) + 3
 					brad_profile["relationship_trust"] = mini(100, int(brad_profile.get("relationship_trust", 65)) + 2)
 					npc_promises["brad"] = {"status":"completed","type":"joint_network_job","day":world_day,"detail":"We sourced the executive vehicle and delivered it to the client together."}
-					record_social_memory("brad", "joint_vehicle_deal_completed", "We sourced the executive vehicle and delivered it to the client together.", "Brad: That's how we build this business, Dayo. Amina's referrals opened the door, and we delivered.", {})
+					record_social_memory("brad", "joint_vehicle_deal_completed", "We sourced the executive vehicle and delivered it to the client together.", "Brad: That's how we build this business, Musty. Amina's referrals opened the door, and we delivered.", {})
 					wallet += 3500
 					brad_profile["bank"] = int(brad_profile.get("bank", 18500)) + 1500
 					experience += 60
@@ -587,11 +587,11 @@ func story_take_parcel(keep_it_sealed: bool) -> void:
 	mission_stage = 2
 	if keep_it_sealed:
 		story_flags["honest"] = true
-		_story_say("Dayo", "The envelope is torn. Rent money, and a letter in an old woman's handwriting. You fold it closed. It is not yours.")
+		_story_say("Musty", "The envelope is torn. Rent money, and a letter in an old woman's handwriting. You fold it closed. It is not yours.")
 	else:
 		story_flags["took_cash"] = true
 		wallet += 200
-		_story_say("Dayo", "The envelope is torn. Rent money, and a letter in an old woman's handwriting. You slide $200 into your pocket. Nobody saw. Probably.")
+		_story_say("Musty", "The envelope is torn. Rent money, and a letter in an old woman's handwriting. You slide $200 into your pocket. Nobody saw. Probably.")
 
 func _restore_story(config: ConfigFile) -> void:
 	if config.has_section_key("story", "chapter"):
@@ -617,13 +617,13 @@ func set_player(value: Node3D) -> void:
 
 
 func active_protagonist_name() -> String:
-	return "Brad" if active_protagonist_id == "brad" else "Dayo"
+	return "Brad" if active_protagonist_id == "brad" else "Musty"
 
 func get_active_character_asset_id() -> String:
 	return "business-man" if active_protagonist_id == "brad" else "casual-man"
 
 func _make_profile_from_current_state() -> Dictionary:
-	return {"name":"Dayo","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"days_without_food":days_without_food,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
+	return {"name":"Musty","cash":wallet,"bank":bank_balance,"debt":cash_debt,"health":health,"hunger":hunger,"days_without_food":days_without_food,"energy":energy,"mood":mood,"level":player_level,"experience":experience,"completed_jobs":completed_jobs,"employer_id":employer_id,"job_title":job_title,"daily_salary":daily_salary,"college_enrolled":college_enrolled,"college_course":college_course,"college_credits":college_credits,"owned_properties":owned_properties.duplicate(),"owned_vehicles":owned_vehicles.duplicate(),"active_vehicle_id":active_vehicle_id,"inventory":inventory.duplicate(true),"weapon_inventory":weapon_inventory.duplicate(true),"equipped_weapon_id":equipped_weapon_id,"relationships":relationships.duplicate(true),"relationship_status":relationship_status.duplicate(true),"family_members":family_members.duplicate(),"location":player.global_position if is_instance_valid(player) else Vector3(0.0,0.2,9.0)}
 
 func _ensure_protagonist_profiles() -> void:
 	if not protagonist_profiles.has("franklin"):
@@ -904,13 +904,13 @@ func talk_to_npc(npc: Node3D) -> void:
 			notice = "Maya: It's good to see you again. Thanks for helping me."
 	elif npc_id == "brad":
 		if story_stage == 0:
-			notice = "Brad: Dayo! You made it. One bag, same face. Listen, this city eats people who just get by. I want us to build something real here. But first people need to know your name. You with me?"
+			notice = "Brad: Musty! You made it. One bag, same face. Listen, this city eats people who just get by. I want us to build something real here. But first people need to know your name. You with me?"
 		elif chapter == 1 and mission_stage == 3 and active_protagonist_id == "franklin":
 			notice = "Brad: There you are. You've had a look on your face since you walked up. What happened?"
 		elif chapter == 4 and brad_network_job_stage == 0:
 			notice = "Brad: Sit down. Well, stand. I have a client who wants an executive car, and a broker who has one. Check the papers, deliver them. $3,500 to you. Ten minutes once we start."
 		elif story_stage == 1:
-			notice = "Brad: How is the city treating you? Keep your eyes open, Dayo. People need help every day. The ones who remember that you showed up for them can become more than strangers."
+			notice = "Brad: How is the city treating you? Keep your eyes open, Musty. People need help every day. The ones who remember that you showed up for them can become more than strangers."
 		elif story_stage == 2:
 			notice = "Brad: I heard you have been helping people already. That is how you build a name around here. We should catch up properly soon."
 		elif story_stage == 3:
@@ -1109,7 +1109,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Brad: That is what I wanted to hear. No shortcuts and no pretending to be somebody we are not. We start by knowing the people who live here. You never know who you will meet or what a small favour can lead to. Go out, talk to people and lend a hand when you can. I will be around. We are in this together."
 		"story_report":
 			story_flags["reported"] = true
-			reply = "Brad: You could have walked off with the lot, and you took it back. That's the Dayo I remember. Here. My old sedan. It coughs, but it moves. You'll need it." if not story_flags.has("took_cash") else "Brad: Two hundred, eh? I'm not your mother. But this city has a long memory, Dayo. Here, my old sedan. Don't make me regret it."
+			reply = "Brad: You could have walked off with the lot, and you took it back. That's the Musty I remember. Here. My old sedan. It coughs, but it moves. You'll need it." if not story_flags.has("took_cash") else "Brad: Two hundred, eh? I'm not your mother. But this city has a long memory, Musty. Here, my old sedan. Don't make me regret it."
 		"story_deal":
 			reply = "Brad: That's my guy. The broker is at Infinity Motors. Check the papers with him, then drive them to the client. Clock's running."
 			brad_pending_call = {"type":"network_job","title":"our first executive client","day":world_day}
@@ -1121,7 +1121,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 			reply = "Brad: That is exactly how a city starts opening up to you. Maya knows you showed up when she needed help, Daniel knows you kept your word, and now other people are beginning to recognise us. Those relationships matter. We should build on them carefully, not treat people like stepping stones. I am working on a lead that could give us our first proper opportunity together."
 		"story_meet_brad":
 			call_brad_to_meeting("plaza")
-			reply = "Brad: Good. I will head over now. Do not keep me waiting, Dayo. We have a lot to discuss."
+			reply = "Brad: Good. I will head over now. Do not keep me waiting, Musty. We have a lot to discuss."
 		"friend_delivery_offer":
 			friend_mission_stage = 1
 			friend_mission_target = Vector3(-70.0, 0.0, -45.0)
@@ -1855,7 +1855,7 @@ func accept_high_value_contract(contract_id: String, with_brad: bool = false) ->
 	contract_target = contract.target
 	contract_time_remaining = float(contract.deadline)
 	if with_brad:
-		notice = "TEAM CONTRACT ACCEPTED: %s. Total $%d. Dayo gets 60%%; Brad gets 40%%. Stay together." % [contract.name, contract.reward]
+		notice = "TEAM CONTRACT ACCEPTED: %s. Total $%d. Musty gets 60%%; Brad gets 40%%. Stay together." % [contract.name, contract.reward]
 		var brad := get_tree().get_first_node_in_group("brad")
 		if is_instance_valid(brad):
 			brad.set("is_companion", true)
@@ -1874,9 +1874,9 @@ func collect_contract_payment() -> void:
 		franklin_reward = int(floor(float(total_reward) * 0.6))
 		var brad_share := total_reward - franklin_reward
 		brad_earnings += brad_share
-		notice = "TEAM CONTRACT COMPLETE: Dayo received $%d. Brad's $%d share has been credited to his earnings." % [franklin_reward, brad_share]
+		notice = "TEAM CONTRACT COMPLETE: Musty received $%d. Brad's $%d share has been credited to his earnings." % [franklin_reward, brad_share]
 	else:
-		notice = "SOLO CONTRACT COMPLETE: Dayo received the full $%d reward." % franklin_reward
+		notice = "SOLO CONTRACT COMPLETE: Musty received the full $%d reward." % franklin_reward
 	receive_bank_payment(str(contract.name), franklin_reward, "Completed solo contract payment" if not contract_is_team_job else "Franklin's 60% team contract share")
 	experience += 250 if total_reward >= 200000 else 100
 	completed_jobs += 1
@@ -1930,7 +1930,7 @@ func brad_arrived_at_meeting() -> void:
 	if is_instance_valid(brad):
 		brad.set("is_meeting", false)
 	brad_meeting_arrived = true
-	notice = "BRAD: I'm here, Dayo. Come meet me and we'll take the contract together."
+	notice = "BRAD: I'm here, Musty. Come meet me and we'll take the contract together."
 	save_game()
 	hud_updated.emit()
 
@@ -2287,7 +2287,7 @@ func _start_starvation_hospital() -> void:
 		player.global_position = Vector3(-70.0, 0.2, -45.0)
 		if player is CharacterBody3D:
 			(player as CharacterBody3D).velocity = Vector3.ZERO
-	notice = "EMERGENCY: Severe starvation. Dayo has been admitted to Old Town Hospital."
+	notice = "EMERGENCY: Severe starvation. Musty has been admitted to Old Town Hospital."
 	save_game()
 	hud_updated.emit()
 

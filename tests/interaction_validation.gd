@@ -7,6 +7,7 @@ var failures := 0
 func _ready() -> void:
 	var existed := FileAccess.file_exists(GameState.SAVE_PATH)
 	var backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if existed else PackedByteArray()
+	GameState.story_flags["intro_seen"] = true
 	city = load("res://scenes/main.tscn").instantiate()
 	add_child(city)
 	for i in 1800:
@@ -58,6 +59,8 @@ func _ids() -> Array:
 ## Story cutscenes pause input in game; skip past them in the test.
 func _skip_cinematic() -> void:
 	await _frames(3)
+	if city.story_movie.playing:
+		city.story_movie.close()
 	if StoryCinematicDirector.is_playing():
 		StoryCinematicDirector._finish(GameState.player)
 

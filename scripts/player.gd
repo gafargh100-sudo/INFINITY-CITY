@@ -107,7 +107,7 @@ func refresh_character_model() -> void:
 	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty() and (loaded_model_from_asset_cache or not CharacterAssets.has_character(model_asset_id)):
 		return
 	# Ensure the selected protagonist's model is actually requested; without this,
-	# Brad could remain on Dayo's fallback model indefinitely on a fresh install.
+	# Brad could remain on Musty's fallback model indefinitely on a fresh install.
 	CharacterAssets.request_character_model(model_asset_id)
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
 	var loaded_from_asset_cache := model != null

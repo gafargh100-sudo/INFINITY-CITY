@@ -81,9 +81,9 @@ func _test_protagonist_switching(failures: Array[String]) -> void:
 	if GameState.active_protagonist_id != "franklin":
 		GameState.switch_protagonist("franklin")
 	GameState.switch_protagonist("brad")
-	_expect(GameState.active_protagonist_id == "brad", "switching from Dayo to Brad updates the active protagonist", failures)
+	_expect(GameState.active_protagonist_id == "brad", "switching from Musty to Brad updates the active protagonist", failures)
 	GameState.switch_protagonist("franklin")
-	_expect(GameState.active_protagonist_id == "franklin", "switching from Brad back to Dayo updates the active protagonist", failures)
+	_expect(GameState.active_protagonist_id == "franklin", "switching from Brad back to Musty updates the active protagonist", failures)
 	if previous_id == "brad":
 		GameState.switch_protagonist("brad")
 	GameState.is_in_prison = previous_prison_state

@@ -5,10 +5,10 @@ extends RefCounted
 # the right place. Only the chapter number and a few choices need saving.
 
 const LAST_CHAPTER := 4
-const HERO := "franklin" # Internal id, kept so older saves still load. Shown as "Dayo".
+const HERO := "franklin" # Internal id, kept so older saves still load. Shown as "Musty".
 
 const CHAPTERS := {
-	1: {"title": "NEW IN TOWN", "lines": ["Dayo steps into Infinity City with one bag and one phone number.", "Brad says there is a future here.", "First, a stranger needs help."]},
+	1: {"title": "NEW IN TOWN", "lines": ["Musty steps into Infinity City with one bag and one phone number.", "Brad says there is a future here.", "First, a stranger needs help."]},
 	2: {"title": "TRUST", "lines": ["Word gets around when you keep your word.", "Daniel has heard your name.", "He needs someone he can rely on."]},
 	3: {"title": "RESPONSIBILITY", "lines": ["A small favour has become something bigger.", "Now people are trusting you with their time.", "And with their lives."]},
 	4: {"title": "AMBITION", "lines": ["Brad has been waiting for this.", "Real money. A real client.", "The kind of deal that changes people."]},
@@ -89,7 +89,7 @@ static func objective(state: Node) -> Dictionary:
 
 static func mission_text(state: Node) -> String:
 	if not active(state):
-		return "FREE ROAM: Switch back to Dayo to continue the story"
+		return "FREE ROAM: Switch back to Musty to continue the story"
 	var chapter := int(state.chapter)
 	if chapter > LAST_CHAPTER:
 		return "STORY: Chapter 5 arrives next update. Jobs and contracts are open."

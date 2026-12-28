@@ -39,6 +39,8 @@ func _check(ok: bool, what: String) -> void:
 
 func _skip_cinematic() -> void:
 	await _frames(3)
+	if city.story_movie.playing:
+		city.story_movie.close()
 	if StoryCinematicDirector.is_playing():
 		StoryCinematicDirector._finish(GameState.player)
 
@@ -113,17 +115,33 @@ func _run() -> void:
 	if is_instance_valid(city.controls_help):
 		city.controls_help._close()
 	await _frames(6)
-	_check(StoryCinematicDirector.is_playing() and StoryCinematicDirector._title.text.contains("NEW IN TOWN"), "the opening title card plays")
-	_check(not city.hud_layer.visible and not city.mobile_controls.visible, "the cutscene has a clean screen")
-	await get_tree().create_timer(1.0).timeout
-	var tap := InputEventScreenTouch.new()
-	tap.pressed = true
-	tap.position = Vector2(640, 300)
-	Input.parse_input_event(tap)
-	OS.delay_msec(800)
-	Input.parse_input_event(tap)
+	var movie: CanvasLayer = city.story_movie
+	_check(movie.playing and movie._prompt.visible and get_tree().paused, "chapter 1 offers WATCH or SKIP and pauses the city")
+	for chapter in [1, 2, 3, 4]:
+		var seconds: float = movie.running_time(chapter)
+		_check(seconds >= 60.0 and seconds <= 130.0, "chapter %d movie runs %d seconds" % [chapter, int(seconds)])
+	_check(not city.hud_layer.visible and not city.mobile_controls.visible, "no game buttons sit on top of the movie")
+	movie._prompt.find_child("Watch", true, false).pressed.emit()
+	await _frames(40)
+	_check(not city.hud_layer.visible and not city.mobile_controls.visible, "the screen stays clean while it plays")
+	_check(movie.lines.size() > 10 and movie.line_index == 0 and get_viewport().get_camera_3d() == movie._camera, "the movie takes over the camera")
+	movie._screen.get_node("Tap").pressed.emit()
+	await _frames(2)
+	_check(movie.line_index == 1, "a tap moves to the next line")
+	var seen := 0.0
+	for i in 8000:
+		if not movie.playing:
+			break
+		movie._process(0.5)
+		seen += 0.5
+	_check(not movie.playing and not get_tree().paused and get_viewport().get_camera_3d() != null, "the movie ends by itself and hands the city back")
 	await _frames(5)
-	_check(not StoryCinematicDirector.is_playing() and city.hud_layer.visible, "a tap skips the cutscene")
+	city.replay_chapter_movie()
+	movie.watch()
+	await _frames(5)
+	movie._screen.get_node("SkipMovie").pressed.emit()
+	await _frames(3)
+	_check(not movie.playing and not get_tree().paused and GameState.player.visible, "SKIP MOVIE returns straight to the mission")
 	_check(_objective() == "story_brad", "GPS starts on Brad: " + _objective())
 	_check(not _choices("maya").has("accept_help"), "Maya's job waits until you have met Brad")
 

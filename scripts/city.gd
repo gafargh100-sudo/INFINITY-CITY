@@ -6,6 +6,7 @@ const SURFACES = preload("res://scripts/material_library.gd")
 const INTERIOR_PROPS := preload("res://scripts/interior_props.gd")
 const CONTROLS_HELP := preload("res://scripts/controls_help.gd")
 const TOUCH := preload("res://scripts/touch_scroll.gd")
+const STORY_MOVIE := preload("res://scripts/story_movie.gd")
 const DAY_NIGHT := preload("res://scripts/day_night.gd")
 var lit_window_glass: StandardMaterial3D
 var sun_light: DirectionalLight3D
@@ -13,6 +14,7 @@ var world_environment: Environment
 var _smooth_graphics := false
 var controls_help: CanvasLayer
 var hud_layer: CanvasLayer
+var story_movie: CanvasLayer
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/mobile_controls.tscn")
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
@@ -152,6 +154,8 @@ func _ready() -> void:
 	_create_mobile_controls()
 	controls_help = CONTROLS_HELP.new()
 	add_child(controls_help)
+	story_movie = STORY_MOVIE.new()
+	add_child(story_movie)
 	_create_title_marker()
 	_create_hud()
 	GameState.hud_updated.connect(_refresh_hud)
@@ -642,6 +646,12 @@ func _create_environment_detail_pass() -> void:
 
 
 ## Plays the title card for the opening and for each new chapter.
+func replay_chapter_movie() -> void:
+	if is_instance_valid(phone_panel):
+		phone_panel.visible = false
+	var chapter := mini(GameState.chapter, STORY.LAST_CHAPTER)
+	story_movie.offer(chapter, STORY.chapter_heading(chapter))
+
 func _update_chapter_card() -> bool:
 	var player := GameState.player
 	if not is_instance_valid(player) or GameState.is_in_prison or GameState.dialogue_active or StoryCinematicDirector.is_playing():
@@ -653,9 +663,12 @@ func _update_chapter_card() -> bool:
 		return false
 	GameState.story_flags[seen_key] = true
 	GameState.save_game()
-	var card: Dictionary = STORY.CHAPTERS[mini(GameState.chapter, STORY.LAST_CHAPTER + 1)]
-	var focus := _find_nearest_talkable_npc(30.0, "brad")
-	StoryCinematicDirector.play_mission_intro(player, focus, STORY.chapter_heading(GameState.chapter), str(card.lines[0]), card.lines.slice(1))
+	var heading: String = STORY.chapter_heading(GameState.chapter)
+	if GameState.chapter <= STORY.LAST_CHAPTER:
+		story_movie.offer(GameState.chapter, heading)
+	else:
+		var card: Dictionary = STORY.CHAPTERS[GameState.chapter]
+		StoryCinematicDirector.play_mission_intro(player, null, heading, str(card.lines[0]), card.lines.slice(1))
 	return true
 
 func _update_mission_cinematic_triggers() -> void:
@@ -2308,7 +2321,7 @@ func _create_hud() -> void:
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
-	heading.text = "INFINITY CITY  •  DAYO"
+	heading.text = "INFINITY CITY  •  MUSTY"
 	heading.add_theme_font_size_override("font_size", 18)
 	top_column.add_child(heading)
 	mission_label = Label.new()
@@ -3153,7 +3166,7 @@ func _update_touch_controls() -> void:
 	if not is_instance_valid(mobile_controls):
 		return
 	# Cutscenes get a clean screen.
-	var cutscene := StoryCinematicDirector.is_playing()
+	var cutscene: bool = StoryCinematicDirector.is_playing() or (is_instance_valid(story_movie) and story_movie.playing)
 	if is_instance_valid(hud_layer):
 		hud_layer.visible = not cutscene
 	var covered := cutscene or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
