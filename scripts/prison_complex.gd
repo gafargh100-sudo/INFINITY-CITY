@@ -50,6 +50,27 @@ static func allowed_rect(phase: Dictionary) -> Rect2:
 	return PLAYER_CELL_RECT
 
 
+## The walk home from wherever an inmate is: through the yard gate, along the
+## clear aisles of the day room and in at the cell door.
+static func route_home(from: Vector3, cell: Vector3) -> Array[Vector3]:
+	var route: Array[Vector3] = []
+	var in_same_cell := from.z > CELL_FRONT_Z and absf(from.x - cell.x) < CELL_WIDTH * 0.5
+	if not in_same_cell:
+		if from.z < YARD_FENCE_Z + 0.5:
+			route.append(Vector3(-80.0, cell.y, YARD_FENCE_Z - 1.2))
+			route.append(Vector3(-80.0, cell.y, 120.5))
+			route.append(Vector3(-80.0, cell.y, 125.2))
+		elif from.z > CELL_FRONT_Z:
+			route.append(Vector3(from.x, cell.y, CELL_FRONT_Z + 1.2))
+			route.append(Vector3(from.x, cell.y, 125.2))
+		else:
+			route.append(Vector3(from.x, cell.y, 125.2))
+		route.append(Vector3(cell.x, cell.y, 125.2))
+		route.append(Vector3(cell.x, cell.y, CELL_FRONT_Z + 1.2))
+	route.append(cell)
+	return route
+
+
 static func cell_centre(index: int) -> Vector3:
 	return Vector3(-96.0 + CELL_WIDTH * (float(index) + 0.5), 0.2, 131.0)
 
@@ -228,7 +249,20 @@ func _add_gate(parent: Node3D, at: Vector3, width: float, kind: String, material
 	_gates.append({"node": gate, "shape": shape, "kind": kind, "closed": at, "width": width})
 
 
+## Cell doors stay open this long after lock-up so everyone can walk in.
+const LOCKUP_GRACE := 30.0
+var _phase_serial := 0
+
+
 func apply_phase(phase: Dictionary) -> void:
+	_phase_serial += 1
+	if str(phase.get("id", "")) == "lockup" and not _gates.is_empty():
+		var serial := _phase_serial
+		if is_instance_valid(_sign):
+			_sign.text = str(phase.get("name", ""))
+		await get_tree().create_timer(LOCKUP_GRACE, false, true).timeout
+		if serial != _phase_serial:
+			return
 	for gate in _gates:
 		var open := bool(phase.get("yard_open" if gate.kind == "yard" else "cells_open", false))
 		var node: Node3D = gate.node

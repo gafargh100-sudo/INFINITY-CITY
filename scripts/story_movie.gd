@@ -17,7 +17,7 @@ const CAST := {
 	"brad": {"name": "Brad", "asset": "business-man", "identity": "brad", "female": false, "color": Color(0.16, 0.18, 0.22)},
 	"maya": {"name": "Maya", "asset": "casual-woman", "identity": "maya", "female": true, "color": Color(0.78, 0.30, 0.48)},
 	"daniel": {"name": "Daniel", "asset": "casual-man", "identity": "stranger_1", "female": false, "color": Color(0.24, 0.55, 0.36)},
-	"amina": {"name": "Amina", "asset": "doctor", "identity": "stranger_2", "female": true, "color": Color(0.90, 0.90, 0.94)},
+	"amina": {"name": "Amina", "asset": "business-woman", "identity": "stranger_2", "female": true, "color": Color(0.90, 0.90, 0.94)},
 	"grace": {"name": "Grace", "asset": "runner-woman", "identity": "stranger_6", "female": true, "color": Color(0.30, 0.62, 0.52)},
 }
 

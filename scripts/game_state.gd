@@ -2019,6 +2019,12 @@ func arrest_player() -> void:
 	wanted_escape_timer = 0.0
 	shift_active = false
 	job_delivery_stage = 0
+	# Whatever was being held at the moment of arrest must not keep you walking.
+	if is_inside_tree():
+		get_tree().call_group("mobile_movement_joystick", "release_all")
+	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint", "jump"]:
+		if InputMap.has_action(action):
+			Input.action_release(action)
 	if is_instance_valid(player):
 		player.global_position = PrisonComplex.CELL_SPAWN
 		if player is CharacterBody3D:

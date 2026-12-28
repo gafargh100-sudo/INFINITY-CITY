@@ -3,6 +3,7 @@ extends Node
 # Populates the whole map with named residents and only simulates those nearby.
 
 const NPC_SCRIPT = preload("res://scripts/npc.gd")
+const PEOPLE = preload("res://scripts/people.gd")
 const MAP_SCRIPT = preload("res://scripts/map_view.gd")
 
 const POPULATION := 120
@@ -11,7 +12,6 @@ const MAX_ACTIVE := 28
 const FIRST_NAMES := ["Ada", "Bayo", "Chidi", "Dami", "Efe", "Funmi", "Gbenga", "Halima", "Ife", "Jide", "Kemi", "Lanre", "Musa", "Ngozi", "Obinna", "Praise", "Rukayat", "Segun", "Tobi", "Uche", "Victor", "Wale", "Yemi", "Zainab"]
 const SURNAMES := ["Adeyemi", "Bello", "Cole", "Danjuma", "Eze"]
 const JOBS := ["Trader", "Teacher", "Mechanic", "Tailor", "Engineer", "Chef", "Student", "Driver", "Barber", "Photographer", "Pharmacist", "Designer"]
-const LOOKS := ["casual-man", "casual-woman", "business-man", "business-woman", "construction-worker", "doctor", "runner-woman", "soldier"]
 
 var city: Node3D
 var citizens: Array[CharacterBody3D] = []
@@ -60,7 +60,7 @@ func _spawn(index: int) -> void:
 	npc.set_script(NPC_SCRIPT)
 	npc.set("npc_id", "citizen_%03d" % index)
 	npc.set("npc_name", citizen_name(index))
-	npc.set("character_asset_id", LOOKS[index % LOOKS.size()])
+	npc.set("character_asset_id", PEOPLE.model_for(citizen_name(index), index))
 	npc.set("is_citizen", true)
 	npc.set("citizen_job", JOBS[index % JOBS.size()])
 	npc.set("wander_radius", 11.0)

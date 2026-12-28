@@ -792,7 +792,7 @@ func _create_traffic() -> void:
 	]
 	var commuter_profiles := [
 		{"driver":"YUSUF","resident_id":"resident_02","job":"BANK ACCOUNTANT","asset":"business-man","home":traffic_positions[0],"work":Vector3(48,0,-48),"leisure":Vector3(30,0,-30),"start_hour":8,"end_hour":17},
-		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"doctor","home":traffic_positions[1],"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"start_hour":7,"end_hour":16},
+		{"driver":"ZARA","resident_id":"resident_04","job":"HOSPITAL NURSE","asset":"woman-denim-jacket","home":traffic_positions[1],"work":Vector3(-70,0,-45),"leisure":Vector3(-30,0,-30),"start_hour":7,"end_hour":16},
 		{"driver":"TUNDE","resident_id":"resident_03","job":"DELIVERY DRIVER","asset":"casual-man","home":traffic_positions[2],"work":Vector3(72,0,42),"leisure":Vector3(30,0,30),"start_hour":9,"end_hour":18},
 		{"driver":"KUNLE","resident_id":"resident_12","job":"SECURITY OFFICER","asset":"business-man","home":traffic_positions[3],"work":Vector3(-60,0,3),"leisure":Vector3(-30,0,30),"start_hour":8,"end_hour":17}
 	]
@@ -2112,7 +2112,7 @@ func _create_prison_population() -> void:
 		{"id":"inmate_06","name":"Chinedu","position":Vector3(-78.5,0.2,133.0),"cell":Vector3(-78.5,0.2,133.0),"yard":Vector3(-78.0,0.2,115.0),"asset":"construction-worker"}
 	]
 	for record in inmates:
-		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true)
+		_add_npc(str(record.id), str(record.name), record.position, Color.WHITE, true, str(record.asset))
 		for inmate in get_tree().get_nodes_in_group("talkable_npcs"):
 			if str(inmate.get("npc_id")) == str(record.id):
 				inmate.set("is_inmate", true)
@@ -2126,11 +2126,11 @@ func _create_building_attendants() -> void:
 	# Staff are real talkable characters placed at the service side of each interior.
 	var staff := [
 		{"id":"attendant_bank","name":"Nadia","asset":"business-woman","location":"city_bank","role":"bank"},
-		{"id":"attendant_hospital","name":"Nurse Amara","asset":"doctor","location":"old_town_hospital","role":"hospital"},
+		{"id":"attendant_hospital","name":"Nurse Amara","asset":"woman-oversized-sweater","location":"old_town_hospital","role":"hospital"},
 		{"id":"attendant_market","name":"Samuel","asset":"casual-man","location":"riverside_market","role":"market"},
 		{"id":"attendant_cafe","name":"Zara","asset":"runner-woman","location":"old_town_cafe","role":"cafe"},
 		{"id":"attendant_dealership","name":"Michael","asset":"business-man","location":"car_dealership","role":"dealership"},
-		{"id":"attendant_university","name":"Dr. Bello","asset":"doctor","location":"university","role":"university"},
+		{"id":"attendant_university","name":"Dr. Bello","asset":"older-man-cardigan","location":"university","role":"university"},
 		{"id":"attendant_prison","name":"Officer James","asset":"soldier","location":"city_prison","role":"prison"}
 	]
 	for record in staff:
@@ -2219,7 +2219,7 @@ func _add_npc(npc_id: String, npc_name: String, npc_position: Vector3, _color: C
 		"stranger_1":
 			character_id = "casual-man"
 		"stranger_2":
-			character_id = "doctor"
+			character_id = "business-woman"
 		"stranger_3":
 			character_id = "construction-worker"
 		"stranger_4":

@@ -7,7 +7,7 @@ If interrupted, resume at the first unticked step.
 - [x] 0. Rename the hero Franklin to **Musty** (display name only; id stays `franklin`).
       Story movie scenes of 1-2 minutes before each chapter's gameplay objective;
       player can watch or skip to the mission.
-- [ ] 1. Player walks by himself on first prison spawn (fix). Cellmates must come back
+- [x] 1. Player walks by himself on first prison spawn (fix). Cellmates must come back
       after yard recreation. NPC names and looks must match (male / female).
 - [ ] 2. `scripts/conversation_performance.gd` lines 27 and 165: use `if mesh is ArrayMesh:`
       instead of `if mesh != null:`.

@@ -50,10 +50,13 @@ func _ready() -> void:
 	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
 	sprint_button.modulate = Color(0.86, 0.91, 1.0, 0.96)
 	overlay.queue_redraw()
+	visibility_changed.connect(_on_visibility_changed)
 
 func _process(_delta: float) -> void:
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
 	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
+	if driving != _driving_mode:
+		release_all() # GAS and BRAKE vanish without ever being "lifted".
 	_driving_mode = driving
 	joystick_label.text = "STEER" if driving else "MOVE"
 	horn_button.visible = driving
@@ -66,6 +69,10 @@ func _process(_delta: float) -> void:
 		combat_button.visible = not driving
 		combat_button.text = "SHOOT" if has_weapon else "MELEE"
 
+
+func _on_visibility_changed() -> void:
+	if not visible:
+		release_all()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -103,6 +110,9 @@ func release_all() -> void:
 func _input(event: InputEvent) -> void:
 	# A hidden joystick must not swallow taps meant for the map or phone.
 	if not visible:
+		# Lifting a finger still counts.
+		if event is InputEventScreenTouch and not event.pressed and event.index == _touch_index:
+			_release_stick()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:

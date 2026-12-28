@@ -17,6 +17,7 @@ const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 var is_citizen: bool = false
 var citizen_job: String = ""
 var prison_cell_position: Vector3 = Vector3.ZERO
+var _way_home: Array[Vector3] = []
 var prison_yard_position: Vector3 = Vector3(-80.0, 0.2, 111.0)
 var prison_yard_mode: bool = false
 var prison_returning_to_cell: bool = false
@@ -392,15 +393,7 @@ func _behave(delta: float) -> void:
 	target_refresh_timer = maxf(0.0, target_refresh_timer - delta)
 	if is_inmate and not prison_yard_mode:
 		if prison_returning_to_cell:
-			if navigation_agent.is_navigation_finished():
-				if global_position.distance_to(prison_cell_position) <= 1.25:
-					prison_returning_to_cell = false
-					_stop_and_slide(delta)
-					_play_animation(false)
-					return
-				_set_navigation_target(prison_cell_position)
-				next_path_position = navigation_agent.get_next_path_position()
-			_follow_navigation_path(2.0, delta, next_path_position)
+			_walk_home(delta)
 		else:
 			_stop_and_slide(delta)
 			_play_animation(false)
@@ -605,6 +598,7 @@ func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(-80.0,
 		return
 	prison_yard_mode = enabled
 	prison_returning_to_cell = not enabled
+	_way_home.clear()
 	if enabled:
 		prison_yard_position = yard_position
 		home_position = yard_position
@@ -614,9 +608,31 @@ func set_prison_yard_mode(enabled: bool, yard_position: Vector3 = Vector3(-80.0,
 	else:
 		home_position = prison_cell_position
 		wander_radius = 0.0
-		if navigation_ready:
-			_set_navigation_target(prison_cell_position)
+		_way_home = PrisonComplex.route_home(global_position, prison_cell_position)
 
+
+# Inmates follow a fixed, always-clear route so none is left outside at lock-up.
+func _walk_home(delta: float) -> void:
+	if _way_home.is_empty():
+		_way_home = PrisonComplex.route_home(global_position, prison_cell_position)
+	var target := _way_home[0]
+	var offset := Vector2(target.x - global_position.x, target.z - global_position.z)
+	var step := 2.4 * delta
+	if offset.length() <= step:
+		global_position.x = target.x
+		global_position.z = target.z
+		_way_home.remove_at(0)
+		if _way_home.is_empty():
+			prison_returning_to_cell = false
+			velocity = Vector3.ZERO
+			_play_animation(false)
+		return
+	var direction := offset.normalized()
+	global_position += Vector3(direction.x, 0.0, direction.y) * step
+	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.y), 8.0 * delta)
+	velocity = Vector3(direction.x, 0.0, direction.y) * 2.4
+	_play_animation(true)
+	velocity = Vector3.ZERO
 
 func _choose_wander_destination() -> void:
 	if not navigation_ready:
