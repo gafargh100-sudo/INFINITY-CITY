@@ -86,7 +86,7 @@ var drive_button: Button
 var exit_vehicle_button: Button
 var vehicle_speed_label: Label
 var aimed_target: Node3D
-var aim_marker: MeshInstance3D
+var targeting: Node
 var shoot_cooldown: float = 0.0
 var combat_status_label: Label
 var interaction_button: Button
@@ -99,6 +99,7 @@ var brad_building_visit_timer: float = 65.0
 var brad_building_visit_index: int = 0
 var prison_complex: PrisonComplex
 const PRISON_DIRECTOR = preload("res://scripts/prison_director.gd")
+const TARGETING = preload("res://scripts/targeting.gd")
 var prison_director: Node3D
 var prison_outside_time: float = 0.0
 var prisoner_confined: bool = false
@@ -146,6 +147,9 @@ func _ready() -> void:
 	prison_director.city = self
 	prison_director.complex = prison_complex
 	add_child(prison_director)
+	targeting = TARGETING.new()
+	targeting.city = self
+	add_child(targeting)
 	add_child(TOKEN_SCRIPT.new())
 	var citizens := CITIZEN_SCRIPT.new()
 	citizens.name = "CitizenDirector"
@@ -186,7 +190,6 @@ func _process(delta: float) -> void:
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
 	_update_prison_schedule(delta)
-	_update_aim_marker()
 	if is_instance_valid(GameState.player) and is_instance_valid(aimed_target) and _has_equipped_weapon():
 		GameState.player.call("set_combat_stance", "shoot", aimed_target)
 	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
@@ -2381,7 +2384,7 @@ func _create_hud() -> void:
 	combat_status_label = Label.new()
 	combat_status_label.position = Vector2(16, 320)
 	combat_status_label.custom_minimum_size = Vector2(340, 42)
-	combat_status_label.text = "COMBAT  •  Tap a character to aim"
+	combat_status_label.text = TARGETING.PROMPT
 	hud_layer.add_child(combat_status_label)
 	interaction_button = Button.new()
 	interaction_button.name = "ContextInteractionButton"
@@ -3195,60 +3198,6 @@ func _create_mobile_controls() -> void:
 	add_child(mobile_controls)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var screen_position := Vector2.ZERO
-	var is_tap := false
-	if event is InputEventScreenTouch and event.pressed:
-		screen_position = event.position
-		is_tap = true
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		screen_position = event.position
-		is_tap = true
-	if not is_tap or not is_instance_valid(GameState.player):
-		return
-	var camera := GameState.player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-	if camera == null:
-		return
-	var ray_origin := camera.project_ray_origin(screen_position)
-	var ray_end := ray_origin + camera.project_ray_normal(screen_position) * 65.0
-	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
-	query.collide_with_areas = false
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var collider := hit.get("collider") as Node3D
-	if is_instance_valid(collider) and collider.is_in_group("talkable_npcs"):
-		aimed_target = collider
-		if is_instance_valid(combat_status_label):
-			var attack_label := "SHOOT" if _has_equipped_weapon() else "MELEE"
-			combat_status_label.text = "AIMING  •  %s  •  TAP %s" % [str(collider.get("npc_name")), attack_label]
-		if is_instance_valid(aim_marker):
-			aim_marker.visible = true
-	elif is_instance_valid(combat_status_label):
-		combat_status_label.text = "COMBAT  •  Tap a character to aim"
-
-func _update_aim_marker() -> void:
-	if not is_instance_valid(aimed_target) or not is_instance_valid(aimed_target.get_parent()):
-		aimed_target = null
-		if is_instance_valid(aim_marker):
-			aim_marker.visible = false
-		return
-	if not is_instance_valid(aim_marker):
-		aim_marker = MeshInstance3D.new()
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.48
-		ring.outer_radius = 0.62
-		aim_marker.mesh = ring
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(1.0, 0.18, 0.12)
-		material.emission_enabled = true
-		material.emission = Color(0.8, 0.06, 0.03)
-		aim_marker.material_override = material
-		add_child(aim_marker)
-	aim_marker.visible = true
-	aim_marker.global_position = aimed_target.global_position + Vector3(0, 0.12, 0)
-	aim_marker.rotation.x = PI * 0.5
-
 func _has_equipped_weapon() -> bool:
 	return not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
 
@@ -3305,27 +3254,24 @@ func _perform_melee_attack() -> void:
 	AudioManager.play_melee_swing()
 	if not is_instance_valid(GameState.player):
 		return
-	if not is_instance_valid(aimed_target):
-		aimed_target = _find_melee_target()
-	if not is_instance_valid(aimed_target):
+	var target: Node3D = aimed_target if is_instance_valid(aimed_target) else _find_melee_target()
+	if not is_instance_valid(target):
 		if is_instance_valid(combat_status_label):
 			combat_status_label.text = "MELEE  •  MOVE CLOSE TO A PERSON"
 		return
-	var distance := GameState.player.global_position.distance_to(aimed_target.global_position)
-	if distance > 2.65 or absf(GameState.player.global_position.y - aimed_target.global_position.y) > 1.8:
+	var distance := GameState.player.global_position.distance_to(target.global_position)
+	if distance > 2.65 or absf(GameState.player.global_position.y - target.global_position.y) > 1.8:
 		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(aimed_target.get("npc_name")).to_upper()
+			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(target.get("npc_name")).to_upper()
 		return
-	if aimed_target.has_method("take_melee_hit"):
+	if target.has_method("take_melee_hit"):
 		if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
-			GameState.player.call("trigger_combat_attack", "melee", aimed_target)
-		aimed_target.call("take_melee_hit", 25, GameState.player)
+			GameState.player.call("trigger_combat_attack", "melee", target)
+		target.call("take_melee_hit", 25, GameState.player)
 		AudioManager.play_melee_impact()
-		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
-			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(aimed_target.get("npc_name")).to_upper(), int(aimed_target.get("health"))]
-		_show_melee_impact(aimed_target.global_position + Vector3(0, 1.0, 0))
-	else:
-		aimed_target = null
+		if is_instance_valid(combat_status_label) and is_instance_valid(target):
+			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(target.get("npc_name")).to_upper(), int(target.get("health"))]
+		_show_melee_impact(target.global_position + Vector3(0, 1.0, 0))
 
 
 func _show_melee_impact(at: Vector3) -> void:

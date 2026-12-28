@@ -1,4 +1,38 @@
-# Infinity City roadmap (owner's plan, received 2026-12-27)
+# Infinity City roadmap
+
+Two plans from the owner. **Plan 2 ("Development and fixes 2", received
+2026-12-28) now sets the order.** Unfinished steps of plan 1 are folded into it.
+Rules: after each section, test, push, send a ZIP with a report (implemented,
+systems affected, tested, passed/failed, limitations, outstanding). Never call
+unfinished work complete.
+
+## Plan 2
+
+- [x] A1. Tap to target (highest priority): tap aims, same again unaims, another
+      switches, empty space clears; auto-clear; firearm and melee.
+- [ ] A2-A5. Population and behaviour: spawning, personality types, awareness and
+      memory, daily routines; prison cells of up to four, quarrels, only the
+      starter is punished. (Plan 1 steps 4, 5.)
+- [ ] B6-B11. Combat: armed NPCs, weapon switching, punch/kick/block/dodge,
+      firearms with line of sight and reload, synced reactions, injuries,
+      witnesses and police. (Includes plan 1 step 9 combat sounds; no footsteps.)
+- [ ] C12-C16. World about three times larger: three cities, towns, farms,
+      mountains, rivers, looping highway with interchanges and heavy traffic,
+      modernised city, better vehicles. (Plan 1 steps 10, 13.) Plan the map first.
+- [ ] D17. Fuel for every vehicle, gauge, station finder, pumps, phone fuel
+      delivery, saved fuel levels.
+- [ ] E18-E19. Airports and flights; swimming (about 70% of NPCs can), boats,
+      harbours.
+- [ ] F20. Distinct environment styles and visual quality, within phone limits.
+- [ ] G21-G23. World events, places worth exploring, consistent economy.
+      (Plan 1 steps 6, 7, 11, 14, 15.)
+- [ ] H24-H27. Standards and required tests, applied to every section.
+
+Also still owed from plan 1: step 8 (officer walks you to your cell, numbered
+uniforms), step 9 (phone ringing, message alerts, car radio programmes) and
+step 12 (prison society).
+
+# Plan 1 (received 2026-12-27)
 
 Rules: do the steps in order, one at a time. After each step: test, push to
 `integration/city-expansion`, send the ZIP, tick it here, then start the next.
