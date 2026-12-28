@@ -19,6 +19,17 @@ var _patrol: Array[Vector3] = []
 var _patrol_index := 0
 var _patrol_wait := 4.0
 var _blocked := 0.0
+## Until this time he counts as the one who started a fight with you.
+var aggressor_until := 0
+## Confined to his cell for starting a fight, until this time.
+var punished_until := 0
+## Another prisoner he is having words, or blows, with.
+var rival: Node3D
+var swinging := false
+var holds_grudge := false
+## Where an officer is heading to break something up.
+var respond_to := Vector3.INF
+var _swing_wait := 0.0
 
 
 func prison_context() -> Dictionary:
@@ -65,6 +76,17 @@ func destination_point() -> Vector3:
 		return (_todo.back().chain as Array[Vector3]).back()
 	return global_position if _here.is_empty() else _here.back()
 
+## He swings first: hitting him back is self-defence.
+func attack_player() -> void:
+	aggressor_until = Time.get_ticks_msec() + 30000
+	fight_timer = 10.0
+
+func is_aggressor() -> bool:
+	return Time.get_ticks_msec() < aggressor_until
+
+func is_punished() -> bool:
+	return Time.get_ticks_msec() < punished_until
+
 func set_patrol(points: Array[Vector3]) -> void:
 	_patrol = points
 	_patrol_index = 0
@@ -89,6 +111,15 @@ func _behave(delta: float) -> void:
 		velocity.y = 0.0 if is_on_floor() else velocity.y - gravity * delta
 		_behave_in_fight(delta)
 		return
+	if is_instance_valid(rival):
+		_quarrel(delta)
+		return
+	if respond_to != Vector3.INF:
+		if not _move_towards(respond_to, 3.6, delta):
+			return
+		velocity = Vector3.ZERO
+		_play_animation(false)
+		return
 	if not _todo.is_empty():
 		_step(_todo[0].at, delta)
 		return
@@ -104,6 +135,23 @@ func _behave(delta: float) -> void:
 				return
 	velocity = Vector3.ZERO
 	_play_animation(false)
+
+func _quarrel(delta: float) -> void:
+	velocity = Vector3.ZERO
+	_face_position(rival.global_position, delta)
+	_play_animation(false)
+	activity_pose = "fight" if swinging else "talk"
+	activity_timer = 1.0
+	if not swinging:
+		return
+	_swing_wait -= delta
+	if _swing_wait <= 0.0:
+		_swing_wait = rng.randf_range(0.8, 1.3)
+		if is_instance_valid(body_animator):
+			body_animator.call("punch")
+		var other_body: Variant = rival.get("body_animator")
+		if is_instance_valid(other_body):
+			other_body.call("flinch")
 
 func _step(target: Vector3, delta: float) -> void:
 	# A short way off the route after a scuffle is walked back in a straight line.
@@ -173,7 +221,10 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, _impact_fo
 	if is_instance_valid(body_animator):
 		body_animator.call("flinch")
 	if is_instance_valid(attacker) and attacker == GameState.player:
-		GameState.punish_prison_fight(npc_name)
+		# Only whoever started it is punished.
+		if guard_post != "" or not is_aggressor():
+			GameState.punish_prison_fight(npc_name)
+			holds_grudge = guard_post == ""
 		if guard_post == "":
 			fight_timer = 12.0 if health > 30 else 0.0
 	if health <= 30:

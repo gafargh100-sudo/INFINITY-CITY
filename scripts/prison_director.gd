@@ -30,6 +30,9 @@ var _reminder := 0.0
 var _fight_time := 0.0
 var _provoke: Dictionary = {}
 var _provoke_cooldown := 45.0
+var _quarrel: Dictionary = {}
+var _quarrel_wait := 30.0
+const PUNISHMENT_MS := 90000
 
 
 func _ready() -> void:
@@ -92,7 +95,7 @@ func _spawn(id: String, person_name: String, model: String) -> CharacterBody3D:
 ## Where a prisoner should be in a given part of the day.
 static func route_for(index: int, phase: String) -> Array:
 	var cell := DATA.cell_of(index)
-	var bed := 0 if DATA.prisoner_id(index) == DATA.CELLMATE else (index - (1 if index > 4 else 0)) % 2
+	var bed := DATA.bed_of(index)
 	match phase:
 		"breakfast", "lunch", "dinner":
 			return [PrisonComplex.path_to_seat(index), "eat"]
@@ -116,8 +119,8 @@ func on_duty(officer: Node) -> bool:
 
 func _apply_phase(snap: bool) -> void:
 	for index in prisoners.size():
-		var route := route_for(index, phase_id)
 		var person: Node = prisoners[index]
+		var route := route_for(index, "lockup" if person.call("is_punished") else phase_id)
 		person.set("phase_pose", route[1])
 		person.set("activity_timer", 0.0)
 		person.call("place" if snap else "go", route[0])
@@ -133,9 +136,16 @@ func _post_guards() -> void:
 
 func _set_awake(value: bool) -> void:
 	awake = value
+	if not value:
+		_quarrel.clear()
 	for person in prisoners + guards:
 		person.visible = false
 		person.process_mode = Node.PROCESS_MODE_DISABLED
+		person.set("rival", null)
+		person.set("swinging", false)
+		person.set("respond_to", Vector3.INF)
+		person.set("punished_until", 0)
+		person.set("aggressor_until", 0)
 		# Sleeping people are not part of the city's crowd.
 		if value:
 			person.add_to_group("talkable_npcs")
@@ -228,9 +238,12 @@ func _remind(delta: float) -> void:
 				order("Still out? Cell 18, upstairs, west side. Now.")
 
 
-# Hard men pick quarrels if you linger, and officers break fights up.
+# Hard men pick quarrels if you linger, prisoners fall out with each other, and
+# officers break it up. Only the man who started it is punished.
 func _update_trouble(delta: float) -> void:
 	_provoke_cooldown = maxf(0.0, _provoke_cooldown - delta)
+	_update_punishments()
+	_update_quarrel(delta)
 	if not GameState.is_in_prison:
 		return
 	var player := GameState.player
@@ -243,14 +256,19 @@ func _update_trouble(delta: float) -> void:
 		if _fight_time > 7.0:
 			_fight_time = 0.0
 			fighting.set("fight_timer", 0.0)
-			order("Break it up! Both of you!")
+			if fighting.call("is_aggressor"):
+				punish(fighting)
+				order("%s, you started that. To your cell. You, walk away." % fighting.get("npc_name"))
+			else:
+				order("Break it up! I saw who started it.")
 		return
 	_fight_time = 0.0
 	if _provoke_cooldown > 0.0 or phase_id == "lockup" or GameState.dialogue_active:
 		return
 	for person in prisoners:
 		var id := str(person.get("npc_id"))
-		var close: bool = bool(person.get("aggressive")) and person.visible and player.global_position.distance_to(person.global_position) < 2.2
+		var hard: bool = bool(person.get("aggressive")) or bool(person.get("holds_grudge"))
+		var close: bool = hard and not person.call("is_punished") and person.visible and player.global_position.distance_to(person.global_position) < 2.2
 		var waited := float(_provoke.get(id, 0.0))
 		waited = waited + delta if close else 0.0
 		_provoke[id] = waited
@@ -259,5 +277,83 @@ func _update_trouble(delta: float) -> void:
 		elif waited > 7.0:
 			_provoke[id] = 0.0
 			_provoke_cooldown = 90.0
-			person.set("fight_timer", 10.0)
-			GameState.set_notice("%s swings at you! Walk away, or fight and serve extra time." % person.get("npc_name"))
+			person.call("attack_player")
+			GameState.set_notice("%s swings at you! Defend yourself or walk away; he started it." % person.get("npc_name"))
+
+
+func punish(person: Node) -> void:
+	person.set("punished_until", Time.get_ticks_msec() + PUNISHMENT_MS)
+	person.set("aggressor_until", 0)
+	person.set("fight_timer", 0.0)
+	var index := prisoners.find(person)
+	if index >= 0:
+		person.set("phase_pose", "cell")
+		person.call("go", route_for(index, "lockup")[0])
+
+
+func _update_punishments() -> void:
+	for index in prisoners.size():
+		var person: Node = prisoners[index]
+		var until := int(person.get("punished_until"))
+		if until > 0 and Time.get_ticks_msec() >= until:
+			person.set("punished_until", 0)
+			var route := route_for(index, phase_id)
+			person.set("phase_pose", route[1])
+			person.call("go", route[0])
+
+
+func _free_to_quarrel(person: Node) -> bool:
+	return person.call("arrived") and not person.call("is_punished") and float(person.get("fight_timer")) <= 0.0 \
+			and str(person.get("npc_id")) != GameState.dialogue_npc_id and str(person.get("npc_id")) != DATA.CELLMATE
+
+
+## Starts words between two men standing near each other. The first is the starter.
+func start_quarrel(starter: Node3D, other: Node3D) -> void:
+	_quarrel = {"starter": starter, "other": other, "time": 0.0, "blows": false}
+	starter.set("rival", other)
+	other.set("rival", starter)
+	if _player_near(starter, 14.0):
+		GameState.set_notice("%s and %s are arguing." % [starter.get("npc_name"), other.get("npc_name")])
+
+
+func _player_near(person: Node3D, radius: float) -> bool:
+	return GameState.player.global_position.distance_to(person.global_position) < radius
+
+
+func _update_quarrel(delta: float) -> void:
+	if _quarrel.is_empty():
+		_quarrel_wait -= delta
+		if _quarrel_wait > 0.0 or phase_id == "lockup":
+			return
+		_quarrel_wait = randf_range(40.0, 80.0)
+		var hot := prisoners.filter(func(p): return bool(p.get("aggressive")) and _free_to_quarrel(p))
+		hot.shuffle()
+		for starter in hot:
+			for other in prisoners:
+				if other != starter and _free_to_quarrel(other) and starter.global_position.distance_to(other.global_position) < 3.0:
+					start_quarrel(starter, other)
+					return
+		return
+	var starter: Node3D = _quarrel.starter
+	var other: Node3D = _quarrel.other
+	_quarrel.time = float(_quarrel.time) + delta
+	var officer := nearest_guard(starter.global_position)
+	if float(_quarrel.time) > 5.0 and not _quarrel.blows:
+		_quarrel.blows = true
+		starter.set("swinging", true)
+		other.set("swinging", true)
+		if officer != null and absf(officer.global_position.y - starter.global_position.y) < 1.0 and officer.global_position.distance_to(starter.global_position) < 25.0:
+			officer.set("respond_to", starter.global_position.lerp(officer.global_position, 0.12))
+		if _player_near(starter, 14.0):
+			GameState.set_notice("%s throws the first punch at %s!" % [starter.get("npc_name"), other.get("npc_name")])
+	if float(_quarrel.time) > 11.0:
+		for person in [starter, other]:
+			person.set("rival", null)
+			person.set("swinging", false)
+			person.set("activity_timer", 0.0)
+		if officer != null:
+			officer.set("respond_to", Vector3.INF)
+		if _player_near(starter, 20.0):
+			GameState.set_notice("%s: %s, you started it. Cell. %s, carry on." % [str(officer.get("npc_name")).to_upper() if officer != null else "OFFICER", starter.get("npc_name"), other.get("npc_name")])
+		punish(starter)
+		_quarrel.clear()

@@ -112,10 +112,11 @@ func _run_prison() -> void:
 	var per_cell := {}
 	for index in 49:
 		per_cell[DATA.cell_of(index)] = int(per_cell.get(DATA.cell_of(index), 0)) + 1
-	var full: bool = per_cell.size() == 25
-	for cell in per_cell:
-		full = full and per_cell[cell] == (1 if cell == DATA.PLAYER_CELL else 2)
-	_check(full, "25 cells with two people each, you and one cellmate in yours")
+	var beds := {}
+	for index in 49:
+		beds["%d:%d" % [DATA.cell_of(index), DATA.bed_of(index)]] = true
+	var crowded: int = per_cell.values().count(4)
+	_check(beds.size() == 49 and crowded == 5 and per_cell.values().max() == 4 and per_cell[DATA.PLAYER_CELL] == 1, "everyone has his own bed: five cells of four, the rest two or fewer (%d crowded)" % crowded)
 	var stories := {}
 	for record in DATA.PRISONERS:
 		stories[record[1]] = true
@@ -129,6 +130,9 @@ func _run_prison() -> void:
 	var on_night: int = director.guards.filter(director.on_duty).size()
 	_check(on_day == day.size() and on_night == 20 - day.size(), "officers change shift (%d by day, %d by night)" % [on_day, on_night])
 
+	# No random quarrels while the timetable and walking are being measured.
+	director._quarrel_wait = 1.0e9
+	director._provoke_cooldown = 1.0e9
 	# The whole timetable: everyone reaches where they are sent, and comes home.
 	var places := {7: "breakfast", 8: "showers", 9: "work", 13: "recreation", 18: "dinner"}
 	for hour in places:
@@ -165,6 +169,8 @@ func _run_prison() -> void:
 	var route := PrisonComplex.path_to_cell(DATA.PLAYER_CELL, 1)
 	player.global_position = route[0] + Vector3(0, 0.2, 0)
 	var reached := true
+	for officer in director.guards: # A patrolling officer is not what is tested here.
+		(officer.get_child(0) as CollisionShape3D).disabled = true
 	for point in route.slice(1):
 		var tries := 0
 		while Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length() > 0.35 and tries < 600:
@@ -177,6 +183,8 @@ func _run_prison() -> void:
 			tries += 1
 		reached = reached and tries < 600
 	player.set_physics_process(true)
+	for officer in director.guards:
+		(officer.get_child(0) as CollisionShape3D).disabled = false
 	_check(reached and PrisonComplex.in_cell(player.global_position, DATA.PLAYER_CELL), "you can walk from the courtyard up to cell 18 (ended %s)" % str((player.global_position - PrisonComplex.ORIGIN).snapped(Vector3.ONE * 0.1)))
 
 	# Officers and prisoners talk.
@@ -202,6 +210,31 @@ func _run_prison() -> void:
 	_check(is_equal_approx(GameState.prison_seconds_left, before + 300.0), "a fight adds five minutes once (%.0f)" % (GameState.prison_seconds_left - before))
 	await _frames(300)
 	_check(is_instance_valid(inmate) and not inmate.defeated, "a beaten prisoner stays in the prison")
+
+	# Only the one who starts a fight pays for it.
+	var bully: Node3D = _inmates()[12]
+	GameState._fight_penalty_ready_at = 0
+	bully.attack_player()
+	before = GameState.prison_seconds_left
+	bully.take_melee_hit(10, player)
+	_check(GameState.prison_seconds_left <= before, "hitting back at the man who swung first adds no time")
+	director.punish(bully)
+	_check(bully.is_punished() and not bully.arrived() or PrisonComplex.in_cell(bully.global_position, DATA.cell_of(12)), "the man who started it is sent to his cell")
+
+	# Prisoners fall out with each other; only the starter is confined.
+	_set_hour(14)
+	await _hold(60)
+	var one: Node3D = _inmates()[25]
+	var two: Node3D = _inmates()[26]
+	one.place(PrisonComplex.path_to_yard(25))
+	two.place(PrisonComplex.path_to_yard(26))
+	before = GameState.prison_seconds_left
+	director.start_quarrel(one, two)
+	await _hold(400)
+	_check(one.swinging and two.swinging, "an argument can turn into blows")
+	await _hold(420)
+	_check(one.is_punished() and not two.is_punished() and two.rival == null, "officers punish the starter, not the other man")
+	_check(GameState.prison_seconds_left > before - 20.0 and GameState.prison_seconds_left <= before, "their fight does not touch your sentence")
 
 	# The sentence is 20 real minutes.
 	GameState.is_in_prison = false

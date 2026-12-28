@@ -88,13 +88,27 @@ static func prisoner_id(index: int) -> String:
 static func is_aggressive(index: int) -> bool:
 	return bool(PRISONERS[index][2])
 
-## Which of the 25 cells a prisoner sleeps in: the cellmate with you, the rest in pairs.
+## Your cell holds you and one cellmate. The first five ground-floor cells are
+## crowded with four men each; the others hold two.
+const CROWDED_CELLS := 5
+
+static func _slot(index: int) -> int:
+	return index - (1 if index > 4 else 0)
+
 static func cell_of(index: int) -> int:
 	if prisoner_id(index) == CELLMATE:
 		return PLAYER_CELL
-	var slot := index - (1 if index > 4 else 0)
-	var cell := slot / 2
+	var slot := _slot(index)
+	if slot < CROWDED_CELLS * 4:
+		return slot / 4
+	var cell := CROWDED_CELLS + (slot - CROWDED_CELLS * 4) / 2
 	return cell + (1 if cell >= PLAYER_CELL else 0)
+
+static func bed_of(index: int) -> int:
+	if prisoner_id(index) == CELLMATE:
+		return 0
+	var slot := _slot(index)
+	return slot % 4 if slot < CROWDED_CELLS * 4 else (slot - CROWDED_CELLS * 4) % 2
 
 static func term_of(index: int) -> String:
 	if is_aggressive(index):

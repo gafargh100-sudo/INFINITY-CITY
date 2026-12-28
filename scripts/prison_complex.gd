@@ -107,12 +107,13 @@ static func _path(points: Array) -> Array[Vector3]:
 		result.append(ORIGIN + point)
 	return result
 
-## Route from the hub to a bed in a cell; "bed" is 0 or 1.
+## Route from the hub to a bed in a cell; "bed" is 0 to 3.
 static func path_to_cell(cell: int, bed: int) -> Array[Vector3]:
 	var side := cell_side(cell)
 	var y := cell_height(cell)
 	var z := cell_z(cell)
-	var rest := Vector3(side * (13.3 + 1.2 * bed), y, z + (0.9 if bed == 0 else -0.9))
+	var spot: Vector2 = [Vector2(13.3, 0.9), Vector2(14.5, -0.9), Vector2(14.5, 0.9), Vector2(13.3, -0.9)][bed]
+	var rest := Vector3(side * spot.x, y, z + spot.y)
 	if y < 1.0:
 		return _path([Vector3(0, 0, 4.5), Vector3(0, 0, 8.5), Vector3(side * 7.0, 0, 12.0), Vector3(side * 7.0, 0, z), Vector3(side * 11.3, 0, z), rest])
 	return _path([Vector3(0, 0, 4.5), Vector3(0, 0, 8.5), Vector3(side * 10.9, 0, 6.8), Vector3(side * 10.9, 3.2, 13.6), Vector3(side * 10.9, 3.2, z), Vector3(side * 12.4, 3.2, z), rest])
@@ -253,8 +254,12 @@ func _build_cell_block() -> void:
 		for level in [0.45, 1.6]:
 			_box(Vector3(1.1, 0.1, 2.4), Vector3(side * 15.4, y + level, z + 0.7), frame, false)
 			_box(Vector3(1.0, 0.16, 2.3), Vector3(side * 15.4, y + level + 0.13, z + 0.7), mattress, false)
-		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 15.6, y + 0.22, z - 1.6), porcelain, false)
-		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 15.8, y + 0.95, z - 0.9), porcelain, false)
+		if cell < DATA.CROWDED_CELLS:
+			for level in [0.45, 1.6]:
+				_box(Vector3(1.1, 0.1, 1.5), Vector3(side * 15.4, y + level, z - 1.2), frame, false)
+				_box(Vector3(1.0, 0.16, 1.4), Vector3(side * 15.4, y + level + 0.13, z - 1.2), mattress, false)
+		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 12.6, y + 0.22, z - 1.6), porcelain, false)
+		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 12.3, y + 0.95, z - 1.6), porcelain, false)
 		_label("CELL %d%s" % [cell + 1, "  •  YOURS" if cell == DATA.PLAYER_CELL else ""], Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9))
 	# Day tables in the middle of the hall, and the pay phone outside the block.
 	for z in [24.0, 32.0]:
