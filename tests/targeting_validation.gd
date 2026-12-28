@@ -153,3 +153,14 @@ func _run() -> void:
 	_check(int(a.health) == before_a, "no target: a gun does not fire at anyone")
 	GameState.weapon_inventory.erase("pistol_test")
 	GameState.equipped_weapon_id = ""
+
+	# Violence has witnesses, and the victim remembers.
+	var personality = load("res://scripts/personality.gd")
+	_check(GameState.npc_memory.get(a.npc_id, "") == "hurt", "the person you hit remembers it")
+	b.fight_timer = 0.0
+	b.flee_timer = 0.0
+	b.activity_pose = ""
+	a.take_melee_hit(5, player)
+	var expected := str(personality.of(b.npc_id).witness)
+	var did: bool = {"flee": b.flee_timer > 0.0, "report": b.flee_timer > 0.0, "intervene": b.fight_timer > 0.0, "watch": b.activity_pose == "text"}[expected]
+	_check(did, "a bystander reacts as their temperament says (%s)" % expected)

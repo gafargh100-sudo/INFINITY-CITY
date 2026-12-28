@@ -17,6 +17,8 @@ const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 var is_citizen: bool = false
 var citizen_job: String = ""
 var is_guard: bool = false
+const PERSONALITY = preload("res://scripts/personality.gd")
+const WITNESS_RADIUS := 12.0
 
 var home_position: Vector3
 var destination: Vector3
@@ -260,9 +262,13 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_for
 	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if is_instance_valid(body_animator):
 		body_animator.call("flinch")
+	if is_instance_valid(attacker) and attacker == GameState.player and not is_inmate and not is_guard:
+		GameState.npc_memory[npc_id] = "hurt"
+		_alert_witnesses()
 	if melee and not is_attendant and not is_companion and not is_meeting and health > 0:
-		# Most people hit back; the timid ones run for it.
-		if health > 30 and (is_inmate or absi(npc_id.hash()) % 3 != 0):
+		# Their temperament decides; the badly hurt always run.
+		var reaction := str(PERSONALITY.of(npc_id).hit)
+		if health > 30 and (is_inmate or reaction == "fight"):
 			fight_timer = 14.0
 			flee_timer = 0.0
 		else:
@@ -282,6 +288,34 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_for
 		if is_instance_valid(animation_player) and death_animation != "":
 			animation_player.play(death_animation, 0.08)
 
+
+# People who see it happen react in their own way.
+func _alert_witnesses() -> void:
+	for other in get_tree().get_nodes_in_group("talkable_npcs"):
+		if other != self and other.has_method("witness_violence") and other.can_process() \
+				and (other as Node3D).global_position.distance_to(global_position) < WITNESS_RADIUS:
+			other.call("witness_violence", self)
+
+func witness_violence(victim: Node3D) -> void:
+	if defeated or is_inmate or is_guard or is_attendant or is_companion or is_meeting or fight_timer > 0.0 or flee_timer > 0.0:
+		return
+	match str(PERSONALITY.of(npc_id).witness):
+		"flee":
+			flee_timer = 6.0
+		"report":
+			flee_timer = 3.0
+			# One call is enough to bring the police.
+			if GameState.wanted_level == 0:
+				GameState.report_crime("assault seen by %s" % npc_name)
+			GameState.set_notice("%s is calling the police." % npc_name)
+		"intervene":
+			fight_timer = 8.0
+			GameState.set_notice("%s: Hey! Leave %s alone!" % [npc_name, victim.get("npc_name")])
+		_:
+			greet_timer = 0.0
+			activity_timer = 5.0
+			activity_pose = "text" # Stands and films it.
+			_face_position(victim.global_position, 1.0)
 
 func _update_hit_reaction(delta: float) -> void:
 	if is_instance_valid(character_model):
@@ -540,7 +574,7 @@ func _behave(delta: float) -> void:
 		activity_timer = 0.0
 		return
 
-	_follow_navigation_path(wander_speed, delta, next_path_position)
+	_follow_navigation_path(wander_speed * float(PERSONALITY.of(npc_id).walk), delta, next_path_position)
 
 func set_meeting_route(entrance: Vector3, final_target: Vector3) -> bool:
 	is_meeting = true

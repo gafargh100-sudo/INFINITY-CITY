@@ -188,6 +188,9 @@ var is_in_prison: bool = false
 ## Real seconds left to serve.
 var prison_seconds_left: float = 0.0
 const PRISON_SENTENCE := 1200.0
+const PERSONALITY = preload("res://scripts/personality.gd")
+## What people remember about you, by their id ("hurt").
+var npc_memory: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
 const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall", "lockup": "cell 18, upstairs, west side"}
 var _fight_penalty_ready_at: int = 0
@@ -842,10 +845,7 @@ func talk_to_npc(npc: Node3D) -> void:
 	if not pending_promise.is_empty() and str(pending_promise.get("status", "")) == "open":
 		notice += "\nYou remember telling %s you would help. They are still waiting." % npc_name
 	if bool(npc.get("is_citizen")):
-		var greet := ["Good to see you around.", "Hello there.", "Nice day for it, isn't it?", "Oh, hi. You look like you have a question."]
-		notice = "%s: %s" % [npc_name, greet[absi(npc_id.hash() + affinity) % greet.size()]]
-		if affinity >= 3:
-			notice = "%s: There you are again! How have you been?" % npc_name
+		notice = "%s: %s" % [npc_name, PERSONALITY.greeting(npc_id, str(npc_memory.get(npc_id, "")), affinity)]
 	elif bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
 		match role:
@@ -2507,6 +2507,7 @@ func save_game() -> void:
 	config.set_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining)
 	config.set_value("progress", "brad_network_job_target", brad_network_job_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
+	config.set_value("people", "memory", npc_memory)
 	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
 	config.set_value("justice", "game_hour", game_hour)
 	config.set_value("justice", "game_minute", game_minute)
@@ -2647,6 +2648,7 @@ func load_game() -> void:
 	brad_network_job_time_remaining = float(config.get_value("progress", "brad_network_job_time_remaining", brad_network_job_time_remaining))
 	brad_network_job_target = config.get_value("progress", "brad_network_job_target", brad_network_job_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
+	npc_memory = config.get_value("people", "memory", {})
 	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
 	game_minute = int(config.get_value("justice", "game_minute", game_minute))

@@ -14,6 +14,7 @@ func _ready() -> void:
 	var save_backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if save_existed else PackedByteArray()
 	var failures: Array[String] = []
 	_test_game_clock(failures)
+	_test_temperaments(failures)
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
@@ -59,6 +60,14 @@ func _test_game_clock(failures: Array[String]) -> void:
 	GameState.game_minute = previous_minute
 	GameState.game_minute_accumulator = previous_accumulator
 	GameState.world_day = previous_day
+
+func _test_temperaments(failures: Array[String]) -> void:
+	var personality = load("res://scripts/personality.gd")
+	var seen := {}
+	for index in 120:
+		seen[personality.type_of("citizen_%03d" % index)] = true
+	_expect(seen.size() == 10, "the crowd has all ten temperaments (%d)" % seen.size(), failures)
+	_expect(personality.greeting("citizen_001", "hurt", 9) != personality.greeting("citizen_001", "", 0), "people remember being hit", failures)
 
 func _test_prison_sentence_clock(failures: Array[String]) -> void:
 	var previous_prison_state: bool = GameState.is_in_prison

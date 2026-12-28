@@ -10,9 +10,12 @@ unfinished work complete.
 
 - [x] A1. Tap to target (highest priority): tap aims, same again unaims, another
       switches, empty space clears; auto-clear; firearm and melee.
-- [ ] A2-A5. Population and behaviour: spawning, personality types, awareness and
-      memory, daily routines; prison cells of up to four, quarrels, only the
-      starter is punished. (Plan 1 steps 4, 5.)
+- [x] A4. Prison cells of up to four, quarrels, officers step in, only the starter
+      is punished.
+- [ ] A2, A3, A5. Done so far: ten temperaments, witness reactions, memory of
+      being hit. Still to do: daily routines and entering buildings, time-of-day
+      density, more clothing variety, remembering kind acts. City populations
+      for the two new cities arrive with C. (Plan 1 steps 4, 5.)
 - [ ] B6-B11. Combat: armed NPCs, weapon switching, punch/kick/block/dodge,
       firearms with line of sight and reload, synced reactions, injuries,
       witnesses and police. (Includes plan 1 step 9 combat sounds; no footsteps.)
