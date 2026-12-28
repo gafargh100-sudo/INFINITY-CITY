@@ -9,7 +9,7 @@ If interrupted, resume at the first unticked step.
       player can watch or skip to the mission.
 - [x] 1. Player walks by himself on first prison spawn (fix). Cellmates must come back
       after yard recreation. NPC names and looks must match (male / female).
-- [ ] 2. `scripts/conversation_performance.gd` lines 27 and 165: use `if mesh is ArrayMesh:`
+- [x] 2. `scripts/conversation_performance.gd` lines 27 and 165: use `if mesh is ArrayMesh:`
       instead of `if mesh != null:`.
 - [ ] 3. Bigger, lively prison: up to 50 prisoners, 2 per cell, more blocks, cells and
       buildings; up to 20 guards with posts and shifts who give orders (come out, back to

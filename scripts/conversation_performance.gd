@@ -24,7 +24,7 @@ static func _apply_face_recursive(node: Node, emotion: String, gesture: String) 
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
 		var mesh := mesh_instance.mesh
-		if mesh != null:
+		if mesh is ArrayMesh:
 			for index: int in range(int(mesh.get_blend_shape_count())):
 				var shape_name := str(mesh.get_blend_shape_name(index)).to_lower().replace("_", "").replace("-", "")
 				mesh_instance.set_blend_shape_value(index, _expression_weight(shape_name, emotion, gesture, phase))
@@ -162,7 +162,7 @@ static func get_facial_rig_report(root: Node) -> Dictionary:
 static func _collect_facial_rig_report(node: Node, report: Dictionary) -> void:
 	if node is MeshInstance3D:
 		var mesh := (node as MeshInstance3D).mesh
-		if mesh != null:
+		if mesh is ArrayMesh:
 			for index: int in range(int(mesh.get_blend_shape_count())):
 				report["blend_shapes"] = int(report["blend_shapes"]) + 1
 	if node is Skeleton3D:
