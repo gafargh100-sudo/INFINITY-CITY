@@ -79,6 +79,20 @@ Treat all hearing-related systems as one category:
 - Use original, public-domain or properly licensed music and speech only.
 - Validate spatial audio, indoor/outdoor transitions, clipping, loudness, interruptions, Bluetooth/headphones and phone speaker playback on Android.
 
+
+
+#### WP7 voice identity and speaker-routing requirement
+- Give every named and recurring NPC a stable, individually recognisable voice identity keyed to their persistent NPC ID. Preserve the casting across scenes, save/load and repeat conversations.
+- Define each voice profile with its assigned voice asset/preset, language/accent, pitch range, timbre, speaking rate and expressive range. Do not use demographic stereotypes as a shortcut for casting.
+- Route every spoken line through the current speaker's identity and line asset. The voice must match the visible NPC and displayed subtitle. A speaker change must switch identity cleanly; one NPC must never inherit another NPC's voice.
+- Keep each NPC recognisable across emotional deliveries while allowing natural changes in pace, tone and expression.
+- Prevent shared-player race conditions, overlapping lines, stale callbacks and speech continuing after a turn, conversation, scene or NPC interaction ends. Define interruption, cancellation, queueing and audio-focus behaviour.
+- Extend voice coverage beyond the current small initial cast. Track voice assets, preset/model, language, licence and provenance. Missing/unknown voices must fall back transparently to subtitles/text, not a misleading generic voice.
+- Add automated coverage checks and tests for missing assets, unknown NPC IDs, simultaneous speakers, speaker changes, interruption, scene changes, save/load and fallback. Run the tests, debug failures, and repeat until the acceptance suite passes.
+- Verify on Android with phone speaker and headphones/Bluetooth; report what was actually tested and any remaining limitations.
+
+**Voice acceptance:** every voiced named/recurring NPC has a unique stable casting; dialogue lines are correctly attributed to the visible speaker; interruption and turn-taking are reliable; no cross-NPC voice leakage or orphaned playback; subtitle fallback works; tests and Android listening checks are recorded. Do not mark complete on the basis of a voice folder or generation workflow alone—verify runtime playback and speaker mapping.
+
 ### WP8 — QA, packaging and release discipline
 
 - Audit existing stylized human GLBs and procedural assets; identify highest-impact quality gaps.
