@@ -240,6 +240,31 @@ func _run() -> void:
 	GameState.owned_vehicles.erase("used_sedan")
 	await _frames(10)
 
+	# The map curves like a real one.
+	var bends := 0.0
+	for index in range(1, loop.size() - 1):
+		bends += absf((loop[index] - loop[index - 1]).angle_to(loop[index + 1] - loop[index]))
+	_check(bends > TAU * 2.0, "the highway winds rather than running straight (%.1f turns)" % (bends / TAU))
+	var east := WorldData.points_of(WorldData.ROADS[0][2])
+	_check(east.size() > 20 and Array(east).any(func(p): return absf(p.y) > 12.0), "country roads curve")
+
+	# A called car arrives right in front of you.
+	GameState.owned_vehicles.append("used_sedan")
+	for spot in [Vector3(-200, 0.2, 250), Vector3(0, 0.2, 9), Vector3(-56, 0.2, -45), Vector3(300, 0.2, 338)]:
+		player.global_position = spot
+		player.face_direction(Vector3(-1, 0, 0))
+		await _frames(10)
+		_check(city.call_vehicle("used_sedan"), "the car can be called at %s" % spot)
+		await _frames(5)
+		var car_at: Vector3 = city.owned_vehicle.global_position
+		var gap := Vector2(car_at.x - player.global_position.x, car_at.z - player.global_position.z)
+		_check(gap.length() <= 4.5 and city.drive_button.visible and not BuildingBlocks.inside(Vector2(car_at.x, car_at.z)), "it is within reach (%.1f m)" % gap.length())
+		if spot.x < -100:
+			_check(gap.normalized().dot(Vector2(-1, 0)) > 0.95, "and straight ahead on open ground")
+	GameState.active_vehicle_id = ""
+	GameState.owned_vehicles.erase("used_sedan")
+	await _frames(10)
+
 	# Highway traffic.
 	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
 	var kinds: Dictionary = {}

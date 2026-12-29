@@ -266,28 +266,20 @@ func _build_sea() -> void:
 		_solid(self, Vector3(2.8, 2.5, 6.4), at)
 
 
+# Ragged, ridged peaks: each is a ring mesh with an uneven foot, a second
+# shoulder to one side, and rock or snow coloured by height.
 func _build_mountains() -> void:
-	var rock := _flat(Color(0.34, 0.32, 0.29), 1.0)
-	var green := _flat(Color(0.2, 0.3, 0.17), 1.0)
-	var snow := _flat(Color(0.94, 0.95, 0.98), 0.6)
-	for mountain in WorldData.MOUNTAINS:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	for index in WorldData.MOUNTAINS.size():
+		var mountain: Array = WorldData.MOUNTAINS[index]
 		var radius := float(mountain[2])
 		var height := float(mountain[3])
-		var at := Vector3(mountain[0], height * 0.5, mountain[1])
-		var cone := CylinderMesh.new()
-		cone.bottom_radius = radius
-		cone.top_radius = radius * 0.08
-		cone.height = height
-		cone.radial_segments = 14
-		cone.rings = 1
-		_mesh(self, cone, at, rock if height > 40.0 else green)
-		if height > 60.0:
-			var cap := CylinderMesh.new()
-			cap.bottom_radius = radius * 0.34
-			cap.top_radius = radius * 0.085
-			cap.height = height * 0.29
-			cap.radial_segments = 14
-			_mesh(self, cap, Vector3(at.x, height * 0.86, at.z), snow)
+		var at := Vector3(mountain[0], 0, mountain[1])
+		_mesh(self, _peak(index, radius, height, height), at, material)
+		var shoulder := Vector2.from_angle(index * 2.4) * radius * 0.38
+		_mesh(self, _peak(index + 5, radius * 0.55, height * 0.68, height), at + Vector3(shoulder.x, 0, shoulder.y), material)
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var cylinder := CylinderShape3D.new()
@@ -297,6 +289,36 @@ func _build_mountains() -> void:
 		body.add_child(shape)
 		body.position = Vector3(at.x, 6.0, at.z)
 		add_child(body)
+
+
+func _peak(seed_index: int, radius: float, height: float, tallest: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 28
+	const RINGS := 7
+	var grid: Array = []
+	for ring in RINGS + 1:
+		var t := float(ring) / RINGS
+		var row: Array = []
+		for side in SIDES:
+			var angle := TAU * side / SIDES
+			var spread := radius * pow(1.0 - t, 1.15) * WorldData.mountain_factor(seed_index + ring / 3, angle)
+			var lift := height * t * (1.0 + 0.12 * sin(angle * 4.0 + seed_index + ring * 2.0) * sin(t * PI))
+			row.append(Vector3(cos(angle) * spread, lift, sin(angle) * spread))
+		grid.append(row)
+	for ring in RINGS:
+		for side in SIDES:
+			var next := (side + 1) % SIDES
+			for corner in [[ring, side], [ring, next], [ring + 1, next], [ring, side], [ring + 1, next], [ring + 1, side]]:
+				var point: Vector3 = grid[corner[0]][corner[1]]
+				var colour := Color(0.2, 0.31, 0.17).lerp(Color(0.38, 0.34, 0.29), clampf(point.y / 34.0, 0.0, 1.0))
+				if tallest > 60.0 and point.y > tallest * 0.68:
+					colour = Color(0.94, 0.95, 0.98)
+				surface.set_color(colour)
+				surface.set_smooth_group(-1)
+				surface.add_vertex(point)
+	surface.generate_normals()
+	return surface.commit()
 
 
 func _build_tunnel() -> void:
@@ -334,11 +356,13 @@ func _build_exits() -> void:
 	for index in WorldData.EXITS.size():
 		var exit: Dictionary = WorldData.EXITS[index]
 		var node := WorldData.v(exit.at)
-		var along := Vector2(1, 0) if absf(node.y) >= WorldData.HIGHWAY_HALF else Vector2(0, 1)
-		var right := Vector2(-along.y, along.x)
+		var here: float = WorldData.along_highway(node)[0]
 		for direction in [-1.0, 1.0]:
 			# A gantry a little before the exit, facing the traffic coming to it.
-			var at: Vector2 = node - along * direction * 62.0
+			var spot := WorldData.on_loop(here - direction * 62.0)
+			var at: Vector2 = spot[0]
+			var along: Vector2 = spot[1]
+			var right := Vector2(-along.y, along.x)
 			var turn := atan2(-along.x * direction, -along.y * direction)
 			for side in [-1.0, 1.0]:
 				var post: Vector2 = at + right * side * (WorldData.HIGHWAY_WIDTH * 0.5 + 1.2)
@@ -462,22 +486,24 @@ func _build_settlement(place: Dictionary) -> void:
 		for x in [-9.0, 9.0]:
 			for z in [-9.0, 9.0]:
 				building_spots.append(Vector2(-300 + x, -95 + z))
-	for segment in WorldData.segments():
-		if not segment[3] in ["street", "dirt", "road"]:
-			continue
-		var a: Vector2 = segment[0]
-		var b: Vector2 = segment[1]
-		var along := (b - a).normalized()
-		var right := Vector2(-along.y, along.x)
+	for road in WorldData.ROADS:
+		var points := WorldData.points_of(road[2])
+		var width := WorldData.ROAD_WIDTH if road[1] != "dirt" else 6.0
 		var step := 9.0
-		while step < a.distance_to(b):
-			for side in [-1.0, 1.0]:
-				var at: Vector2 = a + along * step + right * side * (float(segment[2]) * 0.5 + 9.0)
-				if absf(at.x - centre.x) < half.x and absf(at.y - centre.y) < half.y and _clear_for_building(at, 5.6):
-					building_spots.append(at)
-					var toward: Vector2 = -right * side
-					_house(region, at, atan2(toward.x, toward.y), style, windows)
-			step += 14.0
+		var travelled := 0.0
+		for index in points.size() - 1:
+			var length := points[index].distance_to(points[index + 1])
+			var along := (points[index + 1] - points[index]).normalized()
+			var right := Vector2(-along.y, along.x)
+			while step < travelled + length:
+				for side in [-1.0, 1.0]:
+					var at: Vector2 = points[index] + along * (step - travelled) + right * side * (width * 0.5 + _rng.randf_range(8.5, 11.0))
+					if absf(at.x - centre.x) < half.x and absf(at.y - centre.y) < half.y and _clear_for_building(at, 5.6):
+						building_spots.append(at)
+						var toward: Vector2 = -right * side
+						_house(region, at, atan2(toward.x, toward.y), style, windows)
+				step += 12.0
+			travelled += length
 	var pane := BoxMesh.new()
 	pane.size = Vector3(1.2, 1.3, 0.08)
 	_many(region, pane, windows, _flat(Color(0.16, 0.3, 0.42), 0.12))
@@ -681,16 +707,27 @@ func _build_scenery() -> void:
 			add_child(group)
 			var trunks: Array = []
 			var crowns: Array = []
-			for attempt in 46:
+			var round_crowns: Array = []
+			for attempt in 60:
 				var point := Vector2(group.position.x, group.position.z) + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5)) * cell
 				if not _clear_for_tree(point):
 					continue
 				var size := rng.randf_range(0.7, 1.5)
 				var local := Vector3(point.x, 0, point.y) - group.position
 				trunks.append(Transform3D(Basis.from_scale(Vector3.ONE * size), local + Vector3(0, 1.3 * size, 0)))
-				crowns.append(Transform3D(Basis.from_scale(Vector3.ONE * size), local + Vector3(0, 4.3 * size, 0)))
+				var crown_at := Transform3D(Basis.from_scale(Vector3.ONE * size), local + Vector3(0, 4.3 * size, 0))
+				if rng.randf() < 0.45:
+					round_crowns.append(crown_at)
+				else:
+					crowns.append(crown_at)
 			_many(group, trunk, trunks, bark, 190.0)
 			_many(group, crown, crowns, leaves, 330.0)
+			var ball := SphereMesh.new()
+			ball.radius = 2.1
+			ball.height = 3.6
+			ball.radial_segments = 8
+			ball.rings = 4
+			_many(group, ball, round_crowns, _flat(Color(0.24, 0.43, 0.15), 1.0), 330.0)
 
 
 func _clear_for_tree(point: Vector2) -> bool:
@@ -742,7 +779,7 @@ func _populate(place: Dictionary) -> void:
 	for index in mini(count, int(place.people)):
 		if streets.is_empty():
 			break
-		var segment: Array = streets[index % streets.size()]
+		var segment: Array = streets[(index * 7) % streets.size()]
 		var along: Vector2 = (segment[1] - segment[0]).normalized()
 		var at: Vector2 = segment[0].lerp(segment[1], rng.randf_range(0.15, 0.85)) + Vector2(-along.y, along.x) * (1.0 if index % 2 == 0 else -1.0) * (float(segment[2]) * 0.5 + 1.6)
 		var npc := CharacterBody3D.new()

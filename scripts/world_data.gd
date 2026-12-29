@@ -14,34 +14,48 @@ const HIGHWAY_BOOST := 1.7
 static var _loop := PackedVector2Array()
 static var _segments: Array = []
 
-# [name, kind, points]. Kinds: "road", "street", "dirt". The highway is separate.
+# [name, kind, control points]. Kinds: "road", "street", "dirt". The highway is
+# separate. Roads curve smoothly through their points, so every junction has to
+# be one of the points of the road it joins.
 const ROADS := [
-	["Eastern Avenue", "road", [[176, 0], [470, 0]]],
-	["Western Avenue", "road", [[-176, 0], [-470, 0]]],
-	["North Road", "road", [[0, -176], [0, -470]]],
-	["South Road", "road", [[100, 176], [100, 470]]],
-	["Millbrook Road", "road", [[0, -320], [470, -320]]],
-	["Summit Road", "road", [[-470, -320], [0, -320]]],
-	["Aurora Road", "road", [[100, 330], [515, 330]]],
-	["Greenfield Lane", "dirt", [[-320, 0], [-320, 260]]],
-	["Farm Track", "dirt", [[-470, 170], [-240, 170]]],
-	["Oko Village Road", "dirt", [[-320, 260], [-320, 370], [-100, 370], [-100, 470]]],
+	["Eastern Avenue", "road", [[176, 0], [205, 0], [260, 24], [310, 8], [360, 0], [415, -16], [470, 0]]],
+	["Western Avenue", "road", [[-176, 0], [-205, 0], [-262, -22], [-320, 0], [-330, 0], [-378, 16], [-428, -8], [-470, 0]]],
+	["North Road", "road", [[0, -176], [0, -205], [-30, -262], [0, -320], [32, -392], [0, -470]]],
+	["South Road", "road", [[100, 176], [100, 205], [130, 265], [100, 330], [70, 402], [100, 470]]],
+	["Millbrook Road", "road", [[0, -320], [70, -344], [140, -304], [215, -318], [265, -322], [300, -320], [340, -320], [380, -320], [425, -340], [470, -320]]],
+	["Summit Road", "road", [[-470, -320], [-430, -304], [-390, -320], [-320, -320], [-250, -320], [-170, -354], [-85, -298], [0, -320]]],
+	["Aurora Road", "road", [[100, 330], [160, 304], [215, 344], [250, 330], [325, 330], [400, 330], [455, 316], [515, 330]]],
+	["Greenfield Lane", "dirt", [[-320, 0], [-306, 58], [-334, 115], [-320, 170], [-308, 218], [-320, 260]]],
+	["Farm Track", "dirt", [[-470, 170], [-420, 158], [-370, 184], [-320, 170], [-278, 156], [-240, 170]]],
+	["Oko Village Road", "dirt", [[-320, 260], [-336, 318], [-320, 370], [-285, 372], [-210, 370], [-135, 370], [-100, 370], [-120, 422], [-100, 470]]],
 	# Maple Heights, the suburb.
-	["Maple Drive", "street", [[-330, 0], [-330, -140]]],
-	["Maple Crescent", "street", [[-330, -60], [-385, -60], [-385, -125], [-270, -125], [-270, -60], [-330, -60]]],
+	["Maple Drive", "street", [[-330, 0], [-321, -30], [-330, -60], [-339, -100], [-327, -134]]],
+	["Maple Crescent", "street", [[-330, -60], [-358, -51], [-385, -70], [-393, -100], [-378, -125], [-327, -134], [-280, -124], [-268, -92], [-280, -62], [-305, -52], [-330, -60]]],
 	# Ironside Works, the industrial estate.
-	["Foundry Road", "street", [[360, 0], [360, -150]]],
-	["Works Street", "street", [[300, -90], [430, -90]]],
+	["Foundry Road", "street", [[360, 0], [350, -42], [360, -90], [370, -122], [360, -152]]],
+	["Works Street", "street", [[298, -88], [328, -99], [360, -90], [396, -80], [430, -92]]],
 	# Port Aurora, the harbour city.
-	["Harbour Parade", "street", [[250, 330], [250, 280], [400, 280], [400, 330]]],
-	["Lighthouse Street", "street", [[250, 330], [250, 390], [400, 390], [400, 330]]],
-	["Sailors Row", "street", [[325, 280], [325, 390]]],
+	["Harbour Parade", "street", [[250, 330], [246, 300], [270, 279], [325, 272], [384, 281], [405, 304], [400, 330]]],
+	["Lighthouse Street", "street", [[250, 330], [247, 368], [272, 391], [325, 385], [380, 393], [403, 366], [400, 330]]],
+	["Sailors Row", "street", [[325, 272], [334, 300], [325, 330], [317, 358], [325, 385]]],
 	# Highridge, the mountain city.
-	["Cedar Rise", "street", [[-390, -320], [-390, -370], [-250, -370], [-250, -320]]],
-	["Observatory Way", "street", [[-390, -320], [-390, -260], [-250, -260], [-250, -320]]],
-	["Quarry Street", "street", [[-320, -370], [-320, -260]]],
+	["Cedar Rise", "street", [[-390, -320], [-399, -350], [-374, -374], [-320, -366], [-268, -377], [-245, -350], [-250, -320]]],
+	["Observatory Way", "street", [[-390, -320], [-388, -290], [-374, -262], [-320, -268], [-262, -255], [-244, -290], [-250, -320]]],
+	["Quarry Street", "street", [[-320, -366], [-311, -344], [-320, -320], [-329, -292], [-320, -268]]],
 	# Millbrook, the river town.
-	["Mill Lane", "street", [[300, -320], [300, -370], [380, -370], [380, -320]]],
+	["Mill Lane", "street", [[300, -320], [295, -347], [310, -373], [340, -366], [372, -375], [385, -347], [380, -320]]],
+]
+# Gentle swings in the highway: [point on the plain loop, push, half length].
+# They keep clear of exits, service areas and the tunnel.
+const BENDS := [
+	[Vector2(90, -470), Vector2(0, 30), 60.0], [Vector2(300, -470), Vector2(0, -16), 80.0],
+	[Vector2(-270, -470), Vector2(0, 34), 68.0],
+	[Vector2(470, -245), Vector2(-30, 0), 52.0], [Vector2(470, -85), Vector2(22, 0), 68.0],
+	[Vector2(470, 165), Vector2(-40, 0), 130.0], [Vector2(470, 405), Vector2(14, 0), 45.0],
+	[Vector2(230, 470), Vector2(0, 30), 100.0], [Vector2(40, 470), Vector2(0, -24), 45.0],
+	[Vector2(-230, 470), Vector2(0, -42), 90.0],
+	[Vector2(-470, 325), Vector2(36, 0), 115.0], [Vector2(-470, 85), Vector2(-20, 0), 68.0],
+	[Vector2(-470, -215), Vector2(40, 0), 85.0],
 ]
 const SETTLEMENTS := [
 	{"id": "aurora", "name": "PORT AURORA", "kind": "city", "centre": [325, 335], "half": [95, 75], "people": 14},
@@ -87,10 +101,30 @@ static func v(pair: Array) -> Vector2:
 	return Vector2(pair[0], pair[1])
 
 
+## A smooth road through these points. Handles are a third of each gap, so the
+## curve never loops back on itself.
 static func points_of(road: Array) -> PackedVector2Array:
-	var result := PackedVector2Array()
+	var control := PackedVector2Array()
 	for pair in road:
-		result.append(v(pair))
+		control.append(v(pair))
+	var last := control.size() - 1
+	var closed := control[0].distance_to(control[last]) < 0.1
+	var tangents := PackedVector2Array()
+	for index in control.size():
+		var before := control[maxi(index - 1, 0)]
+		var after := control[mini(index + 1, last)]
+		if closed and (index == 0 or index == last):
+			before = control[last - 1]
+			after = control[1]
+		tangents.append((after - before).normalized())
+	var result := PackedVector2Array([control[0]])
+	for index in last:
+		var a := control[index]
+		var b := control[index + 1]
+		var reach := a.distance_to(b) / 3.0
+		var steps := maxi(1, ceili(a.distance_to(b) / 9.0))
+		for step in range(1, steps + 1):
+			result.append(a.bezier_interpolate(a + tangents[index] * reach, b - tangents[index + 1] * reach, b, float(step) / steps))
 	return result
 
 
@@ -106,7 +140,64 @@ static func highway() -> PackedVector2Array:
 		for step in 9:
 			points.append(corners[index] + Vector2.from_angle(start + step * PI / 16.0) * HIGHWAY_CORNER)
 	points.append(Vector2(0, -HIGHWAY_HALF))
-	_loop = points
+	var curved := PackedVector2Array()
+	for index in points.size() - 1:
+		var steps := maxi(1, ceili(points[index].distance_to(points[index + 1]) / 12.0))
+		for step in steps:
+			var at := points[index].lerp(points[index + 1], float(step) / steps)
+			var moved := at
+			for bend in BENDS:
+				var away: float = at.distance_to(bend[0])
+				if away < float(bend[2]):
+					moved += (bend[1] as Vector2) * pow(cos(PI * 0.5 * away / float(bend[2])), 2.0)
+			curved.append(moved)
+	curved.append(curved[0])
+	_loop = curved
+	return curved
+
+
+## Where on the loop is nearest this spot, as [distance along it, direction there].
+static func along_highway(point: Vector2) -> Array:
+	var loop := highway()
+	var best := INF
+	var result: Array = [0.0, Vector2.RIGHT]
+	var travelled := 0.0
+	for index in loop.size() - 1:
+		var at := Geometry2D.get_closest_point_to_segment(point, loop[index], loop[index + 1])
+		if point.distance_to(at) < best:
+			best = point.distance_to(at)
+			result = [travelled + loop[index].distance_to(at), (loop[index + 1] - loop[index]).normalized()]
+		travelled += loop[index].distance_to(loop[index + 1])
+	return result
+
+
+## The point this far round the loop, as [position, direction].
+static func on_loop(distance: float) -> Array:
+	var loop := highway()
+	var total := 0.0
+	for index in loop.size() - 1:
+		total += loop[index].distance_to(loop[index + 1])
+	var left := fposmod(distance, total)
+	for index in loop.size() - 1:
+		var length := loop[index].distance_to(loop[index + 1])
+		if left <= length:
+			var along := (loop[index + 1] - loop[index]).normalized()
+			return [loop[index] + along * left, along]
+		left -= length
+	return [loop[0], Vector2.RIGHT]
+
+
+## The ragged outline of a mountain; `scale` 1 is its foot.
+static func mountain_factor(index: int, angle: float) -> float:
+	return 1.0 + 0.13 * sin(angle * 3.0 + index * 1.7) + 0.08 * sin(angle * 5.0 + index * 2.9) + 0.05 * sin(angle * 9.0 + index)
+
+
+static func mountain_outline(index: int, scale: float = 1.0, steps: int = 28) -> PackedVector2Array:
+	var mountain: Array = MOUNTAINS[index]
+	var points := PackedVector2Array()
+	for step in steps:
+		var angle := TAU * step / steps
+		points.append(Vector2(mountain[0], mountain[1]) + Vector2.from_angle(angle) * float(mountain[2]) * scale * mountain_factor(index, angle))
 	return points
 
 

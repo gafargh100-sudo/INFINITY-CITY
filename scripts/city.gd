@@ -3384,7 +3384,40 @@ func _sync_owned_vehicle() -> void:
 			var gear := "R" if speed < -0.2 else "D"
 			vehicle_speed_label.text = "%s  •  %d km/h" % [gear, roundi(absf(speed) * 3.6)]
 
-# Brings any registered car to the kerb beside the player.
+# Sets the car down just ahead of the player, broadside so the door is to hand.
+# If something is in the way it tries close by, turning round the player.
+func _park_in_front(player: Node3D) -> bool:
+	var facing: Vector2 = MAP_SCRIPT.player_heading()
+	if facing.length_squared() < 0.5:
+		facing = Vector2(0, -1)
+	var shape := BoxShape3D.new()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1 | BuildingBlocks.LAYER
+	var skip: Array[RID] = [(player as CollisionObject3D).get_rid(), (owned_vehicle as CollisionObject3D).get_rid()]
+	query.exclude = skip
+	var space := get_world_3d().direct_space_state
+	for turn in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 135.0, -135.0, 180.0]:
+		var toward := facing.rotated(deg_to_rad(turn))
+		# Broadside first, then nose-on where the gap is narrow.
+		for option in [[3.0, true], [3.8, false], [4.3, true]]:
+			var spot: Vector2 = Vector2(player.global_position.x, player.global_position.z) + toward * float(option[0])
+			var forward: Vector2 = Vector2(-toward.y, toward.x) if option[1] else toward
+			var yaw := atan2(forward.x, forward.y)
+			shape.size = Vector3(2.3, 1.0, 4.6)
+			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, player.global_position.y + 0.9, spot.y))
+			if BuildingBlocks.inside(spot, 1.0) or WorldData.near_river(spot, 1.0) or not space.intersect_shape(query, 1).is_empty():
+				continue
+			owned_vehicle.global_position = Vector3(spot.x, 0.0, spot.y)
+			owned_vehicle.rotation.y = yaw
+			owned_vehicle.set("current_speed", 0.0)
+			_sync_owned_vehicle()
+			GameState.set_notice("Your %s is right in front of you." % str(owned_vehicle.get("display_name")))
+			return true
+	return false
+
+
+# Brings any registered car to the player.
 func call_vehicle(vehicle_id: String) -> bool:
 	var player := GameState.player
 	if not GameState.owned_vehicles.has(vehicle_id) or not is_instance_valid(player):
@@ -3404,6 +3437,8 @@ func call_vehicle(vehicle_id: String) -> bool:
 	GameState.car_is_parked = true
 	_sync_owned_vehicle()
 	var here := Vector2(player.global_position.x, player.global_position.z)
+	if _park_in_front(player):
+		return true
 	var road := ROUTER.kerb(here)
 	var vertical := is_equal_approx(road.x, ROUTER.nearest_road(road.x))
 	var along := Vector2(0.0, 1.0) if vertical else Vector2(1.0, 0.0)

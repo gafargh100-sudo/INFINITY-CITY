@@ -40,3 +40,9 @@ Still to do in section C:
 - Distinct vehicle designs (item 16).
 
 The service-area pumps are scenery until the fuel system (section D).
+
+## Curved map patch (C6)
+- Highway winds round the world; country roads and town streets curve (control points in `WorldData.ROADS`, `WorldData.BENDS`).
+- Mountains are irregular ridged meshes; woods mix round and pointed trees; the map draws curves and contour hills.
+- A car called from the phone arrives within reach, in front of the player when there is room.
+- The original city centre keeps its street grid (buildings, missions and traffic are laid out on it).

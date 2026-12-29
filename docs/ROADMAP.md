@@ -84,3 +84,6 @@ If interrupted, resume at the first unticked step.
       exploration, hidden places and secret stories.
 - [ ] 16. Standards for every step: a populated living world, meaningful things to do,
       freedom, believable consequences, tested and optimised. No decoration-only features.
+
+## Requests added later
+The owner can add items at any time with "add to roadmap ...". Record them here.

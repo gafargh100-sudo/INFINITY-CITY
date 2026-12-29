@@ -54,7 +54,7 @@ const LOCATIONS := [
 	{"id":"oko_shop","name":"Oko Village Shop","district":"Oko Village","category":"Shopping","position":Vector2(-220, 354),"building_position":Vector2(-220,345),"building_type":"mall","venue":true,"color":Color(0.65, 0.45, 0.2)},
 	{"id":"job_docks","name":"Harbour Dock Work","district":"Port Aurora","category":"Work","position":Vector2(430, 345),"building_position":Vector2(430,345),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_weather","name":"Highridge Weather Work","district":"Highridge","category":"Work","position":Vector2(-405, -275),"building_position":Vector2(-405,-275),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
-	{"id":"job_harvest","name":"Greenfield Harvest Work","district":"Greenfield Farms","category":"Work","position":Vector2(-390, 14),"building_position":Vector2(-390,14),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_harvest","name":"Greenfield Harvest Work","district":"Greenfield Farms","category":"Work","position":Vector2(-390, 30),"building_position":Vector2(-390,30),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_water","name":"Oko Water Round","district":"Oko Village","category":"Work","position":Vector2(-165, 353),"building_position":Vector2(-165,353),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_bread","name":"Millbrook Bread Round","district":"Millbrook","category":"Work","position":Vector2(325, -333),"building_position":Vector2(325,-333),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_factory","name":"Ironside Factory Shift","district":"Ironside Works","category":"Work","position":Vector2(372, -60),"building_position":Vector2(372,-60),"building_type":"job","color":Color(0.3, 0.75, 1.0)}
@@ -105,14 +105,6 @@ func _draw() -> void:
 	for road_z in ROAD_GRID:
 		var road_width := 12.0 if is_zero_approx(road_z) else 7.0
 		_draw_world_rect(Vector2(0, road_z), Vector2(356, road_width), world_center, center, Color(0.17,0.23,0.27))
-	if not mini_mode:
-		for x in range(-180, 181, 30):
-			var p := _world_to_map(Vector2(x, -180), world_center, center)
-			draw_line(p, _world_to_map(Vector2(x, 180), world_center, center), Color(0.09,0.15,0.18), 1.0)
-		for z in range(-180, 181, 30):
-			var p := _world_to_map(Vector2(-180, z), world_center, center)
-			draw_line(p, _world_to_map(Vector2(180, z), world_center, center), Color(0.09,0.15,0.18), 1.0)
-
 	# Existing generic building footprints.
 	for lot in [Vector2(-22,-22),Vector2(22,-22),Vector2(-22,22),Vector2(22,22),Vector2(-48,-18),Vector2(48,-18),Vector2(-48,18),Vector2(48,18),Vector2(-18,-48),Vector2(18,-48),Vector2(-18,48),Vector2(18,48)]:
 		var p := _world_to_map(lot, world_center, center)
@@ -193,22 +185,35 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "DRAG to move  •  PINCH or +/- to zoom  •  TAP to choose", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
 
 func _draw_world(world_center: Vector2, map_center: Vector2) -> void:
-	for mountain in WorldData.MOUNTAINS:
-		_draw_clipped_circle(_world_to_map(Vector2(mountain[0], mountain[1]), world_center, map_center), float(mountain[2]) * zoom, Color(0.2, 0.22, 0.2))
+	for index in WorldData.MOUNTAINS.size():
+		# Contour rings, like the hills on a paper map.
+		for ring in [[1.0, Color(0.17, 0.23, 0.17)], [0.66, Color(0.26, 0.29, 0.21)], [0.32, Color(0.38, 0.37, 0.3)]]:
+			_draw_clipped_shape(WorldData.mountain_outline(index, ring[0]), world_center, map_center, ring[1])
 	var river := PackedVector2Array()
 	for pair in WorldData.RIVER:
 		river.append(_world_to_map(WorldData.v(pair), world_center, map_center))
 	draw_polyline(river, Color(0.12, 0.35, 0.55), maxf(2.0, WorldData.RIVER_WIDTH * zoom))
-	for place in WorldData.SETTLEMENTS:
-		var half := WorldData.v(place.half)
-		_draw_world_rect(WorldData.v(place.centre), half * 2.0, world_center, map_center, Color(0.1, 0.16, 0.19))
+	for index in WorldData.SETTLEMENTS.size():
+		var place: Dictionary = WorldData.SETTLEMENTS[index]
+		var outline := PackedVector2Array()
+		for step in 22:
+			var angle := TAU * step / 22.0
+			var reach := 1.0 + 0.1 * sin(angle * 3.0 + index) + 0.07 * sin(angle * 5.0 + index * 2.0)
+			outline.append(WorldData.v(place.centre) + Vector2(cos(angle) * place.half[0], sin(angle) * place.half[1]) * reach)
+		_draw_clipped_shape(outline, world_center, map_center, Color(0.1, 0.16, 0.19))
 	for segment in WorldData.segments():
-		var color := Color(0.17, 0.23, 0.27)
+		var color := Color(0.3, 0.36, 0.4)
 		if segment[3] == "highway":
-			color = Color(0.45, 0.36, 0.2)
+			color = Color(0.72, 0.55, 0.22)
 		elif segment[3] == "dirt":
-			color = Color(0.3, 0.24, 0.18)
-		draw_line(_world_to_map(segment[0], world_center, map_center), _world_to_map(segment[1], world_center, map_center), color, maxf(1.5, float(segment[2]) * zoom))
+			color = Color(0.42, 0.33, 0.22)
+		var from := _world_to_map(segment[0], world_center, map_center)
+		var to := _world_to_map(segment[1], world_center, map_center)
+		var width := maxf(1.5, float(segment[2]) * zoom)
+		draw_line(from, to, color, width)
+		# Round off the joints so curves read as one road.
+		if width > 3.0 and Rect2(Vector2.ZERO, size).grow(-width * 0.5).has_point(to):
+			draw_circle(to, width * 0.5, color)
 	if mini_mode:
 		return
 	for place in WorldData.SETTLEMENTS:
@@ -271,12 +276,12 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		draw_string(ThemeDB.fallback_font, _world_to_map(district.pos,world_center,map_center), district.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 13, Color(0.45,0.7,0.72,0.9))
 
 # Large shapes near the edge must not spill outside the map panel.
-func _draw_clipped_circle(at: Vector2, radius: float, color: Color) -> void:
-	var circle := PackedVector2Array()
-	for step in 24:
-		circle.append(at + Vector2.from_angle(TAU * step / 24.0) * radius)
+func _draw_clipped_shape(outline: PackedVector2Array, world_center: Vector2, map_center: Vector2, color: Color) -> void:
+	var shape := PackedVector2Array()
+	for point in outline:
+		shape.append(_world_to_map(point, world_center, map_center))
 	var frame := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	for part in Geometry2D.intersect_polygons(circle, frame):
+	for part in Geometry2D.intersect_polygons(shape, frame):
 		draw_colored_polygon(part, color)
 
 func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vector2, map_center: Vector2, color: Color) -> void:

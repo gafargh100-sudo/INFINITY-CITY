@@ -56,6 +56,8 @@ static func _build_graph() -> void:
 				continue
 			var c: Vector2 = lines[other][0]
 			var d: Vector2 = lines[other][1]
+			if maxf(c.x, d.x) < minf(a.x, b.x) - 1.0 or minf(c.x, d.x) > maxf(a.x, b.x) + 1.0 or maxf(c.y, d.y) < minf(a.y, b.y) - 1.0 or minf(c.y, d.y) > maxf(a.y, b.y) + 1.0:
+				continue
 			var hit: Variant = Geometry2D.segment_intersects_segment(a, b, c, d)
 			if hit != null:
 				cuts.append(hit)
