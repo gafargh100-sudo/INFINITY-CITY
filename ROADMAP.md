@@ -250,7 +250,7 @@ INFINITY CITY uses one shared GitHub repository as the team's source of truth. T
 
 - [x] **OpenAI / ChatGPT:** `docs/OPENAI_RECOMMENDATIONS.md` — initial independent report committed for team review.
 - [ ] **Claude:** create and maintain `docs/CLAUDE_RECOMMENDATIONS.md`. Inspect the actual repository and roadmap first; provide independent technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
-- [ ] **Grok:** create and maintain `docs/GROK_RECOMMENDATIONS.md`. Independently inspect the repository and roadmap; provide its own technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
+- [x] **Grok:** `docs/GROK_RECOMMENDATIONS.md` — independent recommendations received and committed for team review. The report's repository-absence statements reflect an earlier snapshot; see its upload note. Its code-level claims remain subject to source verification.
 - [ ] **Gemini:** `docs/GEMINI_RECOMMENDATIONS.md` — draft proposal received; pending project-owner review. The current submission is based on manifest-only inspection, so code-level observations must be verified against readable source before being treated as findings.
 
 ### Prioritisation standard
@@ -266,7 +266,7 @@ Every recommendation must include:
 ### Team review and integration
 
 1. Contributors independently inspect and write their reports; do not treat another contributor's proposal as your own independent finding.
-2. Claude and Grok should add their reports and prioritised summaries to the roadmap's recommendations section, then link the full reports here. Gemini's draft report is linked for review; any source-level conclusions must be verified before acceptance. Keep full details in contributor report files so ROADMAP.md remains readable.
+2. Claude should add its report and prioritised summary to the roadmap's recommendations section. Grok's report is now linked here; Gemini's draft report is linked for review. Source-level conclusions must be verified before acceptance. Keep full details in contributor report files so ROADMAP.md remains readable.
 3. Compare proposals, identify agreement, disagreement, duplicates and missing evidence. Preserve attribution when consolidating overlapping ideas.
 4. Present major trade-offs and a recommended order to the project owner. Do not silently convert proposals into approved implementation tasks.
 5. Once the project owner approves an item, add it to the relevant roadmap section with acceptance criteria and dependencies.
@@ -298,3 +298,8 @@ Every recommendation must include:
 ### 2026-12-30 — Gemini recommendations draft received
 - Recorded `docs/GEMINI_RECOMMENDATIONS.md` as a draft proposal pending project-owner review.
 - Gemini reported that its first audit was manifest-only; code-level conclusions remain unverified until the relevant source files are inspected.
+
+
+### 2026-12-30 — Grok recommendations received
+- Added `docs/GROK_RECOMMENDATIONS.md` as Grok's independent proposal, preserving its supplied report and adding a repository-state note to distinguish its inspected snapshot from the current branch.
+- No recommendations have been approved or implemented by this documentation update.
