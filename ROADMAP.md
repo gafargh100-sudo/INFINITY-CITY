@@ -165,6 +165,13 @@ Treat hearing as one complete world system. What the player hears must match wha
 - [ ] Support subtitles/captions, text fallback, volume controls and accessibility options.
 - [ ] Add spatial positioning and indoor/outdoor acoustic differences for NPC speech.
 - [ ] Keep voice casting, generated speech and recorded material properly licensed and culturally respectful.
+- [ ] Assign every named and recurring NPC a distinct, stable, recognisable voice identity keyed to the NPC's persistent ID; preserve the casting across scenes, save/load and repeat conversations.
+- [ ] Define each voice profile with its assigned voice asset/preset, language/accent, pitch range, timbre, speaking rate and expressive range; do not use demographic stereotypes as a shortcut for casting.
+- [ ] Route every spoken line through the current speaker's identity and line asset. The voice must match the visible NPC and displayed subtitle; speaker changes must switch identity cleanly.
+- [ ] Prevent shared-player race conditions, cross-NPC voice leakage, overlapping lines, stale callbacks and speech continuing after a turn, conversation, scene or NPC interaction ends.
+- [ ] Extend voice coverage beyond the current small initial cast and track each asset's preset/model, language, licence and provenance.
+- [ ] Add automated coverage checks and tests for missing assets, unknown NPC IDs, simultaneous speakers, speaker changes, interruption, scene changes, save/load and fallback. Missing/unknown voices must fall back transparently to subtitles/text, not a misleading generic NPC voice.
+- [ ] Debug failures and repeat tests until the voice acceptance suite passes; record Android listening checks on phone speaker and headphones/Bluetooth.
 
 ### Radio stations in vehicles and at home
 - [ ] Build an in-world radio system accessible inside vehicles and at home through believable radio devices or controls.
@@ -226,3 +233,8 @@ Treat hearing as one complete world system. What the player hears must match wha
 - Expanded Section 5 to cover the entire visible world, including player, NPCs, vehicles, mountain/terrain/road/barrier views, collision and physical presentation.
 - Added Section 6, Hearing: world ambience, spatial sound, conversational voices, vehicle and home radio stations, audio mixing, accessibility, licensing and Android listening validation.
 - Renumbered QA and packaging as Section 7. All audiovisual implementation items remain open until built and tested.
+
+
+### 2026-12-29 — distinct NPC voice identity requirement
+- Added a mandatory per-NPC voice identity and speaker-routing requirement to Section 6.
+- Claude owns implementation, debugging, automated validation and Android listening checks. Documentation is not evidence of a working feature; do not mark complete until runtime behaviour and tests are verified.
