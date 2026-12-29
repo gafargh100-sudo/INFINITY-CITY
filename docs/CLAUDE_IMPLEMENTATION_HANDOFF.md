@@ -123,3 +123,25 @@ This is a handoff specification, not evidence that any of these work packages ar
 
 ## Additional user clarification — audiovisual quality
 The user expects the visual and audio experience to feel coherent and convincing throughout the game. Visual scope is the entire environment and every object/character, including collision—not just character models. Hearing includes ambience, sound effects, conversational talk and radio at home/in vehicles. Do not promise a perfect result; define review criteria, test on actual devices and iterate until defects are reduced and documented.
+
+
+## Required independent recommendations report
+
+The user wants Claude to participate as an active member of a three-contributor AI team alongside ChatGPT (OpenAI) and Grok. The three contributors should independently review the project, contribute ideas and compare recommendations constructively.
+
+**You must create and maintain `docs/CLAUDE_RECOMMENDATIONS.md` in this repository.** Do not wait for the user to copy another prompt. This handoff and the roadmap are the instruction to create it when you next work in the repository.
+
+Your report must:
+- Be based on your own inspection of the current repository, architecture, assets, tests and roadmap.
+- Contain original technical and creative recommendations, not a paraphrase of the OpenAI report.
+- Prioritise each proposal as P0 (critical/foundation), P1 (high impact), P2 (valuable) or P3 (exploratory).
+- Explain player/project value, rationale, dependencies, affected systems, risks, complexity and validation evidence.
+- Distinguish verified findings from assumptions and research questions.
+- Include a recommended implementation order and identify proposals that need the project owner's decision.
+- Link to `docs/OPENAI_RECOMMENDATIONS.md` and note where you agree, adapt, disagree or need more evidence, with reasons. Do not claim to speak for Grok.
+- Add a concise, prioritised summary and link to your full report in the multi-contributor recommendations section of `ROADMAP.md`.
+- Keep proposals separate from approved scope and implemented work. Do not mark recommendations as completed features.
+
+Grok is also expected to create `docs/GROK_RECOMMENDATIONS.md` independently and add a prioritised summary and link to the roadmap. Preserve contributor attribution when proposals are compared or consolidated.
+
+The project owner retains final approval over scope and priorities. Your role is to bring independent engineering judgement, constructive criticism and creative initiative, not merely execute instructions.
