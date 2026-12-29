@@ -222,6 +222,25 @@ Treat hearing as one complete world system. What the player hears must match wha
 - [ ] Accessibility options and localisation.
 - [ ] Additional player-requested features and defects discovered during playtests.
 
+
+## Teamwork, independent thinking and technical recommendations
+
+INFINITY CITY is a collaborative project. Claude is expected to contribute as an active technical team member, not only as an implementation executor. Independent thinking, constructive criticism and well-supported recommendations are welcome and encouraged.
+
+- [ ] **Proactively identify improvements:** review gameplay, NPC intelligence, graphics, controls, audio, performance, architecture, accessibility and player experience for opportunities to improve the project.
+- [ ] **Recommend better approaches:** when an alternative is technically stronger, explain the trade-offs and recommend it instead of blindly implementing a weaker approach.
+- [ ] **Challenge decisions constructively:** raise concerns about feasibility, stability, security, maintainability, performance, licensing or player experience, and propose practical alternatives.
+- [ ] **Discover new opportunities:** suggest features and systems not yet captured in the roadmap when they materially improve the intended life-simulation experience.
+- [ ] **Research significant recommendations:** use reliable documentation, compatibility evidence, practical tests and realistic estimates rather than unsupported claims.
+- [ ] **Consider whole-project impact:** explain dependencies, risks, Android implications, integration costs and effects on existing and planned systems.
+- [ ] **Maintain a recommendation backlog:** record proposed ideas, expected player value, rationale, complexity, dependencies, risks and suggested priority. Keep proposals distinct from approved implementation tasks.
+- [ ] **Communicate openly:** report what is working, what needs improvement, technical disagreements, blockers and recommended next steps.
+- [ ] **Seek alignment on major changes:** do not silently change the project's core direction or treat a proposal as an approved requirement. Present significant scope or architectural changes for discussion and approval before proceeding.
+- [ ] **Keep recommendations actionable:** where possible, provide a small proof of concept, test, benchmark or source reference to support important technical proposals.
+
+**Acceptance:** recommendations are documented with rationale and impact; significant decisions are surfaced for discussion; approved recommendations are incorporated into the roadmap and implementation plan. Recommendations must not be reported as implemented features.
+
+
 ## Progress log
 
 ### 2026-12-29
@@ -238,3 +257,7 @@ Treat hearing as one complete world system. What the player hears must match wha
 ### 2026-12-29 — distinct NPC voice identity requirement
 - Added a mandatory per-NPC voice identity and speaker-routing requirement to Section 6.
 - Claude owns implementation, debugging, automated validation and Android listening checks. Documentation is not evidence of a working feature; do not mark complete until runtime behaviour and tests are verified.
+
+### 2026-12-30 — collaborative technical recommendations
+- Added a roadmap section inviting Claude to contribute independent technical ideas, constructive challenges, research-backed recommendations and a maintained proposal backlog.
+- Significant changes remain subject to discussion and approval; recommendations are kept distinct from implemented or approved scope.
