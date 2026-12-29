@@ -938,26 +938,26 @@ func _create_residential_homes() -> void:
 		var wall_material := SURFACES.brick(home.color)
 		var walls := MeshInstance3D.new()
 		var wall_mesh := BoxMesh.new()
-		wall_mesh.size = Vector3(9.0, 5.2, 7.5)
+		wall_mesh.size = Vector3(9.0, 8.4, 7.5)
 		walls.mesh = wall_mesh
 		walls.material_override = wall_material
-		walls.position.y = 2.6
+		walls.position.y = 4.2
 		building.add_child(walls)
 		var collision := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(9.0, 5.2, 7.5)
+		shape.size = Vector3(9.0, 8.4, 7.5)
 		collision.shape = shape
-		collision.position.y = 2.6
+		collision.position.y = 4.2
 		building.add_child(collision)
 		var roof := MeshInstance3D.new()
-		var roof_mesh := BoxMesh.new()
-		roof_mesh.size = Vector3(9.6, 0.38, 8.1)
+		var roof_mesh := PrismMesh.new()
+		roof_mesh.size = Vector3(9.8, 2.4, 8.3)
 		roof.mesh = roof_mesh
 		var roof_material := StandardMaterial3D.new()
 		roof_material.albedo_color = Color(0.18, 0.21, 0.24)
 		roof_material.roughness = 0.72
 		roof.material_override = roof_material
-		roof.position.y = 5.35
+		roof.position.y = 9.6
 		building.add_child(roof)
 		var door := MeshInstance3D.new()
 		var door_mesh := BoxMesh.new()
@@ -972,21 +972,51 @@ func _create_residential_homes() -> void:
 		window_material.albedo_color = Color(0.12, 0.28, 0.34)
 		window_material.metallic = 0.22
 		window_material.roughness = 0.2
-		for window_x in [-2.65, 2.65]:
-			var window := MeshInstance3D.new()
-			var window_mesh := BoxMesh.new()
-			window_mesh.size = Vector3(1.65, 1.35, 0.10)
-			window.mesh = window_mesh
-			window.material_override = window_material
-			window.position = Vector3(window_x, 3.0, 3.82)
-			building.add_child(window)
+		_dress_home(building, window_material, home.color)
 		var sign := Label3D.new()
 		sign.text = str(home.name)
-		sign.position = Vector3(0, 6.1, 0)
+		sign.position = Vector3(0, 11.4, 0)
 		sign.font_size = 22
 		sign.modulate = Color(0.96, 0.84, 0.58)
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		building.add_child(sign)
+
+# Three floors of windows, balconies over the door and planting at the front.
+func _dress_home(building: Node3D, glass: Material, tint: Color) -> void:
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color(0.92, 0.9, 0.85)
+	var rail := StandardMaterial3D.new()
+	rail.albedo_color = Color(0.15, 0.17, 0.2)
+	var leaves := StandardMaterial3D.new()
+	leaves.albedo_color = tint.lerp(Color(0.15, 0.45, 0.18), 0.85)
+	for floor_index in 3:
+		var y := 1.55 + floor_index * 2.7
+		for side in [-1.0, 1.0]:
+			for x in [-2.65, 2.65]:
+				_decor_box(building, Vector3(1.85, 1.5, 0.06), Vector3(x, y, side * 3.77), trim)
+				_decor_box(building, Vector3(1.6, 1.25, 0.08), Vector3(x, y, side * 3.8), glass)
+			for z in [-1.8, 1.8]:
+				_decor_box(building, Vector3(0.08, 1.25, 1.4), Vector3(side * 4.52, y, z), glass)
+		if floor_index > 0:
+			_decor_box(building, Vector3(2.4, 0.14, 0.9), Vector3(0, y - 0.8, 4.2), trim)
+			_decor_box(building, Vector3(2.4, 0.08, 0.06), Vector3(0, y + 0.2, 4.62), rail)
+			for x in [-1.15, -0.55, 0.0, 0.55, 1.15]:
+				_decor_box(building, Vector3(0.06, 0.9, 0.06), Vector3(x, y - 0.28, 4.62), rail)
+			_decor_box(building, Vector3(1.0, 1.9, 0.08), Vector3(0, y - 0.05, 3.8), glass)
+	_decor_box(building, Vector3(9.1, 0.18, 7.6), Vector3(0, 2.9, 0), trim)
+	for x in [-3.3, 3.3]:
+		_decor_box(building, Vector3(1.8, 0.45, 0.5), Vector3(x, 0.23, 4.1), rail)
+		_decor_box(building, Vector3(1.6, 0.4, 0.4), Vector3(x, 0.62, 4.1), leaves)
+
+func _decor_box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = at
+	instance.visibility_range_end = 160.0
+	parent.add_child(instance)
 
 func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	var building := StaticBody3D.new()
@@ -1318,6 +1348,16 @@ func _create_destination_buildings() -> void:
 				window.material_override = window_material
 				window.position = Vector3(side * width * 0.25, float(floor_y) * 2.7 - height * 0.5, depth * 0.5 + 0.05)
 				building.add_child(window)
+
+		# The back and the blank side get windows too, and a parapet tops it off.
+		for floor_y in range(1, int(height / 3.0)):
+			var y := float(floor_y) * 2.7 - height * 0.5
+			for step in [-0.25, 0.25]:
+				_decor_box(building, Vector3(1.7, 1.25, 0.08), Vector3(step * width, y, -depth * 0.5 - 0.25), window_material)
+				_decor_box(building, Vector3(0.08, 1.25, 1.7), Vector3(-street_side * (width * 0.5 + 0.25), y, step * depth), window_material)
+		for edge in [-1.0, 1.0]:
+			_decor_box(building, Vector3(width + 0.9, 0.5, 0.2), Vector3(0, height * 0.5 + 0.55, edge * (depth * 0.5 + 0.35)), frame_material)
+			_decor_box(building, Vector3(0.2, 0.5, depth + 0.9), Vector3(edge * (width * 0.5 + 0.35), height * 0.5 + 0.55, 0), frame_material)
 
 		if kind != "weapons" and kind != "dealership":
 			var sign := Label3D.new()
