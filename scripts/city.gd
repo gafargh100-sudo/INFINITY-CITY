@@ -32,6 +32,8 @@ const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
 const DISTRICT_SCRIPT = preload("res://scripts/district_expansion.gd")
 const CITIZEN_SCRIPT = preload("res://scripts/citizen_director.gd")
 const COMBAT_SCRIPT = preload("res://scripts/combat.gd")
+const WORLD_SCRIPT = preload("res://scripts/world_builder.gd")
+const HIGHWAY_SCRIPT = preload("res://scripts/highway_traffic.gd")
 const TOKEN_SCRIPT = preload("res://scripts/token_hunt.gd")
 const DECOR = preload("res://scripts/interior_decor.gd")
 const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
@@ -163,6 +165,12 @@ func _ready() -> void:
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
+	var world := WORLD_SCRIPT.new()
+	world.name = "World"
+	add_child(world)
+	var highway := HIGHWAY_SCRIPT.new()
+	highway.name = "HighwayTraffic"
+	add_child(highway)
 	combat = COMBAT_SCRIPT.new()
 	combat.name = "Combat"
 	combat.city = self
@@ -274,7 +282,7 @@ func _create_lighting() -> void:
 	env.tonemap_white = 1.6
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.70, 0.76)
-	env.fog_density = 0.0012
+	env.fog_density = 0.0008
 	env.fog_sun_scatter = 0.10
 	env.fog_aerial_perspective = 0.25
 	env.fog_sky_affect = 0.18

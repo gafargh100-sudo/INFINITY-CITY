@@ -66,6 +66,8 @@ func _physics_process(delta: float) -> void:
 		var engine_pull := lerpf(1.0, 0.48, forward_ratio)
 		var condition_ratio := clampf(vehicle_condition / 100.0, 0.0, 1.0)
 		var damaged_max_speed := max_speed * lerpf(0.52, 1.0, condition_ratio)
+		if WorldData.on_highway(Vector2(global_position.x, global_position.z)):
+			damaged_max_speed *= WorldData.HIGHWAY_BOOST
 		current_speed = move_toward(current_speed, damaged_max_speed, acceleration * lerpf(0.48, 1.0, condition_ratio) * gas * engine_pull * delta)
 	elif brake > 0.05:
 		if current_speed > 0.45 or current_speed < -0.45:

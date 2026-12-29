@@ -1,0 +1,39 @@
+# World plan (Development 2, section C)
+
+One connected world of about 1.24 km by 1.24 km. `+x` is east, `+z` is south.
+`scripts/world_data.gd` is the single source of these positions: the builder,
+map, GPS and traffic all read from it.
+
+| Area | Kind | Centre (x, z) | Character |
+|------|------|---------------|-----------|
+| Infinity City | city | 0, 0 | The original city: missions, prison, services |
+| Port Aurora | harbour city | 325, 335 | Pale and teal flat roofs, sea, piers, lighthouse, cranes |
+| Highridge | mountain city | -320, -315 | Stone and timber gables, observatory, lodge |
+| Millbrook | river town | 340, -345 | Brick, windmill, bakery |
+| Greenfield | farms | -355, 130 | Barns, fields, silos, tractors, dirt lanes |
+| Oko Village | village | -210, 370 | Low homes with thatch-coloured roofs, well, market shop |
+
+## Roads
+- Highway loop (18 m wide) around everything, with eight numbered exits.
+- Ridge tunnel on the northern side; four service areas.
+- Sealed roads link the city to the loop, Millbrook, Highridge and Port Aurora.
+- Dirt roads serve the farms and Oko.
+- The river runs from the northern mountains to the eastern sea, bridged where
+  roads cross it.
+
+## Loading
+Settlements are drawn when the player is within 420 m. Their residents exist
+only within 170 m and are removed beyond 240 m.
+
+## Stage status
+Stage 1 (land, roads, settlements, traffic, map and GPS) is built.
+
+Still to do in section C:
+- Richer identity and activities for the new cities, plus suburbs and industry.
+- Rural activity (working tractors, farm work).
+- Overpasses and fuller interchanges.
+- Handling, braking and camera at speed; heavy-vehicle turning.
+- Modernising the original city (item 15).
+- Distinct vehicle designs (item 16).
+
+The service-area pumps are scenery until the fuel system (section D).

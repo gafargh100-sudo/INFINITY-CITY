@@ -148,8 +148,8 @@ static func add_skyline(parent: Node3D, window_material: StandardMaterial3D) -> 
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
 		# Push out to a square so towers clear the map corners.
 		var reach := 1.0 / maxf(absf(direction.x), absf(direction.z))
-		var at := direction * reach * rng.randf_range(204.0, 265.0)
-		var dimensions := Vector3(rng.randf_range(11.0, 24.0), rng.randf_range(14.0, 62.0), rng.randf_range(11.0, 24.0))
+		var at := direction * reach * rng.randf_range(720.0, 860.0)
+		var dimensions := Vector3(rng.randf_range(20.0, 44.0), rng.randf_range(30.0, 110.0), rng.randf_range(20.0, 44.0))
 		# No tower may stand on, or crowd, the prison beyond the city limits.
 		if PrisonComplex.FULL_RECT.grow(34.0).has_point(Vector2(at.x, at.z)):
 			dimensions = Vector3.ZERO
@@ -163,7 +163,7 @@ static func add_skyline(parent: Node3D, window_material: StandardMaterial3D) -> 
 	# Visual-only land under the skyline, just below the playable ground.
 	var land := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(640.0, 640.0)
+	plane.size = Vector2(2400.0, 2400.0)
 	land.mesh = plane
 	land.material_override = surface(Color(0.20, 0.24, 0.19), 0.03, 30.0, 0.7, 1.0, 0.0)
 	land.position.y = -0.06

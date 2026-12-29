@@ -1,0 +1,163 @@
+extends Node
+## The wider world: roads that join up and stay clear, places you can reach,
+## people who appear when you arrive, and traffic on the highway.
+
+var city: Node
+var failures := 0
+
+func _ready() -> void:
+	var existed := FileAccess.file_exists(GameState.SAVE_PATH)
+	var backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if existed else PackedByteArray()
+	GameState.story_flags["intro_seen"] = true
+	city = load("res://scenes/main.tscn").instantiate()
+	add_child(city)
+	for i in 1800:
+		await get_tree().physics_frame
+		if city.navigation_ready:
+			break
+	StoryCinematicDirector.set_process(false)
+	await _frames(30)
+	await _run()
+	city.queue_free()
+	await _frames(2)
+	if existed:
+		var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+		file.store_buffer(backup)
+		file.close()
+	elif FileAccess.file_exists(GameState.SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.SAVE_PATH))
+	print("INFINITY_CITY_WORLD_TESTS: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	get_tree().quit(0 if failures == 0 else 1)
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS: " if ok else "FAIL: ") + what)
+	if not ok:
+		failures += 1
+
+const MAP = preload("res://scripts/map_view.gd")
+
+func _blocked(point: Vector2) -> String:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.4, 1.0, 2.4)
+	query.shape = box
+	query.transform = Transform3D(Basis(), Vector3(point.x, 1.2, point.y))
+	for hit in city.get_world_3d().direct_space_state.intersect_shape(query, 4):
+		var body: Node = hit.collider
+		if body is StaticBody3D and not body is AnimatableBody3D:
+			return str(body.get_path())
+	return ""
+
+func _run() -> void:
+	if is_instance_valid(city.controls_help):
+		city.controls_help._close()
+	city.combat.mugging_enabled = false
+	var player := GameState.player as CharacterBody3D
+	var world := city.find_child("World", true, false)
+	var traffic := city.find_child("HighwayTraffic", true, false)
+	await _frames(30)
+
+	var loop := WorldData.highway()
+	_check(loop[0].distance_to(loop[loop.size() - 1]) < 0.1, "the highway is one closed loop")
+	var around := 0.0
+	for index in loop.size() - 1:
+		around += loop[index].distance_to(loop[index + 1])
+	_check(around > 3200.0, "it runs right round the world (%.0f m)" % around)
+
+	# Every road, street and ramp is clear of walls, mountains and buildings.
+	var obstructed: Array = []
+	for segment in WorldData.segments():
+		var a: Vector2 = segment[0]
+		var b: Vector2 = segment[1]
+		var along := (b - a).normalized()
+		var right := Vector2(-along.y, along.x)
+		var lane := 4.5 if segment[3] == "highway" else 1.6
+		var step := 0.0
+		while step <= a.distance_to(b):
+			for offset in [-lane, lane]:
+				var point: Vector2 = a + along * step + right * float(offset)
+				# The first city's own furniture was there before.
+				if absf(point.x) < 180.0 and absf(point.y) < 180.0:
+					continue
+				var what := _blocked(point)
+				if what != "" and obstructed.size() < 6:
+					obstructed.append("%s %s" % [point.round(), what])
+			step += 3.0
+	_check(obstructed.is_empty(), "nothing stands in any road %s" % [obstructed])
+
+	# GPS reaches everything, by road.
+	var start := Vector2(3, 14)
+	var missing: Array = []
+	for location in MAP.LOCATIONS:
+		var goal: Vector2 = location.position
+		var path := RoadRouter.route(start, goal)
+		var end_gap := path[path.size() - 2].distance_to(goal) if path.size() > 1 else 999.0
+		if end_gap > 45.0:
+			missing.append("%s %.0f" % [location.id, end_gap])
+	_check(missing.is_empty(), "the GPS finds a road to every place %s" % [missing])
+	for exit in WorldData.EXITS:
+		var goal := WorldData.v(exit.at)
+		var path := RoadRouter.drive(start, goal)
+		var length := RoadRouter.length(path)
+		if path[path.size() - 1].distance_to(goal) > 2.0 or length > start.distance_to(goal) * 2.2 + 120.0:
+			missing.append("%s %.0f" % [exit.name, length])
+	_check(missing.is_empty(), "every highway exit is reachable directly %s" % [missing])
+	var cross := RoadRouter.drive(Vector2(325, 330), Vector2(-320, -320))
+	_check(cross[cross.size() - 1].distance_to(Vector2(-320, -320)) < 2.0, "there is a road from Port Aurora to Highridge (%.0f m)" % RoadRouter.length(cross))
+
+	# Ground under your feet far away, and a way in and out of the new venues.
+	var doors: Array = []
+	for location in MAP.LOCATIONS:
+		var at: Vector2 = location.position
+		if maxf(absf(at.x), absf(at.y)) > 200.0 and (WorldData.near_road(at, 0.3) or WorldData.near_river(at, 1.0) or _blocked(at) != ""):
+			doors.append(location.id)
+	_check(doors.is_empty(), "new doorways are clear of roads and water %s" % [doors])
+	player.global_position = Vector3(-200, 3.0, 250)
+	await _frames(90)
+	_check(player.global_position.y > -0.5 and player.global_position.y < 0.6, "the countryside holds you up (y %.2f)" % player.global_position.y)
+
+	# Towns fill when you arrive and empty when you leave.
+	_check(not world.residents.has("aurora"), "a distant city is not peopled")
+	GameState.game_hour = 12
+	player.global_position = Vector3(300, 0.2, 338)
+	await _frames(240)
+	_check(world.residents.has("aurora") and world.residents.aurora.size() >= 10, "Port Aurora has residents when you are there")
+	var region: NavigationRegion3D = world.settlements.aurora
+	_check(region.visible and region.navigation_mesh.get_polygon_count() > 0, "and streets they can walk")
+	var moved := 0
+	var starts: Array = world.residents.aurora.map(func(n): return n.global_position)
+	await _frames(600)
+	for index in starts.size():
+		if world.residents.aurora[index].global_position.distance_to(starts[index]) > 1.0:
+			moved += 1
+	_check(moved >= 3, "they walk about (%d moved)" % moved)
+	var fallen: int = world.residents.aurora.filter(func(n): return n.global_position.y < -0.5 or n.global_position.y > 3.0).size()
+	_check(fallen == 0, "nobody falls through or floats")
+	player.global_position = Vector3(-300, 0.2, -300)
+	await _frames(90)
+	_check(not world.residents.has("aurora") and not world.settlements.aurora.visible, "and it is put away when you leave")
+
+	# Highway traffic.
+	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
+	var kinds: Dictionary = {}
+	for record in traffic.vehicles:
+		kinds[record.kind] = true
+	_check(kinds.size() == 6, "tankers, coaches, trucks, vans and cars")
+	var first: Dictionary = traffic.vehicles[0]
+	var was: float = first.s
+	await _frames(120)
+	_check(fposmod(first.s - was, traffic.total) > 15.0, "traffic moves at highway speed")
+	var off: Array = traffic.vehicles.filter(func(r): return not WorldData.on_highway(Vector2(r.body.global_position.x, r.body.global_position.z)))
+	_check(off.is_empty(), "and stays on the highway")
+	var ahead: Transform3D = traffic.pose(first.s + 30.0 * first.direction, first.direction)
+	player.global_position = ahead.origin + Vector3(0, 0.2, 0)
+	var closest := 999.0
+	for i in 240:
+		player.global_position = ahead.origin + Vector3(0, 0.2, 0)
+		await get_tree().physics_frame
+		closest = minf(closest, first.body.global_position.distance_to(player.global_position))
+	_check(closest > first.half + 0.8 and first.now < 2.0, "it stops rather than run you over (%.1f m, %.1f m/s)" % [closest, first.now])

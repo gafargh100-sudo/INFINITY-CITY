@@ -244,6 +244,17 @@ const VENUE_SERVICES := {
 	"pixel_arcade": {"prompt": "PLAY ($10)", "cost": 10, "mood": 14, "energy": -5, "health": 0, "hunger": 0, "text": "A new high score at Pixel Arcade."},
 	"fire_station": {"prompt": "VOLUNTEER", "cost": -60, "mood": 8, "energy": -25, "health": 0, "hunger": -10, "xp": 25, "text": "You helped the crew and earned a $60 allowance."},
 	"police_hq": {"prompt": "PAY FINE ($300)", "cost": 300, "mood": 0, "energy": 0, "health": 0, "hunger": 0, "clear_wanted": true, "text": "Your fine is paid and the alert is cleared."},
+	"aurora_grill": {"prompt": "EAT SEAFOOD ($40)", "cost": 40, "mood": 12, "energy": 8, "health": 5, "hunger": 65, "text": "Fresh seafood by the harbour."},
+	"aurora_hotel": {"prompt": "REST ($120)", "cost": 120, "mood": 20, "energy": 100, "health": 40, "hunger": -5, "text": "A night's rest overlooking the sea."},
+	"aurora_market": {"prompt": "SHOP ($30)", "cost": 30, "mood": 10, "energy": -3, "health": 0, "hunger": 0, "text": "You picked up goods off the ships."},
+	"aurora_club": {"prompt": "DANCE ($25)", "cost": 25, "mood": 24, "energy": -15, "health": 0, "hunger": -5, "text": "The Lighthouse Club never sleeps."},
+	"highridge_library": {"prompt": "STUDY SCIENCE (FREE)", "cost": 0, "mood": 4, "energy": -8, "health": 0, "hunger": -3, "text": "You studied the stars at Highridge."},
+	"highridge_gym": {"prompt": "CLIMB ($35)", "cost": 35, "mood": 10, "energy": -22, "health": 18, "hunger": -12, "text": "You reached the top of the wall."},
+	"highridge_lodge": {"prompt": "REST ($90)", "cost": 90, "mood": 18, "energy": 100, "health": 35, "hunger": -5, "text": "Warm fire, mountain air, deep sleep."},
+	"highridge_diner": {"prompt": "EAT ($28)", "cost": 28, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "text": "A stone-oven meal."},
+	"millbrook_bakery": {"prompt": "EAT BREAD ($12)", "cost": 12, "mood": 8, "energy": 6, "health": 2, "hunger": 35, "text": "Still warm from the oven."},
+	"farm_store": {"prompt": "BUY PRODUCE ($15)", "cost": 15, "mood": 6, "energy": 4, "health": 8, "hunger": 45, "text": "Straight from the fields."},
+	"oko_shop": {"prompt": "BUY SNACKS ($8)", "cost": 8, "mood": 5, "energy": 3, "health": 0, "hunger": 25, "text": "The village shopkeeper had time for a story."},
 }
 
 func use_venue(venue_id: String) -> bool:

@@ -40,7 +40,18 @@ const LOCATIONS := [
 	{"id":"neon_club","name":"Neon Lounge","district":"Sunset Heights","category":"Leisure","position":Vector2(-120, 54),"building_position":Vector2(-120,45),"building_type":"club","venue":true,"color":Color(0.42, 0.14, 0.58)},
 	{"id":"pixel_arcade","name":"Pixel Arcade","district":"Garden Estates","category":"Leisure","position":Vector2(-45, 129),"building_position":Vector2(-45,120),"building_type":"arcade","venue":true,"color":Color(0.12, 0.45, 0.40)},
 	{"id":"fire_station","name":"Central Fire Station","district":"Garden Estates","category":"Services","position":Vector2(45, 129),"building_position":Vector2(45,120),"building_type":"fire","venue":true,"color":Color(0.72, 0.12, 0.08)},
-	{"id":"police_hq","name":"Police Headquarters","district":"Garden Estates","category":"Services","position":Vector2(80, 129),"building_position":Vector2(80,120),"building_type":"police","venue":true,"color":Color(0.12, 0.22, 0.52)}
+	{"id":"police_hq","name":"Police Headquarters","district":"Garden Estates","category":"Services","position":Vector2(80, 129),"building_position":Vector2(80,120),"building_type":"police","venue":true,"color":Color(0.12, 0.22, 0.52)},
+	{"id":"aurora_grill","name":"Tidewater Kitchen","district":"Port Aurora","category":"Food","position":Vector2(287, 309),"building_position":Vector2(287,300),"building_type":"restaurant","venue":true,"color":Color(0.12, 0.5, 0.55)},
+	{"id":"aurora_hotel","name":"Aurora Grand Hotel","district":"Port Aurora","category":"Hotel","position":Vector2(362, 309),"building_position":Vector2(362,300),"building_type":"hotel","venue":true,"color":Color(0.2, 0.35, 0.6)},
+	{"id":"aurora_market","name":"Harbour Market Hall","district":"Port Aurora","category":"Shopping","position":Vector2(287, 363),"building_position":Vector2(287,354),"building_type":"mall","venue":true,"color":Color(0.75, 0.5, 0.2)},
+	{"id":"aurora_club","name":"Lighthouse Club","district":"Port Aurora","category":"Leisure","position":Vector2(362, 363),"building_position":Vector2(362,354),"building_type":"club","venue":true,"color":Color(0.55, 0.2, 0.5)},
+	{"id":"highridge_library","name":"Highridge Science Library","district":"Highridge","category":"Education","position":Vector2(-355, -337),"building_position":Vector2(-355,-346),"building_type":"library","venue":true,"color":Color(0.35, 0.3, 0.25)},
+	{"id":"highridge_gym","name":"Summit Climbing Gym","district":"Highridge","category":"Fitness","position":Vector2(-285, -337),"building_position":Vector2(-285,-346),"building_type":"gym","venue":true,"color":Color(0.25, 0.45, 0.3)},
+	{"id":"highridge_lodge","name":"Alpine Lodge","district":"Highridge","category":"Hotel","position":Vector2(-355, -283),"building_position":Vector2(-355,-292),"building_type":"hotel","venue":true,"color":Color(0.45, 0.28, 0.18)},
+	{"id":"highridge_diner","name":"Stonefire Diner","district":"Highridge","category":"Food","position":Vector2(-285, -283),"building_position":Vector2(-285,-292),"building_type":"restaurant","venue":true,"color":Color(0.6, 0.25, 0.12)},
+	{"id":"millbrook_bakery","name":"Millbrook Bakery","district":"Millbrook","category":"Food","position":Vector2(340, -339),"building_position":Vector2(340,-348),"building_type":"restaurant","venue":true,"color":Color(0.7, 0.4, 0.25)},
+	{"id":"farm_store","name":"Greenfield Farm Store","district":"Greenfield Farms","category":"Shopping","position":Vector2(-355, 154),"building_position":Vector2(-355,145),"building_type":"mall","venue":true,"color":Color(0.25, 0.5, 0.2)},
+	{"id":"oko_shop","name":"Oko Village Shop","district":"Oko Village","category":"Shopping","position":Vector2(-220, 354),"building_position":Vector2(-220,345),"building_type":"mall","venue":true,"color":Color(0.65, 0.45, 0.2)}
 ]
 
 const ROAD_GRID := [-140.0, -100.0, -60.0, -30.0, 0.0, 30.0, 60.0, 100.0, 140.0]
@@ -56,7 +67,7 @@ var objective_point: Variant = null
 var _touches: Dictionary = {}
 var _press_position := Vector2.ZERO
 var _moved := false
-const MIN_ZOOM := 1.1
+const MIN_ZOOM := 0.3
 const MAX_ZOOM := 6.0
 const DRAG_SLOP := 16.0
 
@@ -77,6 +88,8 @@ func _draw() -> void:
 	var world_center := player_pos - pan / zoom
 	if not mini_mode:
 		_draw_districts(world_center, center)
+
+	_draw_world(world_center, center)
 
 	# Match the actual 3D road widths: the central avenues are 12 m,
 	# while the four parallel streets in each direction are 7 m wide.
@@ -145,7 +158,7 @@ func _draw() -> void:
 		var is_target: bool = not destination.is_empty() and str(location.get("id", "")) == str(destination.get("id", ""))
 		draw_circle(p, 6.0 if is_target else 4.5, Color(1.0,0.68,0.16) if is_target else Color(0.35,0.82,0.76))
 		# Names only when zoomed in enough for them not to pile up.
-		if not mini_mode and (zoom >= 2.6 or (is_target and zoom >= 1.1)):
+		if not mini_mode and (zoom >= 2.6 or (is_target and zoom >= 0.3)):
 			draw_string(ThemeDB.fallback_font, p + Vector2(8,-7), location.name, HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.9,0.95,0.94))
 	if objective_point != null:
 		var star := _world_to_map(objective_point, world_center, center)
@@ -172,6 +185,31 @@ func _draw() -> void:
 	if not mini_mode:
 		draw_string(ThemeDB.fallback_font, Vector2(10,20), "CITY NAVIGATION  •  ROAD ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.9,0.96,0.96))
 		draw_string(ThemeDB.fallback_font, Vector2(10,size.y-12), "DRAG to move  •  PINCH or +/- to zoom  •  TAP to choose", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.82,0.9,0.9))
+
+func _draw_world(world_center: Vector2, map_center: Vector2) -> void:
+	for mountain in WorldData.MOUNTAINS:
+		_draw_clipped_circle(_world_to_map(Vector2(mountain[0], mountain[1]), world_center, map_center), float(mountain[2]) * zoom, Color(0.2, 0.22, 0.2))
+	var river := PackedVector2Array()
+	for pair in WorldData.RIVER:
+		river.append(_world_to_map(WorldData.v(pair), world_center, map_center))
+	draw_polyline(river, Color(0.12, 0.35, 0.55), maxf(2.0, WorldData.RIVER_WIDTH * zoom))
+	for place in WorldData.SETTLEMENTS:
+		var half := WorldData.v(place.half)
+		_draw_world_rect(WorldData.v(place.centre), half * 2.0, world_center, map_center, Color(0.1, 0.16, 0.19))
+	for segment in WorldData.segments():
+		var color := Color(0.17, 0.23, 0.27)
+		if segment[3] == "highway":
+			color = Color(0.45, 0.36, 0.2)
+		elif segment[3] == "dirt":
+			color = Color(0.3, 0.24, 0.18)
+		draw_line(_world_to_map(segment[0], world_center, map_center), _world_to_map(segment[1], world_center, map_center), color, maxf(1.5, float(segment[2]) * zoom))
+	if mini_mode:
+		return
+	for place in WorldData.SETTLEMENTS:
+		draw_string(ThemeDB.fallback_font, _world_to_map(WorldData.v(place.centre) - Vector2(0, place.half[1]), world_center, map_center), place.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 14, Color(0.95, 0.85, 0.55))
+	if zoom >= 0.8:
+		for index in WorldData.EXITS.size():
+			draw_string(ThemeDB.fallback_font, _world_to_map(WorldData.v(WorldData.EXITS[index].at), world_center, map_center) + Vector2(6, 4), "EXIT %d" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.9, 0.75, 0.4))
 
 func _build_road_route(start: Vector2, target: Vector2) -> PackedVector2Array:
 	return RoadRouter.route(start, target)
@@ -220,8 +258,20 @@ func _draw_districts(world_center: Vector2, map_center: Vector2) -> void:
 		{"name":"SUNSET HEIGHTS","pos":Vector2(-160,-8)},
 		{"name":"GARDEN ESTATES","pos":Vector2(8,152)}
 	]
+	if zoom < 1.1:
+		draw_string(ThemeDB.fallback_font, _world_to_map(Vector2(-60, 0), world_center, map_center), "INFINITY CITY", HORIZONTAL_ALIGNMENT_LEFT, 220, 15, Color(0.95, 0.85, 0.55))
+		return
 	for district in districts:
 		draw_string(ThemeDB.fallback_font, _world_to_map(district.pos,world_center,map_center), district.name, HORIZONTAL_ALIGNMENT_LEFT, 220, 13, Color(0.45,0.7,0.72,0.9))
+
+# Large shapes near the edge must not spill outside the map panel.
+func _draw_clipped_circle(at: Vector2, radius: float, color: Color) -> void:
+	var circle := PackedVector2Array()
+	for step in 24:
+		circle.append(at + Vector2.from_angle(TAU * step / 24.0) * radius)
+	var frame := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
+	for part in Geometry2D.intersect_polygons(circle, frame):
+		draw_colored_polygon(part, color)
 
 func _draw_world_rect(world_pos: Vector2, world_size: Vector2, world_center: Vector2, map_center: Vector2, color: Color) -> void:
 	var top_left := _world_to_map(world_pos - world_size * 0.5, world_center, map_center)
@@ -298,8 +348,8 @@ func choose_at(tap_position: Vector2) -> void:
 	if is_instance_valid(GameState.player):
 		player_pos = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var world_target := _map_to_world(tap_position, player_pos - pan / zoom, size * 0.5)
-	world_target.x = clampf(world_target.x, -176.0, 176.0)
-	world_target.y = clampf(world_target.y, -176.0, 176.0)
+	world_target.x = clampf(world_target.x, -WorldData.HALF, WorldData.HALF)
+	world_target.y = clampf(world_target.y, -WorldData.HALF, WorldData.HALF)
 	var matched_location: Dictionary = {}
 	# A fingertip is wide: accept anything within about 28 screen pixels.
 	var nearest_pin_distance := 28.0 / maxf(zoom, 0.1)
