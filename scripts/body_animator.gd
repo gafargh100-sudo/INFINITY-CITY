@@ -23,6 +23,8 @@ var _time := 0.0
 var _punch := 0.0
 var _punch_side := "r"
 var _flinch := 0.0
+var _kick := 0.0
+var blocking := false
 var _driving_bones := false
 var _skip := 0
 
@@ -99,12 +101,16 @@ func punch(side: String = "") -> void:
 	_punch = 0.34
 
 
+func kick() -> void:
+	_kick = 0.5
+
+
 func flinch() -> void:
 	_flinch = 0.35
 
 
 func is_busy() -> bool:
-	return _punch > 0.0 or _flinch > 0.0
+	return _punch > 0.0 or _flinch > 0.0 or _kick > 0.0 or blocking
 
 
 func _process(delta: float) -> void:
@@ -113,6 +119,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_punch = maxf(0.0, _punch - delta)
 	_flinch = maxf(0.0, _flinch - delta)
+	_kick = maxf(0.0, _kick - delta)
 	var active := pose != "" or is_busy()
 	if not active:
 		if _driving_bones:
@@ -264,6 +271,17 @@ func _target() -> Dictionary:
 		p["arm_" + _punch_side] = [40.0 + reach * 55.0, 4.0, 115.0 - reach * 112.0]
 		p.twist = (-1.0 if _punch_side == "l" else 1.0) * reach * 30.0
 		p.lean = 10.0 + reach * 10.0
+	if blocking:
+		p.arm_l = [75.0, 4.0, 130.0]
+		p.arm_r = [75.0, 4.0, 130.0]
+		p.head = 14.0
+		p.drop = 0.08
+	if _kick > 0.0:
+		var swing := sin((1.0 - _kick / 0.5) * PI)
+		p.leg_r = [swing * 95.0, (1.0 - swing) * 50.0, 4.0]
+		p.lean = -swing * 16.0
+		p.arm_l = [30.0, 30.0, 60.0]
+		p.arm_r = [-20.0, 25.0, 40.0]
 	if _flinch > 0.0:
 		var jolt := _flinch / 0.35
 		p.lean = -20.0 * jolt

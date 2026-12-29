@@ -564,6 +564,10 @@ func _build_garage() -> void:
 		var owned: bool = int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
 		var selected: bool = str(GameState.equipped_weapon_id) == str(weapon_id)
 		_action("%s  •  %s" % [weapon.name, "EQUIPPED" if selected else ("OWNED" if owned else "$"+_money(weapon.price))], GameState.equip_weapon.bind(str(weapon_id)) if owned else GameState.purchase_weapon.bind(str(weapon_id)), selected)
+	_section("AMMUNITION")
+	for kind in Arsenal.AMMO_PACK:
+		var pack: Array = Arsenal.AMMO_PACK[kind]
+		_action("%d %s ROUNDS  •  $%d  (carrying %d)" % [pack[0], str(kind).to_upper(), pack[1], int(GameState.ammo_reserve.get(kind, 0))], GameState.purchase_ammo.bind(str(kind)))
 
 func _build_lifestyle() -> void:
 	page_title.text = "Lifestyle & Home"

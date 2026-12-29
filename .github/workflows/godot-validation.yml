@@ -121,6 +121,14 @@ jobs:
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/routine_validation.tscn --fixed-fps 60 2>&1 | tee godot-routine-tests.log
 
+      - name: Test combat
+        id: combat_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/combat_validation.tscn --fixed-fps 60 2>&1 | tee godot-combat-tests.log
+
       - name: Test map and phone location selection by touch
         id: map_tests
         if: always()
@@ -154,7 +162,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --quit-after 5 2>&1 | tee godot-smoke.log
 
       - name: Package Godot project with curated assets
-        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.targeting_tests.outcome == 'success' && steps.routine_tests.outcome == 'success' && steps.map_tests.outcome == 'success' && steps.story_tests.outcome == 'success' && steps.prison_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
+        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.targeting_tests.outcome == 'success' && steps.routine_tests.outcome == 'success' && steps.combat_tests.outcome == 'success' && steps.map_tests.outcome == 'success' && steps.story_tests.outcome == 'success' && steps.prison_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail
@@ -183,6 +191,7 @@ jobs:
             godot-interaction-tests.log
             godot-targeting-tests.log
             godot-routine-tests.log
+            godot-combat-tests.log
             godot-map-tests.log
             godot-story-tests.log
             godot-prison-tests.log

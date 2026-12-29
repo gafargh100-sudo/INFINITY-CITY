@@ -141,14 +141,17 @@ func _run() -> void:
 	var before_a := int(a.health)
 	var before_b := int(b.health)
 	city._perform_melee_attack()
+	await _frames(40)
 	_check(int(a.health) < before_a and int(b.health) == before_b, "a punch lands on the chosen person only")
 	GameState.weapon_inventory["pistol_test"] = 1
 	GameState.equipped_weapon_id = "pistol_test"
 	before_a = int(a.health)
+	city.combat.cooldown = 0.0
 	city._fire_at_aimed_target()
 	_check(int(a.health) < before_a, "a shot goes to the chosen person")
 	city.targeting.clear()
 	before_a = int(a.health)
+	city.combat.cooldown = 0.0
 	city._fire_at_aimed_target()
 	_check(int(a.health) == before_a, "no target: a gun does not fire at anyone")
 	GameState.weapon_inventory.erase("pistol_test")

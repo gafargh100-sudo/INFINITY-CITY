@@ -19,6 +19,20 @@ var citizen_job: String = ""
 var is_guard: bool = false
 const PERSONALITY = preload("res://scripts/personality.gd")
 const WITNESS_RADIUS := 12.0
+const ARSENAL = preload("res://scripts/arsenal.gd")
+
+var aggressor_until := 0
+var weapon_id := ""
+var rounds := 0
+var spare_rounds := 0
+var reload_timer := 0.0
+var shoot_timer := 1.0
+var cover_spot := Vector3.INF
+var down_timer := 0.0
+var ambulance_called := false
+var in_hospital := false
+var _held: Node3D
+var _blow_timer := 0.0
 
 var home_position: Vector3
 var destination: Vector3
@@ -121,6 +135,9 @@ func _ready() -> void:
 	home_position = global_position
 	destination = home_position
 	rng.randomize()
+	# About one resident in eight carries a pistol. Carrying is not attacking.
+	if npc_id.begins_with("citizen_") and absi((npc_id + ":armed").hash()) % 8 == 0:
+		arm("basic_pistol")
 	wait_time = rng.randf_range(0.5, 3.0)
 	crime_event_timer = rng.randf_range(100.0, 180.0)
 	navigation_agent = NavigationAgent3D.new()
@@ -265,32 +282,190 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_for
 	GameState.set_notice("%s %s. Health: %d%%" % [npc_name, "struck" if melee else "hit", health])
 	if is_instance_valid(body_animator):
 		body_animator.call("flinch")
-	if is_instance_valid(attacker) and attacker == GameState.player and not is_inmate and not is_guard:
+	var by_player := is_instance_valid(attacker) and attacker == GameState.player
+	var innocent := not is_aggressor()
+	if by_player and innocent and not is_inmate and not is_guard:
 		GameState.npc_memory[npc_id] = "hurt"
 		_alert_witnesses()
-	if melee and not is_attendant and not is_companion and not is_meeting and health > 0:
+	if by_player and not is_attendant and not is_companion and not is_meeting and health > 0:
 		# Their temperament decides; the badly hurt always run.
 		var reaction := str(PERSONALITY.of(npc_id).hit)
-		if health > 30 and (is_inmate or reaction == "fight"):
+		if health > 30 and (is_inmate or reaction == "fight" or not innocent):
 			fight_timer = 14.0
 			flee_timer = 0.0
 		else:
 			fight_timer = 0.0
 			flee_timer = 7.0
-	if melee and not assault_reported:
+	if by_player and innocent and not assault_reported:
 		assault_reported = true
-		GameState.report_crime("assault against %s" % npc_name)
+		GameState.report_crime("%s against %s" % ["assault" if melee else "a shooting", npc_name])
 	if health <= 0:
 		defeated = true
 		death_reaction_timer = 1.8
 		hit_reaction_timer = 0.0
 		GameState.set_notice("%s has been knocked down." % npc_name)
-		if not assault_reported:
+		if innocent and by_player and not assault_reported:
 			GameState.report_crime("serious assault against %s" % npc_name)
+		fight_timer = 0.0
+		flee_timer = 0.0
+		_put_away()
 		remove_from_group("talkable_npcs")
+		add_to_group("injured_npcs")
+		get_tree().call_group("combat_director", "care_for", self)
 		if is_instance_valid(animation_player) and death_animation != "":
 			animation_player.play(death_animation, 0.08)
 
+
+func arm(id: String) -> void:
+	weapon_id = id
+	rounds = int(ARSENAL.stats(id).magazine)
+	spare_rounds = rounds
+
+func _put_away() -> void:
+	cover_spot = Vector3.INF
+	if is_instance_valid(_held):
+		_held.queue_free()
+		_held = null
+
+## They swing or draw first: hitting back is self-defence.
+func attack_player() -> void:
+	aggressor_until = Time.get_ticks_msec() + 30000
+	fight_timer = 12.0
+	flee_timer = 0.0
+
+func is_aggressor() -> bool:
+	return Time.get_ticks_msec() < aggressor_until
+
+## Someone already squaring up sometimes gets a guard up in time.
+func blocks_blow() -> bool:
+	return fight_timer > 0.0 and weapon_id == "" and down_timer <= 0.0 and rng.randf() < 0.2
+
+## A heavy blow can put a person on the floor for a moment.
+func knock_down() -> void:
+	if not defeated and health <= 60:
+		down_timer = 1.8
+		_blow_timer = 0.0
+
+func _lie_down(delta: float) -> void:
+	down_timer -= delta
+	_stop_and_slide(delta)
+	_play_animation(false)
+	if is_instance_valid(character_model):
+		var fallen := down_timer > 0.5
+		character_model.rotation.x = lerpf(character_model.rotation.x, character_rest_rotation.x - (1.45 if fallen else 0.0), minf(1.0, delta * 8.0))
+
+func _walk(direction: Vector3, speed: float) -> void:
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	move_and_slide()
+	_play_animation(true)
+
+func _find_cover() -> Vector3:
+	var player := GameState.player as Node3D
+	var space := get_world_3d().direct_space_state
+	var best := Vector3.INF
+	for step in 16:
+		var angle := TAU * step / 16.0
+		for reach in [3.0, 6.0]:
+			var point: Vector3 = global_position + Vector3(cos(angle), 0.0, sin(angle)) * float(reach)
+			# It has to be reachable in a straight line and hidden from the shooter.
+			var path := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.9, 0), point + Vector3(0, 0.9, 0), 0xffffffff, [get_rid()])
+			var view := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 1.3, 0), point + Vector3(0, 1.1, 0), 0xffffffff, [get_rid()])
+			var hidden := space.intersect_ray(view)
+			if space.intersect_ray(path).is_empty() and not hidden.is_empty() and hidden.collider != player:
+				if not best.is_finite() or global_position.distance_to(point) < global_position.distance_to(best):
+					best = point
+	return best
+
+func _gunfight(delta: float, offset: Vector3, distance: float) -> void:
+	if distance > 35.0 or GameState.hospital_recovery_timer > 0.0 or GameState.is_in_prison:
+		fight_timer = 0.0
+		_put_away()
+		return
+	# The fight goes on while the two can still reach each other.
+	if distance < 25.0:
+		fight_timer = maxf(fight_timer, 4.0)
+	if not is_instance_valid(_held):
+		_held = ARSENAL.put_in_hand(character_model if is_instance_valid(character_model) else self, weapon_id)
+		GameState.set_notice("%s has drawn a gun!" % npc_name)
+	var player := GameState.player as Node3D
+	var toward := offset.normalized()
+	if reload_timer > 0.0:
+		reload_timer -= delta
+		if reload_timer <= 0.0:
+			var moved := mini(int(ARSENAL.stats(weapon_id).magazine) - rounds, spare_rounds)
+			rounds += moved
+			spare_rounds -= moved
+	elif rounds <= 0 and spare_rounds > 0:
+		reload_timer = 2.0
+		cover_spot = _find_cover()
+	if health < 45 and not cover_spot.is_finite() and reload_timer <= 0.0 and rng.randf() < delta:
+		cover_spot = _find_cover()
+	if cover_spot.is_finite():
+		var to_cover := cover_spot - global_position
+		to_cover.y = 0.0
+		if to_cover.length() > 0.5:
+			_walk(to_cover.normalized(), 3.2)
+			return
+		if reload_timer <= 0.0 and rounds > 0:
+			cover_spot = Vector3.INF
+		_stop_and_slide(delta)
+		_play_animation(false)
+		return
+	_face_position(player.global_position, delta)
+	var blocker := ARSENAL.sight(self, player)
+	if not blocker.is_empty() and reload_timer <= 0.0:
+		# No clear line: step round rather than shoot through things or people.
+		_walk((toward + toward.cross(Vector3.UP)).normalized(), 2.4)
+		return
+	if distance < 5.0:
+		_walk(-toward, 2.0)
+	elif distance > 18.0:
+		_walk(toward, 2.6)
+	else:
+		_stop_and_slide(delta)
+		_play_animation(false)
+	shoot_timer -= delta
+	if shoot_timer > 0.0 or reload_timer > 0.0 or rounds <= 0 or not blocker.is_empty():
+		return
+	shoot_timer = rng.randf_range(1.0, 1.7)
+	rounds -= 1
+	if rounds + spare_rounds <= 0:
+		GameState.set_notice("%s is out of ammunition." % npc_name)
+		if str(PERSONALITY.of(npc_id).hit) != "fight":
+			fight_timer = 0.0
+			flee_timer = 8.0
+	var muzzle := global_position + Vector3(0, 1.3, 0) + toward * 0.55
+	var chest := player.global_position + Vector3(0, 1.1, 0)
+	ARSENAL.flash(get_parent(), muzzle, Color(1.0, 0.85, 0.4), 0.1, 0.06)
+	AudioManager.play_gunshot()
+	if rng.randf() < clampf(0.75 - distance * 0.02, 0.25, 0.7):
+		ARSENAL.tracer(get_parent(), muzzle, chest)
+		get_tree().call_group("combat_director", "hurt_player", 8, self, true)
+	else:
+		ARSENAL.tracer(get_parent(), muzzle, chest + toward * 4.0 + Vector3(rng.randf_range(-1.0, 1.0), 0.4, rng.randf_range(-1.0, 1.0)))
+
+func leave_for_hospital() -> void:
+	in_hospital = true
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+func recover_from_hospital() -> void:
+	in_hospital = false
+	defeated = false
+	ambulance_called = false
+	assault_reported = false
+	health = max_health
+	down_timer = 0.0
+	remove_from_group("injured_npcs")
+	add_to_group("talkable_npcs")
+	if is_instance_valid(character_model):
+		character_model.rotation = character_rest_rotation
+	if weapon_id != "":
+		arm(weapon_id)
+	global_position = home_position
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
 
 # People who see it happen react in their own way.
 func _alert_witnesses() -> void:
@@ -388,7 +563,7 @@ func _behave(delta: float) -> void:
 		velocity.y = 0.0
 
 	if defeated:
-		death_reaction_timer -= delta
+		death_reaction_timer = maxf(0.0, death_reaction_timer - delta)
 		velocity.x = move_toward(velocity.x, 0.0, 1.2 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 1.2 * delta)
 		if is_on_floor():
@@ -397,8 +572,6 @@ func _behave(delta: float) -> void:
 			character_model.rotation.z = move_toward(character_model.rotation.z, character_rest_rotation.z + 1.15, delta * 1.8)
 			character_model.rotation.x = move_toward(character_model.rotation.x, character_rest_rotation.x - 0.32, delta * 1.4)
 		move_and_slide()
-		if death_reaction_timer <= 0.0:
-			queue_free()
 		return
 
 	if hit_reaction_timer > 0.0:
@@ -422,9 +595,14 @@ func _behave(delta: float) -> void:
 		_play_animation(false)
 		return
 
+	if down_timer > 0.0:
+		_lie_down(delta)
+		return
+
 	if fight_timer > 0.0 or flee_timer > 0.0:
 		_behave_in_fight(delta)
 		return
+	_put_away()
 
 	crime_event_timer -= delta
 	if crime_event_timer <= 0.0 and not GameState.is_in_prison and not is_attendant and not is_inmate and not is_citizen:
@@ -815,6 +993,15 @@ func _behave_in_fight(delta: float) -> void:
 			_play_animation(false)
 		return
 	fight_timer -= delta
+	if _blow_timer > 0.0:
+		_blow_timer -= delta
+		# The punch counts only if the player is still there when it arrives.
+		if _blow_timer <= 0.0 and distance <= 1.7:
+			get_tree().call_group("combat_director", "hurt_player", 4, self, false)
+	if weapon_id != "" and rounds + spare_rounds > 0:
+		_gunfight(delta, offset, distance)
+		return
+	_put_away()
 	if distance > 12.0 or GameState.health <= 20:
 		fight_timer = 0.0
 		return
@@ -832,8 +1019,8 @@ func _behave_in_fight(delta: float) -> void:
 		punch_cooldown = rng.randf_range(0.9, 1.6)
 		if is_instance_valid(body_animator):
 			body_animator.call("punch")
-		AudioManager.play_melee_impact()
-		GameState.hurt_player(3, npc_name)
+		AudioManager.play_melee_swing()
+		_blow_timer = 0.18
 
 
 func _update_pose(delta: float) -> void:
@@ -849,7 +1036,7 @@ func _update_pose(delta: float) -> void:
 		if moving:
 			activity_timer = 0.0
 	elif fight_timer > 0.0:
-		next = "fight"
+		next = "shoot" if is_instance_valid(_held) else "fight"
 	elif GameState.dialogue_active and GameState.dialogue_npc_id == npc_id:
 		next = "talk" if GameState.dialogue_player_text.is_empty() or fposmod(Time.get_ticks_msec() * 0.001, 6.0) < 3.5 else "listen"
 	elif story_cinematic_hold or story_performance_active:

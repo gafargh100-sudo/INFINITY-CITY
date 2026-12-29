@@ -20,7 +20,6 @@ var _patrol_index := 0
 var _patrol_wait := 4.0
 var _blocked := 0.0
 ## Until this time he counts as the one who started a fight with you.
-var aggressor_until := 0
 ## Confined to his cell for starting a fight, until this time.
 var punished_until := 0
 ## Another prisoner he is having words, or blows, with.
@@ -80,9 +79,6 @@ func destination_point() -> Vector3:
 func attack_player() -> void:
 	aggressor_until = Time.get_ticks_msec() + 30000
 	fight_timer = 10.0
-
-func is_aggressor() -> bool:
-	return Time.get_ticks_msec() < aggressor_until
 
 func is_punished() -> bool:
 	return Time.get_ticks_msec() < punished_until

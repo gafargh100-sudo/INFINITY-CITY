@@ -31,6 +31,7 @@ const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
 const DISTRICT_SCRIPT = preload("res://scripts/district_expansion.gd")
 const CITIZEN_SCRIPT = preload("res://scripts/citizen_director.gd")
+const COMBAT_SCRIPT = preload("res://scripts/combat.gd")
 const TOKEN_SCRIPT = preload("res://scripts/token_hunt.gd")
 const DECOR = preload("res://scripts/interior_decor.gd")
 const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
@@ -87,7 +88,7 @@ var exit_vehicle_button: Button
 var vehicle_speed_label: Label
 var aimed_target: Node3D
 var targeting: Node
-var shoot_cooldown: float = 0.0
+var combat: Node
 var combat_status_label: Label
 var interaction_button: Button
 var interaction_menu: PanelContainer
@@ -162,6 +163,10 @@ func _ready() -> void:
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
+	combat = COMBAT_SCRIPT.new()
+	combat.name = "Combat"
+	combat.city = self
+	add_child(combat)
 	controls_help = CONTROLS_HELP.new()
 	add_child(controls_help)
 	story_movie = STORY_MOVIE.new()
@@ -190,10 +195,9 @@ func _process(delta: float) -> void:
 	_spawn_released_npcs()
 	_update_brad_building_routine(delta)
 	_update_prison_schedule(delta)
-	if is_instance_valid(GameState.player) and is_instance_valid(aimed_target) and _has_equipped_weapon():
+	if is_instance_valid(GameState.player) and is_instance_valid(aimed_target) and _has_equipped_weapon() and Arsenal.is_gun(combat.weapon()):
 		GameState.player.call("set_combat_stance", "shoot", aimed_target)
-	shoot_cooldown = maxf(0.0, shoot_cooldown - delta)
-	if Input.is_action_pressed("shoot") and shoot_cooldown <= 0.0:
+	if Input.is_action_pressed("shoot"):
 		_fire_at_aimed_target()
 	_sync_objective_navigation()
 	_update_navigation_guidance(delta)
@@ -2826,6 +2830,10 @@ func _available_interactions() -> Array:
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions
 	actions.append_array(_story_actions())
+	for hurt in get_tree().get_nodes_in_group("injured_npcs"):
+		if hurt.visible and not hurt.ambulance_called and hurt.global_position.distance_to(player.global_position) < INTERACT_NPC_RANGE:
+			actions.append(_action("ambulance", "CALL AN AMBULANCE", combat.call_ambulance.bind(hurt)))
+			break
 	actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 	var here := Vector2(player.global_position.x, player.global_position.z)
 	var places: Array = []
@@ -3203,23 +3211,7 @@ func _has_equipped_weapon() -> bool:
 
 
 func _fire_at_aimed_target() -> void:
-	if GameState.is_in_prison or not _has_equipped_weapon():
-		_perform_melee_attack()
-		return
-	if not is_instance_valid(aimed_target):
-		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "TAP A CHARACTER TO TARGET"
-		return
-	shoot_cooldown = 0.22
-	if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
-		GameState.player.call("trigger_combat_attack", "shoot", aimed_target)
-	if aimed_target.has_method("take_bullet_hit"):
-		aimed_target.call("take_bullet_hit", 25, GameState.player)
-		if is_instance_valid(combat_status_label) and is_instance_valid(aimed_target):
-			combat_status_label.text = "HIT  •  %s  •  %d%% health" % [str(aimed_target.get("npc_name")), int(aimed_target.get("health"))]
-		_show_shot_effect(aimed_target.global_position + Vector3(0, 1.0, 0))
-	else:
-		aimed_target = null
+	combat.primary()
 
 
 func _find_melee_target() -> Node3D:
@@ -3250,68 +3242,7 @@ func _find_melee_target() -> Node3D:
 
 
 func _perform_melee_attack() -> void:
-	shoot_cooldown = 0.62
-	AudioManager.play_melee_swing()
-	if not is_instance_valid(GameState.player):
-		return
-	var target: Node3D = aimed_target if is_instance_valid(aimed_target) else _find_melee_target()
-	if not is_instance_valid(target):
-		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "MELEE  •  MOVE CLOSE TO A PERSON"
-		return
-	var distance := GameState.player.global_position.distance_to(target.global_position)
-	if distance > 2.65 or absf(GameState.player.global_position.y - target.global_position.y) > 1.8:
-		if is_instance_valid(combat_status_label):
-			combat_status_label.text = "MELEE  •  GET CLOSER TO %s" % str(target.get("npc_name")).to_upper()
-		return
-	if target.has_method("take_melee_hit"):
-		if is_instance_valid(GameState.player) and GameState.player.has_method("trigger_combat_attack"):
-			GameState.player.call("trigger_combat_attack", "melee", target)
-		target.call("take_melee_hit", 25, GameState.player)
-		AudioManager.play_melee_impact()
-		if is_instance_valid(combat_status_label) and is_instance_valid(target):
-			combat_status_label.text = "MELEE HIT  •  %s  •  %d%% HEALTH" % [str(target.get("npc_name")).to_upper(), int(target.get("health"))]
-		_show_melee_impact(target.global_position + Vector3(0, 1.0, 0))
-
-
-func _show_melee_impact(at: Vector3) -> void:
-	var flash := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.22
-	sphere.height = 0.44
-	flash.mesh = sphere
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.68, 0.22)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.28, 0.05)
-	flash.material_override = material
-	flash.global_position = at
-	add_child(flash)
-	get_tree().create_timer(0.12).timeout.connect(flash.queue_free)
-
-func _show_shot_effect(end_position: Vector3) -> void:
-	if not is_instance_valid(GameState.player):
-		return
-	var camera := GameState.player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-	if camera == null:
-		return
-	var start_position := camera.global_position - camera.global_transform.basis.z * 0.4
-	var line := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.018
-	cylinder.bottom_radius = 0.018
-	cylinder.height = start_position.distance_to(end_position)
-	line.mesh = cylinder
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.78, 0.3)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.35, 0.08)
-	line.material_override = material
-	line.global_position = (start_position + end_position) * 0.5
-	line.look_at(end_position, Vector3.UP)
-	add_child(line)
-	var timer := get_tree().create_timer(0.055)
-	timer.timeout.connect(line.queue_free)
+	combat.strike(false)
 
 
 func repair_active_vehicle() -> void:

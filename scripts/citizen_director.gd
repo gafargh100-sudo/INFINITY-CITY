@@ -95,6 +95,8 @@ func _update_activity() -> void:
 	for npc in citizens:
 		if not is_instance_valid(npc):
 			continue
+		if npc.defeated:
+			continue
 		_keep_timetable(npc, origin)
 		if npc.inside:
 			_set_active(npc, false)

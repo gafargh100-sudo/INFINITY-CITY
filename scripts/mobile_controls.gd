@@ -18,6 +18,8 @@ var vehicle_accelerate_button: Button
 var vehicle_brake_button: Button
 var joystick_label: Label
 var _driving_mode: bool = false
+var combat_extras: Dictionary = {}
+var _finger_actions: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("mobile_movement_joystick")
@@ -32,6 +34,13 @@ func _ready() -> void:
 	jump_button = _make_right_button(overlay, "JUMP", "jump", 0.82, Vector2(control_width, 62))
 	sprint_button = _make_right_button(overlay, "RUN", "sprint", 0.68, Vector2(control_width, 62))
 	combat_button = _make_right_button(overlay, "MELEE", "shoot", 0.53, Vector2(control_width, 60))
+	for entry in [["KICK", "kick", 0.53], ["BLOCK", "block", 0.68], ["DODGE", "dodge", 0.82], ["SWAP", "switch_weapon", 0.39], ["RELOAD", "reload", 0.25]]:
+		var extra := _make_right_button(overlay, entry[0], entry[1], entry[2], Vector2(control_width, 60))
+		# A second column, inside the movement buttons.
+		extra.offset_left -= control_width + 12.0
+		extra.offset_right -= control_width + 12.0
+		extra.visible = false
+		combat_extras[entry[1]] = extra
 	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(control_width, 60))
 	horn_button.visible = false
 	vehicle_accelerate_button = _make_right_button(overlay, "GAS", "move_forward", 0.68, Vector2(control_width, 68))
@@ -67,7 +76,32 @@ func _process(_delta: float) -> void:
 	var has_weapon := not GameState.equipped_weapon_id.is_empty() and int(GameState.weapon_inventory.get(GameState.equipped_weapon_id, 0)) > 0
 	if is_instance_valid(combat_button):
 		combat_button.visible = not driving
-		combat_button.text = "SHOOT" if has_weapon else "MELEE"
+		combat_button.text = "SHOOT" if has_weapon and Arsenal.is_gun(GameState.equipped_weapon_id) else "MELEE"
+	var combat := get_tree().get_first_node_in_group("combat_director")
+	if combat == null or not is_instance_valid(GameState.player):
+		return
+	var owns := false
+	for id in GameState.weapon_inventory:
+		owns = owns or int(GameState.weapon_inventory[id]) > 0
+	var engaged: bool = is_instance_valid(combat.city.aimed_target) or combat.in_danger()
+	for action in combat_extras:
+		var show: bool = not driving and engaged
+		if action == "switch_weapon":
+			show = not driving and owns and not GameState.is_in_prison
+		elif action == "reload":
+			show = not driving and Arsenal.is_gun(combat.weapon())
+		if not show and combat_extras[action].visible:
+			Input.action_release(action)
+		combat_extras[action].visible = show
+	var swap: Button = combat_extras.switch_weapon
+	if swap.visible:
+		# The button names what is in your hand, with rounds loaded and spare.
+		var id: String = combat.weapon()
+		var caption: String = str(Arsenal.stats(id).name)
+		if Arsenal.is_gun(id):
+			caption += "\n%d / %d" % [combat.loaded(id), combat.reserve(id)]
+		swap.text = caption + "  ⇄"
+		swap.add_theme_font_size_override("font_size", 13)
 
 
 func _on_visibility_changed() -> void:
@@ -77,7 +111,7 @@ func _on_visibility_changed() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_release_stick()
-		for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back"]:
+		for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back", "kick", "block", "dodge", "switch_weapon", "reload"]:
 			Input.action_release(action)
 
 func _get_default_center() -> Vector2:
@@ -104,10 +138,31 @@ func get_move_vector() -> Vector2:
 
 func release_all() -> void:
 	_release_stick()
-	for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back"]:
+	for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back", "kick", "block", "dodge", "switch_weapon", "reload"]:
 		Input.action_release(action)
 
+# Buttons only hear the first finger. These let a second one fight while the
+# first is still steering.
+func _second_finger(event: InputEventScreenTouch) -> void:
+	if not event.pressed:
+		if _finger_actions.has(event.index):
+			Input.action_release(_finger_actions[event.index])
+			_finger_actions.erase(event.index)
+		return
+	if event.index == 0 or not visible:
+		return
+	var buttons := {"shoot": combat_button, "jump": jump_button, "sprint": sprint_button}
+	buttons.merge(combat_extras)
+	for action in buttons:
+		var button: Button = buttons[action]
+		if is_instance_valid(button) and button.is_visible_in_tree() and button.get_global_rect().has_point(event.position):
+			_finger_actions[event.index] = action
+			Input.action_press(action)
+			return
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_second_finger(event)
 	# A hidden joystick must not swallow taps meant for the map or phone.
 	if not visible:
 		# Lifting a finger still counts.

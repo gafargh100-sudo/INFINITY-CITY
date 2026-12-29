@@ -34,6 +34,8 @@ const SHOP_ITEMS := {
 	"phone": {"name":"Phone Upgrade","price":180}
 }
 const WEAPON_CATALOG := {
+	"baseball_bat": {"name":"Baseball Bat","price":60},
+	"police_baton": {"name":"Police Baton","price":140},
 	"basic_pistol": {"name":"Basic Pistol","price":350},
 	"compact_pistol": {"name":"Compact Pistol","price":650},
 	"service_pistol": {"name":"Service Pistol","price":950},
@@ -139,6 +141,8 @@ var college_credits: int = 0
 var inventory: Dictionary = {}
 var weapon_inventory: Dictionary = {}
 var equipped_weapon_id: String = ""
+var ammo_loaded: Dictionary = {}
+var ammo_reserve: Dictionary = {"pistol": 24, "rifle": 30}
 var owned_vehicles: Array[String] = []
 var vehicle_damage_profiles: Dictionary = {}
 var owned_properties: Array[String] = []
@@ -1466,6 +1470,21 @@ func purchase_weapon(item_id: String) -> void:
 	save_game()
 	hud_updated.emit()
 
+func purchase_ammo(kind: String) -> void:
+	var pack: Array = Arsenal.AMMO_PACK.get(kind, [])
+	if pack.is_empty():
+		return
+	if not _is_near_store(Vector2(-66.5, -15.0)):
+		notice = "Visit INFINITY ARMORY in the West Market District to buy ammunition."
+	elif wallet < int(pack[1]):
+		notice = "%d %s rounds cost $%d." % [pack[0], kind, pack[1]]
+	else:
+		wallet -= int(pack[1])
+		ammo_reserve[kind] = int(ammo_reserve.get(kind, 0)) + int(pack[0])
+		notice = "Bought %d %s rounds. You now carry %d spare." % [pack[0], kind, ammo_reserve[kind]]
+	save_game()
+	hud_updated.emit()
+
 func equip_weapon(item_id: String) -> void:
 	if not WEAPON_CATALOG.has(item_id) or int(weapon_inventory.get(item_id, 0)) <= 0:
 		notice = "You do not own that weapon. Visit INFINITY ARMORY."
@@ -2488,6 +2507,8 @@ func save_game() -> void:
 	config.set_value("inventory", "items", inventory)
 	config.set_value("inventory", "weapons", weapon_inventory)
 	config.set_value("inventory", "equipped_weapon", equipped_weapon_id)
+	config.set_value("inventory", "ammo_loaded", ammo_loaded)
+	config.set_value("inventory", "ammo_reserve", ammo_reserve)
 	config.set_value("vehicles", "owned", owned_vehicles)
 	config.set_value("vehicles", "damage_profiles", vehicle_damage_profiles)
 	config.set_value("vehicles", "damage_profiles", vehicle_damage_profiles)
@@ -2622,6 +2643,8 @@ func load_game() -> void:
 	inventory = config.get_value("inventory", "items", inventory)
 	weapon_inventory = config.get_value("inventory", "weapons", weapon_inventory)
 	equipped_weapon_id = str(config.get_value("inventory", "equipped_weapon", equipped_weapon_id))
+	ammo_loaded = config.get_value("inventory", "ammo_loaded", ammo_loaded)
+	ammo_reserve = config.get_value("inventory", "ammo_reserve", ammo_reserve)
 	var saved_vehicles: Variant = config.get_value("vehicles", "owned", owned_vehicles)
 	owned_vehicles.clear()
 	if saved_vehicles is Array:

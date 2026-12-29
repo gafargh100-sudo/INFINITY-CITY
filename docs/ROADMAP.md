@@ -18,9 +18,11 @@ unfinished work complete.
       kindness. Still waiting on C: farming routines, different communities and
       the two new cities' populations. Residents travel on foot only.
       (Plan 1 step 5 done in part; step 4 pavement walking.)
-- [ ] B6-B11. Combat: armed NPCs, weapon switching, punch/kick/block/dodge,
-      firearms with line of sight and reload, synced reactions, injuries,
-      witnesses and police. (Includes plan 1 step 9 combat sounds; no footsteps.)
+- [x] B6-B11. Combat: armed residents, weapon switching, punch/kick/block/dodge,
+      bats and batons, firearms with ammunition, reload and line of sight,
+      knockdowns, ambulance, police and self-defence. Still to polish: fights
+      between two passers-by, block/dodge/reload/draw animations, an ambulance
+      vehicle, armed police response.
 - [ ] C12-C16. World about three times larger: three cities, towns, farms,
       mountains, rivers, looping highway with interchanges and heavy traffic,
       modernised city, better vehicles. (Plan 1 steps 10, 13.) Plan the map first.

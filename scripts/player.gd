@@ -166,6 +166,23 @@ func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
 	_combat_hold = 2.2
 	if stance == "melee" and is_instance_valid(body_animator):
 		body_animator.call("punch")
+	elif stance == "kick" and is_instance_valid(body_animator):
+		body_animator.call("kick")
+
+
+var _dodge_velocity := Vector3.ZERO
+var _dodge_time := 0.0
+
+func dodge_step(speed: Vector3, seconds: float) -> void:
+	stand_up()
+	_dodge_velocity = speed
+	_dodge_time = seconds
+
+
+func flinch() -> void:
+	stand_up()
+	if is_instance_valid(body_animator):
+		body_animator.call("flinch")
 
 
 # Play an activity (exercise, meal, rest) for a few seconds; moving cancels it.
@@ -227,6 +244,7 @@ func _update_pose(delta: float) -> void:
 	elif sitting:
 		pose = "sit"
 	if is_instance_valid(body_animator):
+		body_animator.set("blocking", Input.is_action_pressed("block") if InputMap.has_action("block") else false)
 		body_animator.call("set_pose", pose)
 	var seated: bool = pose in BODY_ANIMATOR.SEATED
 	if seated and not is_instance_valid(seat):
@@ -411,6 +429,10 @@ func _physics_process(delta: float) -> void:
 	elif direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
+	if _dodge_time > 0.0:
+		_dodge_time -= delta
+		velocity.x = _dodge_velocity.x
+		velocity.z = _dodge_velocity.z
 	move_and_slide()
 	var actual_speed := Vector2(velocity.x, velocity.z).length()
 	var animation_speed_limit := maxf(move_speed * (1.3 if Input.is_action_pressed("sprint") else 1.0), 0.1)
