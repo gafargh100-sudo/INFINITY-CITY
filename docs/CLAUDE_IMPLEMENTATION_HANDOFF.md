@@ -66,7 +66,21 @@ Do not build six passive lesson menus. Give NPCs distinct profiles, values, moti
 
 Create replay value through persistent consequences and evolving lives: NPCs remember help, promises, missed commitments, gifts, conflict and reconciliation; recurring events and personal goals change over time; repeat visits reveal new situations rather than repetitive daily reward prompts.
 
-### WP6 — Graphics and performance
+### WP6 — Complete-world visuals, collision and performance
+Graphics and appearance apply to everything: player, every NPC, vehicles, interiors, buildings, mountain and skyline views, roads, barriers, terrain, props, lighting, animation and collision. Audit visible geometry against collision shapes; prevent clipping, floating, snagging and vehicles passing through solid objects. Improve materials, scale, detail, camera, LOD and distance transitions. Measure Android frame time, memory and thermal behaviour.
+
+### WP7 — Hearing: audio, conversational talk and radio
+Treat all hearing-related systems as one category:
+- Location-aware ambience for streets, homes, shops, workplaces, roads, weather and nature.
+- Contextual sound effects for footsteps, doors, engines, tyres, horns, collisions, object handling, cooking, eating and other physical actions.
+- Spatial NPC/player conversational voices with natural timing, emotion and turn-taking; spoken lines must match the displayed dialogue and NPC.
+- Subtitles/text fallback and independent volume controls for voices, effects, ambience and radio.
+- Functional in-world radio stations in vehicles and at home, with power, station selection, volume, mute, presenters/programmes and correct playback handoff when entering/exiting or changing devices.
+- Use original, public-domain or properly licensed music and speech only.
+- Validate spatial audio, indoor/outdoor transitions, clipping, loudness, interruptions, Bluetooth/headphones and phone speaker playback on Android.
+
+### WP8 — QA, packaging and release discipline
+
 - Audit existing stylized human GLBs and procedural assets; identify highest-impact quality gaps.
 - Improve human proportions, faces, skin/hair, clothing, footwear, rigs, expressions, gestures and contextual animations.
 - Upgrade high-visibility buildings, interiors, vehicles, roads and props with coherent PBR materials and scale.
@@ -91,3 +105,7 @@ The user expects semantic precision. Think through what an action means in the p
 ## Current status
 
 This is a handoff specification, not evidence that any of these work packages are implemented. Begin with WP1 and report findings before modifying core systems. Then implement WP2 first, followed by WP3 and WP4. Keep the remaining work open and visible in ROADMAP.md.
+
+
+## Additional user clarification — audiovisual quality
+The user expects the visual and audio experience to feel coherent and convincing throughout the game. Visual scope is the entire environment and every object/character, including collision—not just character models. Hearing includes ambience, sound effects, conversational talk and radio at home/in vehicles. Do not promise a perfect result; define review criteria, test on actual devices and iterate until defects are reduced and documented.
