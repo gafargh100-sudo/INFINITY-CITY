@@ -485,6 +485,8 @@ func _build_settlement(place: Dictionary) -> void:
 	_text(region, "WELCOME TO\n%s" % place.name, Vector3(centre.x, 6.0, centre.y - half.y - 2.0), PI, 120, Color(1.0, 0.9, 0.6))
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	# Car barriers are not walls to people on foot.
+	nav.geometry_collision_mask = 0xFFFFFFFF & ~BuildingBlocks.LAYER
 	nav.agent_radius = 0.5
 	nav.agent_height = 2.0
 	nav.cell_size = 0.5

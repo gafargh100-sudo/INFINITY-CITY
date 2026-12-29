@@ -78,6 +78,7 @@ func _build_venue(location: Dictionary) -> void:
 	room.name = "Venue_" + str(location.id)
 	room.position = Vector3(centre.x, 0.0, centre.y)
 	add_child(room)
+	BuildingBlocks.add(self, centre, Vector2(VENUE_WIDTH + 0.4, VENUE_DEPTH + 0.4))
 	var half_w := VENUE_WIDTH * 0.5
 	var half_d := VENUE_DEPTH * 0.5
 	var wall := MATERIALS.brick(accent.lightened(0.2))

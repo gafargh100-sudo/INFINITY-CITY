@@ -121,6 +121,7 @@ func person_at(at: Vector2) -> Node3D:
 		if depth >= best_depth:
 			continue
 		var sight := PhysicsRayQueryParameters3D.create(camera.global_position, person.global_position + Vector3(0, 1.2, 0))
+		sight.collision_mask = 0xffffffff & ~BuildingBlocks.LAYER
 		var excluded: Array[RID] = []
 		if GameState.player is CollisionObject3D:
 			excluded.append((GameState.player as CollisionObject3D).get_rid())

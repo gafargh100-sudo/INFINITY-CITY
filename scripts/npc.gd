@@ -369,8 +369,8 @@ func _find_cover() -> Vector3:
 		for reach in [3.0, 6.0]:
 			var point: Vector3 = global_position + Vector3(cos(angle), 0.0, sin(angle)) * float(reach)
 			# It has to be reachable in a straight line and hidden from the shooter.
-			var path := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.9, 0), point + Vector3(0, 0.9, 0), 0xffffffff, [get_rid()])
-			var view := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 1.3, 0), point + Vector3(0, 1.1, 0), 0xffffffff, [get_rid()])
+			var path := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.9, 0), point + Vector3(0, 0.9, 0), 0xffffffff & ~BuildingBlocks.LAYER, [get_rid()])
+			var view := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 1.3, 0), point + Vector3(0, 1.1, 0), 0xffffffff & ~BuildingBlocks.LAYER, [get_rid()])
 			var hidden := space.intersect_ray(view)
 			if space.intersect_ray(path).is_empty() and not hidden.is_empty() and hidden.collider != player:
 				if not best.is_finite() or global_position.distance_to(point) < global_position.distance_to(best):

@@ -181,6 +181,65 @@ func _run() -> void:
 	_check(tractor.global_position.distance_to(stood) > 3.0, "tractors work the fields")
 	_check(WorldData.SETTLEMENTS.any(func(p): return p.id == "maple") and world.settlements.has("ironside"), "there is a suburb and an industrial estate")
 
+	# Getting out of your own car locks it, even if you were still rolling.
+	GameState.owned_vehicles.append("used_sedan")
+	GameState.active_vehicle_id = "used_sedan"
+	GameState.car_is_locked = true
+	await _frames(20)
+	var car: CharacterBody3D = city.owned_vehicle
+	car.global_position = Vector3(-60, 0.2, -320)
+	car.rotation.y = PI / 2.0
+	player.global_position = car.global_position + Vector3(0, 0, 2.0)
+	await _frames(10)
+	city._toggle_vehicle_entry()
+	_check(is_instance_valid(car.driver) and not GameState.car_is_locked, "DRIVE unlocks and gets you in")
+	car.current_speed = 18.0
+	city._exit_owned_vehicle()
+	_check(is_instance_valid(car.driver) and car.exit_requested, "EXIT on the move starts braking")
+	await _frames(180)
+	_check(not is_instance_valid(car.driver) and player.get_parent() != car, "and lets you out once stopped")
+	_check(GameState.car_is_locked and car.locked, "leaving the car locks it without the phone")
+	GameState.active_vehicle_id = ""
+	GameState.owned_vehicles.erase("used_sedan")
+	await _frames(10)
+
+	# Cars stay out of buildings; drive targets sit outside them.
+	var hospital := Vector2(-75, -45)
+	_check(BuildingBlocks.rects.size() >= 30, "every enterable building keeps cars out (%d)" % BuildingBlocks.rects.size())
+	var buried: Array = []
+	for point in [Vector2(61, -15), Vector2(-62, 42), Vector2(-62, -45)]:
+		if BuildingBlocks.inside(point, 1.0):
+			buried.append(point)
+	_check(buried.is_empty(), "drive mission targets are outside %s" % str(buried))
+	var pull_up := BuildingBlocks.outside(Vector2(-70, -45))
+	_check(not BuildingBlocks.inside(pull_up, 2.0) and pull_up.distance_to(Vector2(-70, -45)) < 12.0, "an old target inside the hospital moves to the street %s" % pull_up)
+	GameState.owned_vehicles.append("used_sedan")
+	GameState.active_vehicle_id = "used_sedan"
+	await _frames(20)
+	car = city.owned_vehicle
+	for door in [[Vector3(-58, 0.2, -45), -PI / 2.0, hospital], [Vector3(-45, 0.2, -105), PI, Vector2(-45, -120)]]:
+		car.global_position = door[0]
+		car.rotation.y = door[1]
+		car.current_speed = 0.0
+		player.global_position = car.global_position + Vector3(0, 0, 2.0)
+		await _frames(10)
+		city._toggle_vehicle_entry()
+		# Held at speed by hand: the touch controls release simulated presses.
+		for i in 180:
+			car.current_speed = 8.0
+			await get_tree().physics_frame
+		var at := Vector2(car.global_position.x, car.global_position.z)
+		_check(at.distance_to(door[2]) < (door[0] as Vector3).distance_to(Vector3(door[2].x, 0.2, door[2].y)) - 1.0 and not BuildingBlocks.inside(at), "a car stops at the doorway and stays outside %s" % at)
+		car.current_speed = 0.0
+		car.exit_vehicle()
+		await _frames(10)
+	city._enter_destination_building(MAP.LOCATIONS.filter(func(l): return l.id == "old_town_hospital")[0])
+	_check(BuildingBlocks.inside(Vector2(player.global_position.x, player.global_position.z)), "people still walk into buildings")
+	city._exit_destination_building()
+	GameState.active_vehicle_id = ""
+	GameState.owned_vehicles.erase("used_sedan")
+	await _frames(10)
+
 	# Highway traffic.
 	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
 	var kinds: Dictionary = {}

@@ -149,6 +149,7 @@ static func tracer(world: Node, from: Vector3, to: Vector3) -> void:
 static func sight(from: Node3D, to: Node3D) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from.global_position + Vector3(0, 1.25, 0), to.global_position + Vector3(0, 1.1, 0))
 	query.exclude = [(from as CollisionObject3D).get_rid()]
+	query.collision_mask = 0xffffffff & ~BuildingBlocks.LAYER
 	var hit := from.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or hit.collider == to:
 		return {}

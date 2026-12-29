@@ -12,6 +12,8 @@ var city_root: Node3D
 var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
+# Set when EXIT is pressed on the move: the car brakes itself, then you get out.
+var exit_requested: bool = false
 var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
 var visual_root: Node3D
@@ -36,6 +38,7 @@ func _ready() -> void:
 	_build_vehicle()
 	_restore_vehicle_damage_profile()
 	add_to_group("owned_player_vehicle")
+	collision_mask |= BuildingBlocks.LAYER
 	_vehicle_asset_id = _select_vehicle_asset()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle(_vehicle_asset_id)
@@ -66,6 +69,17 @@ func _physics_process(delta: float) -> void:
 		steer = clampf(steer + analog.x, -1.0, 1.0)
 	var gas := Input.get_action_strength("move_forward")
 	var brake := Input.get_action_strength("move_back")
+	if exit_requested:
+		# A fresh press of GAS changes your mind.
+		if Input.is_action_just_pressed("move_forward"):
+			exit_requested = false
+		elif absf(current_speed) <= 0.8:
+			exit_vehicle()
+			return
+		else:
+			gas = 0.0
+			brake = 0.0
+			current_speed = move_toward(current_speed, 0.0, braking * (1.6 + _boost_ratio() * 0.6) * delta)
 	if gas > 0.05 and brake <= 0.05:
 		var forward_ratio := clampf(current_speed / maxf(max_speed, 0.1), 0.0, 1.0)
 		var engine_pull := lerpf(1.0, 0.48, forward_ratio)
@@ -380,6 +394,7 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		return false
 	driver = player
 	city_root = world
+	exit_requested = false
 	AudioManager.play_door()
 	_play_vehicle_clip("door-open")
 	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
@@ -411,8 +426,10 @@ func exit_vehicle() -> void:
 	if not is_instance_valid(driver):
 		return
 	if absf(current_speed) > 0.8:
-		GameState.set_notice("Bring the car to a complete stop before getting out.")
+		exit_requested = true
+		GameState.set_notice("Stopping to let you out...")
 		return
+	exit_requested = false
 	if not is_instance_valid(city_root):
 		city_root = get_parent() as Node3D
 	if not is_instance_valid(city_root):
@@ -449,11 +466,13 @@ func exit_vehicle() -> void:
 	velocity = Vector3.ZERO
 	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
+	# The car locks itself behind you, so it cannot be stolen.
+	locked = true
 	GameState.car_is_parked = true
-	GameState.car_is_locked = locked
+	GameState.car_is_locked = true
 	GameState.car_theft_timer = 0.0
 	GameState.save_game()
-	GameState.set_notice("You parked and exited %s. %s" % [display_name, "The car is locked." if locked else "Remember to lock it on your phone."])
+	GameState.set_notice("You parked %s. It locked itself; DRIVE unlocks it." % display_name)
 
 func set_locked(value: bool) -> void:
 	locked = value

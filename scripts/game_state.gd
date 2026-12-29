@@ -179,7 +179,7 @@ var friend_mission_stage: int = 0
 var friend_mission_target: Vector3 = Vector3(54.0, 0.0, -28.0)
 var patient_transport_stage: int = 0
 var patient_transport_pickup: Vector3 = Vector3(52.0, 0.0, 83.0)
-var patient_transport_destination: Vector3 = Vector3(-70.0, 0.0, -45.0)
+var patient_transport_destination: Vector3 = Vector3(-62.0, 0.0, -45.0)
 var patient_transport_time_remaining: float = 0.0
 var patient_transport_runs_completed: int = 0
 var brad_network_job_stage: int = 0
@@ -468,14 +468,14 @@ func _process(delta: float) -> void:
 			notice = "BRAD'S JOB EXPIRED: The client cancelled. Brad remembers the missed commitment."
 			save_game()
 			hud_updated.emit()
-		elif is_instance_valid(player) and player.global_position.distance_to(brad_network_job_target) < 4.0:
+		elif BuildingBlocks.reached(player, brad_network_job_target):
 			if brad_network_job_stage == 1:
 				brad_network_job_stage = 2
-				brad_network_job_target = Vector3(72.0, 0.0, -42.0)
+				brad_network_job_target = Vector3(61.0, 0.0, -15.0)
 				notice = "BRAD'S DEAL: Meet the vehicle broker at Infinity Motors and inspect the executive car paperwork."
 			elif brad_network_job_stage == 2:
 				brad_network_job_stage = 3
-				brad_network_job_target = Vector3(-72.0, 0.0, 42.0)
+				brad_network_job_target = Vector3(-62.0, 0.0, 42.0)
 				notice = "PICKUP CONFIRMED: The paperwork is ready. Drive to the client at the Central District office."
 			else:
 				var occupied_vehicle := player.get_parent()
@@ -1521,10 +1521,10 @@ func purchase_vehicle(vehicle_id: String) -> void:
 			wallet -= price
 			owned_vehicles.append(vehicle_id)
 			active_vehicle_id = vehicle_id
-			car_is_locked = false
+			car_is_locked = true
 			car_is_parked = true
 			car_theft_timer = 0.0
-			notice = "Purchased %s for $%d. It is parked in the INFINITY MOTORS customer bay, unlocked and ready to drive." % [vehicle.name, price]
+			notice = "Purchased %s for $%d. It is waiting in the INFINITY MOTORS customer bay. Press DRIVE to unlock it." % [vehicle.name, price]
 	save_game()
 	hud_updated.emit()
 
@@ -1895,7 +1895,7 @@ func _is_patient_transport_arrival_valid() -> bool:
 	if patient_transport_stage != 3 or not is_instance_valid(player) or not is_instance_valid(patient_passenger_npc):
 		return false
 	var passenger_vehicle := patient_passenger_npc.get_parent()
-	return is_instance_valid(passenger_vehicle) and player.get_parent() == passenger_vehicle and player.global_position.distance_to(patient_transport_destination) < 4.0
+	return is_instance_valid(passenger_vehicle) and player.get_parent() == passenger_vehicle and BuildingBlocks.reached(player, patient_transport_destination)
 
 func accept_high_value_contract(contract_id: String, with_brad: bool = false) -> void:
 	if not CONTRACT_CATALOG.has(contract_id):
@@ -2017,7 +2017,7 @@ func meet_brad_for_deal() -> void:
 	if brad_network_job_stage != 1:
 		return
 	brad_network_job_stage = 2
-	brad_network_job_target = Vector3(72.0, 0.0, -42.0)
+	brad_network_job_target = Vector3(61.0, 0.0, -15.0)
 	notice = "Brad: Good, you made it. Now go and see the vehicle broker."
 	save_game()
 	hud_updated.emit()

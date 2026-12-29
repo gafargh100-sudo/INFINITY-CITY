@@ -118,6 +118,7 @@ var _last_cinematic_brad_job_stage: int = -1
 var _last_dialogue_camera_signature: String = ""
 
 func _ready() -> void:
+	BuildingBlocks.rects.clear()
 	_setup_input_actions()
 	_create_lighting()
 	_create_materials()
@@ -142,6 +143,7 @@ func _ready() -> void:
 	add_child(district_expansion)
 	add_child(PrisonComplex.build_gatehouse())
 	_setup_navigation_world()
+	BuildingBlocks.add(self, PrisonComplex.GATEHOUSE_RECT.get_center(), PrisonComplex.GATEHOUSE_RECT.size)
 	prison_complex = PrisonComplex.new()
 	add_child(prison_complex)
 	var gates := Node3D.new()
@@ -932,6 +934,7 @@ func _create_residential_homes() -> void:
 		building.name = "ResidentialHome_%02d" % index
 		building.position = home.position
 		add_child(building)
+		BuildingBlocks.add(self, Vector2(home.position.x, home.position.z), Vector2(9.3, 7.8))
 		var wall_material := SURFACES.brick(home.color)
 		var walls := MeshInstance3D.new()
 		var wall_mesh := BoxMesh.new()
@@ -1269,6 +1272,7 @@ func _create_destination_buildings() -> void:
 		building.position.y = height * 0.5
 
 		# Interior floor and four walls leave a real doorway on the street-facing side.
+		BuildingBlocks.add(self, centre, Vector2(width + 0.3, depth + 0.3))
 		INTERIOR_PROPS.add_piece(building, Vector3(width, 0.35, depth), Vector3(0, -height * 0.5 + 0.175, 0), wall_material, true)
 		INTERIOR_PROPS.add_piece(building, Vector3(width, height, 0.45), Vector3(0, 0, -depth * 0.5), wall_material, true)
 		if kind == "weapons" or kind == "dealership":
@@ -1979,6 +1983,8 @@ func _setup_navigation_world() -> void:
 	navigation_region.name = "WorldNavigationRegion"
 	var nav_mesh := NavigationMesh.new()
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	# Car barriers are not walls to people on foot.
+	nav_mesh.geometry_collision_mask = 0xFFFFFFFF & ~BuildingBlocks.LAYER
 	nav_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
 	nav_mesh.agent_radius = 0.5
 	nav_mesh.agent_height = 2.0
@@ -2451,14 +2457,14 @@ func _create_hud() -> void:
 	drive_button.pressed.connect(_toggle_vehicle_entry)
 	hud_layer.add_child(drive_button)
 	exit_vehicle_button = Button.new()
-	exit_vehicle_button.text = "EXIT CAR"
+	exit_vehicle_button.text = "EXIT & LOCK"
 	exit_vehicle_button.anchor_left = 1.0
 	exit_vehicle_button.anchor_right = 1.0
 	exit_vehicle_button.offset_left = -142
 	exit_vehicle_button.offset_right = -12
-	exit_vehicle_button.offset_top = 126
-	exit_vehicle_button.offset_bottom = 178
-	exit_vehicle_button.custom_minimum_size = Vector2(130, 52)
+	exit_vehicle_button.offset_top = 132
+	exit_vehicle_button.offset_bottom = 204
+	exit_vehicle_button.custom_minimum_size = Vector2(130, 72)
 	exit_vehicle_button.visible = false
 	exit_vehicle_button.pressed.connect(_exit_owned_vehicle)
 	hud_layer.add_child(exit_vehicle_button)
@@ -2789,6 +2795,7 @@ func _npc_actions(reach: float) -> Array:
 func _behind_wall(npc: Node3D) -> bool:
 	var lift := Vector3(0.0, 1.5, 0.0)
 	var query := PhysicsRayQueryParameters3D.create(GameState.player.global_position + lift, npc.global_position + lift)
+	query.collision_mask = 0xffffffff & ~BuildingBlocks.LAYER
 	var skip: Array[RID] = [(GameState.player as CollisionObject3D).get_rid()]
 	for other in get_tree().get_nodes_in_group("talkable_npcs"):
 		skip.append((other as CollisionObject3D).get_rid())
@@ -2824,7 +2831,7 @@ func _available_interactions() -> Array:
 	if not is_instance_valid(player) or GameState.dialogue_active:
 		return actions
 	if is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver")):
-		actions.append(_action("leave_car", "EXIT CAR", _exit_owned_vehicle))
+		actions.append(_action("leave_car", "EXIT & LOCK CAR", _exit_owned_vehicle))
 		return actions
 	if is_instance_valid(boarded_taxi):
 		if not bool(boarded_taxi.get("trip_active")):
@@ -3034,7 +3041,8 @@ func _sync_objective_navigation() -> void:
 	var target: Variant = tracked_objective.get("position")
 	objective_marker.visible = target != null and current_building_id.is_empty()
 	if target != null:
-		objective_marker.position = Vector3((target as Vector2).x, 0.0, (target as Vector2).y)
+		var spot: Vector2 = BuildingBlocks.outside(target) if BuildingBlocks.is_driving(GameState.player) else target
+		objective_marker.position = Vector3(spot.x, 0.0, spot.y)
 		(objective_marker.get_node("Title") as Label3D).text = str(tracked_objective.title).to_upper()
 	# A place the player picked wins until they reach it.
 	if navigation_user_selected:
@@ -3062,7 +3070,11 @@ func _update_navigation_guidance(delta: float) -> void:
 	var target: Vector2 = navigation_destination.get("position", Vector2.ZERO)
 	var current := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
 	var destination_name := str(navigation_destination.get("name", "Dropped Pin"))
-	if current.distance_to(target) < 4.0:
+	# A driver is guided to the street outside, never into a building.
+	var driving := BuildingBlocks.is_driving(GameState.player)
+	if driving:
+		target = BuildingBlocks.outside(target)
+	if current.distance_to(target) < (BuildingBlocks.PARKED_REACH if driving else 4.0):
 		route_guide.clear()
 		navigation_label.text = "ARRIVED  •  %s" % destination_name
 		return
@@ -3404,7 +3416,7 @@ func _create_home_interior(home_name: String) -> Vector3:
 	if is_instance_valid(current_home_interior):
 		current_home_interior.queue_free()
 	home_interior_counter += 1
-	var room_origin := Vector3(260.0 + float(home_interior_counter) * 32.0, 0.0, 260.0)
+	var room_origin := Vector3(260.0 + float(home_interior_counter) * 32.0, 0.0, 900.0)
 	current_home_interior = Node3D.new()
 	current_home_interior.name = "HomeInterior_" + str(home_interior_counter)
 	current_home_interior.position = room_origin

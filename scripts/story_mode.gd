@@ -82,7 +82,7 @@ static func objective(state: Node) -> Dictionary:
 		"talk_daniel": return _goal("talk_daniel", "Meet Daniel", "He has heard about you", "stranger_1", Vector2(-8, 7))
 		"friend_start": return _goal("friend_start", "See Daniel again", "He has a bigger favour to ask", "stranger_1", Vector2(-8, 7))
 		"referral": return _goal("referral", "Take Amina's referral", "Open PHONE > WORK and accept the patient run")
-		"story_car": return _goal("story_car", "Get a car", "Buy one at Infinity Motors or in PHONE > VEHICLES", "", Vector2(72, -42))
+		"story_car": return _goal("story_car", "Get a car", "Buy one at Infinity Motors or in PHONE > VEHICLES", "", Vector2(63.5, -15))
 		"story_deal": return _goal("story_deal", "Hear Brad's deal", "Talk to Brad", "brad", Vector2(3, 13))
 	return {}
 
