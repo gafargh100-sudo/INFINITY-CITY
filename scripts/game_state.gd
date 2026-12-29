@@ -191,6 +191,7 @@ const PRISON_SENTENCE := 1200.0
 const PERSONALITY = preload("res://scripts/personality.gd")
 ## What people remember about you, by their id ("hurt").
 var npc_memory: Dictionary = {}
+var treated_on: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
 const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall", "lockup": "cell 18, upstairs, west side"}
 var _fight_penalty_ready_at: int = 0
@@ -1089,6 +1090,16 @@ func _prepare_dialogue_choices(npc: Node3D) -> void:
 			dialogue_choices.append({"id":"end_hangout","label":"LET THEM GO HOME","player_line":"Thanks for spending time with me. You can head back to your day now."})
 		else:
 			dialogue_choices.append({"id":"invite_hangout","label":"WALK TOGETHER","player_line":"We get along well. Want to walk around the city together for a while?"})
+	_offer_treat()
+
+const TREAT_PRICE := 15
+
+## A kindness a resident will remember: a drink, once a day each.
+func _offer_treat() -> void:
+	if not dialogue_npc_id.begins_with("citizen_") or wallet < TREAT_PRICE or int(treated_on.get(dialogue_npc_id, -1)) == world_day:
+		return
+	var at := maxi(0, dialogue_choices.size() - 1)
+	dialogue_choices.insert(at, {"id":"treat","label":"BUY THEM A DRINK • $%d" % TREAT_PRICE,"player_line":"Here, have a drink on me."})
 
 func respond_to_dialogue(choice_index: int) -> void:
 	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
@@ -1109,6 +1120,14 @@ func respond_to_dialogue(choice_index: int) -> void:
 	if not engine_reply.is_empty():
 		reply = "%s: %s" % [dialogue_npc_name, engine_reply]
 	match choice_id:
+		"treat":
+			if wallet >= TREAT_PRICE:
+				wallet -= TREAT_PRICE
+				treated_on[dialogue_npc_id] = world_day
+				var forgiven := str(npc_memory.get(dialogue_npc_id, "")) == "hurt"
+				npc_memory[dialogue_npc_id] = "kind"
+				relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
+				reply = "%s: %s" % [dialogue_npc_name, "All right. That doesn't undo it, but I hear you." if forgiven else "For me? That's kind. I won't forget it."]
 		"story_start":
 			story_stage = maxi(story_stage, 1)
 			reply = "Brad: That is what I wanted to hear. No shortcuts and no pretending to be somebody we are not. We start by knowing the people who live here. You never know who you will meet or what a small favour can lead to. Go out, talk to people and lend a hand when you can. I will be around. We are in this together."
@@ -1253,6 +1272,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 		var promise_state := str(npc_promises.get(dialogue_npc_id, {}).get("status", ""))
 		if promise_state in ["open", "active", "broken"]:
 			dialogue_choices.insert(0, {"id":"check_promise","label":"CHECK OUR PROMISE","player_line":"I remember I said I would help. Is there anything you need from me now?"})
+		_offer_treat()
 	AudioManager.play_interaction()
 	save_game()
 	hud_updated.emit()
@@ -2508,6 +2528,7 @@ func save_game() -> void:
 	config.set_value("progress", "brad_network_job_target", brad_network_job_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("people", "memory", npc_memory)
+	config.set_value("people", "treated_on", treated_on)
 	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
 	config.set_value("justice", "game_hour", game_hour)
 	config.set_value("justice", "game_minute", game_minute)
@@ -2649,6 +2670,7 @@ func load_game() -> void:
 	brad_network_job_target = config.get_value("progress", "brad_network_job_target", brad_network_job_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	npc_memory = config.get_value("people", "memory", {})
+	treated_on = config.get_value("people", "treated_on", {})
 	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
 	game_minute = int(config.get_value("justice", "game_minute", game_minute))

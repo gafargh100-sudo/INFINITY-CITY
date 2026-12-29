@@ -40,6 +40,8 @@ static func greeting(npc_id: String, memory: String, affinity: int) -> String:
 	var temper := type_of(npc_id)
 	if memory == "hurt":
 		return "You again. You hit me. Stay back." if temper in ["aggressive", "confident", "troublemaker"] else "Please... don't hurt me again."
+	if memory == "kind":
+		return "It's you! Thanks again for the drink."
 	if affinity >= 3:
 		return "There you are again! How have you been?"
 	var lines: Array = TYPES[temper].greet

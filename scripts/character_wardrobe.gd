@@ -1,6 +1,12 @@
 extends RefCounted
 class_name CharacterWardrobe
 
+const CITIZEN_TINTS := [
+	Color(0.95, 0.95, 0.95), Color(0.9, 0.55, 0.5), Color(0.55, 0.7, 0.95), Color(0.6, 0.85, 0.6),
+	Color(0.95, 0.85, 0.5), Color(0.75, 0.6, 0.9), Color(0.5, 0.8, 0.82), Color(0.95, 0.7, 0.45),
+	Color(0.55, 0.55, 0.62), Color(0.85, 0.65, 0.75), Color(0.65, 0.55, 0.45), Color(0.45, 0.6, 0.55),
+]
+
 static func apply(model: Node3D, identity_id: String, asset_id: String) -> void:
 	var palette := _palette(identity_id, asset_id)
 	_tint_clothing(model, palette)
@@ -31,6 +37,8 @@ static func _palette(identity_id: String, _asset_id: String) -> Color:
 		"inmate_03": Color(0.92, 0.62, 0.28),
 		"inmate_04": Color(0.92, 0.62, 0.28)
 	}
+	if identity_id.begins_with("citizen_"):
+		return CITIZEN_TINTS[absi((identity_id + ":clothes").hash()) % CITIZEN_TINTS.size()]
 	return palettes.get(identity_id, Color(0.9, 0.9, 0.9))
 
 

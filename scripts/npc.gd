@@ -115,6 +115,9 @@ func set_story_look_target(target: Vector3) -> void:
 
 func _ready() -> void:
 	add_to_group("talkable_npcs")
+	# Standing on someone must never carry either of them away.
+	platform_floor_layers = 0
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	home_position = global_position
 	destination = home_position
 	rng.randomize()
@@ -333,7 +336,31 @@ func should_avoid_player_after_broken_promise() -> bool:
 	return str(promise.get("status", "")) == "broken" and int(GameState.relationships.get(npc_id, 0)) <= 0
 
 
+var _passing_through := false
+
+## Two bodies in the same spot would otherwise shove each other skyward, so
+## let them pass and step the resident out to the side.
+func _untangle(delta: float) -> void:
+	if not is_instance_valid(GameState.player):
+		return
+	var player: PhysicsBody3D = GameState.player
+	var gap := global_position - player.global_position
+	var flat := Vector2(gap.x, gap.z)
+	var overlapping := flat.length() < (0.75 if _passing_through else 0.5) and absf(gap.y) < 1.9
+	if overlapping != _passing_through:
+		_passing_through = overlapping
+		if overlapping:
+			add_collision_exception_with(player)
+			player.add_collision_exception_with(self)
+		else:
+			remove_collision_exception_with(player)
+			player.remove_collision_exception_with(self)
+	if overlapping:
+		var aside := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.05 else Vector3.RIGHT
+		global_position += aside * 1.6 * delta
+
 func _physics_process(delta: float) -> void:
+	_untangle(delta)
 	_behave(delta)
 	_update_pose(delta)
 

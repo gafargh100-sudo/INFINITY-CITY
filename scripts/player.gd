@@ -86,6 +86,9 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 
 func _ready() -> void:
 	process_priority = 100
+	# People are not moving platforms: standing on one must not fling you.
+	platform_floor_layers = 0
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	camera_pivot = get_node("CameraPivot")
 	look_rotation = camera_pivot.rotation
 	visual_root = Node3D.new()

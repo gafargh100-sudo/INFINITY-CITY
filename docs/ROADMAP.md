@@ -12,10 +12,12 @@ unfinished work complete.
       switches, empty space clears; auto-clear; firearm and melee.
 - [x] A4. Prison cells of up to four, quarrels, officers step in, only the starter
       is punished.
-- [ ] A2, A3, A5. Done so far: ten temperaments, witness reactions, memory of
-      being hit. Still to do: daily routines and entering buildings, time-of-day
-      density, more clothing variety, remembering kind acts. City populations
-      for the two new cities arrive with C. (Plan 1 steps 4, 5.)
+- [x] A2, A3, A5. Ten temperaments, witness reactions, daily routines (home,
+      work, lunch, errands, leisure, sleep) with entering buildings, fewer people
+      out at night, varied height and clothing colour, memory of blows and of
+      kindness. Still waiting on C: farming routines, different communities and
+      the two new cities' populations. Residents travel on foot only.
+      (Plan 1 step 5 done in part; step 4 pavement walking.)
 - [ ] B6-B11. Combat: armed NPCs, weapon switching, punch/kick/block/dodge,
       firearms with line of sight and reload, synced reactions, injuries,
       witnesses and police. (Includes plan 1 step 9 combat sounds; no footsteps.)
