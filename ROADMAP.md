@@ -244,13 +244,14 @@ INFINITY CITY is a collaborative project. Claude is expected to contribute as an
 
 ## Multi-contributor recommendations and prioritisation
 
-INFINITY CITY uses one shared GitHub repository as the team's source of truth. The project owner welcomes independent recommendations from ChatGPT (OpenAI), Claude and Grok. Each contributor must bring their own judgement and must not simply copy another contributor's list.
+INFINITY CITY uses one shared GitHub repository as the team's source of truth. The project owner welcomes independent recommendations from ChatGPT (OpenAI), Claude, Grok and Gemini. Each contributor must bring their own judgement and must not simply copy another contributor's list.
 
 ### Required recommendation reports
 
 - [x] **OpenAI / ChatGPT:** `docs/OPENAI_RECOMMENDATIONS.md` — initial independent report committed for team review.
 - [ ] **Claude:** create and maintain `docs/CLAUDE_RECOMMENDATIONS.md`. Inspect the actual repository and roadmap first; provide independent technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
 - [ ] **Grok:** create and maintain `docs/GROK_RECOMMENDATIONS.md`. Independently inspect the repository and roadmap; provide its own technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
+- [ ] **Gemini:** `docs/GEMINI_RECOMMENDATIONS.md` — draft proposal received; pending project-owner review. The current submission is based on manifest-only inspection, so code-level observations must be verified against readable source before being treated as findings.
 
 ### Prioritisation standard
 
@@ -265,13 +266,13 @@ Every recommendation must include:
 ### Team review and integration
 
 1. Contributors independently inspect and write their reports; do not treat another contributor's proposal as your own independent finding.
-2. Claude should add his report and a prioritised summary to the roadmap's recommendations section, then link the full report here. Grok should do the same with his own report. Keep full details in the contributor report files so ROADMAP.md remains readable.
+2. Claude and Grok should add their reports and prioritised summaries to the roadmap's recommendations section, then link the full reports here. Gemini's draft report is linked for review; any source-level conclusions must be verified before acceptance. Keep full details in contributor report files so ROADMAP.md remains readable.
 3. Compare proposals, identify agreement, disagreement, duplicates and missing evidence. Preserve attribution when consolidating overlapping ideas.
 4. Present major trade-offs and a recommended order to the project owner. Do not silently convert proposals into approved implementation tasks.
 5. Once the project owner approves an item, add it to the relevant roadmap section with acceptance criteria and dependencies.
 6. Update report and roadmap statuses only when supported by evidence. A recommendation is not implementation, and a code change is not verification.
 
-**Working principle:** one repository, three independent AI contributors, one shared project vision, and the project owner retains final scope and priority decisions.
+**Working principle:** one repository, four independent AI contributors, one shared project vision, and the project owner retains final scope and priority decisions.
 
 ## Progress log
 
@@ -291,5 +292,9 @@ Every recommendation must include:
 - Claude owns implementation, debugging, automated validation and Android listening checks. Documentation is not evidence of a working feature; do not mark complete until runtime behaviour and tests are verified.
 
 ### 2026-12-30 — collaborative technical recommendations
-- Added a roadmap section inviting Claude to contribute independent technical ideas, constructive challenges, research-backed recommendations and a maintained proposal backlog.
+- Added a roadmap section inviting independent technical ideas, constructive challenges, research-backed recommendations and a maintained proposal backlog from the AI contributors.
 - Significant changes remain subject to discussion and approval; recommendations are kept distinct from implemented or approved scope.
+
+### 2026-12-30 — Gemini recommendations draft received
+- Recorded `docs/GEMINI_RECOMMENDATIONS.md` as a draft proposal pending project-owner review.
+- Gemini reported that its first audit was manifest-only; code-level conclusions remain unverified until the relevant source files are inspected.
