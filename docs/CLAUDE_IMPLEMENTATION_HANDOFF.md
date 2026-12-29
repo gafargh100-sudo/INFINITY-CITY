@@ -1,0 +1,93 @@
+# Claude Implementation Handoff — INFINITY CITY
+
+## Assignment
+
+Work on the existing **gafargh100-sudo/INFINITY-CITY** Godot 4 project. This is an Android-first 3D life simulation, not a new project. Preserve existing gameplay and project structure. Follow `ROADMAP.md` as the canonical checklist.
+
+The user's direction: make the city feel like a convincing human world; let NPCs and their lived experiences teach through play; make touch controls comfortable and predictable; keep dialogue from hiding the world; ensure every verb produces the action it promises; raise visual quality without sacrificing Android performance.
+
+## Required working method
+
+1. Inspect the existing code before editing. Identify the exact scripts/scenes responsible for each behaviour.
+2. Capture the baseline and report the current branch/commit, Godot version, CI status, and known defects.
+3. Work in small independent sections. Do not attempt a risky whole-project rewrite.
+4. Preserve save compatibility. Add explicit save migrations when adding persistent NPC/action state.
+5. Add automated regression tests and run the existing Godot validation workflow after each section.
+6. Do not mark roadmap items done until acceptance criteria pass. Distinguish code/CI verification from physical Android playtesting.
+7. After a section is complete, package the complete runnable project as a ZIP from the exact tested commit. Include a manifest with commit SHA, Godot version, tests, device validation status and known limitations.
+8. Keep licences and asset credits. Do not add paid services or unlicensed assets without approval.
+9. Never claim photorealism or stable frame rate without visual review and device measurements.
+
+## Work packages
+
+### WP1 — Baseline and action audit
+- Map NPC definitions, routines, dialogue, social state, save/load, player controls, vehicle controls, interaction prompts and all visible verbs.
+- Produce an action matrix: verb, UI location, target, current code path, actual effect, mismatch, required fix, test.
+- Find every instance where a label implies a physical action but only changes a counter/flag.
+- Do not change gameplay in the audit-only commit unless a clear blocker is found and separately documented.
+
+### WP2 — Verb-to-world action integrity (priority)
+Build a canonical action contract/registry. For each action define actor, target, preconditions, physical animation/interaction, state transition, inventory/money/time effects, feedback, failure cases and save persistence.
+
+Critical example:
+- Buy meal: payment and order/fulfilment state.
+- Collect meal: player approaches the actual meal/serving point and performs a pickup or handover; the item becomes carried or enters inventory.
+- Eat meal: separate consume action; item is removed and hunger/energy/mood changes.
+- Cooking must use ingredients and a cooking station, then place a prepared meal in the world.
+- Delivery requires the correct item to be carried to the recipient and handed over before completion/reward.
+
+Do not represent physical collection with a UI-only counter. If the current project cannot support a promised verb, implement the physical action or change the label so it truthfully describes what happens.
+
+### WP3 — Touch joystick and driving
+- Inspect current mobile control implementation and reproduce the premature walk/jog/run triggering.
+- Increase effective touch area and visual size; allow repositioning within safe bounds and saved layout settings.
+- Implement touch ownership/capture, stable initial touch origin, dead zone, smoothing and hysteresis between walk/jog/run.
+- Ensure thumb settling and micro-drift do not start movement.
+- Separate on-foot and vehicle input profiles. Validate steering, low-speed precision, acceleration and braking.
+- Test release, multitouch, edges, left/right-handed use and varied aspect ratios.
+
+### WP4 — Dialogue and HUD
+- Replace screen-covering dialogue with a compact anchored panel.
+- Keep NPC and world visible; keep line and response choices readable and tappable.
+- Audit all UI panels and interaction prompts for overlap and obstruction.
+- Respect Android safe areas, aspect ratios and font scaling.
+- Avoid adding more full-screen panels to solve small interaction problems.
+
+### WP5 — Six-domain human-world learning and replayability
+Implement the six domains through NPCs and events:
+1. Human nature — emotions, ambition, relationships, trust, fear, motivation.
+2. Ethics — integrity, responsibility, fairness, loyalty, consequences.
+3. Culture — varied societies' ways of understanding and interacting with the world.
+4. Tradition — customs, heritage, family and community values.
+5. Lifestyle — daily routines, work, health, social life and personal development.
+6. Human interaction — communication, friendship, negotiation, leadership and conflict.
+
+Do not build six passive lesson menus. Give NPCs distinct profiles, values, motives, schedules, relationships, boundaries and memories. Their states and the player's choices must affect conversations, trust, opportunities, routines, missions and world events. Different NPCs may participate in several domains. Represent cultures respectfully and avoid stereotypes.
+
+Create replay value through persistent consequences and evolving lives: NPCs remember help, promises, missed commitments, gifts, conflict and reconciliation; recurring events and personal goals change over time; repeat visits reveal new situations rather than repetitive daily reward prompts.
+
+### WP6 — Graphics and performance
+- Audit existing stylized human GLBs and procedural assets; identify highest-impact quality gaps.
+- Improve human proportions, faces, skin/hair, clothing, footwear, rigs, expressions, gestures and contextual animations.
+- Upgrade high-visibility buildings, interiors, vehicles, roads and props with coherent PBR materials and scale.
+- Use LOD, instancing, shared materials, culling and collision proxies.
+- Keep the mobile-safe renderer baseline unless measured evidence supports another tier.
+- Report sustained frame-time, memory, thermal and loading measurements on target Android hardware. If no physical device is available, leave device validation open.
+
+## Definition of done per section
+
+- Feature works in the actual game, not only in a menu or code stub.
+- Automated tests cover critical state transitions and regressions.
+- Existing save data is preserved or migrated.
+- Godot import/parser/headless smoke tests pass.
+- UI and gameplay are manually reviewed in-engine; Android device checks are recorded where applicable.
+- Roadmap status is updated honestly.
+- Full project ZIP is generated from the tested commit and verified to extract/open.
+
+## User's priority
+
+The user expects semantic precision. Think through what an action means in the physical world before implementing it. A character must actually perform the action, the correct object/state must change, and the player must be able to see and understand the result. Do not use UI counters as substitutes for physical gameplay.
+
+## Current status
+
+This is a handoff specification, not evidence that any of these work packages are implemented. Begin with WP1 and report findings before modifying core systems. Then implement WP2 first, followed by WP3 and WP4. Keep the remaining work open and visible in ROADMAP.md.
