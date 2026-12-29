@@ -241,6 +241,38 @@ INFINITY CITY is a collaborative project. Claude is expected to contribute as an
 **Acceptance:** recommendations are documented with rationale and impact; significant decisions are surfaced for discussion; approved recommendations are incorporated into the roadmap and implementation plan. Recommendations must not be reported as implemented features.
 
 
+
+## Multi-contributor recommendations and prioritisation
+
+INFINITY CITY uses one shared GitHub repository as the team's source of truth. The project owner welcomes independent recommendations from ChatGPT (OpenAI), Claude and Grok. Each contributor must bring their own judgement and must not simply copy another contributor's list.
+
+### Required recommendation reports
+
+- [x] **OpenAI / ChatGPT:** `docs/OPENAI_RECOMMENDATIONS.md` — initial independent report committed for team review.
+- [ ] **Claude:** create and maintain `docs/CLAUDE_RECOMMENDATIONS.md`. Inspect the actual repository and roadmap first; provide independent technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
+- [ ] **Grok:** create and maintain `docs/GROK_RECOMMENDATIONS.md`. Independently inspect the repository and roadmap; provide its own technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
+
+### Prioritisation standard
+
+Every recommendation must include:
+- Priority: **P0 critical/foundation**, **P1 high impact**, **P2 valuable**, or **P3 exploratory**.
+- Player/project benefit and the problem it solves.
+- Technical rationale and evidence or a clearly labelled assumption.
+- Dependencies, affected systems and integration risks.
+- Estimated complexity (small/medium/large) and a suggested validation method.
+- Status: proposed, needs research, accepted, deferred, rejected or implemented-and-verified.
+
+### Team review and integration
+
+1. Contributors independently inspect and write their reports; do not treat another contributor's proposal as your own independent finding.
+2. Claude should add his report and a prioritised summary to the roadmap's recommendations section, then link the full report here. Grok should do the same with his own report. Keep full details in the contributor report files so ROADMAP.md remains readable.
+3. Compare proposals, identify agreement, disagreement, duplicates and missing evidence. Preserve attribution when consolidating overlapping ideas.
+4. Present major trade-offs and a recommended order to the project owner. Do not silently convert proposals into approved implementation tasks.
+5. Once the project owner approves an item, add it to the relevant roadmap section with acceptance criteria and dependencies.
+6. Update report and roadmap statuses only when supported by evidence. A recommendation is not implementation, and a code change is not verification.
+
+**Working principle:** one repository, three independent AI contributors, one shared project vision, and the project owner retains final scope and priority decisions.
+
 ## Progress log
 
 ### 2026-12-29
