@@ -130,23 +130,60 @@ Create a canonical action registry and audit every player-facing verb, button, d
 
 **Acceptance:** no visible verb claims an action that did not happen; item and money state match the physical interaction; failed preconditions explain why; saves preserve the result; mission objectives cannot be completed by skipping the required action.
 
-## Section 5 — Human-scale graphics, animation and world construction
+## Section 5 — Complete-world visual fidelity, physical environment and collision
 
-- [ ] Audit every prominent human model for realistic proportions, face/skin/hair materials, clothing fit, footwear, rig integrity and animation quality.
-- [ ] Prioritise original high-quality human characters with distinct faces, hairstyles, body proportions, outfits and believable locomotion; avoid toy-like silhouettes and generic repeated meshes.
-- [ ] Improve facial expression, eye direction, head/hand gestures, interaction poses, locomotion blending, sitting, eating, carrying, working and driving animations.
-- [ ] Replace high-visibility procedural placeholder buildings, vehicles, interiors and street props with coherent, detailed, correctly scaled authored assets.
-- [ ] Improve architecture, façade depth, windows, signage, materials, road markings, sidewalks, vegetation, furniture, lighting and environmental storytelling.
-- [ ] Use consistent PBR material response, believable texture scale, controlled reflections, shadows and colour grading.
-- [ ] Keep original IP and verify all asset licences and credits.
-- [ ] Build a quality tier: hero assets, mid-distance assets and distant LODs; use instancing, shared materials, occlusion/frustum culling and collision proxies.
-- [ ] Keep the Android GL Compatibility profile as the safe baseline unless measured tests justify an optional higher tier.
-- [ ] Measure frame time (not just average FPS), memory, thermal behaviour, loading time and stutter on the target Samsung device.
-- [ ] Establish performance budgets and automated asset-size checks; reduce costly effects before sacrificing control responsiveness.
+Graphics and appearance apply to the entire world, not only human characters. This section covers the player, every NPC, vehicles, interiors, buildings, distant mountain and skyline views, roads, terrain, barriers, props, weather, lighting, effects, animation, physics presentation and collision.
 
-**Acceptance:** representative street, indoor, character and vehicle scenes meet an agreed visual review checklist; no major floating/intersection/material defects; measured Android performance is stable for a sustained play session. Do not label the game photorealistic without evidence.
+- [ ] Audit player and NPC models for believable human proportions, faces, skin/hair materials, clothing fit, footwear, rigs and animation quality.
+- [ ] Create distinct, high-quality human appearances with natural locomotion, facial expression, eye direction, gestures, interaction poses and contextual animations.
+- [ ] Upgrade vehicles across exterior bodywork, wheels, glass, lights, interiors, materials, suspension presentation, damage and animation.
+- [ ] Improve the full environment: architecture, façade depth, windows, signage, interiors, roads, lane markings, sidewalks, terrain, vegetation, barriers, street furniture, distant mountains, skyline and horizon transitions.
+- [ ] Ensure scale, perspective, texture density, material response, lighting, shadows, reflections, colour grading and weather remain coherent from close-up to distant views.
+- [ ] Audit collision and physics across roads, curbs, barriers, buildings, vehicles, props, slopes and terrain. Collision shapes must match visible geometry closely enough to prevent floating, clipping, invisible walls, snagging and vehicles passing through solid objects.
+- [ ] Improve camera behaviour, occlusion handling, draw distance and LOD transitions so the world remains convincing while moving and driving.
+- [ ] Use hero, mid-distance and distant asset tiers; use instancing, shared materials, culling and efficient collision proxies without visibly degrading important objects.
+- [ ] Preserve original IP and verify asset licences and credits.
+- [ ] Keep Android GL Compatibility as the safe baseline unless measured tests justify an optional higher tier.
+- [ ] Measure frame time, memory, thermal behaviour, loading time and stutter on target Android hardware; set explicit performance budgets.
 
-## Section 6 — QA, packaging and release discipline
+**Acceptance:** representative player, NPC, vehicle, road, barrier, terrain/mountain, interior and street scenes pass a visual and collision review; no major visible/collision mismatch; Android performance is measured in a sustained play session. Do not claim perfection or photorealism without evidence.
+
+## Section 6 — Hearing: audio, speech, radio and soundscape
+
+Treat hearing as one complete world system. What the player hears must match what is happening, where it is happening, and what the player is doing. Audio is not decorative background added after gameplay; it is part of immersion and feedback.
+
+### World sound and ambience
+- [ ] Build layered, location-aware ambience for streets, homes, shops, workplaces, roads, nature, weather and community spaces.
+- [ ] Use spatial 3D audio with believable distance attenuation, direction, occlusion and interior/exterior transitions.
+- [ ] Add contextual sound effects for footsteps by surface, doors, vehicles, traffic, horns, engines, tyres, collisions, object handling, cooking, eating, household activity and interactions.
+- [ ] Ensure sound effects correspond to actual physical actions and state changes; never play a pickup, impact, door or engine sound when that action did not occur.
+- [ ] Mix ambience, effects, speech and music with sensible priorities, ducking and dynamic range; prevent harsh clipping and repetitive sound loops.
+
+### Conversational talk and human voices
+- [ ] Give player/NPC conversations natural voice delivery where voice assets are available: appropriate timing, pauses, emotion, conversational turn-taking and contextual reactions.
+- [ ] Match spoken lines to the displayed dialogue and NPC identity; avoid mismatched voices or speech that continues after a conversation ends.
+- [ ] Support subtitles/captions, text fallback, volume controls and accessibility options.
+- [ ] Add spatial positioning and indoor/outdoor acoustic differences for NPC speech.
+- [ ] Keep voice casting, generated speech and recorded material properly licensed and culturally respectful.
+
+### Radio stations in vehicles and at home
+- [ ] Build an in-world radio system accessible inside vehicles and at home through believable radio devices or controls.
+- [ ] Provide multiple fictional stations with distinct formats, station identities, presenters, music programming, news/community segments and transitions.
+- [ ] Radio must be controllable: power, station selection, tuning/next station, volume, mute and persistence where appropriate.
+- [ ] Radio playback should respond to context: enter/exit vehicle, leave home, switch devices, turn off the radio and change audio focus without duplicated playback.
+- [ ] Use only original, public-domain or properly licensed music, speech and station content. Do not embed unlicensed commercial tracks.
+- [ ] Design a content pipeline for adding stations and programmes without hard-coding all content into gameplay scripts.
+
+### Audio engineering and validation
+- [ ] Establish a consistent loudness/mixing target and prevent clipping, sudden volume jumps and overlapping loops.
+- [ ] Add audio settings for master, ambience, effects, voices and radio/music, with saved preferences.
+- [ ] Profile audio CPU/memory use and test Bluetooth/headphones, phone speaker and mute/silent behaviour where supported.
+- [ ] Test indoor/outdoor transitions, vehicle movement, radio handoff, NPC dialogue, save/load and interruption/resume.
+- [ ] Keep audio assets compressed appropriately while preserving perceptual quality.
+
+**Acceptance:** a complete playthrough slice has coherent ambience, physical action sounds, NPC conversational audio/subtitle fallback, and working vehicle/home radio; spatial and volume behaviour is reviewed on Android; all assets have clear rights. No claim of “perfect sound” without listening tests across representative devices.
+
+## Section 7 — QA, packaging and release discipline
 
 - [ ] Expand Godot headless regression coverage for NPC state, saves, action contracts, movement state, UI layout and mission flow.
 - [ ] Add reproducible touch/UI test scenarios and record manual device checks.
@@ -163,15 +200,16 @@ Create a canonical action registry and audit every player-facing verb, button, d
 3. Section 2 joystick and driving touch stability.
 4. Section 3 dialogue/HUD visibility.
 5. Section 1 NPC profile, memory and six-domain slice, then expand domain journeys.
-6. Section 5 art pipeline and measured quality upgrades in small batches.
-7. Section 6 regression, device validation and ZIP release for every section.
+6. Section 5 complete-world visual and collision quality in measured batches.
+7. Section 6 hearing: ambience, voices, radio and sound validation.
+8. Section 7 regression, device validation and ZIP release for every section.
 
 ## Open backlog
 
 - [ ] Traffic lane discipline, congestion and collision avoidance.
 - [ ] Multi-floor navigation, stairs, elevators and door interactions.
 - [ ] Richer family and household simulation.
-- [ ] Distinct NPC voices, lip-sync and contextual facial animation.
+- [ ] Expanded NPC voice casting, lip-sync and contextual facial animation.
 - [ ] Expanded vehicle classes, interiors, damage, repair and service interactions.
 - [ ] Mission journal and wider consequence chains.
 - [ ] Accessibility options and localisation.
@@ -183,3 +221,8 @@ Create a canonical action registry and audit every player-facing verb, button, d
 - Created this regenerated roadmap and a detailed Claude implementation handoff.
 - Repository baseline documentation describes an Android-first Godot 4 project with existing NPC routines, conversations, missions, inventory, home, vehicles and procedural/GLB assets. These are existing documented systems, not proof that every feature is currently verified in a device build.
 - No gameplay section is marked complete by this roadmap update. The baseline capture and all new gameplay acceptance checks remain open.
+
+### 2026-12-29 — audiovisual scope clarified
+- Expanded Section 5 to cover the entire visible world, including player, NPCs, vehicles, mountain/terrain/road/barrier views, collision and physical presentation.
+- Added Section 6, Hearing: world ambience, spatial sound, conversational voices, vehicle and home radio stations, audio mixing, accessibility, licensing and Android listening validation.
+- Renumbered QA and packaging as Section 7. All audiovisual implementation items remain open until built and tested.
