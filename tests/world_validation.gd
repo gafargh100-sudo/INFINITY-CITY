@@ -141,6 +141,15 @@ func _run() -> void:
 	await _frames(90)
 	_check(not world.residents.has("aurora") and not world.settlements.aurora.visible, "and it is put away when you leave")
 
+	# Each body drives differently.
+	var sports := VehicleStyle.handling_of("performance_coupe")
+	var van := VehicleStyle.handling_of("delivery_van")
+	_check(sports[0] > van[0] and sports[2] > van[2] and sports[3] > van[3], "a coupe is quicker, stops harder and turns faster than a van")
+	var bodies: Dictionary = {}
+	for id in GameState.VEHICLE_CATALOG:
+		bodies[VehicleStyle.owned_style(id)] = true
+	_check(bodies.size() >= 7, "the showroom has at least seven different bodies (%d)" % bodies.size())
+
 	# Highway traffic.
 	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
 	var kinds: Dictionary = {}

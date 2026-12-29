@@ -9,7 +9,24 @@ const LENGTHS := {"sedan-01": 4.4, "suv-01": 4.5, "hatchback-01": 3.8, "sports-c
 const DEFAULT_LENGTH := 4.4
 
 # Showroom id keyword to body, checked in order.
-const OWNED_STYLES := [["super", "race-car-01"], ["sport", "sports-car-01"], ["coupe", "sports-car-01"], ["gt", "sports-car-01"], ["convertible", "sports-car-01"], ["rally", "rally-car-01"], ["wagon", "rally-car-01"], ["micro", "hatchback-01"], ["hatch", "hatchback-01"], ["pickup", "pickup-truck-01"], ["truck", "pickup-truck-01"], ["van", "delivery-van-01"], ["suv", "suv-01"], ["crossover", "suv-01"], ["4x4", "suv-01"]]
+const OWNED_STYLES := [["super", "race-car-01"], ["hyper", "race-car-01"], ["tourer", "sports-car-01"], ["sport", "sports-car-01"], ["coupe", "sports-car-01"], ["gt", "sports-car-01"], ["convertible", "sports-car-01"], ["rally", "rally-car-01"], ["wagon", "rally-car-01"], ["micro", "hatchback-01"], ["hatch", "hatchback-01"], ["pickup", "pickup-truck-01"], ["truck", "pickup-truck-01"], ["van", "delivery-van-01"], ["suv", "suv-01"], ["crossover", "suv-01"], ["4x4", "suv-01"]]
+
+
+# How each body drives: top speed (m/s), pull, braking and steering.
+const HANDLING := {
+	"race-car-01": [29.0, 12.0, 19.0, 1.4],
+	"sports-car-01": [27.0, 11.0, 18.0, 1.35],
+	"rally-car-01": [25.0, 10.0, 17.0, 1.45],
+	"sedan-01": [22.0, 8.0, 16.0, 1.25],
+	"suv-01": [21.0, 7.0, 15.0, 1.1],
+	"hatchback-01": [20.0, 8.5, 16.0, 1.4],
+	"pickup-truck-01": [20.0, 6.5, 13.0, 1.05],
+	"delivery-van-01": [18.0, 5.5, 12.0, 0.95],
+}
+
+
+static func handling_of(vehicle_id: String) -> Array:
+	return HANDLING.get(owned_style(vehicle_id), HANDLING["sedan-01"])
 
 
 static func length_of(model_id: String) -> float:

@@ -28,6 +28,11 @@ var front_lamp_damaged: bool = false
 var rear_lamp_damaged: bool = false
 
 func _ready() -> void:
+	var handling := VehicleStyle.handling_of(vehicle_id)
+	max_speed = handling[0]
+	acceleration = handling[1]
+	braking = handling[2]
+	steering_rate = handling[3]
 	_build_vehicle()
 	_restore_vehicle_damage_profile()
 	add_to_group("owned_player_vehicle")
@@ -71,7 +76,8 @@ func _physics_process(delta: float) -> void:
 		current_speed = move_toward(current_speed, damaged_max_speed, acceleration * lerpf(0.48, 1.0, condition_ratio) * gas * engine_pull * delta)
 	elif brake > 0.05:
 		if current_speed > 0.45 or current_speed < -0.45:
-			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
+			# Brakes are sized for the speed, so a fast car can still stop.
+			current_speed = move_toward(current_speed, 0.0, braking * brake * (1.0 + _boost_ratio() * 0.5) * delta)
 		else:
 			# Reverse is deliberately slower than forward travel and engages only
 			# after the car has nearly stopped, like a simple automatic gearbox.
@@ -83,7 +89,7 @@ func _physics_process(delta: float) -> void:
 	var speed_ratio := clampf(absf(current_speed) / maxf(max_speed, 0.1), 0.0, 1.0)
 	# Steering is deliberately quick for parking, then progressively heavier
 	# at speed. Reverse steering follows the direction of travel.
-	var steering_response := lerpf(1.38, 0.48, speed_ratio)
+	var steering_response := lerpf(1.38, 0.48, speed_ratio) - _boost_ratio() * 0.12
 	if absf(current_speed) > 0.18:
 		var steering_damage := (1.0 - clampf(vehicle_condition / 100.0, 0.0, 1.0)) * 0.18
 		rotation.y -= steer * (1.0 + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
@@ -134,12 +140,21 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 		if is_instance_valid(camera) and float(driver.get("cinematic_time_remaining")) <= 0.0:
-			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0, minf(1.0, delta * 2.5))
+			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0 + _boost_ratio() * 6.0, minf(1.0, delta * 2.5))
+			var spring := camera.get_parent() as SpringArm3D
+			if is_instance_valid(spring):
+				# The camera drops back as the car gathers speed, to show more road.
+				spring.spring_length = lerpf(spring.spring_length, 6.6 + speed_ratio * 0.8 + _boost_ratio() * 1.2, minf(1.0, delta * 2.0))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
 		if not is_instance_valid(steering_wheel):
 			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
 		if is_instance_valid(steering_wheel):
 			steering_wheel.rotation.z = _last_steer * 0.52
+
+
+## 0 up to the normal top speed, 1 flat out on the highway.
+func _boost_ratio() -> float:
+	return clampf((absf(current_speed) - max_speed) / (max_speed * (WorldData.HIGHWAY_BOOST - 1.0)), 0.0, 1.0)
 
 
 func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: float) -> void:

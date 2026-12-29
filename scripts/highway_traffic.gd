@@ -3,6 +3,9 @@ extends Node3D
 # Heavy and light traffic going round the highway loop in both directions.
 
 const LANE := 4.5
+# Bodies from the car pack, used once downloaded. Tankers keep their own shape.
+const STYLES := {"coach": ["city-bus-01"], "truck": ["box-truck-01"], "van": ["delivery-van-01"],
+	"car": ["sedan-01", "sports-car-01", "hatchback-01", "rally-car-01"], "suv": ["suv-01", "pickup-truck-01", "black-suv-cab"]}
 const COUNT := 24
 # [kind, length, width, height, speed m/s]
 const KINDS := [
@@ -27,8 +30,25 @@ func _ready() -> void:
 		var body := _build(kind, index)
 		add_child(body)
 		var record := {"body": body, "s": total * float(index / 2) / float(COUNT / 2) + (30.0 if direction < 0 else 0.0), "direction": direction, "speed": float(kind[4]), "now": float(kind[4]), "half": float(kind[1]) * 0.5, "kind": kind[0]}
+		if STYLES.has(kind[0]):
+			var options: Array = STYLES[kind[0]]
+			record["style"] = options[(index / KINDS.size()) % options.size()]
 		vehicles.append(record)
 		_place(record)
+	GameZoneAssets.assets_updated.connect(apply_styles)
+	apply_styles()
+
+
+## Swaps the simple bodies for car pack models as they arrive.
+func apply_styles() -> void:
+	for record in vehicles:
+		if not record.has("style") or record.get("styled", false):
+			continue
+		var visual: Node3D = record.body.get_node("Visual")
+		if VehicleStyle.apply(visual, record.style):
+			record.styled = true
+			for item in visual.find_children("*", "GeometryInstance3D", true, false):
+				(item as GeometryInstance3D).visibility_range_end = 260.0
 
 
 func _paint(color: Color, roughness := 0.4) -> StandardMaterial3D:
@@ -78,45 +98,48 @@ func _build(kind: Array, index: int) -> AnimatableBody3D:
 	var color := Color.from_hsv(fmod(index * 0.137, 1.0), 0.6, 0.8)
 	var glass := Color(0.12, 0.2, 0.28)
 	var front := length * 0.5
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	body.add_child(visual)
 	match str(kind[0]):
 		"tanker":
-			_box(body, Vector3(width, 2.4, 2.6), Vector3(0, 1.9, front - 1.3), color)
-			_box(body, Vector3(width - 0.2, 0.8, 0.1), Vector3(0, 2.5, front + 0.02), glass, 0.1)
+			_box(visual, Vector3(width, 2.4, 2.6), Vector3(0, 1.9, front - 1.3), color)
+			_box(visual, Vector3(width - 0.2, 0.8, 0.1), Vector3(0, 2.5, front + 0.02), glass, 0.1)
 			var tank := CylinderMesh.new()
 			tank.top_radius = 1.25
 			tank.bottom_radius = 1.25
 			tank.height = length - 3.4
-			_part(body, tank, Vector3(0, 2.05, -1.6), Color(0.82, 0.84, 0.86), 0.2).rotation.x = PI / 2.0
-			_box(body, Vector3(2.56, 0.5, 0.2), Vector3(0, 2.05, -1.6), Color(0.85, 0.12, 0.08))
-			_box(body, Vector3(1.4, 0.35, length - 0.6), Vector3(0, 0.8, 0), Color(0.1, 0.1, 0.11))
+			_part(visual, tank, Vector3(0, 2.05, -1.6), Color(0.82, 0.84, 0.86), 0.2).rotation.x = PI / 2.0
+			_box(visual, Vector3(2.56, 0.5, 0.2), Vector3(0, 2.05, -1.6), Color(0.85, 0.12, 0.08))
+			_box(visual, Vector3(1.4, 0.35, length - 0.6), Vector3(0, 0.8, 0), Color(0.1, 0.1, 0.11))
 		"coach":
-			_box(body, Vector3(width, 2.5, length), Vector3(0, 1.95, 0), color)
-			_box(body, Vector3(width + 0.02, 0.9, length - 1.0), Vector3(0, 2.4, 0), glass, 0.1)
-			_box(body, Vector3(width + 0.03, 0.18, length), Vector3(0, 1.35, 0), Color(0.95, 0.95, 0.95))
+			_box(visual, Vector3(width, 2.5, length), Vector3(0, 1.95, 0), color)
+			_box(visual, Vector3(width + 0.02, 0.9, length - 1.0), Vector3(0, 2.4, 0), glass, 0.1)
+			_box(visual, Vector3(width + 0.03, 0.18, length), Vector3(0, 1.35, 0), Color(0.95, 0.95, 0.95))
 		"truck":
-			_box(body, Vector3(width, 2.4, 2.4), Vector3(0, 1.9, front - 1.2), color)
-			_box(body, Vector3(width - 0.2, 0.8, 0.1), Vector3(0, 2.5, front + 0.02), glass, 0.1)
-			_box(body, Vector3(width, 2.6, length - 2.9), Vector3(0, 2.15, -1.45), Color(0.88, 0.88, 0.9))
-			_box(body, Vector3(1.4, 0.35, length - 0.6), Vector3(0, 0.75, 0), Color(0.1, 0.1, 0.11))
+			_box(visual, Vector3(width, 2.4, 2.4), Vector3(0, 1.9, front - 1.2), color)
+			_box(visual, Vector3(width - 0.2, 0.8, 0.1), Vector3(0, 2.5, front + 0.02), glass, 0.1)
+			_box(visual, Vector3(width, 2.6, length - 2.9), Vector3(0, 2.15, -1.45), Color(0.88, 0.88, 0.9))
+			_box(visual, Vector3(1.4, 0.35, length - 0.6), Vector3(0, 0.75, 0), Color(0.1, 0.1, 0.11))
 		"van":
-			_box(body, Vector3(width, 1.8, length - 1.2), Vector3(0, 1.4, -0.6), color)
-			_box(body, Vector3(width, 1.0, 1.2), Vector3(0, 1.0, front - 0.6), color)
-			_box(body, Vector3(width - 0.2, 0.7, 0.1), Vector3(0, 1.85, front - 1.18), glass, 0.1)
+			_box(visual, Vector3(width, 1.8, length - 1.2), Vector3(0, 1.4, -0.6), color)
+			_box(visual, Vector3(width, 1.0, 1.2), Vector3(0, 1.0, front - 0.6), color)
+			_box(visual, Vector3(width - 0.2, 0.7, 0.1), Vector3(0, 1.85, front - 1.18), glass, 0.1)
 		_:
 			var tall: float = height - 0.9
-			_box(body, Vector3(width, 0.62, length), Vector3(0, 0.7, 0), color)
-			_box(body, Vector3(width - 0.2, tall, length * (0.5 if kind[0] == "car" else 0.66)), Vector3(0, 1.0 + tall * 0.5, -0.3), glass, 0.1)
-			_box(body, Vector3(width - 0.18, 0.1, length * (0.42 if kind[0] == "car" else 0.6)), Vector3(0, 1.02 + tall, -0.35), color)
+			_box(visual, Vector3(width, 0.62, length), Vector3(0, 0.7, 0), color)
+			_box(visual, Vector3(width - 0.2, tall, length * (0.5 if kind[0] == "car" else 0.66)), Vector3(0, 1.0 + tall * 0.5, -0.3), glass, 0.1)
+			_box(visual, Vector3(width - 0.18, 0.1, length * (0.42 if kind[0] == "car" else 0.6)), Vector3(0, 1.02 + tall, -0.35), color)
 	var radius := 0.36 if length < 6.0 else 0.55
 	var axles: Array = [front - 1.0, -front + 1.0]
 	if length > 8.0:
 		axles.append(-front + 2.4)
 	for z in axles:
 		for x in [-width * 0.5, width * 0.5]:
-			_wheel(body, Vector3(x, radius, z), radius)
+			_wheel(visual, Vector3(x, radius, z), radius)
 	for x in [-width * 0.32, width * 0.32]:
-		_box(body, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.85, front + 0.04), Color(1.0, 0.97, 0.8), 0.1)
-		_box(body, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.85, -front - 0.04), Color(0.9, 0.08, 0.05), 0.2)
+		_box(visual, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.85, front + 0.04), Color(1.0, 0.97, 0.8), 0.1)
+		_box(visual, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.85, -front - 0.04), Color(0.9, 0.08, 0.05), 0.2)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(width, height, length)
