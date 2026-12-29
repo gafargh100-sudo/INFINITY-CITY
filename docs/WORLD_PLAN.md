@@ -9,6 +9,8 @@ map, GPS and traffic all read from it.
 | Infinity City | city | 0, 0 | The original city: missions, prison, services |
 | Port Aurora | harbour city | 325, 335 | Pale and teal flat roofs, sea, piers, lighthouse, cranes |
 | Highridge | mountain city | -320, -315 | Stone and timber gables, observatory, lodge |
+| Maple Heights | suburb | -327, -90 | Pastel family homes, small park |
+| Ironside Works | industrial estate | 360, -95 | Warehouses, smoking chimneys, storage tanks |
 | Millbrook | river town | 340, -345 | Brick, windmill, bakery |
 | Greenfield | farms | -355, 130 | Barns, fields, silos, tractors, dirt lanes |
 | Oko Village | village | -210, 370 | Low homes with thatch-coloured roofs, well, market shop |
@@ -26,11 +28,12 @@ Settlements are drawn when the player is within 420 m. Their residents exist
 only within 170 m and are removed beyond 240 m.
 
 ## Stage status
-Stage 1 (land, roads, settlements, traffic, map and GPS) is built.
+Stage 1 (land, roads, settlements, traffic, map and GPS), stage 2 (handling per
+car body, speed camera) and stage 3 (suburb, industrial estate, working tractors,
+one paid daily job in six places; see `scripts/world_jobs.gd`) are built.
 
 Still to do in section C:
-- Richer identity and activities for the new cities, plus suburbs and industry.
-- Rural activity (working tractors, farm work).
+- More activities and events in the two new cities.
 - Overpasses and fuller interchanges.
 - Handling, braking and camera at speed; heavy-vehicle turning.
 - Modernising the original city (item 15).

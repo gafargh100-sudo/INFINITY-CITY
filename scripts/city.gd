@@ -34,6 +34,7 @@ const CITIZEN_SCRIPT = preload("res://scripts/citizen_director.gd")
 const COMBAT_SCRIPT = preload("res://scripts/combat.gd")
 const WORLD_SCRIPT = preload("res://scripts/world_builder.gd")
 const HIGHWAY_SCRIPT = preload("res://scripts/highway_traffic.gd")
+const JOBS_SCRIPT = preload("res://scripts/world_jobs.gd")
 const TOKEN_SCRIPT = preload("res://scripts/token_hunt.gd")
 const DECOR = preload("res://scripts/interior_decor.gd")
 const CITY_LIFE_DIRECTOR_SCRIPT = preload("res://scripts/city_life_director.gd")
@@ -91,6 +92,7 @@ var vehicle_speed_label: Label
 var aimed_target: Node3D
 var targeting: Node
 var combat: Node
+var world_jobs: Node3D
 var combat_status_label: Label
 var interaction_button: Button
 var interaction_menu: PanelContainer
@@ -171,6 +173,10 @@ func _ready() -> void:
 	var highway := HIGHWAY_SCRIPT.new()
 	highway.name = "HighwayTraffic"
 	add_child(highway)
+	world_jobs = JOBS_SCRIPT.new()
+	world_jobs.name = "WorldJobs"
+	world_jobs.set("city", self)
+	add_child(world_jobs)
 	combat = COMBAT_SCRIPT.new()
 	combat.name = "Combat"
 	combat.city = self
@@ -1192,7 +1198,7 @@ func _create_destination_buildings() -> void:
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
 		# Resident homes are built as individual residential structures above;
 		# taxi ranks are open kerbside stands occupied by the taxi vehicles.
-		if kind == "taxi" or kind == "prison" or bool(location.get("venue", false)) or str(location.get("id", "")).begins_with("home_"):
+		if kind == "taxi" or kind == "prison" or kind == "job" or bool(location.get("venue", false)) or str(location.get("id", "")).begins_with("home_"):
 			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
@@ -2838,6 +2844,8 @@ func _available_interactions() -> Array:
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions
 	actions.append_array(_story_actions())
+	if is_instance_valid(world_jobs):
+		actions.append_array(world_jobs.actions_for(player))
 	for hurt in get_tree().get_nodes_in_group("injured_npcs"):
 		if hurt.visible and not hurt.ambulance_called and hurt.global_position.distance_to(player.global_position) < INTERACT_NPC_RANGE:
 			actions.append(_action("ambulance", "CALL AN AMBULANCE", combat.call_ambulance.bind(hurt)))
@@ -2851,6 +2859,8 @@ func _available_interactions() -> Array:
 	places.sort_custom(func(x, y): return here.distance_squared_to(x.position) < here.distance_squared_to(y.position))
 	for location in places:
 		var kind := str(location.get("building_type", ""))
+		if kind == "job":
+			continue
 		var verb := "VIEW: " if kind in ["plaza", "park", "atm", "taxi"] else "ENTER "
 		actions.append(_action("place_" + str(location.id), verb + str(location.name).to_upper(), _use_location.bind(location)))
 	var taxi := _find_nearest_taxi()

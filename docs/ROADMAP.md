@@ -27,7 +27,8 @@ unfinished work complete.
       mountains, rivers, looping highway with interchanges and heavy traffic,
       modernised city, better vehicles. (Plan 1 steps 10, 13.) Plan the map first.
       Stage 1 done (plan in WORLD_PLAN.md): land, roads, highway loop, six
-      settlements, river, mountains, tunnel, traffic, map and GPS. Remaining work
+      settlements, river, mountains, tunnel, traffic, map and GPS. Stage 2: handling
+      per car body. Stage 3: suburb, industry, tractors, paid jobs. Remaining work
       is listed there.
 - [ ] D17. Fuel for every vehicle, gauge, station finder, pumps, phone fuel
       delivery, saved fuel levels.

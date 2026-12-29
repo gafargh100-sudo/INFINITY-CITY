@@ -150,6 +150,37 @@ func _run() -> void:
 		bodies[VehicleStyle.owned_style(id)] = true
 	_check(bodies.size() >= 7, "the showroom has at least seven different bodies (%d)" % bodies.size())
 
+	# Paid work out in the new places.
+	var jobs := city.find_child("WorldJobs", true, false)
+	var shut: Array = []
+	for id in jobs.JOBS:
+		for pair in [jobs.JOBS[id].board] + jobs.JOBS[id].points:
+			var at := Vector2(pair[0], pair[1])
+			if not _blocked(at).is_empty():
+				shut.append("%s %s by %s" % [id, at, _blocked(at)])
+	_check(shut.is_empty(), "every job marker can be walked to %s" % str(shut))
+	GameState.jobs_done.clear()
+	GameState.energy = 100
+	var board: Vector2 = jobs.board_of("job_docks")
+	player.global_position = Vector3(board.x, 0.2, board.y)
+	await _frames(20)
+	var offered: Array = city._available_interactions().map(func(a): return a.id)
+	_check(offered.has("job_docks") and not offered.any(func(id): return str(id).begins_with("place_job")), "the harbour board offers work")
+	var money: int = GameState.wallet
+	jobs.start("job_docks")
+	for pair in jobs.JOBS.job_docks.points:
+		player.global_position = Vector3(pair[0], 0.2, pair[1])
+		await _frames(6)
+	_check(jobs.active.is_empty() and GameState.wallet == money + 110, "finishing the job pays $110")
+	_check(not jobs.start("job_docks"), "and it cannot be repeated the same day")
+	var tractor: Node3D = world.tractors[0].body
+	player.global_position = Vector3(-355, 0.2, 90)
+	await _frames(40)
+	var stood: Vector3 = tractor.global_position
+	await _frames(120)
+	_check(tractor.global_position.distance_to(stood) > 3.0, "tractors work the fields")
+	_check(WorldData.SETTLEMENTS.any(func(p): return p.id == "maple") and world.settlements.has("ironside"), "there is a suburb and an industrial estate")
+
 	# Highway traffic.
 	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
 	var kinds: Dictionary = {}

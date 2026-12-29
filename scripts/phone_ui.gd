@@ -682,7 +682,7 @@ func _build_settings() -> void:
 
 # --- Places & GPS ----------------------------------------------------------
 const PLACE_GROUPS := [["ALL", "all"], ["WORK & SHOPS", "work"], ["FOOD & FUN", "fun"], ["SERVICES", "service"], ["HOMES & TAXIS", "home"]]
-const PLACE_KINDS := {"work": ["office", "bank", "university", "dealership", "weapons", "market", "mall"], "fun": ["cafe", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "library", "hotel"], "service": ["hospital", "atm", "police", "fire", "prison"], "home": ["player_home", "home", "taxi"]}
+const PLACE_KINDS := {"work": ["office", "bank", "university", "dealership", "weapons", "market", "mall", "job"], "fun": ["cafe", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "library", "hotel"], "service": ["hospital", "atm", "police", "fire", "prison"], "home": ["player_home", "home", "taxi"]}
 var places_group := "all"
 
 func _build_places() -> void:

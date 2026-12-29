@@ -51,7 +51,13 @@ const LOCATIONS := [
 	{"id":"highridge_diner","name":"Stonefire Diner","district":"Highridge","category":"Food","position":Vector2(-285, -283),"building_position":Vector2(-285,-292),"building_type":"restaurant","venue":true,"color":Color(0.6, 0.25, 0.12)},
 	{"id":"millbrook_bakery","name":"Millbrook Bakery","district":"Millbrook","category":"Food","position":Vector2(340, -339),"building_position":Vector2(340,-348),"building_type":"restaurant","venue":true,"color":Color(0.7, 0.4, 0.25)},
 	{"id":"farm_store","name":"Greenfield Farm Store","district":"Greenfield Farms","category":"Shopping","position":Vector2(-355, 154),"building_position":Vector2(-355,145),"building_type":"mall","venue":true,"color":Color(0.25, 0.5, 0.2)},
-	{"id":"oko_shop","name":"Oko Village Shop","district":"Oko Village","category":"Shopping","position":Vector2(-220, 354),"building_position":Vector2(-220,345),"building_type":"mall","venue":true,"color":Color(0.65, 0.45, 0.2)}
+	{"id":"oko_shop","name":"Oko Village Shop","district":"Oko Village","category":"Shopping","position":Vector2(-220, 354),"building_position":Vector2(-220,345),"building_type":"mall","venue":true,"color":Color(0.65, 0.45, 0.2)},
+	{"id":"job_docks","name":"Harbour Dock Work","district":"Port Aurora","category":"Work","position":Vector2(430, 345),"building_position":Vector2(430,345),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_weather","name":"Highridge Weather Work","district":"Highridge","category":"Work","position":Vector2(-405, -275),"building_position":Vector2(-405,-275),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_harvest","name":"Greenfield Harvest Work","district":"Greenfield Farms","category":"Work","position":Vector2(-390, 14),"building_position":Vector2(-390,14),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_water","name":"Oko Water Round","district":"Oko Village","category":"Work","position":Vector2(-165, 353),"building_position":Vector2(-165,353),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_bread","name":"Millbrook Bread Round","district":"Millbrook","category":"Work","position":Vector2(325, -333),"building_position":Vector2(325,-333),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_factory","name":"Ironside Factory Shift","district":"Ironside Works","category":"Work","position":Vector2(372, -60),"building_position":Vector2(372,-60),"building_type":"job","color":Color(0.3, 0.75, 1.0)}
 ]
 
 const ROAD_GRID := [-140.0, -100.0, -60.0, -30.0, 0.0, 30.0, 60.0, 100.0, 140.0]

@@ -196,6 +196,7 @@ const PERSONALITY = preload("res://scripts/personality.gd")
 ## What people remember about you, by their id ("hurt").
 var npc_memory: Dictionary = {}
 var treated_on: Dictionary = {}
+var jobs_done: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
 const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall", "lockup": "cell 18, upstairs, west side"}
 var _fight_penalty_ready_at: int = 0
@@ -2561,6 +2562,7 @@ func save_game() -> void:
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("people", "memory", npc_memory)
 	config.set_value("people", "treated_on", treated_on)
+	config.set_value("work", "jobs_done", jobs_done)
 	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
 	config.set_value("justice", "game_hour", game_hour)
 	config.set_value("justice", "game_minute", game_minute)
@@ -2705,6 +2707,7 @@ func load_game() -> void:
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	npc_memory = config.get_value("people", "memory", {})
 	treated_on = config.get_value("people", "treated_on", {})
+	jobs_done = config.get_value("work", "jobs_done", {})
 	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))
 	game_hour = int(config.get_value("justice", "game_hour", game_hour))
 	game_minute = int(config.get_value("justice", "game_minute", game_minute))
@@ -2865,7 +2868,7 @@ func clear_vehicle_damage_profile(vehicle_id: String) -> void:
 func _place_list() -> Array:
 	var places: Array = []
 	for location in load("res://scripts/map_view.gd").LOCATIONS:
-		if str(location.get("building_type", "")) != "taxi":
+		if not str(location.get("building_type", "")) in ["taxi", "job"]:
 			places.append(location)
 	return places
 

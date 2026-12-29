@@ -26,6 +26,12 @@ const ROADS := [
 	["Greenfield Lane", "dirt", [[-320, 0], [-320, 260]]],
 	["Farm Track", "dirt", [[-470, 170], [-240, 170]]],
 	["Oko Village Road", "dirt", [[-320, 260], [-320, 370], [-100, 370], [-100, 470]]],
+	# Maple Heights, the suburb.
+	["Maple Drive", "street", [[-330, 0], [-330, -140]]],
+	["Maple Crescent", "street", [[-330, -60], [-385, -60], [-385, -125], [-270, -125], [-270, -60], [-330, -60]]],
+	# Ironside Works, the industrial estate.
+	["Foundry Road", "street", [[360, 0], [360, -150]]],
+	["Works Street", "street", [[300, -90], [430, -90]]],
 	# Port Aurora, the harbour city.
 	["Harbour Parade", "street", [[250, 330], [250, 280], [400, 280], [400, 330]]],
 	["Lighthouse Street", "street", [[250, 330], [250, 390], [400, 390], [400, 330]]],
@@ -40,6 +46,8 @@ const ROADS := [
 const SETTLEMENTS := [
 	{"id": "aurora", "name": "PORT AURORA", "kind": "city", "centre": [325, 335], "half": [95, 75], "people": 14},
 	{"id": "highridge", "name": "HIGHRIDGE", "kind": "city", "centre": [-320, -315], "half": [90, 75], "people": 14},
+	{"id": "maple", "name": "MAPLE HEIGHTS", "kind": "suburb", "centre": [-327, -90], "half": [85, 62], "people": 8},
+	{"id": "ironside", "name": "IRONSIDE WORKS", "kind": "industry", "centre": [360, -95], "half": [80, 68], "people": 6},
 	{"id": "millbrook", "name": "MILLBROOK", "kind": "town", "centre": [340, -345], "half": [70, 50], "people": 8},
 	{"id": "greenfield", "name": "GREENFIELD FARMS", "kind": "farm", "centre": [-355, 130], "half": [105, 110], "people": 5},
 	{"id": "oko", "name": "OKO VILLAGE", "kind": "village", "centre": [-210, 370], "half": [95, 40], "people": 7},

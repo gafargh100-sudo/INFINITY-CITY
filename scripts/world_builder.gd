@@ -12,10 +12,13 @@ const PEOPLE = preload("res://scripts/people.gd")
 const DRAW_RANGE := 420.0
 const PEOPLE_IN := 170.0
 const PEOPLE_OUT := 240.0
+const CHIMNEYS: Array[Vector2] = [Vector2(402, -140), Vector2(418, -140)]
+const TANKS: Array[Vector2] = [Vector2(312, -135), Vector2(328, -135)]
 
 var settlements: Dictionary = {}
 var residents: Dictionary = {}
 var building_spots: Array[Vector2] = []
+var tractors: Array = []
 var _rng := RandomNumberGenerator.new()
 var _materials: Dictionary = {}
 var _refresh := 0.0
@@ -380,6 +383,8 @@ const STYLES := {
 	"aurora": {"walls": [Color(0.94, 0.93, 0.88), Color(0.55, 0.78, 0.8), Color(0.93, 0.8, 0.6), Color(0.9, 0.62, 0.5)], "roof": Color(0.15, 0.42, 0.48), "shape": "flat", "floors": [2, 4]},
 	"highridge": {"walls": [Color(0.5, 0.49, 0.46), Color(0.45, 0.32, 0.22), Color(0.6, 0.57, 0.5)], "roof": Color(0.2, 0.22, 0.28), "shape": "gable", "floors": [2, 3]},
 	"millbrook": {"walls": [Color(0.65, 0.3, 0.22), Color(0.72, 0.45, 0.3), Color(0.85, 0.78, 0.65)], "roof": Color(0.35, 0.14, 0.1), "shape": "gable", "floors": [1, 2]},
+	"maple": {"walls": [Color(0.96, 0.82, 0.62), Color(0.7, 0.84, 0.72), Color(0.86, 0.72, 0.84), Color(0.94, 0.94, 0.9)], "roof": Color(0.5, 0.22, 0.18), "shape": "gable", "floors": [1, 2]},
+	"ironside": {"walls": [Color(0.55, 0.57, 0.6), Color(0.62, 0.38, 0.25), Color(0.35, 0.45, 0.55)], "roof": Color(0.25, 0.26, 0.28), "shape": "flat", "floors": [2, 2]},
 	"greenfield": {"walls": [Color(0.66, 0.16, 0.12), Color(0.9, 0.88, 0.8)], "roof": Color(0.25, 0.27, 0.3), "shape": "gable", "floors": [1, 1]},
 	"oko": {"walls": [Color(0.72, 0.52, 0.34), Color(0.82, 0.68, 0.45), Color(0.55, 0.7, 0.6)], "roof": Color(0.56, 0.42, 0.18), "shape": "cone", "floors": [1, 1]},
 }
@@ -396,6 +401,10 @@ func _clear_for_building(point: Vector2, radius: float) -> bool:
 			return false
 		if point.distance_to(location.position) < radius + 3.0:
 			return false
+	for job in WorldJobs.JOBS.values():
+		for pair in job.points:
+			if point.distance_to(WorldData.v(pair)) < radius + 2.5:
+				return false
 	for mountain in WorldData.MOUNTAINS:
 		if point.distance_to(Vector2(mountain[0], mountain[1])) < float(mountain[2]) + radius:
 			return false
@@ -446,6 +455,13 @@ func _build_settlement(place: Dictionary) -> void:
 	_solid(region, Vector3(half.x * 2.0, 0.2, half.y * 2.0), Vector3(centre.x, -0.1, centre.y))
 	var style: Dictionary = STYLES[place.id]
 	var windows: Array = []
+	# Keep buildings off the chimneys and tanks.
+	if place.id == "ironside":
+		building_spots.append_array(CHIMNEYS + TANKS)
+	if place.id == "maple":
+		for x in [-9.0, 9.0]:
+			for z in [-9.0, 9.0]:
+				building_spots.append(Vector2(-300 + x, -95 + z))
 	for segment in WorldData.segments():
 		if not segment[3] in ["street", "dirt", "road"]:
 			continue
@@ -505,6 +521,10 @@ func _landmarks(parent: Node3D, id: String) -> void:
 				arm.position += Vector3(-sin(arm.rotation.z), cos(arm.rotation.z), 0) * 4.0
 		"greenfield":
 			_farm(parent)
+		"ironside":
+			_works(parent)
+		"maple":
+			_park(parent, Vector2(-300, -95))
 		"oko":
 			_box(parent, Vector3(2.2, 0.9, 2.2), Vector3(-165, 0.45, 348), _flat(Color(0.5, 0.48, 0.45)))
 			_solid(parent, Vector3(2.2, 0.9, 2.2), Vector3(-165, 0.45, 348))
@@ -540,17 +560,99 @@ func _farm(parent: Node3D) -> void:
 		tube.height = 13.0
 		_mesh(parent, tube, Vector3(silo.x, 6.5, silo.y), _flat(Color(0.7, 0.72, 0.75), 0.35))
 		_solid(parent, Vector3(6, 13, 6), Vector3(silo.x, 6.5, silo.y))
-	for tractor in [Vector2(-300, 150), Vector2(-420, 182)]:
-		var green := _flat(Color(0.15, 0.45, 0.15))
-		_box(parent, Vector3(1.8, 1.0, 3.4), Vector3(tractor.x, 1.3, tractor.y), green)
-		_box(parent, Vector3(1.6, 1.4, 1.4), Vector3(tractor.x, 2.4, tractor.y - 0.7), _flat(Color(0.3, 0.45, 0.55), 0.15))
-		for wheel in [Vector3(-1.1, 0.9, -1.0), Vector3(1.1, 0.9, -1.0), Vector3(-1.0, 0.55, 1.3), Vector3(1.0, 0.55, 1.3)]:
-			var tyre := CylinderMesh.new()
-			tyre.top_radius = wheel.y
-			tyre.bottom_radius = wheel.y
-			tyre.height = 0.45
-			_mesh(parent, tyre, Vector3(tractor.x, 0, tractor.y) + wheel, _flat(Color(0.06, 0.06, 0.07))).rotation.z = PI / 2.0
-		_solid(parent, Vector3(2.6, 3.0, 3.6), Vector3(tractor.x, 1.5, tractor.y))
+	for field in [Vector2(-390, 40), Vector2(-390, 205)]:
+		_tractor(parent, field)
+
+
+# A tractor working its way round a field, inside the crops.
+func _tractor(parent: Node3D, field: Vector2) -> void:
+	var body := AnimatableBody3D.new()
+	body.name = "Tractor"
+	body.sync_to_physics = false
+	parent.add_child(body)
+	var green := _flat(Color(0.15, 0.45, 0.15))
+	_box(body, Vector3(1.8, 1.0, 3.4), Vector3(0, 1.3, 0), green)
+	_box(body, Vector3(1.6, 1.4, 1.4), Vector3(0, 2.4, -0.7), _flat(Color(0.3, 0.45, 0.55), 0.15))
+	for wheel in [Vector3(-1.1, 0.9, -1.0), Vector3(1.1, 0.9, -1.0), Vector3(-1.0, 0.55, 1.3), Vector3(1.0, 0.55, 1.3)]:
+		var tyre := CylinderMesh.new()
+		tyre.top_radius = wheel.y
+		tyre.bottom_radius = wheel.y
+		tyre.height = 0.45
+		_mesh(body, tyre, wheel, _flat(Color(0.06, 0.06, 0.07))).rotation.z = PI / 2.0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.6, 3.0, 3.6)
+	shape.shape = box
+	shape.position.y = 1.6
+	body.add_child(shape)
+	var path := [field + Vector2(-15, -11), field + Vector2(15, -11), field + Vector2(15, 11), field + Vector2(-15, 11)]
+	body.position = Vector3(path[0].x, 0, path[0].y)
+	tractors.append({"body": body, "path": path, "next": 1})
+
+
+func _physics_process(delta: float) -> void:
+	for tractor in tractors:
+		var body: Node3D = tractor.body
+		if not (body.get_parent() as Node3D).visible:
+			continue
+		var here := Vector2(body.position.x, body.position.z)
+		var target: Vector2 = tractor.path[tractor.next]
+		var heading := (target - here).normalized()
+		# Wait for anyone standing in the way.
+		if is_instance_valid(GameState.player):
+			var offset := Vector2(GameState.player.global_position.x, GameState.player.global_position.z) - here
+			if offset.length() < 5.0 and offset.dot(heading) > 0.0:
+				continue
+		here = here.move_toward(target, 2.6 * delta)
+		body.position = Vector3(here.x, 0, here.y)
+		body.rotation.y = lerp_angle(body.rotation.y, atan2(heading.x, heading.y), minf(1.0, delta * 4.0))
+		if here.distance_to(target) < 0.05:
+			tractor.next = (tractor.next + 1) % tractor.path.size()
+
+
+func _works(parent: Node3D) -> void:
+	var brick := _flat(Color(0.55, 0.28, 0.2))
+	var steel := _flat(Color(0.7, 0.72, 0.75), 0.3)
+	var smoke := _flat(Color(0.75, 0.75, 0.77, 0.5), 1.0)
+	smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for at in CHIMNEYS:
+		var stack := CylinderMesh.new()
+		stack.top_radius = 1.3
+		stack.bottom_radius = 2.0
+		stack.height = 24.0
+		_mesh(parent, stack, Vector3(at.x, 12, at.y), brick)
+		_solid(parent, Vector3(4, 24, 4), Vector3(at.x, 12, at.y))
+		for puff in 4:
+			var cloud := SphereMesh.new()
+			cloud.radius = 1.6 + puff * 0.7
+			cloud.height = cloud.radius * 1.6
+			_mesh(parent, cloud, Vector3(at.x + puff * 2.2, 26.0 + puff * 3.0, at.y), smoke)
+	for at in TANKS:
+		var tank := CylinderMesh.new()
+		tank.top_radius = 5.0
+		tank.bottom_radius = 5.0
+		tank.height = 7.0
+		_mesh(parent, tank, Vector3(at.x, 3.5, at.y), steel)
+		_solid(parent, Vector3(9, 7, 9), Vector3(at.x, 3.5, at.y))
+
+
+# A small green with benches in the middle of the suburb.
+func _park(parent: Node3D, centre: Vector2) -> void:
+	_box(parent, Vector3(30, 0.03, 30), Vector3(centre.x, 0.015, centre.y), _flat(Color(0.3, 0.52, 0.2), 1.0))
+	var wood := _flat(Color(0.45, 0.3, 0.18))
+	for side in [-1.0, 1.0]:
+		var at := Vector3(centre.x + side * 6.0, 0.45, centre.y)
+		_box(parent, Vector3(0.6, 0.12, 2.4), at, wood)
+		_box(parent, Vector3(0.12, 0.6, 2.4), at + Vector3(side * 0.3, 0.3, 0), wood)
+		_solid(parent, Vector3(0.7, 0.9, 2.4), at)
+	for corner in [Vector2(-11, -11), Vector2(11, -11), Vector2(-11, 11), Vector2(11, 11)]:
+		var at: Vector2 = centre + corner
+		_box(parent, Vector3(0.5, 2.4, 0.5), Vector3(at.x, 1.2, at.y), wood)
+		_solid(parent, Vector3(0.5, 2.4, 0.5), Vector3(at.x, 1.2, at.y))
+		var crown := SphereMesh.new()
+		crown.radius = 2.2
+		crown.height = 3.4
+		_mesh(parent, crown, Vector3(at.x, 3.6, at.y), _flat(Color(0.18, 0.42, 0.18), 1.0))
 
 
 func _build_scenery() -> void:
@@ -631,7 +733,7 @@ func _populate(place: Dictionary) -> void:
 		var middle: Vector2 = (segment[0] + segment[1]) * 0.5
 		if segment[3] in ["street", "dirt", "road"] and WorldData.settlement_at(middle).get("id", "") == place.id:
 			streets.append(segment)
-	var jobs: Array = {"aurora": ["Sailor", "Fisher", "Dock Worker", "Trader"], "highridge": ["Scientist", "Guide", "Carpenter", "Student"], "millbrook": ["Baker", "Miller", "Teacher"], "greenfield": ["Farmer", "Farm Hand"], "oko": ["Farmer", "Weaver", "Trader"]}[place.id]
+	var jobs: Array = {"aurora": ["Sailor", "Fisher", "Dock Worker", "Trader"], "highridge": ["Scientist", "Guide", "Carpenter", "Student"], "millbrook": ["Baker", "Miller", "Teacher"], "greenfield": ["Farmer", "Farm Hand"], "maple": ["Nurse", "Teacher", "Retiree", "Student"], "ironside": ["Welder", "Machinist", "Driver"], "oko": ["Farmer", "Weaver", "Trader"]}[place.id]
 	var names := preload("res://scripts/citizen_director.gd")
 	# Fewer people are out late at night.
 	var count := int(place.people) if GameState.game_hour >= 6 and GameState.game_hour < 22 else int(place.people) / 4
