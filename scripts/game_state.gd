@@ -237,6 +237,15 @@ var gigs_completed: int = 0
 var taxi_rides: int = 0
 var discovered_places: Array = []
 var discovery_complete: bool = false
+## The light start: nothing downloaded, plain people, no shadows.
+var light_mode := false
+
+
+func set_light_mode(on: bool) -> void:
+	light_mode = on
+	if not on:
+		GameZoneAssets.resume()
+
 var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high"}
 var _discovery_timer: float = 0.0
 

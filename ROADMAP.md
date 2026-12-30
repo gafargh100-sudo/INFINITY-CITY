@@ -326,3 +326,9 @@ Every recommendation must include:
 - Fixed scenery and vehicle bodies are joined into fewer meshes (`scripts/scenery_batcher.gd`); round shapes simplified; one shorter shadow cascade on phones.
 - Section 2, part only: touch dead zone, stick centre follows the thumb, walk / jog / run bands. Resizing, safe area and saved layouts are still open.
 - Sandbox measurements (no phone, stand-in character models): memory 815 MB to about 530 MB; draw calls at the start point 3,900 to about 1,600; all ten test suites pass.
+
+### 2026-12-30 — R4: start screen, start log, light start
+- R3 was reported to still hang and close on the owner's phone. The cause is not yet known; no phone log exists.
+- New first screen (`scenes/boot.tscn`) shows before the city is built, records each loading step, and reports the last step after a failed start.
+- Phones start "light" by default: no runtime model downloads or cached models, plain stand-in people, no shadows. Full quality is a button.
+- Sandbox: light start reaches the running game; all ten suites pass. Not confirmed on a phone.

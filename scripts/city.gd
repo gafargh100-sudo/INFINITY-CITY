@@ -124,6 +124,7 @@ func _ready() -> void:
 	_create_materials()
 	_create_ground()
 	_create_roads()
+	BootLog.mark("roads")
 	_create_city_furniture()
 	_setup_game_zone_assets()
 	_create_street_objects()
@@ -131,6 +132,7 @@ func _ready() -> void:
 	_create_traffic()
 	_create_traffic_signals()
 	_create_taxis()
+	BootLog.mark("vehicles")
 	city_life_director = CITY_LIFE_DIRECTOR_SCRIPT.new()
 	city_life_director.name = "CityLifeDirector"
 	add_child(city_life_director)
@@ -142,6 +144,7 @@ func _ready() -> void:
 	district_expansion.window_glass = lit_window_glass
 	add_child(district_expansion)
 	add_child(PrisonComplex.build_gatehouse())
+	BootLog.mark("buildings")
 	_setup_navigation_world()
 	BuildingBlocks.add(self, PrisonComplex.GATEHOUSE_RECT.get_center(), PrisonComplex.GATEHOUSE_RECT.size)
 	prison_complex = PrisonComplex.new()
@@ -162,6 +165,7 @@ func _ready() -> void:
 	citizens.name = "CitizenDirector"
 	citizens.city = self
 	add_child(citizens)
+	BootLog.mark("prison and residents")
 	_create_player()
 	_last_cinematic_story_stage = GameState.story_stage
 	_last_cinematic_friend_stage = GameState.friend_mission_stage
@@ -195,7 +199,8 @@ func _ready() -> void:
 	_apply_graphics_quality()
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
-	GameState.set_notice(CharacterAssets.get_status())
+	GameState.set_notice("Light start: plain people, nothing downloaded." if GameState.light_mode else CharacterAssets.get_status())
+	BootLog.mark("countryside")
 	_bake_scenery.call_deferred()
 
 
@@ -253,7 +258,7 @@ func _add_key_action(action_name: String, key: Key) -> void:
 
 ## HIGH keeps shadows, bloom and smooth edges; SMOOTH trades them for frame rate.
 func _apply_graphics_quality() -> void:
-	var smooth := str(GameState.settings.get("graphics", "high")) == "smooth"
+	var smooth := GameState.light_mode or str(GameState.settings.get("graphics", "high")) == "smooth"
 	if smooth == _smooth_graphics:
 		return
 	_smooth_graphics = smooth
@@ -2032,6 +2037,7 @@ func _bake_scenery() -> void:
 	if is_instance_valid(objective_marker):
 		objective_marker.add_to_group("no_batch")
 	SceneryBatcher.bake_scenery(self, containers)
+	BootLog.mark("scenery joined")
 
 
 func _setup_navigation_world() -> void:
@@ -2074,6 +2080,7 @@ func _on_navigation_bake_finished() -> void:
 	if _npcs_created:
 		return
 	_npcs_created = true
+	BootLog.mark("walking paths ready")
 	if baked_mesh == null or baked_mesh.get_polygon_count() == 0:
 		GameState.set_notice("City navigation could not be built. Residents are present but pedestrian movement is paused.")
 		_create_npcs()

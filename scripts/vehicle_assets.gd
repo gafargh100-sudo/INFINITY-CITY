@@ -22,6 +22,8 @@ func _ready() -> void:
 
 
 func request_vehicle(asset_id: String) -> void:
+	if GameState.light_mode:
+		return
 	if not ASSETS.has(asset_id):
 		asset_failed.emit(asset_id, "Unknown vehicle asset.")
 		return
@@ -50,6 +52,8 @@ func request_vehicle(asset_id: String) -> void:
 
 
 func instantiate_vehicle(asset_id: String) -> Node3D:
+	if GameState.light_mode:
+		return null
 	if not _templates.has(asset_id):
 		if FileAccess.file_exists(_cache_path(asset_id)):
 			_load_template(asset_id)

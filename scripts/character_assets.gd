@@ -43,6 +43,8 @@ func _ready() -> void:
 	add_child(_http)
 	_http.request_completed.connect(_on_download_completed)
 func request_character_model(character_id: String) -> void:
+	if GameState.light_mode:
+		return
 	if not PEOPLE.has(character_id) or has_character(character_id) or bool(_queued.get(character_id, false)) or _active_id == character_id:
 		return
 	_queue.append(character_id)
@@ -112,6 +114,8 @@ func _is_valid_glb_file(path: String) -> bool:
 	file.close()
 	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
 func get_character_model(character_id: String) -> Node3D:
+	if GameState.light_mode:
+		return LightFigure.make(character_id)
 	if not _templates.has(character_id):
 		var template := _parse_character(character_id)
 		if template == null:

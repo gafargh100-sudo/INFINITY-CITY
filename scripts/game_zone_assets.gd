@@ -87,8 +87,11 @@ func _ready() -> void:
 	_total = MODEL_URLS.size()
 	call_deferred("_start_download_queue")
 
+func resume() -> void:
+	_start_download_queue()
+
 func _start_download_queue() -> void:
-	if _started:
+	if _started or GameState.light_mode:
 		return
 	_started = true
 	# Car bodies are fetched first so vehicles restyle as early as possible.
@@ -179,6 +182,8 @@ var _model_templates: Dictionary = {}
 
 # Parses each model once and hands out copies.
 func _load_model(model_id: String) -> Node3D:
+	if GameState.light_mode:
+		return null
 	if not _model_templates.has(model_id):
 		var template := _parse_model(model_id)
 		if template == null:
@@ -230,6 +235,8 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 
 # Parses each vehicle body once and hands out copies.
 func get_style_model(model_id: String) -> Node3D:
+	if GameState.light_mode:
+		return null
 	if not _style_templates.has(model_id):
 		var template := _load_model(model_id)
 		if template == null:
