@@ -7,6 +7,11 @@ var _frames := 0
 var _seconds := 0.0
 
 
+func _init() -> void:
+	# The opening screens pause the game; the start has still succeeded.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _process(delta: float) -> void:
 	_frames += 1
 	_seconds += delta
