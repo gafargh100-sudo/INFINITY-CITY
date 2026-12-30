@@ -265,6 +265,34 @@ func _run() -> void:
 	GameState.owned_vehicles.erase("used_sedan")
 	await _frames(10)
 
+	# No far corner is left empty or cut off.
+	var lonely: Array = []
+	for place in WorldPlaces.PLACES:
+		var entrance := WorldPlaces.spot(place, 0.0, 24.0)
+		var route := RoadRouter.drive(Vector2(0, 9), entrance)
+		var job: String = "job_" + str(place.id)
+		if route[route.size() - 1].distance_to(entrance) > 3.0 or not WorldJobs.JOBS.has(job):
+			lonely.append(place.id)
+		else:
+			for pair in [WorldJobs.JOBS[job].board] + WorldJobs.JOBS[job].points:
+				if _blocked(WorldData.v(pair)) != "" or WorldData.near_river(WorldData.v(pair), 1.0):
+					lonely.append("%s %s" % [place.id, pair])
+	_check(lonely.is_empty(), "every new place has a road and reachable work %s" % [lonely])
+	var bare := 0.0
+	var worst := Vector2.ZERO
+	for x in range(-440, 441, 40):
+		for z in range(-440, 441, 40):
+			var point := Vector2(x, z)
+			if absf(point.x) < 200.0 and absf(point.y) < 200.0:
+				continue
+			var gap := INF
+			for segment in WorldData.segments():
+				gap = minf(gap, WorldData.distance_to_segment(point, segment[0], segment[1]))
+			if gap > bare:
+				bare = gap
+				worst = point
+	_check(bare < 110.0, "no ground inside the highway is far from a road (%.0f m at %s)" % [bare, worst])
+
 	# Highway traffic.
 	_check(traffic.vehicles.size() >= 20, "the highway is busy (%d vehicles)" % traffic.vehicles.size())
 	var kinds: Dictionary = {}

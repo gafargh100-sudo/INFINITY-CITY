@@ -37,6 +37,13 @@ func _ready() -> void:
 		_build_rest_stop(stop)
 	for place in WorldData.SETTLEMENTS:
 		_build_settlement(place)
+	for place in WorldPlaces.PLACES:
+		var region := Node3D.new()
+		region.name = str(place.id).to_pascal_case()
+		add_child(region)
+		settlements[place.id] = region
+		WorldPlaces.build(region, place)
+	_build_countryside()
 	_build_scenery()
 
 
@@ -708,7 +715,7 @@ func _build_scenery() -> void:
 			var trunks: Array = []
 			var crowns: Array = []
 			var round_crowns: Array = []
-			for attempt in 60:
+			for attempt in 95:
 				var point := Vector2(group.position.x, group.position.z) + Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5)) * cell
 				if not _clear_for_tree(point):
 					continue
@@ -737,12 +744,72 @@ func _clear_for_tree(point: Vector2) -> bool:
 		return false
 	if PrisonComplex.FULL_RECT.grow(8.0).has_point(point) or not WorldData.settlement_at(point).is_empty():
 		return false
-	if WorldData.near_road(point, 6.0) or WorldData.near_river(point, 3.0):
+	if WorldData.near_road(point, 6.0) or WorldData.near_river(point, 3.0) or not WorldPlaces.at(point, 2.0).is_empty():
 		return false
 	for stop in WorldData.REST_STOPS:
 		if point.distance_to(WorldData.v(stop.at)) < 42.0:
 			return false
 	return true
+
+
+# Fields, meadows, hay and boulders, so no stretch of country is bare.
+func _build_countryside() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	var patch := BoxMesh.new()
+	patch.size = Vector3.ONE
+	var bale := CylinderMesh.new()
+	bale.top_radius = 0.8
+	bale.bottom_radius = 0.8
+	bale.height = 1.3
+	bale.radial_segments = 8
+	var stone := SphereMesh.new()
+	stone.radius = 0.9
+	stone.height = 1.1
+	stone.radial_segments = 7
+	stone.rings = 3
+	var bloom := SphereMesh.new()
+	bloom.radius = 0.28
+	bloom.height = 0.4
+	bloom.radial_segments = 6
+	bloom.rings = 3
+	var colours := [Color(0.62, 0.55, 0.2), Color(0.38, 0.26, 0.15), Color(0.34, 0.5, 0.16), Color(0.5, 0.56, 0.24)]
+	const CELL := 155.0
+	for cx in range(-4, 4):
+		for cz in range(-4, 4):
+			var group := Node3D.new()
+			add_child(group)
+			var centre := Vector2((cx + 0.5) * CELL, (cz + 0.5) * CELL)
+			group.position = Vector3(centre.x, 0, centre.y)
+			var fields: Array = [[], [], [], []]
+			var bales: Array = []
+			var stones: Array = []
+			var flowers: Array = []
+			for gx in 4:
+				for gz in 4:
+					var at := centre + Vector2(gx - 1.5, gz - 1.5) * (CELL / 4.0) + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5))
+					var choice := rng.randi_range(0, 6)
+					var turn := rng.randf_range(-0.5, 0.5)
+					if not _clear_for_tree(at) or WorldData.near_road(at, 17.0) or WorldData.near_river(at, 14.0) or not WorldPlaces.at(at, 16.0).is_empty():
+						continue
+					var local := Vector3(at.x - centre.x, 0, at.y - centre.y)
+					if choice < 4:
+						var size := Vector3(rng.randf_range(18, 27), 0.03, rng.randf_range(16, 24))
+						fields[choice].append(Transform3D(Basis(Vector3.UP, turn).scaled_local(size), local + Vector3(0, 0.005 + choice * 0.002, 0)))
+						if choice == 0:
+							for index in 5:
+								bales.append(Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), local + Vector3(rng.randf_range(-7, 7), 0.8, rng.randf_range(-6, 6))))
+					elif choice == 4:
+						for index in 6:
+							stones.append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.4, 1.6)), local + Vector3(rng.randf_range(-8, 8), 0.2, rng.randf_range(-8, 8))))
+					else:
+						for index in 40:
+							flowers.append(Transform3D(Basis(), local + Vector3(rng.randf_range(-9, 9), 0.2, rng.randf_range(-9, 9))))
+			for index in 4:
+				_many(group, patch, fields[index], _flat(colours[index], 1.0), 420.0)
+			_many(group, bale, bales, _flat(Color(0.78, 0.66, 0.28), 1.0), 210.0)
+			_many(group, stone, stones, _flat(Color(0.48, 0.47, 0.44), 1.0), 210.0)
+			_many(group, bloom, flowers, _flat(Color(0.95, 0.75, 0.2) if (cx + cz) % 2 == 0 else Color(0.85, 0.4, 0.55), 1.0), 130.0)
 
 
 # --- Loading and unloading around the player ---
@@ -753,7 +820,7 @@ func _process(delta: float) -> void:
 		return
 	_refresh = 0.5
 	var here := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
-	for place in WorldData.SETTLEMENTS:
+	for place in WorldData.SETTLEMENTS + WorldPlaces.PLACES:
 		var offset := (here - WorldData.v(place.centre)).abs() - WorldData.v(place.half)
 		var distance := Vector2(maxf(offset.x, 0.0), maxf(offset.y, 0.0)).length()
 		(settlements[place.id] as Node3D).visible = distance < DRAW_RANGE
@@ -772,16 +839,20 @@ func _populate(place: Dictionary) -> void:
 		var middle: Vector2 = (segment[0] + segment[1]) * 0.5
 		if segment[3] in ["street", "dirt", "road"] and WorldData.settlement_at(middle).get("id", "") == place.id:
 			streets.append(segment)
-	var jobs: Array = {"aurora": ["Sailor", "Fisher", "Dock Worker", "Trader"], "highridge": ["Scientist", "Guide", "Carpenter", "Student"], "millbrook": ["Baker", "Miller", "Teacher"], "greenfield": ["Farmer", "Farm Hand"], "maple": ["Nurse", "Teacher", "Retiree", "Student"], "ironside": ["Welder", "Machinist", "Driver"], "oko": ["Farmer", "Weaver", "Trader"]}[place.id]
+	var jobs: Array = place.jobs if place.has("jobs") else {"aurora": ["Sailor", "Fisher", "Dock Worker", "Trader"], "highridge": ["Scientist", "Guide", "Carpenter", "Student"], "millbrook": ["Baker", "Miller", "Teacher"], "greenfield": ["Farmer", "Farm Hand"], "maple": ["Nurse", "Teacher", "Retiree", "Student"], "ironside": ["Welder", "Machinist", "Driver"], "oko": ["Farmer", "Weaver", "Trader"]}[place.id]
 	var names := preload("res://scripts/citizen_director.gd")
 	# Fewer people are out late at night.
 	var count := int(place.people) if GameState.game_hour >= 6 and GameState.game_hour < 22 else int(place.people) / 4
 	for index in mini(count, int(place.people)):
-		if streets.is_empty():
+		var at := Vector2.ZERO
+		if place.has("faces"):
+			at = WorldPlaces.spot(place, 70.0 + index * 74.0, 18.5)
+		elif streets.is_empty():
 			break
-		var segment: Array = streets[(index * 7) % streets.size()]
-		var along: Vector2 = (segment[1] - segment[0]).normalized()
-		var at: Vector2 = segment[0].lerp(segment[1], rng.randf_range(0.15, 0.85)) + Vector2(-along.y, along.x) * (1.0 if index % 2 == 0 else -1.0) * (float(segment[2]) * 0.5 + 1.6)
+		else:
+			var segment: Array = streets[(index * 7) % streets.size()]
+			var along: Vector2 = (segment[1] - segment[0]).normalized()
+			at = segment[0].lerp(segment[1], rng.randf_range(0.15, 0.85)) + Vector2(-along.y, along.x) * (1.0 if index % 2 == 0 else -1.0) * (float(segment[2]) * 0.5 + 1.6)
 		var npc := CharacterBody3D.new()
 		npc.set_script(NPC_SCRIPT)
 		var who: String = names.citizen_name(200 + str(place.id).hash() % 40 + index * 7)

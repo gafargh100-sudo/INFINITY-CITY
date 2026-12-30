@@ -46,3 +46,9 @@ The service-area pumps are scenery until the fuel system (section D).
 - Mountains are irregular ridged meshes; woods mix round and pointed trees; the map draws curves and contour hills.
 - A car called from the phone arrives within reach, in front of the player when there is room.
 - The original city centre keeps its street grid (buildings, missions and traffic are laid out on it).
+
+## No empty corners (C7)
+- 16 destinations (`scripts/world_places.gd`), each with a road, people, a paid job and a map mark.
+- Riverside paths and Commons Lane close the large gaps; fields, hay, boulders, flowers and denser woods cover the rest.
+- Tests: every place is reachable by road with usable work spots; no ground inside the highway is more than 110 m from a road.
+- The fishing spots are land activities; swimming and sailing are not built yet.

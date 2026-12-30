@@ -44,6 +44,26 @@ const ROADS := [
 	["Quarry Street", "street", [[-320, -366], [-311, -344], [-320, -320], [-329, -292], [-320, -268]]],
 	# Millbrook, the river town.
 	["Mill Lane", "street", [[300, -320], [295, -347], [310, -373], [340, -366], [372, -375], [385, -347], [380, -320]]],
+	# Every far corner has a place to go, and a way to get there.
+	["Infinity Stadium Road", "road", [[140, -304], [126, -278], [120, -261]]],
+	["Sunridge Solar Farm Road", "dirt", [[70, -344], [84, -374], [93, -385]]],
+	["Pinewood Camp Road", "dirt", [[-170, -354], [-182, -376], [-188, -382]]],
+	["Blue Lake Road", "dirt", [[-85, -298], [-102, -266], [-114, -256]]],
+	["Golden Orchard Road", "dirt", [[360, -152], [346, -188], [335, -199]]],
+	["Riverside Sports Ground Road", "road", [[360, 0], [374, 38], [373, 54]]],
+	["Sunrise Market Road", "dirt", [[-308, 218], [-240, 246], [-196, 240], [-173, 245]]],
+	["Westside Scrapyard Road", "dirt", [[-262, -22], [-240, 24], [-228, 52], [-226, 59]]],
+	["Breezy Wind Farm Road", "dirt", [[70, 402], [44, 412], [23, 405]]],
+	["Eastfield Ranch Road", "dirt", [[470, -320], [512, -318], [529, -324]]],
+	["King's Ruins Road", "dirt", [[470, 0], [512, 14], [534, 40]]],
+	["Stonegate Quarry Road", "dirt", [[-100, 470], [-118, 494], [-196, 506], [-251, 535]]],
+	["Fisherman's Cove Road", "dirt", [[100, 470], [116, 508], [146, 530], [156, 534]]],
+	["Eagle Lookout Road", "dirt", [[-470, -320], [-504, -300], [-513, -276]]],
+	["Ironwood Timber Yard Road", "dirt", [[-470, 170], [-506, 182], [-515, 198]]],
+	["North Forest Lodge Road", "dirt", [[0, -470], [14, -508], [31, -529]]],
+	["Commons Lane", "road", [[100, 205], [42, 195], [-40, 204], [-118, 208], [-174, 220], [-196, 240]]],
+	["River Walk", "dirt", [[205, 0], [209, 56], [215, 120], [212, 186], [228, 250], [246, 300]]],
+	["North River Walk", "dirt", [[205, 0], [201, -58], [196, -118], [201, -172], [181, -236], [165, -290], [140, -304]]],
 ]
 # Gentle swings in the highway: [point on the plain loop, push, half length].
 # They keep clear of exits, service areas and the tunnel.

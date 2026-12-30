@@ -57,7 +57,23 @@ const LOCATIONS := [
 	{"id":"job_harvest","name":"Greenfield Harvest Work","district":"Greenfield Farms","category":"Work","position":Vector2(-390, 30),"building_position":Vector2(-390,30),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_water","name":"Oko Water Round","district":"Oko Village","category":"Work","position":Vector2(-165, 353),"building_position":Vector2(-165,353),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
 	{"id":"job_bread","name":"Millbrook Bread Round","district":"Millbrook","category":"Work","position":Vector2(325, -333),"building_position":Vector2(325,-333),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
-	{"id":"job_factory","name":"Ironside Factory Shift","district":"Ironside Works","category":"Work","position":Vector2(372, -60),"building_position":Vector2(372,-60),"building_type":"job","color":Color(0.3, 0.75, 1.0)}
+	{"id":"job_factory","name":"Ironside Factory Shift","district":"Ironside Works","category":"Work","position":Vector2(372, -60),"building_position":Vector2(372,-60),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_stadium","name":"Infinity Stadium","district":"Countryside","category":"Work","position":Vector2(128, -252),"building_position":Vector2(128, -252),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_solar","name":"Sunridge Solar Farm","district":"Countryside","category":"Work","position":Vector2(89, -396),"building_position":Vector2(89, -396),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_camp","name":"Pinewood Camp","district":"Countryside","category":"Work","position":Vector2(-199, -380),"building_position":Vector2(-199, -380),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_lake","name":"Blue Lake","district":"Countryside","category":"Work","position":Vector2(-111, -244),"building_position":Vector2(-111, -244),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_orchard","name":"Golden Orchard","district":"Countryside","category":"Work","position":Vector2(324, -196),"building_position":Vector2(324, -196),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_sports","name":"Riverside Sports Ground","district":"Countryside","category":"Work","position":Vector2(383, 60),"building_position":Vector2(383, 60),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_market","name":"Sunrise Market","district":"Countryside","category":"Work","position":Vector2(-166, 236),"building_position":Vector2(-166, 236),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_scrap","name":"Westside Scrapyard","district":"Countryside","category":"Work","position":Vector2(-214, 61),"building_position":Vector2(-214, 61),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_wind","name":"Breezy Wind Farm","district":"Countryside","category":"Work","position":Vector2(15, 413),"building_position":Vector2(15, 413),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_ranch","name":"Eastfield Ranch","district":"Countryside","category":"Work","position":Vector2(531, -335),"building_position":Vector2(531, -335),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_ruins","name":"King's Ruins","district":"Countryside","category":"Work","position":Vector2(546, 37),"building_position":Vector2(546, 37),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_quarry","name":"Stonegate Quarry","district":"Countryside","category":"Work","position":Vector2(-251, 546),"building_position":Vector2(-251, 546),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_cove","name":"Fisherman's Cove","district":"Countryside","category":"Work","position":Vector2(164, 526),"building_position":Vector2(164, 526),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_shrine","name":"Eagle Lookout","district":"Countryside","category":"Work","position":Vector2(-506, -267),"building_position":Vector2(-506, -267),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_timber","name":"Ironwood Timber Yard","district":"Countryside","category":"Work","position":Vector2(-510, 208),"building_position":Vector2(-510, 208),"building_type":"job","color":Color(0.3, 0.75, 1.0)},
+	{"id":"job_lodge","name":"North Forest Lodge","district":"Countryside","category":"Work","position":Vector2(27, -540),"building_position":Vector2(27, -540),"building_type":"job","color":Color(0.3, 0.75, 1.0)}
 ]
 
 const ROAD_GRID := [-140.0, -100.0, -60.0, -30.0, 0.0, 30.0, 60.0, 100.0, 140.0]
@@ -201,6 +217,15 @@ func _draw_world(world_center: Vector2, map_center: Vector2) -> void:
 			var reach := 1.0 + 0.1 * sin(angle * 3.0 + index) + 0.07 * sin(angle * 5.0 + index * 2.0)
 			outline.append(WorldData.v(place.centre) + Vector2(cos(angle) * place.half[0], sin(angle) * place.half[1]) * reach)
 		_draw_clipped_shape(outline, world_center, map_center, Color(0.1, 0.16, 0.19))
+	for place in WorldPlaces.PLACES:
+		var tint := Color(0.09, 0.3, 0.45) if place.kind in ["lake", "cove"] else Color(0.14, 0.24, 0.17)
+		var outline := PackedVector2Array()
+		for step in 16:
+			outline.append(WorldData.v(place.centre) + Vector2.from_angle(TAU * step / 16.0) * 30.0)
+		_draw_clipped_shape(outline, world_center, map_center, tint)
+		var title := _world_to_map(WorldData.v(place.centre), world_center, map_center)
+		if not mini_mode and zoom >= 0.9 and Rect2(Vector2.ZERO, size).has_point(title):
+			draw_string(ThemeDB.fallback_font, title + Vector2(-60, -10), str(place.name), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(0.75, 0.9, 0.7))
 	for segment in WorldData.segments():
 		var color := Color(0.3, 0.36, 0.4)
 		if segment[3] == "highway":
