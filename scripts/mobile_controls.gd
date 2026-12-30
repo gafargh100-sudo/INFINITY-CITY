@@ -1,7 +1,8 @@
 extends CanvasLayer
 
 const JOYSTICK_RADIUS := 68.0
-const DEAD_ZONE := 0.07
+## A resting thumb wobbles about this much, so it moves nothing.
+const DEAD_ZONE := 0.16
 const MIN_BUTTON_WIDTH := 88.0
 const MAX_BUTTON_WIDTH := 124.0
 
@@ -174,6 +175,8 @@ func _input(event: InputEvent) -> void:
 			if _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
 				_touch_index = event.index
 				_active = true
+				# The stick starts under your thumb, so touching it moves nothing.
+				_stick_center = event.position
 				_update_stick(event.position)
 				get_viewport().set_input_as_handled()
 		elif event.index == _touch_index:
@@ -186,6 +189,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
 			_mouse_active = true
 			_active = true
+			_stick_center = event.position
 			_update_stick(event.position)
 			get_viewport().set_input_as_handled()
 		elif not event.pressed and _mouse_active:
@@ -197,14 +201,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _update_stick(position: Vector2) -> void:
-	var stick_offset := position - _get_default_center()
+	var stick_offset := position - _stick_center
 	var distance := stick_offset.length()
 	if distance > JOYSTICK_RADIUS:
 		stick_offset = stick_offset.normalized() * JOYSTICK_RADIUS
 	var raw_vector := stick_offset / JOYSTICK_RADIUS
 	if _driving_mode:
 		raw_vector.y = 0.0
-	_stick_vector = Vector2.ZERO if raw_vector.length() < DEAD_ZONE else raw_vector
+	# Counted from the edge of the dead zone, so movement starts gently.
+	var push := clampf((raw_vector.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 0.0, 1.0)
+	_stick_vector = raw_vector.normalized() * push
 	var overlay_control := get_child(0) as Control
 	if is_instance_valid(overlay_control):
 		overlay_control.queue_redraw()

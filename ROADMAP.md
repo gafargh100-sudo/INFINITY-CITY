@@ -319,3 +319,10 @@ Every recommendation must include:
 ### 2026-12-30 — WP2 started (not complete)
 - Meals, drinks and shop food are now held, carried and eaten as separate steps; five jobs are physical carry jobs; the free delivery button is gone; saves are versioned and backed up.
 - Details and what is still open: `docs/ACTION_AUDIT.md`.
+
+### 2026-12-30 — startup crash and lag fixes (not yet confirmed on a phone)
+- Reported: pressing Play in the Godot editor on Android loaded for over a minute, then Godot closed.
+- Character, furniture and prop models are read once and shared; people load theirs only when the player is near.
+- Fixed scenery and vehicle bodies are joined into fewer meshes (`scripts/scenery_batcher.gd`); round shapes simplified; one shorter shadow cascade on phones.
+- Section 2, part only: touch dead zone, stick centre follows the thumb, walk / jog / run bands. Resizing, safe area and saved layouts are still open.
+- Sandbox measurements (no phone, stand-in character models): memory 815 MB to about 530 MB; draw calls at the start point 3,900 to about 1,600; all ten test suites pass.

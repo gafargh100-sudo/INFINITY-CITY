@@ -212,6 +212,7 @@ func _build_vehicle() -> void:
 	collision.shape = shape
 	collision.position.y = 0.8
 	add_child(collision)
+	SceneryBatcher.bake_body.bind(visual_root).call_deferred()
 
 
 func _on_driver_asset_ready(asset_id: String) -> void:

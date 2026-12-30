@@ -15,7 +15,8 @@ func _ready() -> void:
 	add_child(city)
 	for i in 1800:
 		await get_tree().physics_frame
-		if city.navigation_ready:
+		# The baked map also has to reach the server before it can be asked.
+		if city.navigation_ready and NavigationServer3D.map_get_closest_point(city.get_world_3d().navigation_map, Vector3(5, 0, 9)) != Vector3.ZERO:
 			break
 	StoryCinematicDirector.set_process(false)
 	await _frames(30)

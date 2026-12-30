@@ -174,7 +174,20 @@ func _is_valid_glb_file(path: String) -> bool:
 	file.close()
 	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
 
+var _model_templates: Dictionary = {}
+
+
+# Parses each model once and hands out copies.
 func _load_model(model_id: String) -> Node3D:
+	if not _model_templates.has(model_id):
+		var template := _parse_model(model_id)
+		if template == null:
+			return null
+		_model_templates[model_id] = template
+	return (_model_templates[model_id] as Node3D).duplicate() as Node3D
+
+
+func _parse_model(model_id: String) -> Node3D:
 	var path := _cache_path(model_id)
 	if FileAccess.file_exists(path):
 		if _is_valid_glb_file(path):
@@ -228,6 +241,9 @@ func _exit_tree() -> void:
 	for template in _style_templates.values():
 		(template as Node).free()
 	_style_templates.clear()
+	for template in _model_templates.values():
+		(template as Node).free()
+	_model_templates.clear()
 
 func get_status() -> String:
 	if not _started:

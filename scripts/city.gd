@@ -196,6 +196,8 @@ func _ready() -> void:
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
 	GameState.set_notice(CharacterAssets.get_status())
+	_bake_scenery.call_deferred()
+
 
 func _process(delta: float) -> void:
 	_update_eating(delta)
@@ -270,6 +272,10 @@ func _create_lighting() -> void:
 	# Two cascades keep nearby shadows sharp at a phone-friendly cost.
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 70.0
+	# On a phone every extra cascade draws the street again, so one shorter one.
+	if OS.has_feature("mobile"):
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 40.0
 	sun.directional_shadow_blend_splits = false
 	sun.shadow_bias = 0.045
 	sun.shadow_blur = 1.25
@@ -2010,12 +2016,23 @@ func _spawn_released_npc_record(record: Dictionary) -> void:
 	if is_instance_valid(restored):
 		restored.set("character_asset_id", asset_id)
 		restored.set("is_companion", bool(record.get("companion", false)))
-		if restored.has_method("_load_character_model"):
-			restored.call("_load_character_model")
+		restored.set("model_load_attempted", false)
 	if bool(record.get("companion", false)):
 		GameState.set_notice("%s has been released and recruited to your crew. They are following you." % npc_name)
 	else:
 		GameState.set_notice("%s has been released from City Correctional Facility and returned to the city." % npc_name)
+
+# Runs once everything is standing. See SceneryBatcher.
+func _bake_scenery() -> void:
+	var world := find_child("World", true, false)
+	var containers: Array = world.settlements.values() if world != null else []
+	var gates := find_child("PrisonGates", true, false)
+	if gates != null:
+		gates.add_to_group("no_batch")
+	if is_instance_valid(objective_marker):
+		objective_marker.add_to_group("no_batch")
+	SceneryBatcher.bake_scenery(self, containers)
+
 
 func _setup_navigation_world() -> void:
 	# Bake from the real static collision geometry so walls and building footprints
@@ -2197,7 +2214,7 @@ func _create_building_attendants() -> void:
 				if is_instance_valid(old_model):
 					attendant.remove_child(old_model)
 					old_model.queue_free()
-				attendant.call_deferred("_load_character_model")
+				attendant.set("model_load_attempted", false)
 				attendant.set("is_attendant", true)
 				attendant.set("attendant_role", str(record.role))
 				attendant.set("wander_radius", 0.0)

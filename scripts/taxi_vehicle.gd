@@ -297,6 +297,8 @@ func _build_taxi() -> void:
 	availability_marker.modulate = Color(1.0, 0.82, 0.28)
 	availability_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(availability_marker)
+	SceneryBatcher.bake_body.bind(visual_root).call_deferred()
+
 
 func _on_driver_asset_ready(asset_id: String) -> void:
 	if asset_id != driver_asset_id or is_instance_valid(driver_model):

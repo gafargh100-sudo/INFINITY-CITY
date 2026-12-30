@@ -55,6 +55,39 @@ func _run() -> void:
 		StoryCinematicDirector._finish(player)
 	await _frames(30)
 
+	# People dress only near you, so starting the game stays light on a phone.
+	var people := city.find_children("*", "CharacterBody3D", true, false).filter(func(n): return "model_load_attempted" in n)
+	var far := people.filter(func(n): return n.global_position.distance_to(player.global_position) > 100.0)
+	var wrong := far.filter(func(n): return n.model_load_attempted).size()
+	_check(far.size() > 20 and wrong == 0, "people far away have not loaded a model (%d of %d did)" % [wrong, far.size()])
+	var near := people.filter(func(n): return n.visible and n.global_position.distance_to(player.global_position) < 40.0)
+	_check(near.all(func(n): return n.model_load_attempted), "people close by have (%d)" % near.size())
+
+	# The stick: nothing under a resting thumb, then walk, jog and run.
+	var stick: Node = city.mobile_controls
+	var home: Vector2 = stick._get_default_center()
+	stick._stick_center = home + Vector2(30, -20)
+	stick._active = true
+	stick._update_stick(home + Vector2(30, -20))
+	_check(stick.get_move_vector() == Vector2.ZERO, "touching the stick off centre does not move you")
+	stick._update_stick(home + Vector2(30, -28))
+	_check(stick.get_move_vector() == Vector2.ZERO, "a small wobble does not move you")
+	stick._update_stick(home + Vector2(30, -20 - 68 * 0.5))
+	var walk: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
+	stick._update_stick(home + Vector2(30, -20 - 68 * 0.8))
+	var jog: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
+	stick._update_stick(home + Vector2(30, -20 - 80))
+	var run: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
+	_check(walk > 1.0 and walk <= 2.0 and jog > 3.0 and jog < 4.0 and is_equal_approx(run, 5.5), "walk %.1f, jog %.1f, run %.1f m/s" % [walk, jog, run])
+	stick._release_stick()
+	_check(stick.get_move_vector() == Vector2.ZERO, "letting go stops you")
+
+	# Joined scenery stays with the village it belongs to, so it hides with it.
+	var world := city.find_child("World", true, false)
+	var emptied: Array = world.settlements.keys().filter(func(id): return world.settlements[id].find_children("*", "MeshInstance3D", true, false).is_empty())
+	var total := city.find_children("*", "MeshInstance3D", true, false).size()
+	_check(emptied.is_empty() and total < 8000, "scenery is joined up (%d shapes) and villages keep theirs %s" % [total, emptied])
+
 	# Buying food puts it in your hands. It does not feed you.
 	GameState.drop_held()
 	GameState.wallet = 500

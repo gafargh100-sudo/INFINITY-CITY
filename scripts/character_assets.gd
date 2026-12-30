@@ -31,6 +31,9 @@ var _http: HTTPRequest
 var _queue: Array[String] = []
 var _queued: Dictionary = {}
 var _active_id := ""
+# One parsed copy of each model. Everyone wearing it shares its meshes and
+# textures; reading the file once per person ran phones out of memory.
+var _templates: Dictionary = {}
 func _ready() -> void:
 	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
 	if directory_error != OK:
@@ -109,6 +112,19 @@ func _is_valid_glb_file(path: String) -> bool:
 	file.close()
 	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
 func get_character_model(character_id: String) -> Node3D:
+	if not _templates.has(character_id):
+		var template := _parse_character(character_id)
+		if template == null:
+			return null
+		_templates[character_id] = template
+	return (_templates[character_id] as Node3D).duplicate() as Node3D
+
+func _exit_tree() -> void:
+	for template in _templates.values():
+		(template as Node).free()
+	_templates.clear()
+
+func _parse_character(character_id: String) -> Node3D:
 	var path := _cache_path(character_id)
 	if not has_character(character_id):
 		return null

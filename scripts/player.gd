@@ -414,6 +414,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+## A gentle push walks, a further one jogs, and all the way runs.
+static func stick_speed(push: float, top: float) -> float:
+	if push <= 0.0:
+		return 0.0
+	if push < 0.55:
+		return lerpf(1.1, 2.0, push / 0.55)
+	if push < 0.75:
+		return lerpf(2.0, 3.4, (push - 0.55) / 0.2)
+	if push < 0.92:
+		return lerpf(3.4, 3.9, (push - 0.75) / 0.17)
+	return lerpf(3.9, top, (push - 0.92) / 0.08)
+
+
 func _physics_process(delta: float) -> void:
 	if story_cinematic_active:
 		velocity = Vector3.ZERO
@@ -438,7 +451,7 @@ func _physics_process(delta: float) -> void:
 	direction = direction.normalized()
 	var sprinting := Input.is_action_pressed("sprint")
 	var walk_limit := maxf(move_speed, 0.1) if not sprinting else maxf(move_speed * 1.3, 0.1)
-	var analog_speed := lerpf(1.35, walk_limit, move_amount)
+	var analog_speed := stick_speed(move_amount, walk_limit)
 	var target_velocity := direction * analog_speed
 	var move_acceleration := acceleration * (1.0 if not sprinting else 1.18)
 	velocity.x = move_toward(velocity.x, target_velocity.x, move_acceleration * delta)

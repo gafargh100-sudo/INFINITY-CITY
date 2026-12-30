@@ -83,7 +83,25 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 func has_furniture(asset_id: String) -> bool:
 	return FURNITURE.has(asset_id) and FileAccess.file_exists(_cache_path(asset_id))
 
+var _templates: Dictionary = {}
+
+
 func get_furniture_model(asset_id: String) -> Node3D:
+	if not _templates.has(asset_id):
+		var template := _parse_furniture(asset_id)
+		if template == null:
+			return null
+		_templates[asset_id] = template
+	return (_templates[asset_id] as Node3D).duplicate() as Node3D
+
+
+func _exit_tree() -> void:
+	for template in _templates.values():
+		(template as Node).free()
+	_templates.clear()
+
+
+func _parse_furniture(asset_id: String) -> Node3D:
 	if not has_furniture(asset_id):
 		return null
 	var document := GLTFDocument.new()

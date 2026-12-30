@@ -156,9 +156,8 @@ func _ready() -> void:
 	navigation_agent.velocity_computed.connect(_on_velocity_computed)
 	add_child(navigation_agent)
 	_find_animations(self)
+	# The model is not loaded here: it arrives when the player comes near.
 	CharacterAssets.asset_ready.connect(_on_character_asset_ready)
-	if not is_instance_valid(GameState.player) or global_position.distance_to(GameState.player.global_position) <= max_visible_distance:
-		_load_character_model()
 
 func set_navigation_ready() -> void:
 	if navigation_ready or not is_instance_valid(navigation_agent):
@@ -176,8 +175,30 @@ func _on_velocity_computed(safe_velocity: Vector3) -> void:
 	avoidance_velocity_ready = true
 
 func _on_character_asset_ready(asset_id: String) -> void:
-	if asset_id == character_asset_id:
+	if asset_id == character_asset_id and _player_near():
 		_load_character_model()
+	elif asset_id == character_asset_id:
+		model_load_attempted = false
+
+func _player_near() -> bool:
+	return is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) <= max_visible_distance
+
+
+# Only a few people dress in any one frame, so walking into a crowd stays smooth.
+static var _load_frame := -1
+static var _loads_this_frame := 0
+
+
+func _may_load_now() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame != _load_frame:
+		_load_frame = frame
+		_loads_this_frame = 0
+	if _loads_this_frame >= 2:
+		return false
+	_loads_this_frame += 1
+	return true
+
 
 func _load_character_model() -> void:
 	model_load_attempted = true
@@ -534,19 +555,25 @@ func _untangle(delta: float) -> void:
 		var aside := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.05 else Vector3.RIGHT
 		global_position += aside * 1.6 * delta
 
+# Here rather than in _behave, which prisoners and walking citizens replace.
+func _dress_when_near() -> void:
+	if not is_instance_valid(GameState.player):
+		return
+	var near := _player_near()
+	if is_instance_valid(character_model):
+		_set_character_model_visible(character_model, near)
+	if near and not model_load_attempted and _may_load_now():
+		_load_character_model()
+
+
 func _physics_process(delta: float) -> void:
 	_untangle(delta)
+	_dress_when_near()
 	_behave(delta)
 	_update_pose(delta)
 
 
 func _behave(delta: float) -> void:
-	if is_instance_valid(GameState.player):
-		var player_distance := global_position.distance_to(GameState.player.global_position)
-		if is_instance_valid(character_model):
-			_set_character_model_visible(character_model, player_distance <= max_visible_distance)
-		if player_distance <= max_visible_distance and not model_load_attempted:
-			_load_character_model()
 	if story_cinematic_hold:
 		velocity.x = 0.0
 		velocity.z = 0.0

@@ -146,6 +146,7 @@ func _build(kind: Array, index: int) -> AnimatableBody3D:
 	shape.shape = box
 	shape.position.y = height * 0.5 + 0.2
 	body.add_child(shape)
+	SceneryBatcher.bake_body(visual)
 	return body
 
 
