@@ -2,7 +2,7 @@ name: Android APK Build
 
 on:
   push:
-    branches: [main, 'integration/**', 'fix/**']
+    branches: [main, 'integration/**', 'fix/**', 'feature/**']
   pull_request:
     branches: [main, 'integration/**']
   workflow_dispatch:

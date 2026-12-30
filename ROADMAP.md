@@ -30,8 +30,8 @@ Build a convincing, persistent 3D human-life simulation in an original contempor
 
 - [x] Confirm repository and Godot 4 Android-first project identity.
 - [x] Establish this living roadmap and Claude handoff scope.
-- [ ] Capture a clean baseline: current branch/commit, project import result, core regression results, current Android build and screenshots/video of movement, driving, dialogue, interactions and representative city views.
-- [ ] Inventory existing verbs, interactables, NPC profiles, dialogue panels, touch-control scripts, vehicle controls, render settings and current CI artifact packaging.
+- [~] Capture a clean baseline (commit and headless results recorded in `docs/ACTION_AUDIT.md`; device build check and video still open): current branch/commit, project import result, core regression results, current Android build and screenshots/video of movement, driving, dialogue, interactions and representative city views.
+- [~] Inventory (first pass in `docs/ACTION_AUDIT.md`) of existing verbs, interactables, NPC profiles, dialogue panels, touch-control scripts, vehicle controls, render settings and current CI artifact packaging.
 - [ ] Record current known defects without changing unrelated gameplay.
 
 **Acceptance:** baseline is reproducible and existing systems are mapped before implementation. Planning documents alone do not count as gameplay completion.
@@ -222,6 +222,13 @@ Treat hearing as one complete world system. What the player hears must match wha
 - [ ] Accessibility options and localisation.
 - [ ] Additional player-requested features and defects discovered during playtests.
 
+### Carried over from the owner's earlier plans (details in `docs/ROADMAP.md` and `docs/WORLD_PLAN.md`)
+- [ ] Fuel: gauges, consumption, pumps, phone fuel delivery.
+- [ ] Airports and flights between the cities; swimming; boats and harbours.
+- [ ] Environment styles and dynamic world events.
+- [ ] NPC blocking the car and repeated horn use drawing police; officer escort and numbered prison uniforms; prison society.
+- [~] World: curved map, car called to the player, connected places with work (headless tests pass; awaiting phone check).
+
 
 ## Teamwork, independent thinking and technical recommendations
 
@@ -249,7 +256,8 @@ INFINITY CITY uses one shared GitHub repository as the team's source of truth. T
 ### Required recommendation reports
 
 - [x] **OpenAI / ChatGPT:** `docs/OPENAI_RECOMMENDATIONS.md` — initial independent report committed for team review.
-- [ ] **Claude:** create and maintain `docs/CLAUDE_RECOMMENDATIONS.md`. Inspect the actual repository and roadmap first; provide independent technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
+- [x] **Claude:** `docs/CLAUDE_RECOMMENDATIONS.md` — report committed for owner review. Top P0: a shared carry-and-handle system for truthful actions, joystick dead zone and speed bands, save versioning, on-phone performance capture.
+  Original brief: create and maintain `docs/CLAUDE_RECOMMENDATIONS.md`. Inspect the actual repository and roadmap first; provide independent technical and creative recommendations, evidence/references where useful, dependencies, risks, complexity and priority.
 - [x] **Grok:** `docs/GROK_RECOMMENDATIONS.md` — independent recommendations received and committed for team review. The report's repository-absence statements reflect an earlier snapshot; see its upload note. Its code-level claims remain subject to source verification.
 - [ ] **Gemini:** `docs/GEMINI_RECOMMENDATIONS.md` — draft proposal received; pending project-owner review. The current submission is based on manifest-only inspection, so code-level observations must be verified against readable source before being treated as findings.
 
@@ -303,3 +311,7 @@ Every recommendation must include:
 ### 2026-12-30 — Grok recommendations received
 - Added `docs/GROK_RECOMMENDATIONS.md` as Grok's independent proposal, preserving its supplied report and adding a repository-state note to distinguish its inspected snapshot from the current branch.
 - No recommendations have been approved or implemented by this documentation update.
+
+### 2026-12-30 — game brought onto this branch; WP1 first pass
+- Merged the tested game (`15bbdc2`) into this branch; planning documents unchanged.
+- Added `docs/ACTION_AUDIT.md` and `docs/CLAUDE_RECOMMENDATIONS.md`. No section of this roadmap is complete.
