@@ -87,3 +87,14 @@ If interrupted, resume at the first unticked step.
 
 ## Requests added later
 The owner can add items at any time with "add to roadmap ...". Record them here.
+
+
+## Development progress — 2026-12-30
+
+### Plan 1, Step 4 — road safety and offender response
+
+- Progress reported in the development build: nearby residents receive vehicle-horn warnings; after repeated warnings, a persistent obstruction offender can be flagged as wanted and a police-alert notice is generated.
+- **Not complete:** police dispatch, patrol navigation, vehicle interception, arrest, custody transfer, and correct wanted-status resolution have not yet been verified as implemented end to end.
+- **Acceptance test:** a troublemaker blocks a vehicle, ignores five horn blasts, becomes wanted, police receive the alert, a patrol reaches and stops the offender, and the arrest/custody outcome is recorded. The player must be able to observe the full sequence in-game.
+- Do not tick Step 4 until the complete sequence passes Godot runtime testing. Source-level checks alone are insufficient.
+
