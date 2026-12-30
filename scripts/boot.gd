@@ -114,10 +114,9 @@ func _start(light: bool, asked_for_full: bool) -> void:
 	# Let the message reach the screen before the long part.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ResourceLoader.load_threaded_request("res://scenes/main.tscn")
-	while ResourceLoader.load_threaded_get_status("res://scenes/main.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	var packed := ResourceLoader.load_threaded_get("res://scenes/main.tscn") as PackedScene
+	# Loaded in one go: loading these scripts in the background fails on a freshly
+	# imported project.
+	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
 		_began = 0
 		_status.text = "The city could not be loaded on this version of Godot."
