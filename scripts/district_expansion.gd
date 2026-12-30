@@ -11,6 +11,9 @@ const STREET_NAMES_Z := {-140: "Silicon Way", -100: "Ringway North", -60: "Herit
 const VENUE_WIDTH := 16.0
 const VENUE_DEPTH := 13.0
 
+signal built
+
+var is_built := false
 var window_glass: StandardMaterial3D
 var _rng := RandomNumberGenerator.new()
 
@@ -35,13 +38,17 @@ func _ready() -> void:
 		window_glass.emission = Color(1.0, 0.78, 0.45)
 		window_glass.emission_energy_multiplier = 0.0
 	_build_street_signs()
+	await Breather.rest(self)
 	_build_sidewalks()
 	var taken: Array[Vector2] = []
 	for location in venue_locations():
+		await Breather.rest(self)
 		_build_venue(location)
 		taken.append(location.building_position)
-	_fill_blocks(taken)
+	await _fill_blocks(taken)
 	DECOR.cull_small_props(self)
+	is_built = true
+	built.emit()
 
 
 func _build_sidewalks() -> void:
@@ -189,6 +196,7 @@ func _fill_blocks(taken: Array[Vector2]) -> void:
 	var centres_outer := [-160.0, -120.0, -80.0, -45.0, -16.0, 16.0, 45.0, 80.0, 120.0, 160.0]
 	for x in centres_outer:
 		for z in centres_outer:
+			await Breather.rest(self)
 			if maxf(absf(x), absf(z)) < 100.0:
 				continue
 			var spot := Vector2(x, z)
@@ -232,8 +240,7 @@ func _windows(at: Vector3, size: Vector3) -> void:
 				transforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), at + Vector3(side * (size.x * 0.5 + 0.03), floor_y, offset)))
 			offset += 1.95
 		floor_y += 2.6
-	var quad := BoxMesh.new()
-	quad.size = Vector3(1.25, 1.55, 0.05)
+	var quad := Shapes.box(Vector3(1.25, 1.55, 0.05))
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = quad

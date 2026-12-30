@@ -107,8 +107,7 @@ func _build_car() -> void:
 	add_child(visual_root)
 	VehicleVisuals.add_vehicle_shell(visual_root, white, glass, 2.1, 4.2, "sedan")
 	var stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(2.12,0.2,2.4)
+	var stripe_mesh := Shapes.box(Vector3(2.12,0.2,2.4))
 	stripe.mesh = stripe_mesh
 	stripe.material_override = dark
 	stripe.position = Vector3(0,0.9,0.2)

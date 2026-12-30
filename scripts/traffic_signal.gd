@@ -34,8 +34,7 @@ func _build_lamps() -> void:
 	pole.material_override = pole_mat
 	add_child(pole)
 	var housing := MeshInstance3D.new()
-	var housing_mesh := BoxMesh.new()
-	housing_mesh.size = Vector3(0.42, 0.92, 0.34)
+	var housing_mesh := Shapes.box(Vector3(0.42, 0.92, 0.34))
 	housing.mesh = housing_mesh
 	housing.position = Vector3(0.0, 3.05, 0.0)
 	housing.material_override = pole_mat

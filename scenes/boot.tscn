@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://scripts/boot.gd" id="1_boot"]
 
-[node name="Boot" type="Control"]
+[node name="Boot" type="CanvasLayer"]
 script = ExtResource("1_boot")

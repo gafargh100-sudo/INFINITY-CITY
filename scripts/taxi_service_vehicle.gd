@@ -168,15 +168,13 @@ func _build_fallback() -> void:
 	glass.albedo_color = Color(0.045, 0.14, 0.2)
 	glass.metallic = 0.2
 	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(2.0, 0.68, 4.2)
+	var body_mesh := Shapes.box(Vector3(2.0, 0.68, 4.2))
 	body.mesh = body_mesh
 	body.material_override = paint
 	body.position.y = 0.76
 	_fallback.add_child(body)
 	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.62, 0.74, 2.0)
+	var cabin_mesh := Shapes.box(Vector3(1.62, 0.74, 2.0))
 	cabin.mesh = cabin_mesh
 	cabin.material_override = glass
 	cabin.position = Vector3(0.0, 1.43, -0.12)

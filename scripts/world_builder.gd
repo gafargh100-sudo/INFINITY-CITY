@@ -15,6 +15,9 @@ const PEOPLE_OUT := 240.0
 const CHIMNEYS: Array[Vector2] = [Vector2(402, -140), Vector2(418, -140)]
 const TANKS: Array[Vector2] = [Vector2(312, -135), Vector2(328, -135)]
 
+signal built
+
+var is_built := false
 var settlements: Dictionary = {}
 var residents: Dictionary = {}
 var building_spots: Array[Vector2] = []
@@ -26,25 +29,41 @@ var _refresh := 0.0
 
 func _ready() -> void:
 	_rng.seed = 20261229
+	await Breather.rest(self)
 	_build_land()
+	await Breather.rest(self)
 	_build_roads()
+	await Breather.rest(self)
 	_build_river()
+	await Breather.rest(self)
 	_build_sea()
-	_build_mountains()
+	await Breather.rest(self)
+	await _build_mountains()
+	await Breather.rest(self)
 	_build_tunnel()
+	await Breather.rest(self)
 	_build_exits()
 	for stop in WorldData.REST_STOPS:
+		await Breather.rest(self)
 		_build_rest_stop(stop)
 	for place in WorldData.SETTLEMENTS:
+		await Breather.rest(self)
+		BootLog.mark("village " + str(place.id))
 		_build_settlement(place)
 	for place in WorldPlaces.PLACES:
+		await Breather.rest(self)
+		BootLog.mark("place " + str(place.id))
 		var region := Node3D.new()
 		region.name = str(place.id).to_pascal_case()
 		add_child(region)
 		settlements[place.id] = region
 		WorldPlaces.build(region, place)
-	_build_countryside()
-	_build_scenery()
+	await Breather.rest(self)
+	await _build_countryside()
+	await Breather.rest(self)
+	await _build_scenery()
+	is_built = true
+	built.emit()
 
 
 func _flat(color: Color, roughness := 0.85) -> StandardMaterial3D:
@@ -68,8 +87,7 @@ func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material, turn := 
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material, turn := 0.0) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
+	var box := Shapes.box(size)
 	return _mesh(parent, box, at, material, turn)
 
 
@@ -172,11 +190,9 @@ func _build_roads() -> void:
 		if segment[3] == "highway":
 			# Solid central line separating the two directions.
 			_strip(a, b, 0.5, 0.045, _flat(Color(0.9, 0.72, 0.2)))
-	var dash := BoxMesh.new()
-	dash.size = Vector3(0.18, 0.02, 2.4)
+	var dash := Shapes.box(Vector3(0.18, 0.02, 2.4))
 	_many(self, dash, dashes, paint)
-	var barrier := BoxMesh.new()
-	barrier.size = Vector3(0.15, 0.5, 4.2)
+	var barrier := Shapes.box(Vector3(0.15, 0.5, 4.2))
 	_many(self, barrier, posts, rail)
 
 
@@ -280,6 +296,7 @@ func _build_mountains() -> void:
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
 	for index in WorldData.MOUNTAINS.size():
+		await Breather.rest(self)
 		var mountain: Array = WorldData.MOUNTAINS[index]
 		var radius := float(mountain[2])
 		var height := float(mountain[3])
@@ -511,8 +528,7 @@ func _build_settlement(place: Dictionary) -> void:
 						_house(region, at, atan2(toward.x, toward.y), style, windows)
 				step += 12.0
 			travelled += length
-	var pane := BoxMesh.new()
-	pane.size = Vector3(1.2, 1.3, 0.08)
+	var pane := Shapes.box(Vector3(1.2, 1.3, 0.08))
 	_many(region, pane, windows, _flat(Color(0.16, 0.3, 0.42), 0.12))
 	_landmarks(region, str(place.id))
 	_text(region, "WELCOME TO\n%s" % place.name, Vector3(centre.x, 6.0, centre.y - half.y - 2.0), PI, 120, Color(1.0, 0.9, 0.6))
@@ -708,7 +724,9 @@ func _build_scenery() -> void:
 	# Grouped into squares so only the woods around you are drawn.
 	var cell := 155.0
 	for cx in range(-4, 4):
+		await Breather.rest(self)
 		for cz in range(-4, 4):
+			await Breather.rest(self)
 			var group := Node3D.new()
 			group.position = Vector3((cx + 0.5) * cell, 0, (cz + 0.5) * cell)
 			add_child(group)
@@ -756,8 +774,7 @@ func _clear_for_tree(point: Vector2) -> bool:
 func _build_countryside() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5150
-	var patch := BoxMesh.new()
-	patch.size = Vector3.ONE
+	var patch := Shapes.box(Vector3.ONE)
 	var bale := CylinderMesh.new()
 	bale.top_radius = 0.8
 	bale.bottom_radius = 0.8
@@ -776,7 +793,9 @@ func _build_countryside() -> void:
 	var colours := [Color(0.62, 0.55, 0.2), Color(0.38, 0.26, 0.15), Color(0.34, 0.5, 0.16), Color(0.5, 0.56, 0.24)]
 	const CELL := 155.0
 	for cx in range(-4, 4):
+		await Breather.rest(self)
 		for cz in range(-4, 4):
+			await Breather.rest(self)
 			var group := Node3D.new()
 			add_child(group)
 			var centre := Vector2((cx + 0.5) * CELL, (cz + 0.5) * CELL)

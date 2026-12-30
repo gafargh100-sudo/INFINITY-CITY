@@ -201,8 +201,7 @@ func _add_collision_visual(local_hit: Vector3, local_normal: Vector3, damage: fl
 		return
 	var mark := MeshInstance3D.new()
 	mark.name = "CollisionDamageMark_%02d" % index
-	var mark_mesh := BoxMesh.new()
-	mark_mesh.size = Vector3(0.24 + damage * 0.004, 0.075 + damage * 0.001, 0.025)
+	var mark_mesh := Shapes.box(Vector3(0.24 + damage * 0.004, 0.075 + damage * 0.001, 0.025))
 	mark.mesh = mark_mesh
 	var scrape_material := StandardMaterial3D.new()
 	scrape_material.albedo_color = Color(0.12, 0.13, 0.14)
@@ -541,8 +540,7 @@ func _build_vehicle() -> void:
 	lights.emission = Color(0.55, 0.48, 0.28)
 	for side in [-body_width * 0.33, body_width * 0.33]:
 		var lamp := MeshInstance3D.new()
-		var lamp_mesh := BoxMesh.new()
-		lamp_mesh.size = Vector3(0.42, 0.18, 0.08)
+		var lamp_mesh := Shapes.box(Vector3(0.42, 0.18, 0.08))
 		lamp.mesh = lamp_mesh
 		lamp.material_override = lights
 		lamp.position = Vector3(side, 0.88, body_length * 0.51)

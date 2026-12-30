@@ -17,6 +17,7 @@ static func bake_scenery(root: Node3D, containers: Array) -> Dictionary:
 	var groups := {}
 	var stack: Array = [[root, root]]
 	while not stack.is_empty():
+		await Breather.rest(root)
 		var entry: Array = stack.pop_back()
 		var node: Node = entry[0]
 		var home: Node3D = entry[1]
@@ -32,7 +33,11 @@ static func bake_scenery(root: Node3D, containers: Array) -> Dictionary:
 			if child.get_child_count() == 0 and str(child.name).begins_with("@"):
 				_collect(child, next_home, groups, true)
 			stack.append([child, next_home])
-	return _merge(groups)
+	var gone := {}
+	for group in groups.values():
+		await Breather.rest(root)
+		_join(group, gone)
+	return _finish(groups, gone)
 
 
 ## One vehicle body: everything but the wheels becomes a mesh per material.
@@ -50,7 +55,10 @@ static func bake_body(visual_root: Node3D) -> void:
 			if child.get_child_count() == 0:
 				_collect(child, visual_root, groups, false)
 			stack.append(child)
-	_merge(groups)
+	var gone := {}
+	for group in groups.values():
+		_join(group, gone)
+	_finish(groups, gone)
 
 
 static func _collect(node: Node, home: Node3D, groups: Dictionary, scenery: bool) -> void:
@@ -146,34 +154,34 @@ static func _look(material: StandardMaterial3D) -> Variant:
 	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [material.albedo_color.to_html(), material.roughness, material.metallic, material.albedo_texture, material.uv1_scale, material.uv1_triplanar, material.shading_mode, material.cull_mode, material.texture_filter]
 
 
-static func _merge(groups: Dictionary) -> Dictionary:
-	# A node with several instances leaves only if every one of them was taken.
-	var made := 0
-	var gone := {}
-	for group in groups.values():
-		var parts: Array = group.parts
-		if parts.size() < 2:
-			continue
-		var centre := Vector3.ZERO
-		if group.scenery:
-			centre = Vector3((group.cell.x + 0.5) * CELL, 0.0, (group.cell.y + 0.5) * CELL)
-		var tool := SurfaceTool.new()
-		for part in parts:
-			var place: Transform3D = part[1]
-			place.origin -= centre
-			tool.append_from(part[0], 0, place)
-		var instance := MeshInstance3D.new()
-		instance.mesh = tool.commit()
-		instance.material_override = group.material
-		instance.cast_shadow = group.shadow
-		if group.reach > 0.0:
-			# Measured from the middle of the cell, so nothing vanishes early.
-			instance.visibility_range_end = group.reach + CELL * 0.75
-		instance.position = centre
-		(group.home as Node3D).add_child(instance)
-		made += 1
-		for node in group.nodes:
-			gone[node] = true
+## Makes one mesh of a group, noting which nodes it replaces.
+static func _join(group: Dictionary, gone: Dictionary) -> void:
+	var parts: Array = group.parts
+	if parts.size() < 2:
+		return
+	var centre := Vector3.ZERO
+	if group.scenery:
+		centre = Vector3((group.cell.x + 0.5) * CELL, 0.0, (group.cell.y + 0.5) * CELL)
+	var tool := SurfaceTool.new()
+	for part in parts:
+		var place: Transform3D = part[1]
+		place.origin -= centre
+		tool.append_from(part[0], 0, place)
+	var instance := MeshInstance3D.new()
+	instance.mesh = tool.commit()
+	instance.material_override = group.material
+	instance.cast_shadow = group.shadow
+	if group.reach > 0.0:
+		# Measured from the middle of the cell, so nothing vanishes early.
+		instance.visibility_range_end = group.reach + CELL * 0.75
+	instance.position = centre
+	(group.home as Node3D).add_child(instance)
+	for node in group.nodes:
+		gone[node] = true
+
+
+# A node with several instances leaves only if every one of them was taken.
+static func _finish(groups: Dictionary, gone: Dictionary) -> Dictionary:
 	# Anything whose other copies were left as a single part has to stay.
 	for group in groups.values():
 		if group.parts.size() < 2:
@@ -189,7 +197,7 @@ static func _merge(groups: Dictionary) -> Dictionary:
 	for node in gone:
 		node.get_parent().remove_child(node)
 		node.queue_free()
-	return {"made": made, "removed": gone.size()}
+	return {"removed": gone.size()}
 
 
 static func _cull_labels_and_lights(root: Node) -> void:

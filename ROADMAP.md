@@ -332,3 +332,8 @@ Every recommendation must include:
 - New first screen (`scenes/boot.tscn`) shows before the city is built, records each loading step, and reports the last step after a failed start.
 - Phones start "light" by default: no runtime model downloads or cached models, plain stand-in people, no shadows. Full quality is a button.
 - Sandbox: light start reaches the running game; all ten suites pass. Not confirmed on a phone.
+
+### 2026-12-30 — R5: from the owner's phone start log
+- Log (Adreno 640, light start): scripts 18 s, vehicles 6 s, buildings 57 s, closed after "prison and residents" at 84 s; memory 194 MB, so not memory.
+- The city now builds across frames behind a progress screen, and identical box meshes are shared (about 13,000 shapes, 2,200 distinct).
+- Sandbox: all ten suites pass; light and full staged starts reach the game. Speed-up on the phone is not yet measured.

@@ -10,8 +10,7 @@ static var _materials: Dictionary = {}
 
 static func make(id: String) -> Node3D:
 	if _meshes.is_empty():
-		var legs := BoxMesh.new()
-		legs.size = Vector3(0.34, 0.85, 0.2)
+		var legs := Shapes.box(Vector3(0.34, 0.85, 0.2))
 		var body := CapsuleMesh.new()
 		body.radius = 0.26
 		body.height = 0.78

@@ -99,14 +99,12 @@ static func _add_role_accessory(model: Node3D, asset_id: String, _identity_id: S
 			material.albedo_color = Color(1.0, 0.48, 0.08)
 			item.position = Vector3(0, 0.12, 0)
 		"medical_badge":
-			var badge := BoxMesh.new()
-			badge.size = Vector3(0.12, 0.16, 0.025)
+			var badge := Shapes.box(Vector3(0.12, 0.16, 0.025))
 			item.mesh = badge
 			material.albedo_color = Color(0.08, 0.58, 0.64)
 			item.position = Vector3(0.16, 0.0, 0.12)
 		"field_vest":
-			var vest := BoxMesh.new()
-			vest.size = Vector3(0.34, 0.32, 0.12)
+			var vest := Shapes.box(Vector3(0.34, 0.32, 0.12))
 			item.mesh = vest
 			material.albedo_color = Color(0.16, 0.22, 0.18)
 			item.position = Vector3(0, -0.02, 0.12)
@@ -118,8 +116,7 @@ static func _add_role_accessory(model: Node3D, asset_id: String, _identity_id: S
 			material.albedo_color = Color(0.82, 0.65, 0.22)
 			item.position = Vector3(0.13, 0.05, 0.13)
 		"sport_badge":
-			var band := BoxMesh.new()
-			band.size = Vector3(0.24, 0.08, 0.16)
+			var band := Shapes.box(Vector3(0.24, 0.08, 0.16))
 			item.mesh = band
 			material.albedo_color = Color(0.18, 0.62, 0.42)
 			item.position = Vector3(0, -0.08, 0.12)

@@ -38,8 +38,7 @@ static func make(item: Dictionary) -> Node3D:
 
 
 static func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
+	var mesh := Shapes.box(size)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	var instance := MeshInstance3D.new()

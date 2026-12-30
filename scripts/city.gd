@@ -117,38 +117,68 @@ var _last_cinematic_patient_stage: int = -1
 var _last_cinematic_brad_job_stage: int = -1
 var _last_dialogue_camera_signature: String = ""
 
+signal ready_to_play
+
+var _building := false
+
+
 func _ready() -> void:
+	# Behind the start screen the city is built a little at a time, and nothing
+	# in it runs until it is whole.
+	_building = Breather.staged
+	if _building:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		StoryCinematicDirector.set_process(false)
 	BuildingBlocks.rects.clear()
 	_setup_input_actions()
 	_create_lighting()
+	await Breather.rest(self)
 	_create_materials()
+	await Breather.rest(self)
 	_create_ground()
+	await Breather.rest(self)
 	_create_roads()
+	await Breather.rest(self)
 	BootLog.mark("roads")
 	_create_city_furniture()
+	await Breather.rest(self)
 	_setup_game_zone_assets()
 	_create_street_objects()
+	await Breather.rest(self)
 	_create_environment_detail_pass()
+	await Breather.rest(self)
 	_create_traffic()
+	await Breather.rest(self)
 	_create_traffic_signals()
+	await Breather.rest(self)
 	_create_taxis()
+	await Breather.rest(self)
 	BootLog.mark("vehicles")
 	city_life_director = CITY_LIFE_DIRECTOR_SCRIPT.new()
 	city_life_director.name = "CityLifeDirector"
 	add_child(city_life_director)
+	await Breather.rest(self)
 	_create_police_patrols()
-	_create_buildings()
-	_create_residential_homes()
-	_create_destination_buildings()
+	await Breather.rest(self)
+	await _create_buildings()
+	BootLog.mark("buildings")
+	await _create_residential_homes()
+	BootLog.mark("residential homes")
+	await _create_destination_buildings()
+	BootLog.mark("destination buildings")
 	district_expansion = DISTRICT_SCRIPT.new()
 	district_expansion.window_glass = lit_window_glass
 	add_child(district_expansion)
+	if not district_expansion.is_built:
+		await district_expansion.built
+	BootLog.mark("districts")
 	add_child(PrisonComplex.build_gatehouse())
 	BootLog.mark("buildings")
 	_setup_navigation_world()
 	BuildingBlocks.add(self, PrisonComplex.GATEHOUSE_RECT.get_center(), PrisonComplex.GATEHOUSE_RECT.size)
 	prison_complex = PrisonComplex.new()
 	add_child(prison_complex)
+	await Breather.rest(self)
 	var gates := Node3D.new()
 	gates.name = "PrisonGates"
 	add_child(gates)
@@ -160,39 +190,50 @@ func _ready() -> void:
 	targeting = TARGETING.new()
 	targeting.city = self
 	add_child(targeting)
+	await Breather.rest(self)
 	add_child(TOKEN_SCRIPT.new())
 	var citizens := CITIZEN_SCRIPT.new()
 	citizens.name = "CitizenDirector"
 	citizens.city = self
 	add_child(citizens)
+	await Breather.rest(self)
 	BootLog.mark("prison and residents")
 	_create_player()
+	await Breather.rest(self)
 	_last_cinematic_story_stage = GameState.story_stage
 	_last_cinematic_friend_stage = GameState.friend_mission_stage
 	_last_cinematic_patient_stage = GameState.patient_transport_stage
 	_last_cinematic_brad_job_stage = GameState.brad_network_job_stage
 	_create_objective_marker()
 	_create_mobile_controls()
+	await Breather.rest(self)
 	var world := WORLD_SCRIPT.new()
 	world.name = "World"
 	add_child(world)
+	if not world.is_built:
+		await world.built
+	BootLog.mark("countryside")
 	var highway := HIGHWAY_SCRIPT.new()
 	highway.name = "HighwayTraffic"
 	add_child(highway)
+	await Breather.rest(self)
 	world_jobs = JOBS_SCRIPT.new()
 	world_jobs.name = "WorldJobs"
 	world_jobs.set("city", self)
 	add_child(world_jobs)
+	await Breather.rest(self)
 	combat = COMBAT_SCRIPT.new()
 	combat.name = "Combat"
 	combat.city = self
 	add_child(combat)
+	await Breather.rest(self)
 	controls_help = CONTROLS_HELP.new()
 	add_child(controls_help)
 	story_movie = STORY_MOVIE.new()
 	add_child(story_movie)
 	_create_title_marker()
 	_create_hud()
+	await Breather.rest(self)
 	GameState.hud_updated.connect(_refresh_hud)
 	VISUAL_STYLE.cull_small_details(self)
 	GameState.hud_updated.connect(_apply_graphics_quality)
@@ -200,7 +241,11 @@ func _ready() -> void:
 	CharacterAssets.download_status_changed.connect(_on_character_download_status)
 	_refresh_hud()
 	GameState.set_notice("Light start: plain people, nothing downloaded." if GameState.light_mode else CharacterAssets.get_status())
-	BootLog.mark("countryside")
+	BootLog.mark("people and screens")
+	if _building:
+		_building = false
+		process_mode = Node.PROCESS_MODE_INHERIT
+		StoryCinematicDirector.set_process(true)
 	_bake_scenery.call_deferred()
 
 
@@ -391,15 +436,13 @@ func _add_sidewalks() -> void:
 	var concrete := VISUAL_STYLE.paving(Color(0.56, 0.54, 0.51))
 	for offset in [-7.8,7.8]:
 		var horizontal := MeshInstance3D.new()
-		var horizontal_mesh := BoxMesh.new()
-		horizontal_mesh.size = Vector3(356,0.06,2.2)
+		var horizontal_mesh := Shapes.box(Vector3(356,0.06,2.2))
 		horizontal.mesh = horizontal_mesh
 		horizontal.material_override = concrete
 		horizontal.position = Vector3(0,0.04,offset)
 		add_child(horizontal)
 		var vertical := MeshInstance3D.new()
-		var vertical_mesh := BoxMesh.new()
-		vertical_mesh.size = Vector3(2.2,0.06,356)
+		var vertical_mesh := Shapes.box(Vector3(2.2,0.06,356))
 		vertical.mesh = vertical_mesh
 		vertical.material_override = concrete
 		vertical.position = Vector3(offset,0.04,0)
@@ -409,8 +452,7 @@ func _add_sidewalks() -> void:
 	for i in range(-3,4):
 		for crossing in [Vector3(float(i)*1.5,0.07,7.0),Vector3(float(i)*1.5,0.07,-7.0)]:
 			var stripe := MeshInstance3D.new()
-			var stripe_mesh := BoxMesh.new()
-			stripe_mesh.size = Vector3(0.85,0.04,2.0)
+			var stripe_mesh := Shapes.box(Vector3(0.85,0.04,2.0))
 			stripe.mesh = stripe_mesh
 			stripe.material_override = crossing_material
 			stripe.position = crossing
@@ -418,8 +460,7 @@ func _add_sidewalks() -> void:
 
 func _add_road(position: Vector3, size: Vector3) -> void:
 	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
+	var box := Shapes.box(size)
 	mesh.mesh = box
 	mesh.material_override = road_surface_material
 	mesh.position = position
@@ -450,8 +491,7 @@ func _add_road_markings() -> void:
 
 func _add_road_dash(at: Vector3, dimensions: Vector3, material: Material) -> void:
 	var dash := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
+	var mesh := Shapes.box(dimensions)
 	dash.mesh = mesh
 	dash.material_override = material
 	dash.position = at
@@ -479,8 +519,7 @@ func _create_city_furniture() -> void:
 		pole.position.y = 2.6
 		lamp.add_child(pole)
 		var arm := MeshInstance3D.new()
-		var arm_mesh := BoxMesh.new()
-		arm_mesh.size = Vector3(1.0,0.12,0.12)
+		var arm_mesh := Shapes.box(Vector3(1.0,0.12,0.12))
 		arm.mesh = arm_mesh
 		arm.material_override = lamp_material
 		arm.position = Vector3(0.42,5.0,0)
@@ -603,8 +642,7 @@ func _create_street_objects() -> void:
 		pole.position.y = 1.55
 		post.add_child(pole)
 		var sign := MeshInstance3D.new()
-		var sign_mesh := BoxMesh.new()
-		sign_mesh.size = Vector3(1.15,0.42,0.07)
+		var sign_mesh := Shapes.box(Vector3(1.15,0.42,0.07))
 		sign.mesh = sign_mesh
 		sign.material_override = painted_metal
 		sign.position = Vector3(0,2.72,0)
@@ -623,15 +661,13 @@ func _create_street_objects() -> void:
 	parking_paint.roughness = 0.9
 	for side_x in [87.0, 90.0]:
 		var line := MeshInstance3D.new()
-		var line_mesh := BoxMesh.new()
-		line_mesh.size = Vector3(0.12, 0.025, 6.0)
+		var line_mesh := Shapes.box(Vector3(0.12, 0.025, 6.0))
 		line.mesh = line_mesh
 		line.material_override = parking_paint
 		line.position = Vector3(side_x, 0.035, -15.0)
 		add_child(line)
 	var end_line := MeshInstance3D.new()
-	var end_mesh := BoxMesh.new()
-	end_mesh.size = Vector3(3.0, 0.025, 0.12)
+	var end_mesh := Shapes.box(Vector3(3.0, 0.025, 0.12))
 	end_line.mesh = end_mesh
 	end_line.material_override = parking_paint
 	end_line.position = Vector3(88.5, 0.035, -18.0)
@@ -805,8 +841,7 @@ func _update_dialogue_cinematic() -> void:
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = label
-	var box := BoxMesh.new()
-	box.size = dimensions
+	var box := Shapes.box(dimensions)
 	mesh.mesh = box
 	mesh.material_override = material
 	mesh.position = at
@@ -816,8 +851,7 @@ func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: 
 func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = label
-	var box := BoxMesh.new()
-	box.size = dimensions
+	var box := Shapes.box(dimensions)
 	mesh.mesh = box
 	mesh.material_override = material
 	mesh.position = at
@@ -928,6 +962,7 @@ func _create_police_patrols() -> void:
 func _create_buildings() -> void:
 	var lots := [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
 	for i in range(lots.size()):
+		await Breather.rest(self)
 		var height := 9.0 + float((i * 7) % 5) * 4.0
 		_add_building(lots[i], Vector3(10.0, height, 10.0), i)
 
@@ -941,6 +976,7 @@ func _create_residential_homes() -> void:
 		{"name":"UNIVERSITY STAFF HOUSING","position":Vector3(-78,0,42),"color":Color(0.58,0.62,0.72)}
 	]
 	for index in range(homes.size()):
+		await Breather.rest(self)
 		var home: Dictionary = homes[index]
 		var building := StaticBody3D.new()
 		building.name = "ResidentialHome_%02d" % index
@@ -949,8 +985,7 @@ func _create_residential_homes() -> void:
 		BuildingBlocks.add(self, Vector2(home.position.x, home.position.z), Vector2(9.3, 7.8))
 		var wall_material := SURFACES.brick(home.color)
 		var walls := MeshInstance3D.new()
-		var wall_mesh := BoxMesh.new()
-		wall_mesh.size = Vector3(9.0, 8.4, 7.5)
+		var wall_mesh := Shapes.box(Vector3(9.0, 8.4, 7.5))
 		walls.mesh = wall_mesh
 		walls.material_override = wall_material
 		walls.position.y = 4.2
@@ -972,8 +1007,7 @@ func _create_residential_homes() -> void:
 		roof.position.y = 9.6
 		building.add_child(roof)
 		var door := MeshInstance3D.new()
-		var door_mesh := BoxMesh.new()
-		door_mesh.size = Vector3(1.05, 2.15, 0.12)
+		var door_mesh := Shapes.box(Vector3(1.05, 2.15, 0.12))
 		door.mesh = door_mesh
 		var door_material := StandardMaterial3D.new()
 		door_material.albedo_color = Color(0.20, 0.12, 0.08)
@@ -1021,8 +1055,7 @@ func _dress_home(building: Node3D, glass: Material, tint: Color) -> void:
 		_decor_box(building, Vector3(1.6, 0.4, 0.4), Vector3(x, 0.62, 4.1), leaves)
 
 func _decor_box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
+	var mesh := Shapes.box(size)
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
@@ -1036,8 +1069,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	building.position = lot_position + Vector3(0, size.y * 0.5, 0)
 	add_child(building)
 	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
+	var box := Shapes.box(size)
 	mesh.mesh = box
 	mesh.material_override = building_materials[index % building_materials.size()]
 	building.add_child(mesh)
@@ -1050,8 +1082,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	_add_building_storefront(building, size, index)
 	_add_rooftop_architecture(building, size, index)
 	var roof := MeshInstance3D.new()
-	var roof_box := BoxMesh.new()
-	roof_box.size = Vector3(size.x + 0.8, 0.55, size.z + 0.8)
+	var roof_box := Shapes.box(Vector3(size.x + 0.8, 0.55, size.z + 0.8))
 	roof.mesh = roof_box
 	var roof_material := StandardMaterial3D.new()
 	roof_material.albedo_color = Color(0.1,0.13,0.17)
@@ -1059,8 +1090,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	roof.position.y = size.y * 0.5 + 0.25
 	building.add_child(roof)
 	var base := MeshInstance3D.new()
-	var base_box := BoxMesh.new()
-	base_box.size = Vector3(size.x + 0.35,0.45,size.z + 0.35)
+	var base_box := Shapes.box(Vector3(size.x + 0.35,0.45,size.z + 0.35))
 	base.mesh = base_box
 	var base_material := StandardMaterial3D.new()
 	base_material.albedo_color = Color(0.22,0.26,0.29)
@@ -1071,8 +1101,7 @@ func _add_building(lot_position: Vector3, size: Vector3, index: int) -> void:
 	trim_material.albedo_color = Color(0.55,0.58,0.6)
 	for trim_x in [-size.x * 0.42,size.x * 0.42]:
 		var trim := MeshInstance3D.new()
-		var trim_box := BoxMesh.new()
-		trim_box.size = Vector3(0.22,size.y,0.22)
+		var trim_box := Shapes.box(Vector3(0.22,size.y,0.22))
 		trim.mesh = trim_box
 		trim.material_override = trim_material
 		trim.position = Vector3(trim_x,0,size.z * 0.5 + 0.08)
@@ -1099,8 +1128,7 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	var panel_width := size.x * 0.66
 	var panel := MeshInstance3D.new()
 	panel.name = "GroundFloorShopfrontGlass"
-	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(panel_width, 1.75, 0.075)
+	var panel_mesh := Shapes.box(Vector3(panel_width, 1.75, 0.075))
 	panel.mesh = panel_mesh
 	panel.material_override = glass
 	panel.position = Vector3(0.0, ground_y + 1.28, frontage_z)
@@ -1108,24 +1136,21 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	# Strong mullions and a separate entrance read clearly from street level.
 	for x in [-panel_width * 0.5, 0.0, panel_width * 0.5]:
 		var mullion := MeshInstance3D.new()
-		var mullion_mesh := BoxMesh.new()
-		mullion_mesh.size = Vector3(0.09, 1.95, 0.12)
+		var mullion_mesh := Shapes.box(Vector3(0.09, 1.95, 0.12))
 		mullion.mesh = mullion_mesh
 		mullion.material_override = dark_frame
 		mullion.position = Vector3(x, ground_y + 1.28, frontage_z + 0.025)
 		building.add_child(mullion)
 	var door := MeshInstance3D.new()
 	door.name = "ShopEntranceDoor"
-	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(0.82, 1.92, 0.10)
+	var door_mesh := Shapes.box(Vector3(0.82, 1.92, 0.10))
 	door.mesh = door_mesh
 	door.material_override = dark_frame
 	door.position = Vector3(-panel_width * 0.32, ground_y + 1.28, frontage_z + 0.07)
 	building.add_child(door)
 	# A glazed door leaf and a small metal pull handle make the entrance legible.
 	var door_glass := MeshInstance3D.new()
-	var door_glass_mesh := BoxMesh.new()
-	door_glass_mesh.size = Vector3(0.56, 1.30, 0.035)
+	var door_glass_mesh := Shapes.box(Vector3(0.56, 1.30, 0.035))
 	door_glass.mesh = door_glass_mesh
 	door_glass.material_override = glass
 	door_glass.position = Vector3(-panel_width * 0.32, ground_y + 1.48, frontage_z + 0.13)
@@ -1135,24 +1160,21 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	handle_material.metallic = 0.78
 	handle_material.roughness = 0.24
 	var door_handle := MeshInstance3D.new()
-	var handle_mesh := BoxMesh.new()
-	handle_mesh.size = Vector3(0.035, 0.16, 0.045)
+	var handle_mesh := Shapes.box(Vector3(0.035, 0.16, 0.045))
 	door_handle.mesh = handle_mesh
 	door_handle.material_override = handle_material
 	door_handle.position = Vector3(-panel_width * 0.32 + 0.20, ground_y + 1.22, frontage_z + 0.17)
 	building.add_child(door_handle)
 	var canopy := MeshInstance3D.new()
 	canopy.name = "ShopAwning"
-	var canopy_mesh := BoxMesh.new()
-	canopy_mesh.size = Vector3(panel_width + 0.55, 0.16, 0.82)
+	var canopy_mesh := Shapes.box(Vector3(panel_width + 0.55, 0.16, 0.82))
 	canopy.mesh = canopy_mesh
 	canopy.material_override = sign_material
 	canopy.position = Vector3(0.0, ground_y + 2.48, frontage_z + 0.34)
 	building.add_child(canopy)
 	var fascia := MeshInstance3D.new()
 	fascia.name = "BusinessSignFascia"
-	var fascia_mesh := BoxMesh.new()
-	fascia_mesh.size = Vector3(panel_width + 0.28, 0.62, 0.16)
+	var fascia_mesh := Shapes.box(Vector3(panel_width + 0.28, 0.62, 0.16))
 	fascia.mesh = fascia_mesh
 	fascia.material_override = sign_material
 	fascia.position = Vector3(0.0, ground_y + 3.02, frontage_z + 0.08)
@@ -1168,8 +1190,7 @@ func _add_building_storefront(building: Node3D, size: Vector3, index: int) -> vo
 	# Short metal awning brackets add depth without expensive dynamic geometry.
 	for x in [-panel_width * 0.42, panel_width * 0.42]:
 		var bracket := MeshInstance3D.new()
-		var bracket_mesh := BoxMesh.new()
-		bracket_mesh.size = Vector3(0.07, 0.52, 0.07)
+		var bracket_mesh := Shapes.box(Vector3(0.07, 0.52, 0.07))
 		bracket.mesh = bracket_mesh
 		bracket.material_override = dark_frame
 		bracket.position = Vector3(x, ground_y + 2.18, frontage_z + 0.35)
@@ -1239,6 +1260,7 @@ func _add_rooftop_architecture(building: Node3D, size: Vector3, seed: int) -> vo
 
 func _create_destination_buildings() -> void:
 	for location in MAP_SCRIPT.LOCATIONS:
+		await Breather.rest(self)
 		var kind := str(location.get("building_type", ""))
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
 		# Resident homes are built as individual residential structures above;
@@ -1338,8 +1360,7 @@ func _create_destination_buildings() -> void:
 		INTERIOR_PROPS.add_piece(building, Vector3(0.22, 0.22, 3.6), Vector3(side_x, -height * 0.5 + 3.5, 0), frame_material, false)
 
 		var roof_mesh := MeshInstance3D.new()
-		var roof_box := BoxMesh.new()
-		roof_box.size = Vector3(width + 0.8, 0.35, depth + 0.8)
+		var roof_box := Shapes.box(Vector3(width + 0.8, 0.35, depth + 0.8))
 		roof_mesh.mesh = roof_box
 		var roof_material := StandardMaterial3D.new()
 		roof_material.albedo_color = Color(0.12, 0.16, 0.2)
@@ -1354,8 +1375,7 @@ func _create_destination_buildings() -> void:
 		for side in [-1.0, 1.0]:
 			for floor_y in range(1, int(height / 3.0)):
 				var window := MeshInstance3D.new()
-				var pane := BoxMesh.new()
-				pane.size = Vector3(1.7, 1.25, 0.08)
+				var pane := Shapes.box(Vector3(1.7, 1.25, 0.08))
 				window.mesh = pane
 				window.material_override = window_material
 				window.position = Vector3(side * width * 0.25, float(floor_y) * 2.7 - height * 0.5, depth * 0.5 + 0.05)
@@ -1498,8 +1518,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	shell_material.metallic = 0.35
 	shell_material.roughness = 0.42
 	var shell := MeshInstance3D.new()
-	var shell_box := BoxMesh.new()
-	shell_box.size = Vector3(3.8, 2.7, 2.4)
+	var shell_box := Shapes.box(Vector3(3.8, 2.7, 2.4))
 	shell.mesh = shell_box
 	shell.material_override = shell_material
 	kiosk.add_child(shell)
@@ -1509,8 +1528,7 @@ func _create_atm_kiosk(location: Dictionary, centre: Vector2) -> void:
 	collision.shape = shell_shape
 	kiosk.add_child(collision)
 	var screen := MeshInstance3D.new()
-	var screen_box := BoxMesh.new()
-	screen_box.size = Vector3(1.0, 0.72, 0.08)
+	var screen_box := Shapes.box(Vector3(1.0, 0.72, 0.08))
 	screen.mesh = screen_box
 	var screen_material := StandardMaterial3D.new()
 	screen_material.albedo_color = Color(0.08, 0.72, 0.66)
@@ -1587,8 +1605,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 				INTERIOR_PROPS.add_piece(building, Vector3(3.4,0.12,1.0), Vector3(rack_x,floor_y+3.0,-4.4), glass_material, false)
 				for display_index in range(3):
 					var display := MeshInstance3D.new()
-					var display_mesh := BoxMesh.new()
-					display_mesh.size = Vector3(0.22,0.55,1.25)
+					var display_mesh := Shapes.box(Vector3(0.22,0.55,1.25))
 					display.mesh = display_mesh
 					var display_material := StandardMaterial3D.new()
 					display_material.albedo_color = Color(0.42,0.48,0.52)
@@ -1782,8 +1799,7 @@ func _add_premium_storefront(building: StaticBody3D, kind: String, width: float,
 	trim.emission = trim.albedo_color * 0.22
 	INTERIOR_PROPS.add_piece(building, Vector3(width+0.6,0.24,0.32), Vector3(0,height*0.5-0.25,depth*0.5+0.2), trim, false)
 	var awning := MeshInstance3D.new()
-	var awning_mesh := BoxMesh.new()
-	awning_mesh.size = Vector3(width+0.4,0.22,1.0)
+	var awning_mesh := Shapes.box(Vector3(width+0.4,0.22,1.0))
 	awning.mesh = awning_mesh
 	awning.material_override = trim
 	awning.position = Vector3(0,height*0.5-1.7,depth*0.5+0.42)
@@ -1842,8 +1858,7 @@ func _add_showroom_vehicle(parent: Node3D, origin: Vector3, body_color: Color) -
 	headlamp.emission = Color(0.7,0.75,0.65)
 	for x in [-0.72,0.72]:
 		var lamp := MeshInstance3D.new()
-		var lamp_mesh := BoxMesh.new()
-		lamp_mesh.size = Vector3(0.42,0.18,0.08)
+		var lamp_mesh := Shapes.box(Vector3(0.42,0.18,0.08))
 		lamp.mesh = lamp_mesh
 		lamp.material_override = headlamp
 		lamp.position = Vector3(x,0.88,2.16)
@@ -2036,8 +2051,9 @@ func _bake_scenery() -> void:
 		gates.add_to_group("no_batch")
 	if is_instance_valid(objective_marker):
 		objective_marker.add_to_group("no_batch")
-	SceneryBatcher.bake_scenery(self, containers)
+	await SceneryBatcher.bake_scenery(self, containers)
 	BootLog.mark("scenery joined")
+	ready_to_play.emit()
 
 
 func _setup_navigation_world() -> void:
@@ -2077,6 +2093,8 @@ func _on_navigation_bake_finished() -> void:
 	# Let the NavigationServer synchronize the freshly baked map before agents query it.
 	await get_tree().physics_frame
 	var baked_mesh: NavigationMesh = navigation_region.navigation_mesh
+	while _building:
+		await get_tree().process_frame
 	if _npcs_created:
 		return
 	_npcs_created = true
@@ -3593,8 +3611,7 @@ func _create_home_interior(home_name: String) -> Vector3:
 func _add_interior_box(parent: Node3D, object_name: String, dimensions: Vector3, at: Vector3, tint: Color, solid: bool) -> void:
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.name = object_name
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = dimensions
+	var box_mesh := Shapes.box(dimensions)
 	mesh_node.mesh = box_mesh
 	var material := StandardMaterial3D.new()
 	material.albedo_color = tint

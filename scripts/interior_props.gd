@@ -33,8 +33,7 @@ static func add_label(parent: Node3D, caption: String, at: Vector3, tint: Color)
 
 static func add_piece(parent: Node3D, piece_size: Vector3, piece_position: Vector3, material: Material, solid: bool) -> void:
 	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = piece_size
+	var box := Shapes.box(piece_size)
 	mesh.mesh = box
 	mesh.material_override = material
 	mesh.position = piece_position

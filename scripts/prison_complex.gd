@@ -390,8 +390,7 @@ static func build_gatehouse() -> Node3D:
 	]
 	for piece in pieces:
 		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = piece[0]
+		var box := Shapes.box(piece[0])
 		mesh.mesh = box
 		mesh.material_override = piece[2]
 		mesh.position = piece[1]

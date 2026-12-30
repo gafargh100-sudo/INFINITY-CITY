@@ -267,8 +267,7 @@ func _build_taxi() -> void:
 	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
 	var sign_mesh := MeshInstance3D.new()
 	sign_mesh.name = "TaxiRoofSign"
-	var sign_box := BoxMesh.new()
-	sign_box.size = Vector3(0.72, 0.28, 0.34)
+	var sign_box := Shapes.box(Vector3(0.72, 0.28, 0.34))
 	sign_mesh.mesh = sign_box
 	var sign_material := StandardMaterial3D.new()
 	sign_material.albedo_color = Color(0.96, 0.96, 0.84)

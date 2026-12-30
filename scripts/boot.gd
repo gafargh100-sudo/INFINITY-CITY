@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 
 # The first thing on screen. It shows before the city is built, so a phone that
 # cannot build it still has something to say about why.
@@ -10,16 +10,19 @@ var _status: Label
 var _buttons: Array[Button] = []
 var _left := WAIT
 var _starting := false
+var _began := 0
 
 
 func _ready() -> void:
-	set_anchors_preset(PRESET_FULL_RECT)
+	# Over everything the city draws while it is being built.
+	layer = 120
+	process_mode = PROCESS_MODE_ALWAYS
 	var back := ColorRect.new()
 	back.color = Color(0.035, 0.055, 0.09)
-	back.set_anchors_preset(PRESET_FULL_RECT)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var column := VBoxContainer.new()
-	column.set_anchors_preset(PRESET_FULL_RECT)
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
 	column.offset_left = 48
 	column.offset_top = 32
 	column.offset_right = -48
@@ -42,9 +45,10 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 20)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var memory := OS.get_memory_info()
-	var lines := PackedStringArray([
-		"Godot %s  •  %s" % [Engine.get_version_info().string, RenderingServer.get_video_adapter_name()],
-		"Phone memory %d MB, free %d MB" % [int(memory.physical) / 1048576, int(memory.available) / 1048576]])
+	var lines := PackedStringArray(["Godot %s  •  %s" % [Engine.get_version_info().string, RenderingServer.get_video_adapter_name()]])
+	# Some phones will not say.
+	if int(memory.physical) > 0:
+		lines.append("Phone memory %d MB" % [int(memory.physical) / 1048576])
 	if failed:
 		lines.append("")
 		lines.append("The last start (%s) did not finish. Please screenshot this screen." % ("light" if was_light else "full quality"))
@@ -76,6 +80,8 @@ func _button(row: Control, caption: String, light: bool) -> void:
 
 func _process(delta: float) -> void:
 	if _starting:
+		if _began > 0:
+			_status.text = "Building the city... %d seconds\n%s\n\nThe first start can take a few minutes on a phone. Leave it open." % [(Time.get_ticks_msec() - _began) / 1000, BootLog.last]
 		return
 	var light := bool(get_meta("light"))
 	_left -= delta
@@ -102,18 +108,32 @@ func _start(light: bool, asked_for_full: bool) -> void:
 	config.save(CHOICE)
 	BootLog.start("start: %s, %s" % ["light" if light else "full quality", RenderingServer.get_video_adapter_name()])
 	GameState.set_light_mode(light)
-	_status.text += "\n\nBuilding the city..."
+	_began = Time.get_ticks_msec()
+	for button in _buttons:
+		button.visible = false
 	# Let the message reach the screen before the long part.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var packed := load("res://scenes/main.tscn") as PackedScene
+	ResourceLoader.load_threaded_request("res://scenes/main.tscn")
+	while ResourceLoader.load_threaded_get_status("res://scenes/main.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var packed := ResourceLoader.load_threaded_get("res://scenes/main.tscn") as PackedScene
 	if packed == null:
-		_status.text += "\nThe city could not be loaded on this version of Godot."
+		_began = 0
+		_status.text = "The city could not be loaded on this version of Godot."
 		return
 	BootLog.mark("city scripts loaded")
-	var watcher := BootWatcher.new()
-	get_tree().root.add_child(watcher)
+	Breather.staged = true
+	# Nothing in 3D is worth drawing until it is all there.
+	get_viewport().disable_3d = true
 	var city := packed.instantiate()
+	city.ready_to_play.connect(_on_city_ready.bind(city), CONNECT_ONE_SHOT)
 	get_tree().root.add_child(city)
+
+
+func _on_city_ready(city: Node) -> void:
+	Breather.staged = false
+	get_viewport().disable_3d = false
+	get_tree().root.add_child(BootWatcher.new())
 	get_tree().current_scene = city
 	queue_free()

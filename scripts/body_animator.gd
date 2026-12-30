@@ -52,8 +52,7 @@ static func make_seat() -> Node3D:
 	wood.roughness = 0.8
 	for piece in [[Vector3(0.62, 0.07, 0.44), Vector3(0.0, 0.40, 0.08)], [Vector3(0.62, 0.34, 0.06), Vector3(0.0, 0.68, 0.33)], [Vector3(0.07, 0.40, 0.36), Vector3(-0.26, 0.2, 0.1)], [Vector3(0.07, 0.40, 0.36), Vector3(0.26, 0.2, 0.1)]]:
 		var part := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = piece[0]
+		var box := Shapes.box(piece[0])
 		part.mesh = box
 		part.material_override = wood
 		part.position = piece[1]

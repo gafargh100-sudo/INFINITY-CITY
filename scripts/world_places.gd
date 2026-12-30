@@ -80,8 +80,7 @@ static func _add(parent: Node3D, mesh: Mesh, at_point: Vector3, material: Materi
 
 
 static func _box(parent: Node3D, size: Vector3, at_point: Vector3, color: Color, turn: float = 0.0, rough: float = 0.9) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
+	var mesh := Shapes.box(size)
 	return _add(parent, mesh, at_point, _paint(color, rough), turn)
 
 

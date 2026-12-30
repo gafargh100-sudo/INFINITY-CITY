@@ -173,8 +173,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 	steering.add_child(wheel_hub)
 	for spoke_angle in [0.0, TAU / 3.0, TAU * 2.0 / 3.0]:
 		var spoke := MeshInstance3D.new()
-		var spoke_mesh := BoxMesh.new()
-		spoke_mesh.size = Vector3(0.055, 0.19, 0.045)
+		var spoke_mesh := Shapes.box(Vector3(0.055, 0.19, 0.045))
 		spoke.mesh = spoke_mesh
 		spoke.material_override = dark
 		spoke.position = Vector3(0.0, 0.095, 0.0)
@@ -236,8 +235,7 @@ static func add_exterior_details(root: Node3D, width: float = 2.0, length: float
 			for spoke_index in range(5):
 				var spoke := MeshInstance3D.new()
 				spoke.name = "AlloySpoke"
-				var spoke_mesh := BoxMesh.new()
-				spoke_mesh.size = Vector3(0.045, 0.20, 0.052)
+				var spoke_mesh := Shapes.box(Vector3(0.045, 0.20, 0.052))
 				spoke.mesh = spoke_mesh
 				spoke.material_override = wheel_metal
 				var spoke_angle := TAU * float(spoke_index) / 5.0
@@ -323,8 +321,7 @@ static func add_vehicle_identity_details(root: Node3D, vehicle_id: String, width
 static func _add_box(root: Node3D, label: String, dimensions: Vector3, at: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> void:
 	var item := MeshInstance3D.new()
 	item.name = label
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
+	var mesh := Shapes.box(dimensions)
 	item.mesh = mesh
 	item.material_override = material
 	item.position = at

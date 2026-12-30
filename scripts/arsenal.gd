@@ -41,8 +41,7 @@ static func is_gun(id: String) -> bool:
 
 static func _part(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
 	var piece := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
+	var box := Shapes.box(size)
 	piece.mesh = box
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
@@ -131,8 +130,7 @@ static func tracer(world: Node, from: Vector3, to: Vector3) -> void:
 	if from.distance_to(to) < 0.2:
 		return
 	var line := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.025, 0.025, from.distance_to(to))
+	var box := Shapes.box(Vector3(0.025, 0.025, from.distance_to(to)))
 	line.mesh = box
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

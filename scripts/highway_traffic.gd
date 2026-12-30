@@ -73,8 +73,7 @@ func _part(parent: Node3D, mesh: Mesh, at: Vector3, color: Color, roughness := 0
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color, roughness := 0.4) -> void:
-	var box := BoxMesh.new()
-	box.size = size
+	var box := Shapes.box(size)
 	_part(parent, box, at, color, roughness)
 
 

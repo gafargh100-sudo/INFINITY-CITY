@@ -6,8 +6,7 @@ const MATERIALS = preload("res://scripts/material_library.gd")
 
 static func box(parent: Node3D, size: Vector3, at: Vector3, material: Material, solid: bool = false) -> void:
 	var mesh := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = size
+	var box_mesh := Shapes.box(size)
 	mesh.mesh = box_mesh
 	mesh.material_override = material
 	mesh.position = at

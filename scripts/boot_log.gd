@@ -8,6 +8,8 @@ const PATH := "user://boot_steps.txt"
 
 static var _file: FileAccess
 static var _began := 0
+## The latest step, for the start screen to show.
+static var last := ""
 
 
 static func start(header: String) -> void:
@@ -17,6 +19,7 @@ static func start(header: String) -> void:
 
 
 static func mark(step: String) -> void:
+	last = step
 	if _file == null:
 		return
 	_file.store_line("%5.1fs  %4d MB  %s" % [(Time.get_ticks_msec() - _began) / 1000.0, OS.get_static_memory_usage() / 1048576, step])
