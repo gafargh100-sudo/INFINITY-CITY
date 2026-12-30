@@ -37,3 +37,18 @@ Still to audit: dialogue choice verbs (offer, help, accept, give), story steps, 
 
 ## Save data (for WP2)
 `GameState.save_game()` writes one `ConfigFile` with no schema version. Add one before new persistent state.
+
+## Update 2026-12-30 — first fixes (tests: `tests/actions_validation.gd`, `tests/world_validation.gd`)
+| Action | Now |
+|---|---|
+| Prison meal | Collect tray → carry → sit at a table → eat; hunger changes only when eating finishes; one tray per meal; trays are taken when the meal ends |
+| Diner, bakery, grill, produce, snacks | Buying puts the food in your hands; EAT is separate; walking off keeps the food uneaten |
+| Café coffee | Served in hand; DRINK gives the effect |
+| Phone "eat a meal" | Takes it from the bag and plays eating before hunger changes |
+| Complete starter delivery $75 | Removed |
+| Jobs: docks, bread, water, market, timber | Pick up each load, carry it, put it down |
+| The other 17 jobs | Hidden until built; their places stay on the map |
+| Save data | Schema version 2, backup of the previous save, one-time copy of the pre-version save |
+
+Still open: cooking, sleeping, relaxing, employer deliveries, hospital supplies, prison equipment, shop handovers.
+No phone test yet. Carry poses could not be seen here because character models do not download in the build sandbox.

@@ -1,21 +1,25 @@
 extends Node3D
 class_name WorldJobs
 
-# Paid work in the places beyond the first city. Take a job at its board, walk to
-# each glowing marker, and the pay arrives with the last one. Once a day each.
+# Paid work in the places beyond the first city. Take a job at its board, pick up
+# each load from the stack, carry it to a glowing marker and put it down. The pay
+# arrives with the last one. Once a day each.
+#
+# Only jobs with a "load" are offered. The others stay hidden until what their
+# name promises can actually be done.
 
 const REACH := 2.0
 const ENERGY_COST := 15
 const JOBS := {
-	"job_docks": {"prompt": "UNLOAD THE SHIP", "thing": "crates checked", "pay": 110,
+	"job_docks": {"prompt": "UNLOAD THE SHIP", "thing": "crates delivered", "load": "Crate", "shape": "crate", "pay": 110,
 		"board": [430, 345], "points": [[440, 362], [466, 350], [482, 372], [455, 388], [484, 342]]},
 	"job_weather": {"prompt": "READ THE WEATHER STATIONS", "thing": "stations read", "pay": 90,
 		"board": [-405, -275], "points": [[-428, -270], [-432, -292], [-412, -308], [-404, -290]]},
 	"job_harvest": {"prompt": "HARVEST THE FIELDS", "thing": "bundles gathered", "pay": 85,
 		"board": [-390, 30], "points": [[-430, 40], [-448, 48], [-398, 40], [-382, 36], [-290, 48], [-278, 38]]},
-	"job_water": {"prompt": "CARRY WATER FROM THE WELL", "thing": "homes served", "pay": 45,
+	"job_water": {"prompt": "CARRY WATER FROM THE WELL", "thing": "homes served", "load": "Water Bucket", "shape": "water", "pay": 45,
 		"board": [-165, 353], "points": [[-140, 365], [-190, 365], [-235, 365], [-280, 365]]},
-	"job_bread": {"prompt": "DELIVER BREAD", "thing": "loaves delivered", "pay": 60,
+	"job_bread": {"prompt": "DELIVER BREAD", "thing": "baskets delivered", "load": "Bread Basket", "shape": "bread", "pay": 60,
 		"board": [325, -333], "points": [[306, -345], [340, -358], [374, -345], [362, -327]]},
 	"job_factory": {"prompt": "WORK A FACTORY SHIFT", "thing": "machines serviced", "pay": 120,
 		"board": [372, -60], "points": [[348, -60], [348, -120], [372, -120], [400, -99], [320, -81]]},
@@ -31,7 +35,7 @@ const JOBS := {
 		"board": [324, -196], "points": [[317, -202], [304, -214], [308, -226], [320, -230], [332, -217]]},
 	"job_sports": {"prompt": "SET UP THE PITCH", "thing": "cones placed", "pay": 55,
 		"board": [383, 60], "points": [[383, 70], [383, 87], [371, 92], [360, 85], [362, 68]]},
-	"job_market": {"prompt": "SUPPLY THE STALLS", "thing": "stalls stocked", "pay": 80,
+	"job_market": {"prompt": "SUPPLY THE STALLS", "thing": "stalls stocked", "load": "Stall Supplies", "shape": "sack", "pay": 80,
 		"board": [-166, 236], "points": [[-157, 238], [-140, 240], [-136, 253], [-145, 263], [-161, 259]]},
 	"job_scrap": {"prompt": "SALVAGE PARTS", "thing": "parts salvaged", "pay": 90,
 		"board": [-214, 61], "points": [[-211, 70], [-205, 86], [-214, 95], [-226, 93], [-231, 77]]},
@@ -47,7 +51,7 @@ const JOBS := {
 		"board": [164, 526], "points": [[173, 529], [190, 534], [191, 547], [181, 556], [166, 549]]},
 	"job_shrine": {"prompt": "CLEAR THE LOOKOUT TRAIL", "thing": "markers cleared", "pay": 75,
 		"board": [-506, -267], "points": [[-509, -258], [-514, -242], [-527, -241], [-536, -251], [-529, -266]]},
-	"job_timber": {"prompt": "STACK THE TIMBER", "thing": "stacks finished", "pay": 95,
+	"job_timber": {"prompt": "STACK THE TIMBER", "thing": "logs stacked", "load": "Log", "shape": "log", "pay": 95,
 		"board": [-510, 208], "points": [[-514, 216], [-522, 231], [-535, 230], [-542, 219], [-532, 205]]},
 	"job_lodge": {"prompt": "CHECK THE TRAIL POSTS", "thing": "posts checked", "pay": 65,
 		"board": [27, -540], "points": [[32, -548], [42, -561], [55, -559], [60, -547], [49, -534]]},
@@ -58,13 +62,26 @@ var active := ""
 var remaining: Array[Vector2] = []
 var total := 0
 var _markers: Array[Node3D] = []
+var _placed: Array[Node3D] = []
+var _stack: Node3D
 
 
 func _ready() -> void:
 	for id in JOBS:
+		if not is_ready(id):
+			continue
 		var at := board_of(id)
 		var post := _beam(at, Color(0.3, 0.75, 1.0), 0.18, 2.6)
 		_label(post, "WORK\n%s  •  $%d" % [JOBS[id].prompt, JOBS[id].pay], 2.0, 45.0)
+
+
+static func is_ready(id: String) -> bool:
+	return JOBS[id].has("load")
+
+
+# Where the loads wait: a few steps from the board.
+static func stack_of(id: String) -> Vector2:
+	return board_of(id) + Vector2(2.4, 0.0)
 
 
 static func board_of(id: String) -> Vector2:
@@ -112,18 +129,64 @@ func _label(parent: Node3D, text: String, height: float, range_end: float) -> vo
 ## Choices to offer where the player is standing.
 func actions_for(player: Node3D) -> Array:
 	var here := Vector2(player.global_position.x, player.global_position.z)
+	var actions: Array = []
+	if not active.is_empty():
+		var load_name: String = str(JOBS[active].load).to_upper()
+		if _carrying():
+			for index in remaining.size():
+				if here.distance_to(remaining[index]) <= REACH:
+					actions.append({"id": "put_down", "label": "PUT DOWN THE " + load_name, "run": put_down})
+					break
+		elif here.distance_to(stack_of(active)) <= REACH:
+			actions.append({"id": "pick_up", "label": "PICK UP " + load_name, "run": pick_up})
 	for id in JOBS:
-		if here.distance_to(board_of(id)) > 3.0:
+		if not is_ready(id) or here.distance_to(board_of(id)) > 3.0:
 			continue
 		if active == id:
-			return [{"id": "quit_job", "label": "STOP WORKING", "run": cancel}]
-		if active.is_empty():
-			return [{"id": id, "label": "WORK: %s ($%d)" % [JOBS[id].prompt, JOBS[id].pay], "run": start.bind(id)}]
-	return []
+			actions.append({"id": "quit_job", "label": "STOP WORKING", "run": cancel})
+		elif active.is_empty():
+			actions.append({"id": id, "label": "WORK: %s ($%d)" % [JOBS[id].prompt, JOBS[id].pay], "run": start.bind(id)})
+	return actions
+
+
+func _carrying() -> bool:
+	return not active.is_empty() and str(GameState.held_item.get("name", "")) == str(JOBS[active].load)
+
+
+func pick_up() -> bool:
+	if active.is_empty() or _carrying():
+		return false
+	var job: Dictionary = JOBS[active]
+	return GameState.hold({"name": job.load, "kind": "cargo", "shape": job.shape})
+
+
+func put_down() -> bool:
+	if not _carrying():
+		return false
+	var here := Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+	for index in remaining.size():
+		if here.distance_to(remaining[index]) > REACH:
+			continue
+		# The load stays where it was put until the job is over.
+		var prop := HeldProp.make(GameState.held_item)
+		prop.position = Vector3(remaining[index].x, 0.2, remaining[index].y)
+		add_child(prop)
+		_placed.append(prop)
+		GameState.drop_held()
+		remaining.remove_at(index)
+		_markers[index].queue_free()
+		_markers.remove_at(index)
+		if remaining.is_empty():
+			_pay()
+			_clear()
+		else:
+			GameState.set_notice("%d of %d %s. Fetch the next one." % [total - remaining.size(), total, JOBS[active].thing])
+		return true
+	return false
 
 
 func start(id: String) -> bool:
-	if not active.is_empty() or not JOBS.has(id):
+	if not active.is_empty() or not JOBS.has(id) or not is_ready(id):
 		return false
 	if int(GameState.jobs_done.get(id, -1)) == GameState.world_day:
 		GameState.set_notice("That work is finished for today. Come back tomorrow.")
@@ -139,40 +202,37 @@ func start(id: String) -> bool:
 		_label(marker, "HERE", 1.2, 60.0)
 		_markers.append(marker)
 	total = remaining.size()
-	GameState.set_notice("%s: walk to each gold marker. 0 of %d %s." % [str(JOBS[id].prompt).capitalize(), total, JOBS[id].thing])
+	_stack = Node3D.new()
+	var from := stack_of(id)
+	_stack.position = Vector3(from.x, 0.0, from.y)
+	add_child(_stack)
+	for index in 3:
+		var prop := HeldProp.make({"name": JOBS[id].load, "kind": "cargo", "shape": JOBS[id].shape})
+		prop.position = Vector3(0.0, 0.2 + index * 0.38, 0.0)
+		_stack.add_child(prop)
+	GameState.set_notice("%s: pick up each load from the stack and put it down at a gold marker. 0 of %d." % [str(JOBS[id].prompt).capitalize(), total])
 	return true
 
 
 func cancel() -> void:
-	for marker in _markers:
-		marker.queue_free()
+	if _carrying():
+		GameState.drop_held()
+	_clear()
+
+
+func _clear() -> void:
+	for node in _markers + _placed + ([_stack] if is_instance_valid(_stack) else []):
+		node.queue_free()
 	_markers.clear()
+	_placed.clear()
 	remaining.clear()
+	_stack = null
 	active = ""
 
 
 func _physics_process(_delta: float) -> void:
-	if active.is_empty() or not is_instance_valid(GameState.player):
-		return
-	if GameState.is_in_prison:
+	if not active.is_empty() and GameState.is_in_prison:
 		cancel()
-		return
-	var player := GameState.player
-	# Work is done on foot: driving over a marker does not count.
-	if not player.is_physics_processing():
-		return
-	var here := Vector2(player.global_position.x, player.global_position.z)
-	for index in remaining.size():
-		if here.distance_to(remaining[index]) > REACH:
-			continue
-		remaining.remove_at(index)
-		_markers[index].queue_free()
-		_markers.remove_at(index)
-		if remaining.is_empty():
-			_pay()
-		else:
-			GameState.set_notice("%d of %d %s." % [total - remaining.size(), total, JOBS[active].thing])
-		return
 
 
 func _pay() -> void:
@@ -182,6 +242,5 @@ func _pay() -> void:
 	GameState.energy = maxi(0, GameState.energy - ENERGY_COST)
 	GameState.hunger = maxi(0, GameState.hunger - 8)
 	GameState.experience += 15
-	active = ""
 	GameState.save_game()
 	GameState.set_notice("Job done. You earned $%d." % int(job.pay))

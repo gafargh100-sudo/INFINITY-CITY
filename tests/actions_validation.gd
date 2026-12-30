@@ -1,0 +1,121 @@
+extends Node
+
+# Actions must do what their names say: collecting is not eating, buying is not
+# eating, and nothing is rewarded before the action happens.
+
+var city: Node
+var failures := 0
+
+
+func _ready() -> void:
+	var existed := FileAccess.file_exists(GameState.SAVE_PATH)
+	var backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if existed else PackedByteArray()
+	await _run()
+	for extra in [GameState.SAVE_BACKUP, GameState.SAVE_OLD]:
+		if FileAccess.file_exists(extra):
+			DirAccess.remove_absolute(extra)
+	if existed:
+		var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+		file.store_buffer(backup)
+		file.close()
+	elif FileAccess.file_exists(GameState.SAVE_PATH):
+		DirAccess.remove_absolute(GameState.SAVE_PATH)
+	print("INFINITY_CITY_ACTION_TESTS: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS: " if ok else "FAIL: ") + what)
+	if not ok:
+		failures += 1
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+
+func _ids() -> Array:
+	return city._available_interactions().map(func(a): return a.id)
+
+
+func _run() -> void:
+	city = load("res://scenes/main.tscn").instantiate()
+	add_child(city)
+	await _frames(90)
+	var player: CharacterBody3D = GameState.player
+
+	# Buying food puts it in your hands. It does not feed you.
+	GameState.drop_held()
+	GameState.wallet = 500
+	GameState.hunger = 20
+	_check(GameState.use_venue("millbrook_bakery"), "bread can be bought")
+	_check(GameState.hunger == 20 and GameState.wallet == 488 and str(GameState.held_item.name) == "Fresh Bread", "buying bread costs money and feeds nobody")
+	_check(not GameState.use_venue("oko_shop") and GameState.wallet == 488, "with full hands nothing else is sold")
+	await _frames(5)
+	_check(player.visual_root.has_node("Held"), "the bread is seen in your hands")
+	_check(_ids().has("eat_held"), "eating is offered as its own action")
+
+	# Walking off mid-meal does not count.
+	GameState.start_eating()
+	await _frames(20)
+	player.velocity = Vector3(3, 0, 0)
+	city._update_eating(0.1)
+	_check(GameState.eating_time == 0.0 and GameState.hunger == 20 and not GameState.held_item.is_empty(), "an interrupted meal stays in your hands")
+	player.velocity = Vector3.ZERO
+	GameState.start_eating()
+	await _frames(int(GameState.EAT_SECONDS * 60) + 20)
+	_check(GameState.hunger == 55 and GameState.held_item.is_empty(), "finishing the meal feeds you (%d)" % GameState.hunger)
+	await _frames(5)
+	_check(not is_instance_valid(player.visual_root.get_node_or_null("Held")) or player.visual_root.get_node("Held").is_queued_for_deletion(), "and your hands are empty")
+
+	# Coffee is drunk, not collected for ever.
+	GameState._cafe_service()
+	_check(str(GameState.held_item.get("kind")) == "drink", "the café hands you a coffee")
+	var energy := GameState.energy
+	GameState.energy = 50
+	GameState.start_eating()
+	await _frames(int(GameState.EAT_SECONDS * 60) + 20)
+	_check(GameState.energy == 62 and GameState.held_item.is_empty(), "drinking it gives energy")
+
+	# The save keeps what you hold, and survives a damaged file.
+	GameState.use_venue("millbrook_bakery")
+	GameState.save_game()
+	GameState.save_game()
+	GameState.held_item = {}
+	GameState.load_game()
+	_check(str(GameState.held_item.get("name")) == "Fresh Bread", "held food is saved")
+	var money := GameState.wallet
+	var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
+	file.store_string("[player\nbroken=")
+	file.close()
+	GameState.wallet = 1
+	GameState.load_game()
+	_check(GameState.wallet == money, "a damaged save falls back to the backup")
+	GameState.drop_held()
+
+	# Prison: collect the tray, carry it to a table, sit and eat.
+	GameState.arrest_player()
+	await _frames(30)
+	GameState.game_hour = 12
+	GameState.hunger = 30
+	var counter: Vector3 = PrisonComplex.ORIGIN + Vector3(-38.0, 0.2, 18.0)
+	player.global_position = counter
+	await _frames(10)
+	_check(_ids().has("prison_canteen"), "the counter offers the meal")
+	city._do_prison_activity("canteen")
+	_check(GameState.hunger == 30 and str(GameState.held_item.get("name")) == "Meal Tray", "collecting the meal does not eat it")
+	_check(not GameState.prison_activity("canteen"), "one tray per meal")
+	_check(not _ids().has("eat_held"), "you cannot eat it standing at the counter")
+	player.global_position = PrisonComplex.ORIGIN + Vector3(-33.0, 0.2, 16.5)
+	await _frames(10)
+	_check(_ids().has("eat_held"), "at a table you can sit and eat")
+	city._eat_held()
+	await _frames(int(GameState.EAT_SECONDS * 60) + 30)
+	_check(GameState.hunger == 100 and GameState.held_item.is_empty(), "the meal is eaten at the table (%d)" % GameState.hunger)
+	GameState.game_hour = 18
+	city._do_prison_activity("canteen")
+	GameState.game_hour = 20
+	await _frames(5)
+	_check(GameState.held_item.is_empty(), "an uneaten tray is taken when the meal ends")
+	GameState.is_in_prison = false

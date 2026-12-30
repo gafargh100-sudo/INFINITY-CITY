@@ -198,6 +198,7 @@ func _ready() -> void:
 	GameState.set_notice(CharacterAssets.get_status())
 
 func _process(delta: float) -> void:
+	_update_eating(delta)
 	if not StoryCinematicDirector.is_playing():
 		if Input.is_action_just_pressed("interact"):
 			_on_interaction_pressed()
@@ -2865,6 +2866,48 @@ func _story_actions() -> Array:
 		actions.append(_action("parcel_cash", "★ KEEP $200 FOR YOURSELF", GameState.story_take_parcel.bind(false)))
 	return actions
 
+# Eating is its own step: you must be holding the food, and in prison you sit
+# at a table to do it.
+func _eat_actions() -> Array:
+	if not GameState.can_eat():
+		return []
+	var verb := "DRINK YOUR " if GameState.held_item.kind == "drink" else "EAT YOUR "
+	if GameState.is_in_prison:
+		if PrisonComplex.table_seat(GameState.player.global_position).is_empty():
+			return []
+		verb = "SIT AND EAT YOUR "
+	return [_action("eat_held", verb + str(GameState.held_item.name).to_upper(), _eat_held)]
+
+
+func _eat_held() -> void:
+	var player := GameState.player
+	if GameState.is_in_prison:
+		var seat := PrisonComplex.table_seat(player.global_position)
+		if seat.is_empty():
+			return
+		player.global_position = seat[0]
+		player.call("face_direction", seat[1])
+	GameState.start_eating()
+
+
+func _update_eating(delta: float) -> void:
+	var player := GameState.player
+	if not is_instance_valid(player):
+		return
+	# Trays go back when the meal is over.
+	if GameState.held_item.has("meal") and str(GameState.held_item.meal) != GameState.meal_key():
+		GameState.drop_held()
+		GameState.set_notice("Mealtime is over. The officers took the trays back.")
+	if GameState.eating_time <= 0.0:
+		return
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5 or not player.is_physics_processing()
+	GameState.tick_eating(delta, moving)
+	if GameState.eating_time > 0.0:
+		player.call("perform_activity", "sit_eat", 0.3)
+	else:
+		player.call("stand_up")
+
+
 func _available_interactions() -> Array:
 	var actions: Array = []
 	var player := GameState.player
@@ -2882,15 +2925,18 @@ func _available_interactions() -> Array:
 		var activity := PrisonComplex.nearest_activity(player.global_position)
 		if not activity.is_empty():
 			actions.append(_action("prison_" + str(activity.id), str(activity.prompt), _do_prison_activity.bind(str(activity.id))))
+		actions.append_array(_eat_actions())
 		actions.append_array(_npc_actions(2.6))
 		return actions
 	if not current_building_id.is_empty():
 		if _at_venue_counter():
 			actions.append(_action("venue", str(GameState.VENUE_SERVICES[current_building_id].prompt), _use_venue_counter))
+		actions.append_array(_eat_actions())
 		actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions
 	actions.append_array(_story_actions())
+	actions.append_array(_eat_actions())
 	if is_instance_valid(world_jobs):
 		actions.append_array(world_jobs.actions_for(player))
 	for hurt in get_tree().get_nodes_in_group("injured_npcs"):
@@ -2969,11 +3015,12 @@ func _at_venue_counter() -> bool:
 
 
 func _use_venue_counter() -> void:
-	if GameState.use_venue(current_building_id):
+	var served: bool = GameState.VENUE_SERVICES.get(current_building_id, {}).has("serves")
+	if GameState.use_venue(current_building_id) and not served:
 		_act_out(current_building_id)
 
 func _do_prison_activity(activity_id: String) -> void:
-	if GameState.prison_activity(activity_id):
+	if GameState.prison_activity(activity_id) and activity_id != "canteen":
 		_act_out(activity_id)
 
 func _leave_taxi() -> void:

@@ -311,8 +311,6 @@ func _build_wallet() -> void:
 
 func _build_jobs() -> void:
 	page_title.text = "Work & Opportunities"
-	_section("QUICK TASK")
-	_action("Complete starter delivery  •  $75", GameState.accept_delivery_job)
 	_section("CAREER APPLICATIONS")
 	for job in [{"id":"metro","label":"Metro Logistics","role":"Courier Associate"},{"id":"bank","label":"Infinity City Bank","role":"Customer Assistant"},{"id":"market","label":"Riverside Market","role":"Store Assistant"},{"id":"hospital","label":"Old Town Hospital","role":"Reception Assistant"}]:
 		var data: Dictionary = GameState.EMPLOYERS[job.id]

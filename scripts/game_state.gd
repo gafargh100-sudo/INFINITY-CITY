@@ -5,6 +5,12 @@ signal hud_updated
 const NPC_MIND := preload("res://scripts/npc_mind.gd")
 const CONVERSATION := preload("res://scripts/conversation_engine.gd")
 const SAVE_PATH := "user://infinity_city_save.cfg"
+# Bumped whenever the save gains state that older builds would not understand.
+const SAVE_VERSION := 2
+const SAVE_BACKUP := SAVE_PATH + ".bak"
+# A copy of the last save made by an earlier version, kept untouched.
+const SAVE_OLD := SAVE_PATH + ".v1"
+const EAT_SECONDS := 5.0
 const EMPLOYERS := {
 	"metro": {"name":"Metro Logistics","role":"Courier Associate","salary":120,"bonus":35},
 	"bank": {"name":"Infinity City Bank","role":"Customer Assistant","salary":165,"bonus":45},
@@ -234,28 +240,35 @@ var discovery_complete: bool = false
 var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high"}
 var _discovery_timer: float = 0.0
 
+# What is in the player's hands: nothing, food, a drink or a load for a job.
+# Food only feeds you once you have eaten it.
+var held_item: Dictionary = {}
+var eating_time := 0.0
+var meal_collected := ""
+var _save_is_good := false
+
 const VENUE_SERVICES := {
 	"infinity_mall": {"prompt": "SHOP ($40)", "cost": 40, "mood": 12, "energy": -3, "health": 0, "hunger": 0, "text": "You picked up something new at Infinity Mall."},
 	"city_library": {"prompt": "STUDY (FREE)", "cost": 0, "mood": 3, "energy": -8, "health": 0, "hunger": -3, "xp": 20, "text": "A focused study session at City Library."},
 	"star_cinema": {"prompt": "WATCH FILM ($25)", "cost": 25, "mood": 20, "energy": 5, "health": 0, "hunger": 0, "text": "You enjoyed a film at Starlight Cinema."},
-	"harbor_grill": {"prompt": "EAT ($35)", "cost": 35, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "text": "A hot plate at Harbor Grill."},
+	"harbor_grill": {"prompt": "EAT ($35)", "cost": 35, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "serves": "Grilled Plate", "text": "Your plate is ready."},
 	"bayview_hotel": {"prompt": "REST ($80)", "cost": 80, "mood": 15, "energy": 100, "health": 30, "hunger": -5, "text": "You rested in a Bayview Hotel suite."},
 	"iron_gym": {"prompt": "TRAIN ($30)", "cost": 30, "mood": 6, "energy": -20, "health": 15, "hunger": -10, "xp": 10, "text": "A solid session at Iron Temple Gym."},
 	"neon_club": {"prompt": "DANCE ($20)", "cost": 20, "mood": 22, "energy": -15, "health": 0, "hunger": -5, "text": "You danced the stress away at Neon Lounge."},
 	"pixel_arcade": {"prompt": "PLAY ($10)", "cost": 10, "mood": 14, "energy": -5, "health": 0, "hunger": 0, "text": "A new high score at Pixel Arcade."},
 	"fire_station": {"prompt": "VOLUNTEER", "cost": -60, "mood": 8, "energy": -25, "health": 0, "hunger": -10, "xp": 25, "text": "You helped the crew and earned a $60 allowance."},
 	"police_hq": {"prompt": "PAY FINE ($300)", "cost": 300, "mood": 0, "energy": 0, "health": 0, "hunger": 0, "clear_wanted": true, "text": "Your fine is paid and the alert is cleared."},
-	"aurora_grill": {"prompt": "EAT SEAFOOD ($40)", "cost": 40, "mood": 12, "energy": 8, "health": 5, "hunger": 65, "text": "Fresh seafood by the harbour."},
+	"aurora_grill": {"prompt": "EAT SEAFOOD ($40)", "cost": 40, "mood": 12, "energy": 8, "health": 5, "hunger": 65, "serves": "Seafood Plate", "text": "Fresh seafood by the harbour."},
 	"aurora_hotel": {"prompt": "REST ($120)", "cost": 120, "mood": 20, "energy": 100, "health": 40, "hunger": -5, "text": "A night's rest overlooking the sea."},
 	"aurora_market": {"prompt": "SHOP ($30)", "cost": 30, "mood": 10, "energy": -3, "health": 0, "hunger": 0, "text": "You picked up goods off the ships."},
 	"aurora_club": {"prompt": "DANCE ($25)", "cost": 25, "mood": 24, "energy": -15, "health": 0, "hunger": -5, "text": "The Lighthouse Club never sleeps."},
 	"highridge_library": {"prompt": "STUDY SCIENCE (FREE)", "cost": 0, "mood": 4, "energy": -8, "health": 0, "hunger": -3, "text": "You studied the stars at Highridge."},
 	"highridge_gym": {"prompt": "CLIMB ($35)", "cost": 35, "mood": 10, "energy": -22, "health": 18, "hunger": -12, "text": "You reached the top of the wall."},
 	"highridge_lodge": {"prompt": "REST ($90)", "cost": 90, "mood": 18, "energy": 100, "health": 35, "hunger": -5, "text": "Warm fire, mountain air, deep sleep."},
-	"highridge_diner": {"prompt": "EAT ($28)", "cost": 28, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "text": "A stone-oven meal."},
-	"millbrook_bakery": {"prompt": "EAT BREAD ($12)", "cost": 12, "mood": 8, "energy": 6, "health": 2, "hunger": 35, "text": "Still warm from the oven."},
-	"farm_store": {"prompt": "BUY PRODUCE ($15)", "cost": 15, "mood": 6, "energy": 4, "health": 8, "hunger": 45, "text": "Straight from the fields."},
-	"oko_shop": {"prompt": "BUY SNACKS ($8)", "cost": 8, "mood": 5, "energy": 3, "health": 0, "hunger": 25, "text": "The village shopkeeper had time for a story."},
+	"highridge_diner": {"prompt": "EAT ($28)", "cost": 28, "mood": 8, "energy": 10, "health": 5, "hunger": 60, "serves": "Stone-Oven Meal", "text": "A stone-oven meal."},
+	"millbrook_bakery": {"prompt": "EAT BREAD ($12)", "cost": 12, "mood": 8, "energy": 6, "health": 2, "hunger": 35, "serves": "Fresh Bread", "text": "Still warm from the oven."},
+	"farm_store": {"prompt": "BUY PRODUCE ($15)", "cost": 15, "mood": 6, "energy": 4, "health": 8, "hunger": 45, "serves": "Farm Produce", "text": "Straight from the fields."},
+	"oko_shop": {"prompt": "BUY SNACKS ($8)", "cost": 8, "mood": 5, "energy": 3, "health": 0, "hunger": 25, "serves": "Snacks", "text": "The village shopkeeper had time for a story."},
 }
 
 func use_venue(venue_id: String) -> bool:
@@ -274,6 +287,13 @@ func use_venue(venue_id: String) -> bool:
 	if cost > wallet:
 		set_notice("You need $%d in your wallet." % cost)
 		return false
+	if service.has("serves"):
+		if not hold({"name": str(service.serves), "kind": "food", "hunger": int(service.hunger), "mood": int(service.mood), "energy": int(service.energy), "health": int(service.health)}):
+			return false
+		wallet -= cost
+		set_notice("%s is in your hands. Eat it when you are ready." % str(service.serves))
+		save_game()
+		return true
 	_activity_hours[hour_key] = true
 	wallet -= cost
 	mood = clampi(mood + int(service.mood), 0, 100)
@@ -295,6 +315,8 @@ func prison_activity(activity_id: String) -> bool:
 	if activity_id == "canteen" and not str(phase.id) in ["breakfast", "lunch", "dinner"]:
 		set_notice("The serving counter opens at 07:00, 12:00 and 18:00.")
 		return false
+	if activity_id == "canteen":
+		return _collect_prison_meal()
 	var hour_key := "%s|%d|%d" % [activity_id, world_day, game_hour]
 	if _activity_hours.has(hour_key):
 		set_notice("You already did that this hour.")
@@ -304,9 +326,6 @@ func prison_activity(activity_id: String) -> bool:
 		"bunk":
 			energy = mini(100, energy + 25)
 			set_notice("You rested on your bunk. Energy restored.")
-		"canteen":
-			hunger = 100
-			set_notice("You ate your prison meal.")
 		"payphone":
 			mood = mini(100, mood + 10)
 			set_notice("You called home. It lifted your mood.")
@@ -330,6 +349,69 @@ func prison_activity(activity_id: String) -> bool:
 			return false
 	save_game()
 	return true
+
+# --- Things in your hands -----------------------------------------------------
+
+func hold(item: Dictionary) -> bool:
+	if not held_item.is_empty():
+		set_notice("Your hands are full: %s." % str(held_item.name))
+		return false
+	held_item = item
+	hud_updated.emit()
+	return true
+
+func drop_held() -> void:
+	held_item = {}
+	eating_time = 0.0
+	hud_updated.emit()
+
+func meal_key() -> String:
+	return "%d|%s" % [world_day, PrisonComplex.phase_for_hour(game_hour).id]
+
+func _collect_prison_meal() -> bool:
+	if meal_collected == meal_key():
+		set_notice("You have already had your tray for this meal.")
+		return false
+	if not hold({"name": "Meal Tray", "kind": "food", "hunger": 100, "mood": 3, "energy": 5, "health": 0, "meal": meal_key()}):
+		return false
+	meal_collected = meal_key()
+	set_notice("You collected your tray. Carry it to a table and sit down to eat.")
+	save_game()
+	return true
+
+func can_eat() -> bool:
+	return str(held_item.get("kind", "")) in ["food", "drink"] and eating_time <= 0.0
+
+func start_eating() -> bool:
+	if not can_eat():
+		return false
+	eating_time = EAT_SECONDS
+	set_notice("Drinking..." if held_item.kind == "drink" else "Eating...")
+	return true
+
+# Call every frame while eating. Walking off puts the food back in your hands.
+func tick_eating(delta: float, interrupted: bool) -> void:
+	if eating_time <= 0.0:
+		return
+	if interrupted:
+		eating_time = 0.0
+		set_notice("You stopped before finishing your %s." % str(held_item.get("name", "food")))
+		return
+	eating_time -= delta
+	if eating_time > 0.0:
+		return
+	var item := held_item
+	held_item = {}
+	eating_time = 0.0
+	hunger = clampi(hunger + int(item.get("hunger", 0)), 0, 100)
+	mood = clampi(mood + int(item.get("mood", 0)), 0, 100)
+	energy = clampi(energy + int(item.get("energy", 0)), 0, 100)
+	health = clampi(health + int(item.get("health", 0)), 0, 100)
+	if int(item.get("hunger", 0)) > 0:
+		days_without_food = 0
+	set_notice("You finished your %s. Hunger %d%%." % [str(item.name), hunger])
+	save_game()
+	hud_updated.emit()
 
 func collect_token(index: int, total: int) -> void:
 	if index in collected_tokens:
@@ -1454,10 +1536,9 @@ func collect_hospital_supplies() -> void:
 func _cafe_service() -> void:
 	if wallet < 15:
 		notice = "Café: A coffee costs $15. Come back when you can afford it."
-	else:
+	elif hold({"name": "Coffee", "kind": "drink", "hunger": 3, "mood": 8, "energy": 12, "health": 0}):
 		wallet -= 15
-		inventory["coffee"] = int(inventory.get("coffee", 0)) + 1
-		notice = "You bought coffee. Maybe invite a friend next time."
+		notice = "Your coffee is ready. Drink it when you like."
 	save_game()
 
 
@@ -1599,20 +1680,6 @@ func home_action(action: String) -> void:
 			notice = "Choose sleep, cook or relax."
 	save_game()
 	hud_updated.emit()
-
-func accept_delivery_job() -> bool:
-	if completed_jobs > 0:
-		notice = "No new delivery jobs are available right now."
-		hud_updated.emit()
-		return false
-	completed_jobs += 1
-	wallet += 75
-	experience += 25
-	notice = "Starter delivery completed. You earned $75."
-	_check_level_up()
-	save_game()
-	hud_updated.emit()
-	return true
 
 func receive_bank_payment(payer: String, amount: int, reason: String) -> void:
 	if amount <= 0:
@@ -2070,6 +2137,7 @@ func arrest_player() -> void:
 	if is_in_prison:
 		return
 	is_in_prison = true
+	drop_held()
 	prison_seconds_left = PRISON_SENTENCE
 	wanted_level = 0
 	police_response_timer = 0.0
@@ -2220,22 +2288,22 @@ func advance_world_day() -> void:
 			npc_prisoners[i] = record
 	save_game()
 
+# Takes a meal out of the bag and starts eating it.
 func eat_food(item_id: String = "meal") -> void:
 	if is_in_prison or hospital_recovery_timer > 0.0:
 		return
 	var count := int(inventory.get(item_id, 0))
 	if count <= 0:
-		notice = "You have no food. Visit Riverside Market or Old Town Café to buy something to eat."
-	else:
-		inventory[item_id] = count - 1
-		if int(inventory[item_id]) <= 0:
-			inventory.erase(item_id)
-		hunger = mini(100, hunger + 55)
-		days_without_food = 0
-		health = mini(100, health + 5)
-		notice = "You ate a meal. Hunger restored to %d%%." % hunger
+		set_notice("You have no food. Visit Riverside Market or Old Town Café to buy something to eat.")
+		return
+	var meal_name := "Home-Cooked Meal" if item_id == "home_cooked_meal" else "Hot Meal"
+	if not hold({"name": meal_name, "kind": "food", "hunger": 55, "mood": 0, "energy": 0, "health": 5}):
+		return
+	inventory[item_id] = count - 1
+	if int(inventory[item_id]) <= 0:
+		inventory.erase(item_id)
+	start_eating()
 	save_game()
-	hud_updated.emit()
 
 func send_money_to_contact(contact_id: String, amount: int) -> void:
 	var contact_names := {"brad":"Brad","maya":"Maya","stranger_1":"Daniel","stranger_2":"Amina","stranger_3":"David"}
@@ -2434,6 +2502,7 @@ func _update_sentence(delta: float) -> void:
 		save_game()
 
 func release_from_prison() -> void:
+	drop_held()
 	is_in_prison = false
 	prison_seconds_left = 0.0
 	last_crime_reason = ""
@@ -2584,14 +2653,34 @@ func save_game() -> void:
 	config.set_value("settings", "values", settings)
 	config.set_value("story", "chapter", chapter)
 	config.set_value("story", "flags", story_flags)
+	config.set_value("meta", "version", SAVE_VERSION)
+	# A load for a job is not kept: the job starts again after a restart.
+	config.set_value("items", "held", {} if str(held_item.get("kind", "")) == "cargo" else held_item)
+	config.set_value("items", "meal_collected", meal_collected)
+	if _save_is_good and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_BACKUP)
 	var error := config.save(SAVE_PATH)
+	if error == OK:
+		_save_is_good = true
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
 
 func load_game() -> void:
 	var config := ConfigFile.new()
-	if config.load(SAVE_PATH) != OK:
+	# No save means a new game; the backup only stands in for a damaged one.
+	if not FileAccess.file_exists(SAVE_PATH):
 		return
+	_save_is_good = config.load(SAVE_PATH) == OK
+	if not _save_is_good:
+		config = ConfigFile.new()
+		if config.load(SAVE_BACKUP) != OK:
+			return
+		push_warning("The save was damaged. Loaded the backup copy.")
+	if int(config.get_value("meta", "version", 1)) < SAVE_VERSION and _save_is_good and not FileAccess.file_exists(SAVE_OLD):
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_OLD)
+	held_item = config.get_value("items", "held", {})
+	eating_time = 0.0
+	meal_collected = str(config.get_value("items", "meal_collected", ""))
 	var courier: Array = config.get_value("gigs", "courier", [])
 	if courier.size() == 6:
 		courier_stage = int(courier[0])

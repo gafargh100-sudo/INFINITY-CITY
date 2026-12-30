@@ -25,6 +25,9 @@ var _punch_side := "r"
 var _flinch := 0.0
 var _kick := 0.0
 var blocking := false
+# Holds both arms forward, over the walking clip, while something is carried.
+var carrying := false
+var _carried := false
 var _driving_bones := false
 var _skip := 0
 
@@ -121,6 +124,15 @@ func _process(delta: float) -> void:
 	_flinch = maxf(0.0, _flinch - delta)
 	_kick = maxf(0.0, _kick - delta)
 	var active := pose != "" or is_busy()
+	if not active and carrying:
+		if _driving_bones:
+			_release()
+		_hold_arms()
+		_carried = true
+		return
+	if _carried:
+		_carried = false
+		skeleton.reset_bone_poses()
 	if not active:
 		if _driving_bones:
 			_release()
@@ -138,6 +150,15 @@ func _process(delta: float) -> void:
 		if distance > 45.0 or (distance > 18.0 and _skip % 3 != 0):
 			return
 	_apply(minf(1.0, delta * (22.0 if is_busy() else 8.0)))
+
+
+func _hold_arms() -> void:
+	for side in ["l", "r"]:
+		var mirror := 1.0 if side == "l" else -1.0
+		var side_turn := Quaternion(Vector3.BACK, deg_to_rad(mirror * (6.0 - float(_arm_down[side]))))
+		_set_bone("arm_" + side, Quaternion(Vector3.RIGHT, deg_to_rad(-25.0)) * side_turn, 1.0)
+		var rest_side := Quaternion(Vector3.BACK, deg_to_rad(mirror * -float(_arm_down[side])))
+		_set_bone("fore_" + side, rest_side.inverse() * Quaternion(Vector3.RIGHT, deg_to_rad(-70.0)) * rest_side, 1.0)
 
 
 func _release() -> void:

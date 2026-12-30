@@ -315,3 +315,7 @@ Every recommendation must include:
 ### 2026-12-30 — game brought onto this branch; WP1 first pass
 - Merged the tested game (`15bbdc2`) into this branch; planning documents unchanged.
 - Added `docs/ACTION_AUDIT.md` and `docs/CLAUDE_RECOMMENDATIONS.md`. No section of this roadmap is complete.
+
+### 2026-12-30 — WP2 started (not complete)
+- Meals, drinks and shop food are now held, carried and eaten as separate steps; five jobs are physical carry jobs; the free delivery button is gone; saves are versioned and backed up.
+- Details and what is still open: `docs/ACTION_AUDIT.md`.

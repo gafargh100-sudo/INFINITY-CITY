@@ -125,6 +125,26 @@ static func path_to_seat(index: int) -> Array[Vector3]:
 	var z: float = [10.0, 14.5, 21.5, 26.0][table / 2] + (-1.0 if seat < 4 else 1.0)
 	return _path([Vector3(-18, 0, 3), Vector3(-18, 0, 18), Vector3(-21, 0, 18), Vector3(-31.5, 0, 18), Vector3(-31.5, 0, z), Vector3(x, 0, z)])
 
+# The bench place beside a dining table that is nearest to this spot, as
+# [seat position, direction to face], or [] when no table is within reach.
+static func table_seat(point: Vector3) -> Array:
+	var local := point - ORIGIN
+	if absf(local.y) > 1.5:
+		return []
+	var best: Array = []
+	var nearest := 2.4
+	for table in 8:
+		var x := -36.0 if table % 2 == 0 else -27.0
+		var z: float = [10.0, 14.5, 21.5, 26.0][table / 2]
+		for side in [-1.0, 1.0]:
+			var seat := Vector3(clampf(local.x, x - 2.5, x + 2.5), local.y, z + side * 0.95)
+			var away := Vector2(seat.x - local.x, seat.z - local.z).length()
+			if away < nearest:
+				nearest = away
+				best = [ORIGIN + seat, Vector3(0, 0, -side)]
+	return best
+
+
 static func path_to_shower(index: int) -> Array[Vector3]:
 	var spot := Vector3(24.0 + 1.7 * float(index % 10), 0, 8.0 + 2.0 * float(index / 10))
 	return _path([Vector3(18, 0, 3), Vector3(18, 0, 12), Vector3(21.5, 0, 12), Vector3(22.5, 0, spot.z), spot])

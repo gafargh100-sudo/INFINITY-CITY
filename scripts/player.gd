@@ -192,6 +192,28 @@ func perform_activity(pose: String, seconds: float = 6.0) -> void:
 	activity_time = seconds
 
 
+var _held_prop: Node3D
+var _held_name := ""
+
+# Shows what is in the player's hands: a tray, a cup, a bag or a crate.
+func _show_held_item() -> void:
+	var item: Dictionary = GameState.held_item
+	var key := str(item.get("name", ""))
+	if key != _held_name:
+		_held_name = key
+		if is_instance_valid(_held_prop):
+			_held_prop.queue_free()
+			_held_prop = null
+		if key != "":
+			_held_prop = HeldProp.make(item)
+			visual_root.add_child(_held_prop)
+	if is_instance_valid(body_animator):
+		body_animator.set("carrying", key != "")
+	if is_instance_valid(_held_prop):
+		var seated := activity_time > 0.0 and activity_pose == "sit_eat"
+		_held_prop.position = Vector3(0, 0.86, -0.62) if seated else Vector3(0, 1.02, -0.4)
+
+
 func toggle_sit() -> void:
 	sitting = not sitting
 	activity_time = 0.0
@@ -261,6 +283,7 @@ func _process(delta: float) -> void:
 	dialogue_performance_active = GameState.dialogue_active
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
 	_update_pose(delta)
+	_show_held_item()
 	_update_cinematic_camera(delta)
 
 

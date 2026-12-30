@@ -168,11 +168,25 @@ func _run() -> void:
 	_check(offered.has("job_docks") and not offered.any(func(id): return str(id).begins_with("place_job")), "the harbour board offers work")
 	var money: int = GameState.wallet
 	jobs.start("job_docks")
+	var stack: Vector2 = jobs.stack_of("job_docks")
+	var drop: Array = jobs.JOBS.job_docks.points[0]
+	player.global_position = Vector3(drop[0], 0.2, drop[1])
+	await _frames(6)
+	_check(jobs.remaining.size() == 5 and not jobs.put_down(), "walking to a marker empty-handed delivers nothing")
 	for pair in jobs.JOBS.job_docks.points:
+		player.global_position = Vector3(stack.x, 0.2, stack.y)
+		await _frames(6)
+		_check(city._available_interactions().any(func(a): return a.id == "pick_up") and jobs.pick_up(), "a crate is picked up at the stack")
 		player.global_position = Vector3(pair[0], 0.2, pair[1])
 		await _frames(6)
+		_check(jobs.put_down() and GameState.held_item.is_empty(), "and put down at the marker")
 	_check(jobs.active.is_empty() and GameState.wallet == money + 110, "finishing the job pays $110")
 	_check(not jobs.start("job_docks"), "and it cannot be repeated the same day")
+	_check(not jobs.start("job_solar"), "a job that is not built yet is not offered")
+	for id in jobs.JOBS:
+		if jobs.is_ready(id):
+			var at: Vector2 = jobs.stack_of(id)
+			_check(_blocked(at).is_empty() and not WorldData.near_river(at, 1.0), "the stack for %s can be reached" % id)
 	var tractor: Node3D = world.tractors[0].body
 	player.global_position = Vector3(-355, 0.2, 90)
 	await _frames(40)
