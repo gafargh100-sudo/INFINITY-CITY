@@ -24,6 +24,9 @@ var rng := RandomNumberGenerator.new()
 var visual_root: Node3D
 var _using_imported_vehicle := false
 var _using_game_zone_model := false
+var style_id := "sedan-01"
+var _blocked_time := 0.0
+var _collision: CollisionShape3D
 var commuter_profile: Dictionary = {}
 var commuter_enabled: bool = false
 var commuter_hour: int = -1
@@ -40,6 +43,12 @@ func _ready() -> void:
 	horn_timer = rng.randf_range(12.0, 28.0)
 	waypoint_index = posmod(route_offset, route.size())
 	_build_vehicle()
+	var fleet := get_tree().get_nodes_in_group("ambient_and_commuter").size()
+	add_to_group("ambient_and_commuter")
+	style_id = VehicleStyle.TRAFFIC_STYLES[fleet % VehicleStyle.TRAFFIC_STYLES.size()]
+	var length := VehicleStyle.length_of(style_id)
+	(_collision.shape as BoxShape3D).size = Vector3(2.0, 1.6, length - 0.3)
+	RoadTraffic.register(self, length * 0.5)
 	GameZoneAssets.assets_updated.connect(_on_game_zone_assets_updated)
 	call_deferred("_on_game_zone_assets_updated")
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
@@ -65,6 +74,8 @@ func configure_commuter(profile: Dictionary) -> void:
 	_update_commute_schedule(true)
 
 func sync_resident_state() -> void:
+	if is_instance_valid(driver_model):
+		driver_model.visible = commute_active
 	var resident_id := str(commuter_profile.get("resident_id", ""))
 	if resident_id.is_empty():
 		return
@@ -111,11 +122,11 @@ func _update_commute_schedule(force: bool = false) -> void:
 		current_speed = 0.0
 		sync_resident_state()
 		return
-	var road_route: PackedVector2Array = _router._build_road_route(start, finish)
+	var road_route: PackedVector2Array = RoadTraffic.keep_right(RoadRouter.drive(start, finish))
 	commute_points = PackedVector3Array()
 	for point in road_route:
 		commute_points.append(Vector3(point.x, 0.0, point.y))
-	commute_index = 1 if commute_points.size() > 1 else 0
+	commute_index = 0
 	commute_active = commute_points.size() > 0
 	sync_resident_state()
 
@@ -150,15 +161,23 @@ func _physics_process(delta: float) -> void:
 		direction = direction.normalized()
 		if _must_wait_at_signal(direction):
 			direction = Vector3.ZERO
-		current_speed = cruise_speed if direction.length() > 0.1 else 0.0
+			current_speed = 0.0
+		var clear := RoadTraffic.speed_factor(self, direction) if direction.length() > 0.1 else 0.0
+		# Never stay wedged: after a long wait, creep on.
+		_blocked_time = _blocked_time + delta if clear < 0.05 and direction.length() > 0.1 else 0.0
+		if _blocked_time > 9.0:
+			clear = 0.35
+		if _blocked_time > 12.0:
+			_blocked_time = 0.0
+		current_speed = move_toward(current_speed, cruise_speed * clear, (16.0 if cruise_speed * clear < current_speed else 4.0) * delta)
 		velocity = direction * current_speed
 		move_and_slide()
 		if _using_imported_vehicle:
-			VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, cruise_speed, 5.5)
+			VEHICLE_ASSETS_SCRIPT.update_wheel_motion(visual_root, current_speed, 5.5)
 		else:
 			for visual in visual_root.get_children():
 				if str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_") or str(visual.name) == "AlloyWheel":
-					visual.rotation.x += cruise_speed * delta / 0.40
+					visual.rotation.x += current_speed * delta / 0.40
 		rotation.y = lerp_angle(rotation.y, atan2(direction.x, direction.z), 4.0 * delta)
 	else:
 		current_speed = 0.0
@@ -187,6 +206,7 @@ func _build_vehicle() -> void:
 	VehicleVisuals.add_vehicle_shell(visual_root, paint, glass, 2.0, 4.0, "sedan")
 	VehicleVisuals.add_exterior_details(visual_root, 2.0, 4.0, true)
 	var collision := CollisionShape3D.new()
+	_collision = collision
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.9, 1.6, 3.7)
 	collision.shape = shape
@@ -209,16 +229,8 @@ func _on_driver_asset_ready(asset_id: String) -> void:
 	add_child(driver_model)
 
 func _on_game_zone_assets_updated() -> void:
-	if _using_game_zone_model or not is_instance_valid(visual_root):
+	if _using_game_zone_model or not VehicleStyle.apply(visual_root, style_id):
 		return
-	var model := GameZoneAssets.get_traffic_model(route_offset)
-	if model == null:
-		return
-	for child in visual_root.get_children():
-		visual_root.remove_child(child)
-		child.queue_free()
-	model.name = "VinishTrafficVehicle"
-	visual_root.add_child(model)
 	_using_game_zone_model = true
 	_using_imported_vehicle = true
 

@@ -12,6 +12,8 @@ var city_root: Node3D
 var parked: bool = true
 var locked: bool = true
 var current_speed: float = 0.0
+# Set when EXIT is pressed on the move: the car brakes itself, then you get out.
+var exit_requested: bool = false
 var paint_color := Color(0.12, 0.32, 0.62)
 var vehicle_marker: Label3D
 var visual_root: Node3D
@@ -28,12 +30,20 @@ var front_lamp_damaged: bool = false
 var rear_lamp_damaged: bool = false
 
 func _ready() -> void:
+	var handling := VehicleStyle.handling_of(vehicle_id)
+	max_speed = handling[0]
+	acceleration = handling[1]
+	braking = handling[2]
+	steering_rate = handling[3]
 	_build_vehicle()
 	_restore_vehicle_damage_profile()
 	add_to_group("owned_player_vehicle")
+	collision_mask |= BuildingBlocks.LAYER
 	_vehicle_asset_id = _select_vehicle_asset()
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle(_vehicle_asset_id)
+	GameZoneAssets.assets_updated.connect(_apply_shared_style)
+	call_deferred("_apply_shared_style")
 
 func _physics_process(delta: float) -> void:
 	collision_damage_cooldown = maxf(0.0, collision_damage_cooldown - delta)
@@ -59,15 +69,29 @@ func _physics_process(delta: float) -> void:
 		steer = clampf(steer + analog.x, -1.0, 1.0)
 	var gas := Input.get_action_strength("move_forward")
 	var brake := Input.get_action_strength("move_back")
+	if exit_requested:
+		# A fresh press of GAS changes your mind.
+		if Input.is_action_just_pressed("move_forward"):
+			exit_requested = false
+		elif absf(current_speed) <= 0.8:
+			exit_vehicle()
+			return
+		else:
+			gas = 0.0
+			brake = 0.0
+			current_speed = move_toward(current_speed, 0.0, braking * (1.6 + _boost_ratio() * 0.6) * delta)
 	if gas > 0.05 and brake <= 0.05:
 		var forward_ratio := clampf(current_speed / maxf(max_speed, 0.1), 0.0, 1.0)
 		var engine_pull := lerpf(1.0, 0.48, forward_ratio)
 		var condition_ratio := clampf(vehicle_condition / 100.0, 0.0, 1.0)
 		var damaged_max_speed := max_speed * lerpf(0.52, 1.0, condition_ratio)
+		if WorldData.on_highway(Vector2(global_position.x, global_position.z)):
+			damaged_max_speed *= WorldData.HIGHWAY_BOOST
 		current_speed = move_toward(current_speed, damaged_max_speed, acceleration * lerpf(0.48, 1.0, condition_ratio) * gas * engine_pull * delta)
 	elif brake > 0.05:
 		if current_speed > 0.45 or current_speed < -0.45:
-			current_speed = move_toward(current_speed, 0.0, braking * brake * delta)
+			# Brakes are sized for the speed, so a fast car can still stop.
+			current_speed = move_toward(current_speed, 0.0, braking * brake * (1.0 + _boost_ratio() * 0.5) * delta)
 		else:
 			# Reverse is deliberately slower than forward travel and engages only
 			# after the car has nearly stopped, like a simple automatic gearbox.
@@ -79,10 +103,10 @@ func _physics_process(delta: float) -> void:
 	var speed_ratio := clampf(absf(current_speed) / maxf(max_speed, 0.1), 0.0, 1.0)
 	# Steering is deliberately quick for parking, then progressively heavier
 	# at speed. Reverse steering follows the direction of travel.
-	var steering_response := lerpf(1.38, 0.48, speed_ratio)
+	var steering_response := lerpf(1.38, 0.48, speed_ratio) - _boost_ratio() * 0.12
 	if absf(current_speed) > 0.18:
 		var steering_damage := (1.0 - clampf(vehicle_condition / 100.0, 0.0, 1.0)) * 0.18
-		rotation.y += (steer + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
+		rotation.y -= steer * (1.0 + steering_damage) * steering_rate * steering_response * delta * signf(current_speed)
 	_last_steer = steer
 	# Preserve a little lateral momentum so turns feel like a car with weight,
 	# while tyre grip steadily pulls the vehicle back toward its heading.
@@ -118,24 +142,33 @@ func _physics_process(delta: float) -> void:
 			var front_left := visual_root.find_child("wheel-front-left", true, false) as Node3D
 			var front_right := visual_root.find_child("wheel-front-right", true, false) as Node3D
 			if is_instance_valid(front_left):
-				front_left.rotation.y = _last_steer * 0.34
+				front_left.rotation.y = -_last_steer * 0.34
 			if is_instance_valid(front_right):
-				front_right.rotation.y = _last_steer * 0.34
+				front_right.rotation.y = -_last_steer * 0.34
 		else:
 			for visual in visual_root.get_children():
 				if visual.name == "AlloyWheel" or str(visual.name).begins_with("FrontTyre_") or str(visual.name).begins_with("RearTyre_"):
 					visual.rotation.x += current_speed * delta / 0.43
 				if str(visual.name).begins_with("FrontTyre_"):
-					visual.rotation.y = _last_steer * 0.34
+					visual.rotation.y = -_last_steer * 0.34
 	if is_instance_valid(driver):
 		var camera := driver.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-		if is_instance_valid(camera) and driver.cinematic_time_remaining <= 0.0:
-			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0, minf(1.0, delta * 2.5))
+		if is_instance_valid(camera) and float(driver.get("cinematic_time_remaining")) <= 0.0:
+			camera.fov = lerpf(camera.fov, 72.0 + speed_ratio * 12.0 + _boost_ratio() * 6.0, minf(1.0, delta * 2.5))
+			var spring := camera.get_parent() as SpringArm3D
+			if is_instance_valid(spring):
+				# The camera drops back as the car gathers speed, to show more road.
+				spring.spring_length = lerpf(spring.spring_length, 6.6 + speed_ratio * 0.8 + _boost_ratio() * 1.2, minf(1.0, delta * 2.0))
 		var steering_wheel := visual_root.get_node_or_null("SteeringWheel") as Node3D
 		if not is_instance_valid(steering_wheel):
 			steering_wheel = visual_root.find_child("steering", true, false) as Node3D
 		if is_instance_valid(steering_wheel):
-			steering_wheel.rotation.z = -_last_steer * 0.52
+			steering_wheel.rotation.z = _last_steer * 0.52
+
+
+## 0 up to the normal top speed, 1 flat out on the highway.
+func _boost_ratio() -> float:
+	return clampf((absf(current_speed) - max_speed) / (max_speed * (WorldData.HIGHWAY_BOOST - 1.0)), 0.0, 1.0)
 
 
 func _apply_collision_damage(collision: KinematicCollision3D, impact_speed: float) -> void:
@@ -237,9 +270,7 @@ func repair_vehicle() -> void:
 	rear_lamp_damaged = false
 	if is_instance_valid(visual_root):
 		_restore_original_vehicle_meshes(visual_root)
-		for child in visual_root.get_children():
-			if str(child.name).begins_with("CollisionDamageMark_") or str(child.name).begins_with("CollisionDent_"):
-				child.queue_free()
+		_remove_vehicle_damage_visuals(visual_root)
 	_apply_lamp_damage()
 	GameState.clear_vehicle_damage_profile(vehicle_id)
 	GameState.set_notice("%s has been repaired. Vehicle condition restored to 100%%." % display_name)
@@ -250,6 +281,14 @@ func _restore_original_vehicle_meshes(node: Node) -> void:
 		(node as MeshInstance3D).mesh = node.get_meta("undamaged_mesh")
 	for child in node.get_children():
 		_restore_original_vehicle_meshes(child)
+
+func _remove_vehicle_damage_visuals(node: Node) -> void:
+	for child in node.get_children():
+		var child_name := str(child.name)
+		if child_name.begins_with("CollisionDamageMark_") or child_name.begins_with("CollisionDent_"):
+			child.queue_free()
+		else:
+			_remove_vehicle_damage_visuals(child)
 
 
 func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: float) -> void:
@@ -272,6 +311,9 @@ func _deform_vehicle_panels(world_hit: Vector3, world_normal: Vector3, damage: f
 		var changed := false
 		for surface_index in range(source.get_surface_count()):
 			var arrays := source.surface_get_arrays(surface_index)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
+				continue
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			if vertices.is_empty():
 				rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface_index), arrays)
@@ -352,6 +394,7 @@ func enter_vehicle(player: CharacterBody3D, world: Node3D) -> bool:
 		return false
 	driver = player
 	city_root = world
+	exit_requested = false
 	AudioManager.play_door()
 	_play_vehicle_clip("door-open")
 	get_tree().create_timer(0.85).timeout.connect(Callable(self, "_play_vehicle_clip").bind("door-close"), CONNECT_ONE_SHOT)
@@ -383,7 +426,14 @@ func exit_vehicle() -> void:
 	if not is_instance_valid(driver):
 		return
 	if absf(current_speed) > 0.8:
-		GameState.set_notice("Bring the car to a complete stop before getting out.")
+		exit_requested = true
+		GameState.set_notice("Stopping to let you out...")
+		return
+	exit_requested = false
+	if not is_instance_valid(city_root):
+		city_root = get_parent() as Node3D
+	if not is_instance_valid(city_root):
+		GameState.set_notice("Vehicle exit is temporarily unavailable. Please try again.")
 		return
 	var player := driver
 	driver = null
@@ -398,7 +448,9 @@ func exit_vehicle() -> void:
 	var exit_position := global_position - global_transform.basis.x * 1.45
 	player.reparent(city_root, true)
 	player.global_position = exit_position
-	player.rotation.y = rotation.y
+	# The body stays world-aligned; only the camera takes the car's heading.
+	player.rotation = Vector3.ZERO
+	player.set("look_rotation", Vector3(-0.12, wrapf(rotation.y + PI, -PI, PI), 0.0))
 	player.set_physics_process(true)
 	var player_collision := player.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if player_collision:
@@ -411,13 +463,16 @@ func exit_vehicle() -> void:
 	if player.has_method("set_vehicle_mode"):
 		player.set_vehicle_mode(false)
 	current_speed = 0.0
+	velocity = Vector3.ZERO
 	AudioManager.update_vehicle_engine(self, 0.0, false)
 	parked = true
+	# The car locks itself behind you, so it cannot be stolen.
+	locked = true
 	GameState.car_is_parked = true
-	GameState.car_is_locked = locked
+	GameState.car_is_locked = true
 	GameState.car_theft_timer = 0.0
 	GameState.save_game()
-	GameState.set_notice("You parked and exited %s. %s" % [display_name, "The car is locked." if locked else "Remember to lock it on your phone."])
+	GameState.set_notice("You parked %s. It locked itself; DRIVE unlocks it." % display_name)
 
 func set_locked(value: bool) -> void:
 	locked = value
@@ -520,6 +575,20 @@ func _select_vehicle_asset() -> String:
 	# Previously every non-SUV silently received the compact city-car model,
 	# making owned cars look undersized beside the boardable taxis.
 	return "saloon"
+
+
+var _using_shared_style := false
+
+func _apply_shared_style() -> void:
+	if _using_shared_style or not VehicleStyle.apply(visual_root, VehicleStyle.owned_style(vehicle_id)):
+		return
+	_using_shared_style = true
+	_using_imported_vehicle = true
+	damage_mark_count = 0
+	_fit_imported_vehicle_collision(visual_root.get_child(0) as Node3D)
+	_restore_vehicle_damage_profile()
+	if is_instance_valid(driver):
+		driver.position = Vector3(0.42, 0.42, -0.45)
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:

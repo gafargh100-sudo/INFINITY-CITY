@@ -2,9 +2,9 @@ name: Godot Validation
 
 on:
   push:
-    branches: [main, 'integration/**']
+    branches: [main, 'integration/**', 'fix/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'integration/**']
   workflow_dispatch:
 
 jobs:
@@ -60,18 +60,19 @@ jobs:
           find assets/characters assets/game_zone assets/ui assets/vfx assets/audio -type f -printf '%p %s bytes\n' | sort > asset_manifest.txt
           cat asset_manifest.txt
 
-      - name: Install Godot 4.3 (project target version)
+      - name: Install Godot 4.8 (matches the Android editor target)
         shell: bash
         run: |
           set -euxo pipefail
           exec > >(tee -a godot-install.log) 2>&1
-          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          curl -fL --retry 3 --retry-all-errors https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
-          chmod +x /tmp/godot/Godot_v4.3-stable_linux.x86_64
+          chmod +x /tmp/godot/Godot_v4.8-stable_linux.x86_64
           sudo install /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
 
       - name: Import project and parse all GDScript
+        id: parse_gdscript
         shell: bash
         run: |
           set -o pipefail
@@ -83,20 +84,93 @@ jobs:
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tests/validate_assets.gd 2>&1 | tee godot-assets.log
 
+      - name: Report model rigs, clips and sizes
+        if: always()
+        shell: bash
+        run: GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --script res://tools/inspect_models.gd 2>&1 | tee model-report.log
+
       - name: Run gameplay regression suite
+        id: gameplay_regression
+        if: always()
         shell: bash
         run: |
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --scene res://tests/core_validation.tscn --quit-after 180 2>&1 | tee godot-core-tests.log
 
+      - name: Test the interaction button and choice menu
+        id: interaction_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/interaction_validation.tscn --fixed-fps 60 2>&1 | tee godot-interaction-tests.log
+
+      - name: Test tap targeting
+        id: targeting_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/targeting_validation.tscn --fixed-fps 60 2>&1 | tee godot-targeting-tests.log
+
+      - name: Test daily routines
+        id: routine_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/routine_validation.tscn --fixed-fps 60 2>&1 | tee godot-routine-tests.log
+
+      - name: Test combat
+        id: combat_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/combat_validation.tscn --fixed-fps 60 2>&1 | tee godot-combat-tests.log
+
+      - name: Test the wider world
+        id: world_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/world_validation.tscn --fixed-fps 60 2>&1 | tee godot-world-tests.log
+
+      - name: Test map and phone location selection by touch
+        id: map_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/map_validation.tscn --fixed-fps 60 2>&1 | tee godot-map-tests.log
+
+      - name: Play story mode from a new game through Chapter 4
+        id: story_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/story_validation.tscn --fixed-fps 60 2>&1 | tee godot-story-tests.log
+
+      - name: Test the prison fixes
+        id: prison_tests
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT_SILENCE_ROOT_WARNING=1 timeout 600 godot --headless --path . --scene res://tests/prison_validation.tscn --fixed-fps 60 2>&1 | tee godot-prison-tests.log
+
       - name: Smoke test main scene startup
+        id: main_scene_smoke
+        if: always()
         shell: bash
         run: |
           set -o pipefail
           GODOT_SILENCE_ROOT_WARNING=1 godot --headless --path . --quit-after 5 2>&1 | tee godot-smoke.log
 
       - name: Package Godot project with curated assets
-        if: success()
+        if: always() && steps.parse_gdscript.outcome == 'success' && steps.gameplay_regression.outcome == 'success' && steps.interaction_tests.outcome == 'success' && steps.targeting_tests.outcome == 'success' && steps.routine_tests.outcome == 'success' && steps.combat_tests.outcome == 'success' && steps.world_tests.outcome == 'success' && steps.map_tests.outcome == 'success' && steps.story_tests.outcome == 'success' && steps.prison_tests.outcome == 'success' && steps.main_scene_smoke.outcome == 'success'
         shell: bash
         run: |
           set -euxo pipefail
@@ -119,7 +193,16 @@ jobs:
             godot-install.log
             godot-import.log
             godot-assets.log
+            model-report.log
             godot-smoke.log
             godot-core-tests.log
+            godot-interaction-tests.log
+            godot-targeting-tests.log
+            godot-routine-tests.log
+            godot-combat-tests.log
+            godot-world-tests.log
+            godot-map-tests.log
+            godot-story-tests.log
+            godot-prison-tests.log
           if-no-files-found: warn
           retention-days: 14

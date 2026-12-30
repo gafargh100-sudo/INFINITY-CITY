@@ -16,6 +16,18 @@ var clock_label: Label
 var balance_label: Label
 var current_page := "home"
 var city_node: Node
+const TOUCH := preload("res://scripts/touch_scroll.gd")
+var page_scroll: ScrollContainer
+var _state_hash := 0
+## Fingers currently on the screen; the page is never rebuilt under them.
+var _fingers: Dictionary = {}
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_fingers[event.index] = true
+		else:
+			_fingers.erase(event.index)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(370, 590)
@@ -55,6 +67,7 @@ func _build_shell() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
 	page_title.add_theme_font_size_override("font_size", 23)
 	page_title.add_theme_color_override("font_color", WHITE)
+	page_title.clip_text = true
 	heading_column.add_child(page_title)
 	var subtitle := Label.new()
 	subtitle.text = "YOUR CITY. YOUR LIFE. YOUR MOVE."
@@ -62,8 +75,8 @@ func _build_shell() -> void:
 	subtitle.add_theme_color_override("font_color", MUTED)
 	heading_column.add_child(subtitle)
 	var close := Button.new()
-	close.text = "×"
-	close.custom_minimum_size = Vector2(38, 38)
+	close.text = "✕ CLOSE"
+	close.custom_minimum_size = Vector2(110, 56)
 	close.pressed.connect(func(): visible = false)
 	_style_button(close, CARD_ALT, WHITE)
 	header.add_child(close)
@@ -76,10 +89,11 @@ func _build_shell() -> void:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.scroll_deadzone = 8
+	scroll.scroll_deadzone = 12
 	scroll.follow_focus = true
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	outer.add_child(scroll)
+	page_scroll = scroll
 	page_root = VBoxContainer.new()
 	page_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_root.add_theme_constant_override("separation", 10)
@@ -95,12 +109,14 @@ func _build_shell() -> void:
 	for item in [{"id":"home","icon":"⌂","name":"HOME"},{"id":"wallet","icon":"$","name":"MONEY"},{"id":"jobs","icon":"✦","name":"WORK"},{"id":"social","icon":"◎","name":"PEOPLE"}]:
 		var button := Button.new()
 		button.text = "%s  %s" % [item.icon, item.name]
-		button.custom_minimum_size = Vector2(76, 38)
+		button.custom_minimum_size = Vector2(76, 56)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_open_page.bind(str(item.id)))
 		_style_button(button, CARD_ALT, ACCENT)
 		dock.add_child(button)
 
 func _open_page(page: String) -> void:
+	var offset := page_scroll.scroll_vertical if page == current_page else 0
 	current_page = page
 	for child in page_root.get_children():
 		page_root.remove_child(child)
@@ -115,6 +131,14 @@ func _open_page(page: String) -> void:
 		"lifestyle": _build_lifestyle()
 		"justice": _build_justice()
 		"transport": _build_transport()
+		"gigs": _build_gigs()
+		"progress": _build_progress()
+		"settings": _build_settings()
+		"places": _build_places()
+	TOUCH.pass_drags_through(page_root)
+	_wrap_long_text(page_root)
+	_state_hash = _current_state_hash()
+	page_scroll.set_deferred("scroll_vertical", offset)
 
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
@@ -151,6 +175,7 @@ func _build_home() -> void:
 	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_root.add_child(apps)
 	for item in [
+		{"id":"places","icon":"◉","name":"PLACES & GPS","detail":"Every location in the city. Tap one to be guided there","color":Color(0.12,0.38,0.55)},
 		{"id":"jobs","icon":"✦","name":"CAREERS & WORK","detail":"Jobs, shifts and paid contracts","color":Color(0.15,0.42,0.47)},
 		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
 		{"id":"wallet","icon":"$","name":"MONEY & BANKING","detail":"Cash, bank balance and transfers","color":Color(0.13,0.40,0.32)},
@@ -158,7 +183,10 @@ func _build_home() -> void:
 		{"id":"transport","icon":"TAXI","name":"CITY TAXI","detail":"Request a nearby taxi to your current location","color":Color(0.48,0.36,0.12)},
 		{"id":"properties","icon":"⌂","name":"PROPERTIES","detail":"Homes and property ownership","color":Color(0.40,0.32,0.18)},
 		{"id":"lifestyle","icon":"♡","name":"LIFESTYLE","detail":"Personal needs and everyday services","color":Color(0.48,0.22,0.32)},
-		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)}
+		{"id":"justice","icon":"⚖","name":"POLICE & JUSTICE","detail":"Legal status, fines and prison information","color":Color(0.30,0.34,0.39)},
+		{"id":"gigs","icon":"▣","name":"COURIER GIGS","detail":"Quick paid deliveries across the city","color":Color(0.45,0.27,0.13)},
+		{"id":"progress","icon":"★","name":"CITY PROGRESS","detail":"Places found, tokens and records","color":Color(0.42,0.36,0.12)},
+		{"id":"settings","icon":"⚙","name":"SETTINGS","detail":"Camera, sound and navigation options","color":Color(0.22,0.27,0.34)}
 	]:
 		_app_tile(apps, str(item.id), str(item.icon), str(item.name), str(item.detail), item.color)
 	var intel := _card()
@@ -183,6 +211,13 @@ func _build_home() -> void:
 	mission_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_feed.add_theme_color_override("font_color", WHITE)
 	feed_body.add_child(mission_feed)
+	var replay := Button.new()
+	replay.text = "▶  WATCH THE CHAPTER MOVIE"
+	replay.custom_minimum_size = Vector2(0, 52)
+	replay.pressed.connect(func() -> void:
+		if is_instance_valid(city_node):
+			city_node.call("replay_chapter_movie"))
+	feed_body.add_child(replay)
 	if not GameState.bank_notifications.is_empty():
 		var latest_payment: Dictionary = GameState.bank_notifications[0]
 		var payment_alert := Label.new()
@@ -204,7 +239,7 @@ func _build_home() -> void:
 	xp_bar.show_percentage = false
 	xp_bar.custom_minimum_size.y = 12
 	feed_body.add_child(xp_bar)
-	_action("SWITCH CHARACTER  •  PLAY AS " + ("FRANKLIN" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
+	_action("SWITCH CHARACTER  •  PLAY AS " + ("MUSTY" if GameState.active_protagonist_id == "brad" else "BRAD"), GameState.switch_protagonist.bind("franklin" if GameState.active_protagonist_id == "brad" else "brad"))
 	var map_button := Button.new()
 	map_button.text = "⌖  OPEN CITY MAP & GPS"
 	map_button.custom_minimum_size.y = 44
@@ -235,7 +270,7 @@ func _build_wallet() -> void:
 	body.add_child(snapshot)
 	_note("Bank transfers are completed at Infinity City Bank. Property purchases can combine wallet cash and bank savings.")
 	_section("CASH ACCESS")
-	_note("Withdrawals require Franklin to be physically at Infinity ATM or Infinity City Bank. Cash is needed for shops, food and everyday purchases.")
+	_note("Withdrawals require Musty to be physically at Infinity ATM or Infinity City Bank. Cash is needed for shops, food and everyday purchases.")
 	for amount in [100, 250, 500]:
 		_action("WITHDRAW $%d" % amount, GameState.withdraw_cash.bind(amount), GameState.bank_balance < amount)
 	if GameState.cash_debt > 0:
@@ -289,7 +324,7 @@ func _build_jobs() -> void:
 		if int(contract.reward) >= 200000:
 			var label := "%s\nTOTAL $%s  •  YOUR TEAM SHARE $%s  •  %d sec deadline" % [contract.name, _money(contract.reward), _money(int(floor(float(contract.reward) * 0.6))), int(contract.deadline)]
 			_action(label + "\nTAKE SOLO  •  KEEP 100%", GameState.accept_high_value_contract.bind(str(contract_id), false), GameState.contract_stage != 0)
-			_action("TAKE WITH BRAD  •  FRANKLIN 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
+			_action("TAKE WITH BRAD  •  MUSTY 60% / BRAD 40%", GameState.accept_high_value_contract.bind(str(contract_id), true), GameState.contract_stage != 0 or not GameState.brad_crew_ready)
 	if GameState.friend_mission_stage >= 4:
 		_section("AMINA'S PATIENT TRANSPORT REFERRALS")
 		_note("Use your own vehicle. Follow the live GPS marker to Grace, park your vehicle nearby, let her board, then drive her to Old Town Hospital. Keep the appointment promise to earn $700.")
@@ -325,7 +360,7 @@ func _build_social() -> void:
 	brad.add_theme_color_override("font_color", ACCENT)
 	body.add_child(brad)
 	if GameState.active_protagonist_id == "brad":
-		_action("SWITCH BACK TO FRANKLIN", GameState.switch_protagonist.bind("franklin"))
+		_action("SWITCH BACK TO MUSTY", GameState.switch_protagonist.bind("franklin"))
 	else:
 		_action("PLAY AS BRAD", GameState.switch_protagonist.bind("brad"))
 		_action("CALL BRAD  •  REQUEST BACKUP", GameState.call_brad_for_backup)
@@ -380,7 +415,7 @@ func _build_social() -> void:
 			var request_button := Button.new()
 			request_button.text = "$%d" % amount
 			request_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			request_button.custom_minimum_size.y = 38
+			request_button.custom_minimum_size.y = 52
 			request_button.pressed.connect(GameState.request_money_from_contact.bind(str(person.id), amount))
 			_style_button(request_button, CARD_ALT, ACCENT)
 			request_row.add_child(request_button)
@@ -454,7 +489,7 @@ func _build_social() -> void:
 			var transfer_button := Button.new()
 			transfer_button.text = "$%d" % amount
 			transfer_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			transfer_button.custom_minimum_size.y = 36
+			transfer_button.custom_minimum_size.y = 52
 			transfer_button.disabled = GameState.bank_balance < amount
 			transfer_button.pressed.connect(GameState.send_money_to_contact.bind(contact_id, amount))
 			_style_button(transfer_button, CARD_ALT, GOLD)
@@ -494,6 +529,16 @@ func _build_properties() -> void:
 
 func _build_garage() -> void:
 	page_title.text = "Garage & Equipment"
+	_section("MY REGISTERED CARS")
+	if GameState.owned_vehicles.is_empty():
+		_note("You have no registered car yet. Buy one in the showroom below and it appears here, ready to call.")
+	for owned_id in GameState.owned_vehicles:
+		var info: Dictionary = GameState.VEHICLE_CATALOG.get(owned_id, {})
+		_action("CALL MY %s" % str(info.get("name", owned_id)).to_upper(), func():
+			if is_instance_valid(city_node) and city_node.call("call_vehicle", str(owned_id)):
+				visible = false
+			else:
+				_open_page("garage"), GameState.is_in_prison)
 	_section("ACTIVE VEHICLE")
 	var active_vehicle = city_node.get("owned_vehicle") if is_instance_valid(city_node) else null
 	var condition_text := "UNKNOWN"
@@ -519,11 +564,15 @@ func _build_garage() -> void:
 		var owned: bool = int(GameState.weapon_inventory.get(weapon_id, 0)) > 0
 		var selected: bool = str(GameState.equipped_weapon_id) == str(weapon_id)
 		_action("%s  •  %s" % [weapon.name, "EQUIPPED" if selected else ("OWNED" if owned else "$"+_money(weapon.price))], GameState.equip_weapon.bind(str(weapon_id)) if owned else GameState.purchase_weapon.bind(str(weapon_id)), selected)
+	_section("AMMUNITION")
+	for kind in Arsenal.AMMO_PACK:
+		var pack: Array = Arsenal.AMMO_PACK[kind]
+		_action("%d %s ROUNDS  •  $%d  (carrying %d)" % [pack[0], str(kind).to_upper(), pack[1], int(GameState.ammo_reserve.get(kind, 0))], GameState.purchase_ammo.bind(str(kind)))
 
 func _build_lifestyle() -> void:
 	page_title.text = "Lifestyle & Home"
 	_section("HUNGER & NUTRITION")
-	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Franklin is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
+	_note("Hunger: %d%%  •  Days without food: %d/7\nHealth: %d%%  •  Medical debt: $%s\nEat regularly. After 3 days without food health starts falling; after 7 days Musty is hospitalised." % [GameState.hunger, GameState.days_without_food, GameState.health, _money(GameState.cash_debt)])
 	_action("EAT A HOT MEAL  •  %d IN BAG" % int(GameState.inventory.get("meal", 0)), GameState.eat_food.bind("meal"), int(GameState.inventory.get("meal", 0)) <= 0)
 	_action("EAT HOME-COOKED MEAL  •  %d IN BAG" % int(GameState.inventory.get("home_cooked_meal", 0)), GameState.eat_food.bind("home_cooked_meal"), int(GameState.inventory.get("home_cooked_meal", 0)) <= 0)
 	_action("OPEN RIVERSIDE MARKET ON MAP", func(): map_requested.emit())
@@ -561,7 +610,7 @@ func _build_justice() -> void:
 	_kicker(body, "CURRENT STATUS")
 	var status := Label.new()
 	if GameState.is_in_prison:
-		status.text = "IN CUSTODY  •  %d DAYS  •  %02d:%02d" % [GameState.prison_days_remaining, GameState.game_hour, GameState.game_minute]
+		status.text = "IN CUSTODY  •  %s LEFT  •  %02d:%02d" % [GameState.prison_time_text(), GameState.game_hour, GameState.game_minute]
 	elif GameState.wanted_level > 0:
 		status.text = "WANTED  •  %d / 5 STARS" % GameState.wanted_level
 	else:
@@ -570,7 +619,7 @@ func _build_justice() -> void:
 	status.add_theme_color_override("font_color", Color(1.0,0.48,0.34) if GameState.wanted_level > 0 or GameState.is_in_prison else ACCENT)
 	body.add_child(status)
 	if GameState.is_in_prison:
-		_note("Sentence time advances automatically: 1 real minute = 1 game hour. One full prison day takes 24 real minutes. Keep to the prison schedule; the phone cannot skip time.")
+		_note("Your sentence runs on real time: 20 minutes, plus 5 for every fight. The day inside: breakfast 07:00, showers 08:00, work 09:00, lunch 12:00, free time 13:00, evening meal 18:00, locked in from 19:00.")
 	_section("BAIL & RECRUIT")
 	_note("Visit City Correctional Facility in person. Pay an inmate's bail and, if they agree, they will be released and join your crew. Recruits follow you through the city. Crew limit: 3.")
 	if GameState.npc_prisoners.is_empty():
@@ -591,6 +640,94 @@ func _build_justice() -> void:
 	_note("Low wanted levels can be escaped by reaching a safehouse or staying ahead of police. High wanted levels bring stronger pursuit.")
 	_action("OPEN CITY MAP", func(): map_requested.emit())
 
+func _build_gigs() -> void:
+	page_title.text = "Courier Gigs"
+	_note("Collect a parcel and deliver it before the timer runs out. The GPS guides both legs, and a delivery streak raises your pay by up to 50%.")
+	if GameState.courier_stage == 0:
+		_action("FIND A DELIVERY JOB", func():
+			GameState.start_courier_gig()
+			_open_page("gigs"), GameState.is_in_prison)
+	else:
+		_note("%s\nPay: $%d\nTime left: %d seconds" % ["Collect the parcel" if GameState.courier_stage == 1 else "Deliver the parcel", GameState.courier_pay, int(GameState.courier_time_remaining)])
+		_action("CANCEL THIS GIG", func():
+			GameState.cancel_courier_gig()
+			_open_page("gigs"))
+	_note("Deliveries completed: %d\nCurrent streak: %d" % [GameState.gigs_completed, GameState.courier_streak])
+
+func _build_progress() -> void:
+	page_title.text = "City Progress"
+	var total: int = GameState._place_list().size()
+	_section("EXPLORATION")
+	_note("Places visited: %d / %d\nEach new place pays $25. Visiting all of them pays $1,000." % [GameState.discovered_places.size(), total])
+	_section("RECORDS")
+	_note("Gold tokens: %d\nTaxi rides: %d\nCourier deliveries: %d\nJobs completed: %d\nLevel %d" % [GameState.collected_tokens.size(), GameState.taxi_rides, GameState.gigs_completed, GameState.completed_jobs, GameState.player_level])
+
+func _build_settings() -> void:
+	page_title.text = "Settings"
+	_section("CAMERA SENSITIVITY")
+	for choice in [["LOW", 0.6], ["NORMAL", 1.0], ["HIGH", 1.6]]:
+		_setting_choice("look_sensitivity", choice[0], choice[1])
+	_section("SOUND")
+	for choice in [["OFF", 0.0], ["QUIET", 0.4], ["FULL", 1.0]]:
+		_setting_choice("volume", choice[0], choice[1])
+	_section("GPS ARROWS ON THE ROAD")
+	for choice in [["SHOW", true], ["HIDE", false]]:
+		_setting_choice("route_arrows", choice[0], choice[1])
+	_section("GRAPHICS")
+	for choice in [["HIGH QUALITY", "high"], ["SMOOTH (FASTER PHONE)", "smooth"]]:
+		_setting_choice("graphics", choice[0], choice[1])
+	_section("FRAME RATE COUNTER")
+	for choice in [["SHOW", true], ["HIDE", false]]:
+		_setting_choice("show_fps", choice[0], choice[1])
+
+# --- Places & GPS ----------------------------------------------------------
+const PLACE_GROUPS := [["ALL", "all"], ["WORK & SHOPS", "work"], ["FOOD & FUN", "fun"], ["SERVICES", "service"], ["HOMES & TAXIS", "home"]]
+const PLACE_KINDS := {"work": ["office", "bank", "university", "dealership", "weapons", "market", "mall", "job"], "fun": ["cafe", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "library", "hotel"], "service": ["hospital", "atm", "police", "fire", "prison"], "home": ["player_home", "home", "taxi"]}
+var places_group := "all"
+
+func _build_places() -> void:
+	page_title.text = "Places & GPS"
+	if GameState.is_in_prison:
+		_note("GPS is unavailable while you are serving your sentence.")
+		return
+	var current: Dictionary = city_node.navigation_destination
+	if city_node.navigation_user_selected and not current.is_empty():
+		_note("GPS is guiding you to: %s" % str(current.get("name", "Dropped Pin")))
+		_action("STOP GUIDING ME", func():
+			city_node._clear_navigation_destination()
+			_open_page(current_page))
+	# Compact filters, so the places themselves are on screen straight away.
+	var filters := HFlowContainer.new()
+	page_root.add_child(filters)
+	for group in PLACE_GROUPS:
+		var chip := Button.new()
+		chip.text = ("● " if places_group == group[1] else "") + group[0]
+		chip.custom_minimum_size = Vector2(112, 46)
+		chip.add_theme_font_size_override("font_size", 13)
+		chip.pressed.connect(func():
+			places_group = group[1]
+			_open_page(current_page))
+		_style_button(chip, CARD_ALT, WHITE)
+		filters.add_child(chip)
+	var here := Vector2.ZERO
+	if is_instance_valid(GameState.player):
+		here = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)
+		if not str(city_node.current_building_id).is_empty():
+			# Indoors, measure from the street door rather than the room.
+			here = Vector2(city_node.current_building_exit.x, city_node.current_building_exit.z)
+	var places: Array = city_node.MAP_SCRIPT.LOCATIONS.filter(func(place): return places_group == "all" or str(place.building_type) in PLACE_KINDS[places_group])
+	places.sort_custom(func(a, b): return here.distance_squared_to(a.position) < here.distance_squared_to(b.position))
+	_section("%d PLACES  •  NEAREST FIRST  •  TAP TO GO" % places.size())
+	for place in places:
+		_action("%s\n%dm  •  %s" % [place.name, roundi(here.distance_to(place.position)), place.district], city_node._set_navigation_destination.bind(place))
+		page_root.get_child(page_root.get_child_count() - 1).set_meta("place_id", str(place.id))
+
+func _setting_choice(key: String, label: String, value: Variant) -> void:
+	var current: bool = GameState.settings.get(key) == value
+	_action(("●  " if current else "○  ") + label, func():
+		GameState.set_setting(key, value)
+		_open_page(current_page))
+
 func _city_insight() -> String:
 	if GameState.days_without_food >= 6:
 		return "MEDICAL EMERGENCY: You are close to the seven-day starvation limit. Eat immediately or you will be hospitalised and billed."
@@ -599,7 +736,7 @@ func _city_insight() -> String:
 	if GameState.hunger <= 40:
 		return "Your hunger is getting low. Pick up food at Riverside Market or cook at home before the next day."
 	if GameState.is_in_prison:
-		return "Your priority is serving the remaining %d-day sentence. Keep your routine steady; city opportunities will still be there after release." % GameState.prison_days_remaining
+		return "Your priority is serving your sentence: %s left. Follow the officers and stay out of fights; the city will still be there." % GameState.prison_time_text()
 	if GameState.wanted_level >= 4:
 		return "Police pressure is critical. Avoid risky activity and focus on survival. Four- and five-star pursuits are difficult to shake."
 	if GameState.wanted_level > 0:
@@ -614,27 +751,33 @@ func _city_insight() -> String:
 		return "You are self-employed. Apply for a career or accept a premium contract to build steady income."
 	return "Keep building your career, relationships and property portfolio. New opportunities appear as your city life develops."
 
+# Long lines would otherwise widen the whole phone.
+func _wrap_long_text(node: Node) -> void:
+	if (node is Label and node.text.length() > 24) or (node is Button and node.text.length() > 12):
+		node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for child in node.get_children():
+		_wrap_long_text(child)
+
 func refresh() -> void:
-	if not is_inside_tree():
+	# The HUD updates every game minute. Rebuilding then would reset scrolling,
+	# drop taps and erase typed messages, so rebuild only when something changed.
+	if not is_inside_tree() or not visible or not _fingers.is_empty() or _current_state_hash() == _state_hash:
 		return
-	if current_page == "home":
-		_open_page("home")
-	elif current_page == "wallet":
-		_open_page("wallet")
-	elif current_page == "jobs":
-		_open_page("jobs")
-	elif current_page == "social":
-		_open_page("social")
-	elif current_page == "properties":
-		_open_page("properties")
-	elif current_page == "garage":
-		_open_page("garage")
-	elif current_page == "lifestyle":
-		_open_page("lifestyle")
-	elif current_page == "justice":
-		_open_page("justice")
-	elif current_page == "transport":
-		_open_page("transport")
+	_open_page(current_page)
+
+func _current_state_hash() -> int:
+	var values: Array = [current_page]
+	for property in GameState.get_property_list():
+		if not (property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		# Only the home page shows the latest message.
+		if property.name == "notice" and current_page != "home":
+			continue
+		if property.name == "game_minute" or not property.type in [TYPE_BOOL, TYPE_INT, TYPE_STRING, TYPE_ARRAY, TYPE_DICTIONARY]:
+			continue
+		values.append(GameState.get(property.name))
+	return values.hash()
 
 func _card() -> PanelContainer:
 	var panel := PanelContainer.new()

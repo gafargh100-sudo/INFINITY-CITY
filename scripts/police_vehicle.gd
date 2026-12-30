@@ -17,14 +17,22 @@ var _using_imported_vehicle := false
 func _ready() -> void:
 	waypoint_index = posmod(patrol_offset, patrol_points.size())
 	_build_car()
+	RoadTraffic.register(self, 2.25)
 	VehicleAssets.asset_ready.connect(_on_vehicle_asset_ready)
 	VehicleAssets.request_vehicle("police")
+	GameZoneAssets.assets_updated.connect(_apply_shared_style)
+	call_deferred("_apply_shared_style")
 	AudioManager.attach_vehicle_engine(self, -11.0)
 	AudioManager.attach_police_siren(self)
 
 func _physics_process(delta: float) -> void:
 	if GameState.is_in_prison or not is_instance_valid(GameState.player):
 		velocity = Vector3.ZERO
+		AudioManager.set_police_siren(self, false)
+		if is_instance_valid(red_light):
+			red_light.light_energy = 0.0
+		if is_instance_valid(blue_light):
+			blue_light.light_energy = 0.0
 		return
 	var npc_target: Node3D = null
 	var npc_distance: float = 999999.0
@@ -62,6 +70,9 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	var direction: Vector3 = offset.normalized()
+	# Patrols queue like everyone else; a pursuit does not.
+	if not target_is_player and not is_instance_valid(npc_target):
+		move_speed *= maxf(0.15, RoadTraffic.speed_factor(self, direction))
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	if direction.length() > 0.1:
@@ -119,6 +130,16 @@ func _build_car() -> void:
 	collision.position.y = 0.9
 	add_child(collision)
 	VehicleVisuals.add_exterior_details(visual_root, 2.1, 4.2, true)
+
+
+var _using_shared_style := false
+
+func _apply_shared_style() -> void:
+	if _using_shared_style or not VehicleStyle.apply(visual_root, "police-car-01"):
+		return
+	_using_shared_style = true
+	_using_imported_vehicle = true
+	beacon_pivot = null
 
 
 func _on_vehicle_asset_ready(asset_id: String) -> void:

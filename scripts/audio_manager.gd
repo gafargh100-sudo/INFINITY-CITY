@@ -201,6 +201,30 @@ func play_melee_swing() -> void:
 func play_melee_impact() -> void:
 	_play_sfx(_melee_impact_stream, -2.0)
 
+var _gunshot_stream: AudioStreamWAV
+var _reload_stream: AudioStreamWAV
+
+func play_gunshot() -> void:
+	if _gunshot_stream == null:
+		_gunshot_stream = _make_burst(0.28, 16.0, 70.0, 0.7)
+	_play_sfx(_gunshot_stream, -3.0)
+
+func play_reload() -> void:
+	if _reload_stream == null:
+		_reload_stream = _make_burst(0.12, 40.0, 900.0, 0.25)
+	_play_sfx(_reload_stream, -6.0)
+
+# A crack of noise over a low thud.
+func _make_burst(seconds: float, decay: float, tone: float, loudness: float) -> AudioStreamWAV:
+	var count := int(SAMPLE_RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / SAMPLE_RATE
+		var sample := (_rng.randf_range(-1.0, 1.0) * 0.7 + sin(TAU * tone * t) * 0.5) * exp(-decay * t) * loudness
+		data.encode_s16(i * 2, int(clampf(sample, -0.85, 0.85) * 32767.0))
+	return _wav(data, false)
+
 func play_door() -> void:
 	_play_sfx(_door_stream, -4.0)
 

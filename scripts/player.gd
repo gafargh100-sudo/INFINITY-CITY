@@ -3,15 +3,18 @@ extends CharacterBody3D
 const WARDROBE_SCRIPT = preload("res://scripts/character_wardrobe.gd")
 const HUMANOID_ANIMATION = preload("res://scripts/humanoid_animation.gd")
 const CONVERSATION_PERFORMANCE = preload("res://scripts/conversation_performance.gd")
+const BODY_ANIMATOR = preload("res://scripts/body_animator.gd")
 
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
 @export var jump_velocity: float = 4.5
 @export var mouse_sensitivity: float = 0.003
 
-var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var camera_pivot: Node3D
 var visual_root: Node3D
+var loaded_model_signature: String = ""
+var loaded_model_from_asset_cache: bool = false
 var animation_player: AnimationPlayer
 var idle_animation := ""
 var walk_animation := ""
@@ -19,11 +22,10 @@ var run_animation := ""
 var combat_stance := ""
 var combat_target: Node3D
 var combat_attack_timer := 0.0
-var combat_skeleton: Skeleton3D
 var combat_model: Node3D
-var combat_bones: Dictionary = {}
-var combat_base_rotations: Dictionary = {}
 var vehicle_camera_mode: bool = false
+# Where the player has swiped the on-foot camera to (pitch, yaw).
+var look_rotation: Vector3 = Vector3.ZERO
 var cinematic_time_remaining: float = 0.0
 var cinematic_focus_position: Vector3 = Vector3.ZERO
 var cinematic_fov: float = 62.0
@@ -35,10 +37,19 @@ var dialogue_gesture: String = "talking"
 var dialogue_performance_active: bool = false
 var story_performance_active: bool = false
 var story_cinematic_active: bool = false
+# Seconds since the camera was last swiped, used to recentre behind the car.
+var _look_idle: float = 0.0
+var body_animator: Node
+var sitting: bool = false
+var activity_pose: String = ""
+var activity_time: float = 0.0
+var seat: Node3D
+var _combat_hold: float = 0.0
 
 
 func set_vehicle_camera_mode(enabled: bool) -> void:
 	vehicle_camera_mode = enabled
+	look_rotation = Vector3.ZERO
 	if not is_instance_valid(camera_pivot):
 		camera_pivot = get_node_or_null("CameraPivot") as Node3D
 	if not is_instance_valid(camera_pivot):
@@ -48,10 +59,10 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 	if enabled:
 		# Third-person chase view: keep the whole car and the road ahead visible.
 		# The spring arm also shortens automatically when a wall is behind the car.
-		camera_pivot.position = Vector3(0.0, 1.72, 0.05)
-		camera_pivot.rotation = Vector3(-0.055, 0.0, 0.0)
+		camera_pivot.position = Vector3(0.0, 1.9, 0.0) - position
+		camera_pivot.rotation = Vector3(-0.2, PI, 0.0)
 		if is_instance_valid(spring):
-			spring.spring_length = 5.6
+			spring.spring_length = 6.6
 			spring.margin = 0.18
 			var vehicle_parent := get_parent() as CollisionObject3D
 			if is_instance_valid(vehicle_parent):
@@ -71,10 +82,15 @@ func set_vehicle_camera_mode(enabled: bool) -> void:
 			camera.position = Vector3.ZERO
 			camera.rotation = Vector3.ZERO
 			camera.fov = 70.0
+		look_rotation = Vector3(-0.12, 0.0, 0.0)
 
 func _ready() -> void:
 	process_priority = 100
+	# People are not moving platforms: standing on one must not fling you.
+	platform_floor_layers = 0
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	camera_pivot = get_node("CameraPivot")
+	look_rotation = camera_pivot.rotation
 	visual_root = Node3D.new()
 	visual_root.name = "HumanVisual"
 	add_child(visual_root)
@@ -90,17 +106,23 @@ func refresh_character_model() -> void:
 	# Build the replacement first. If an optional character asset is unavailable,
 	# keep the currently visible model instead of deleting it and leaving the player invisible.
 	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" else asset_id
+	var model_signature := "%s|%s|%s" % [model_asset_id, GameState.active_protagonist_id, asset_id]
+	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty() and (loaded_model_from_asset_cache or not CharacterAssets.has_character(model_asset_id)):
+		return
 	# Ensure the selected protagonist's model is actually requested; without this,
-	# Brad could remain on Franklin's fallback model indefinitely on a fresh install.
+	# Brad could remain on Musty's fallback model indefinitely on a fresh install.
 	CharacterAssets.request_character_model(model_asset_id)
 	var model: Node3D = CharacterAssets.get_character_model(model_asset_id)
+	var loaded_from_asset_cache := model != null
 	if model == null:
 		for model_path in ["res://assets/characters/" + asset_id + ".glb", "res://assets/characters/young_black_man.glb"]:
 			if ResourceLoader.exists(model_path):
 				var packed := load(model_path) as PackedScene
 				if packed != null:
-					model = packed.instantiate()
-					break
+					var fallback_model := packed.instantiate() as Node3D
+					if fallback_model != null:
+						model = fallback_model
+						break
 	if model == null:
 		push_warning("Character model unavailable for %s; keeping the current player model." % GameState.active_protagonist_id)
 		return
@@ -112,9 +134,7 @@ func refresh_character_model() -> void:
 	walk_animation = ""
 	run_animation = ""
 	combat_model = null
-	combat_skeleton = null
-	combat_bones.clear()
-	combat_base_rotations.clear()
+	body_animator = null
 	model.name = "PlayerHuman"
 	model.scale = Vector3.ONE * 0.94
 	# The downloaded rig faces +Z; Godot character movement faces -Z.
@@ -123,32 +143,11 @@ func refresh_character_model() -> void:
 	_apply_character_material_quality(model)
 	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
 	visual_root.add_child(model)
+	loaded_model_signature = model_signature
+	loaded_model_from_asset_cache = loaded_from_asset_cache
 	combat_model = model
 	_find_model_animations(model)
-	_find_combat_skeleton(model)
-func _find_combat_skeleton(node: Node) -> void:
-	if node is Skeleton3D and not is_instance_valid(combat_skeleton):
-		combat_skeleton = node as Skeleton3D
-		combat_bones.clear()
-		combat_base_rotations.clear()
-		for bone_index in range(combat_skeleton.get_bone_count()):
-			var bone_name := str(combat_skeleton.get_bone_name(bone_index)).to_lower().replace("mixamorig:", "").replace("_", "")
-			if bone_name.contains("rightarm") and not bone_name.contains("forearm"):
-				combat_bones["right_arm"] = bone_index
-			elif bone_name.contains("leftarm") and not bone_name.contains("forearm"):
-				combat_bones["left_arm"] = bone_index
-			elif bone_name.contains("rightforearm"):
-				combat_bones["right_forearm"] = bone_index
-			elif bone_name.contains("leftforearm"):
-				combat_bones["left_forearm"] = bone_index
-			elif bone_name == "spine1" or (bone_name == "spine" and not combat_bones.has("spine")):
-				combat_bones["spine"] = bone_index
-			combat_base_rotations[bone_index] = combat_skeleton.get_bone_pose_rotation(bone_index)
-		return
-	for child in node.get_children():
-		_find_combat_skeleton(child)
-
-
+	body_animator = BODY_ANIMATOR.attach(model)
 func set_combat_stance(stance: String, target: Node3D = null) -> void:
 	combat_stance = stance
 	combat_target = target
@@ -161,8 +160,98 @@ func set_combat_stance(stance: String, target: Node3D = null) -> void:
 
 
 func trigger_combat_attack(stance: String, target: Node3D = null) -> void:
+	stand_up()
 	set_combat_stance(stance, target)
-	combat_attack_timer = 0.24
+	combat_attack_timer = 0.34
+	_combat_hold = 2.2
+	if stance == "melee" and is_instance_valid(body_animator):
+		body_animator.call("punch")
+	elif stance == "kick" and is_instance_valid(body_animator):
+		body_animator.call("kick")
+
+
+var _dodge_velocity := Vector3.ZERO
+var _dodge_time := 0.0
+
+func dodge_step(speed: Vector3, seconds: float) -> void:
+	stand_up()
+	_dodge_velocity = speed
+	_dodge_time = seconds
+
+
+func flinch() -> void:
+	stand_up()
+	if is_instance_valid(body_animator):
+		body_animator.call("flinch")
+
+
+# Play an activity (exercise, meal, rest) for a few seconds; moving cancels it.
+func perform_activity(pose: String, seconds: float = 6.0) -> void:
+	sitting = false
+	activity_pose = pose
+	activity_time = seconds
+
+
+func toggle_sit() -> void:
+	sitting = not sitting
+	activity_time = 0.0
+
+
+func stand_up() -> void:
+	sitting = false
+	activity_time = 0.0
+
+
+# Put the camera and body back under control after a teleport or cutscene.
+func face_direction(direction: Vector3) -> void:
+	stand_up()
+	_end_combat()
+	cinematic_time_remaining = 0.0
+	cinematic_camera_override = false
+	story_cinematic_active = false
+	velocity = Vector3.ZERO
+	var yaw := atan2(-direction.x, -direction.z)
+	look_rotation = Vector3(-0.12, yaw, 0.0)
+	if is_instance_valid(camera_pivot):
+		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
+		camera_pivot.rotation = look_rotation
+	if is_instance_valid(visual_root):
+		visual_root.rotation.y = yaw
+
+
+func _end_combat() -> void:
+	combat_stance = ""
+	combat_target = null
+	_combat_hold = 0.0
+
+
+func _update_pose(delta: float) -> void:
+	_combat_hold = maxf(0.0, _combat_hold - delta)
+	if combat_stance != "" and (_combat_hold <= 0.0 or not is_instance_valid(combat_target)):
+		_end_combat()
+	activity_time = maxf(0.0, activity_time - delta)
+	var pose := ""
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
+	if moving:
+		sitting = false
+		activity_time = 0.0
+	elif combat_stance != "":
+		pose = "shoot" if combat_stance == "shoot" else "fight"
+	elif GameState.dialogue_active:
+		pose = "sit_talk" if sitting else ("talk" if not GameState.dialogue_player_text.is_empty() and fposmod(Time.get_ticks_msec() * 0.001, 6.0) > 3.5 else "listen")
+	elif activity_time > 0.0:
+		pose = activity_pose
+	elif sitting:
+		pose = "sit"
+	if is_instance_valid(body_animator):
+		body_animator.set("blocking", Input.is_action_pressed("block") if InputMap.has_action("block") else false)
+		body_animator.call("set_pose", pose)
+	var seated: bool = pose in BODY_ANIMATOR.SEATED
+	if seated and not is_instance_valid(seat):
+		seat = BODY_ANIMATOR.make_seat()
+		visual_root.add_child(seat)
+	if is_instance_valid(seat):
+		seat.visible = seated
 
 
 func _process(delta: float) -> void:
@@ -171,7 +260,7 @@ func _process(delta: float) -> void:
 		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if use_performance else "neutral", dialogue_gesture if use_performance else "neutral", delta)
 	dialogue_performance_active = GameState.dialogue_active
 	combat_attack_timer = maxf(0.0, combat_attack_timer - delta)
-	_apply_combat_pose(delta)
+	_update_pose(delta)
 	_update_cinematic_camera(delta)
 
 
@@ -239,63 +328,42 @@ func _update_cinematic_camera(delta: float) -> void:
 		var vehicle := get_parent() as CharacterBody3D
 		var speed_ratio := 0.0
 		var lateral_motion := 0.0
+		var reversing := false
+		var moving := false
 		if is_instance_valid(vehicle):
-			speed_ratio = clampf(vehicle.velocity.length() / 34.0, 0.0, 1.0)
-			lateral_motion = clampf(vehicle.velocity.dot(vehicle.global_transform.basis.x) / 18.0, -1.0, 1.0)
-		var target_length := lerpf(5.7, 7.1, speed_ratio)
+			var right_speed := vehicle.velocity.dot(vehicle.global_transform.basis.x)
+			var planar_speed := Vector2(vehicle.velocity.x, vehicle.velocity.z).length()
+			speed_ratio = clampf(planar_speed / 34.0, 0.0, 1.0)
+			lateral_motion = clampf(right_speed / 18.0, -1.0, 1.0)
+			reversing = vehicle.velocity.dot(vehicle.global_transform.basis.z) < -0.5
+			moving = planar_speed > 1.0
+		# Ease a swiped view back behind the car once it is under way again.
+		_look_idle += delta
+		if moving and _look_idle > 1.6:
+			var ease_back := minf(1.0, delta * 2.5)
+			look_rotation = Vector3(lerp_angle(look_rotation.x, 0.0, ease_back), lerp_angle(look_rotation.y, 0.0, ease_back), 0.0)
+		var target_length := 8.0 if reversing else lerpf(6.6, 7.8, speed_ratio)
 		spring.spring_length = lerpf(spring.spring_length, target_length, minf(1.0, delta * 2.4))
-		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, lerpf(1.72, 1.95, speed_ratio), 0.05), minf(1.0, delta * 2.0))
-		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, -0.055, minf(1.0, delta * 2.0)), lerp_angle(camera_pivot.rotation.y, 0.0, minf(1.0, delta * 2.0)), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
+		# The seat is off-centre; cancel that offset so the camera sits on the car's axis.
+		var anchor := Vector3(0.0, lerpf(1.9, 2.05, speed_ratio), 0.0) - position
+		camera_pivot.position = camera_pivot.position.lerp(anchor, minf(1.0, delta * 8.0))
+		# The car's nose is +Z, so a yaw of PI puts the camera behind it looking forward.
+		var turn := minf(1.0, delta * 9.0)
+		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, -0.2 + look_rotation.x, turn), lerp_angle(camera_pivot.rotation.y, PI + look_rotation.y, turn), lerpf(camera_pivot.rotation.z, -lateral_motion * 0.025, minf(1.0, delta * 2.5)))
 	else:
 		spring.spring_length = lerpf(spring.spring_length, 5.2, minf(1.0, delta * 3.0))
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.55, 0.0), minf(1.0, delta * 3.0))
-		camera_pivot.rotation = camera_pivot.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 3.0))
-	if is_instance_valid(camera):
-		var default_fov := 74.0 if vehicle_camera_mode else 70.0
-		camera.fov = lerpf(camera.fov, default_fov, minf(1.0, delta * 2.2))
-
-
-func _apply_combat_pose(delta: float) -> void:
-	if is_instance_valid(combat_model):
-		combat_model.rotation.x = lerpf(combat_model.rotation.x, -0.10 if combat_stance == "shoot" else (-0.16 if combat_stance == "melee" else 0.0), minf(1.0, delta * 9.0))
-	if not is_instance_valid(combat_skeleton):
-		return
-	for key in combat_bones:
-		var bone_index: int = int(combat_bones[key])
-		var base_rotation: Quaternion = combat_base_rotations.get(bone_index, Quaternion.IDENTITY)
-		var offset := Quaternion.IDENTITY
-		if combat_stance == "shoot":
-			match str(key):
-				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-72.0 if combat_attack_timer > 0.0 else -62.0))
-				"left_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(62.0))
-				"right_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
-				"left_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-58.0))
-				"spine":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-8.0))
-		elif combat_stance == "melee":
-			match str(key):
-				"right_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(-92.0 if combat_attack_timer > 0.0 else -48.0))
-				"left_arm":
-					offset = Quaternion(Vector3(0, 0, 1), deg_to_rad(38.0))
-				"right_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-82.0))
-				"left_forearm":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-28.0))
-				"spine":
-					offset = Quaternion(Vector3(1, 0, 0), deg_to_rad(-13.0))
-		var target_rotation: Quaternion = base_rotation * offset
-		var current_rotation := combat_skeleton.get_bone_pose_rotation(bone_index)
-		combat_skeleton.set_bone_pose_rotation(bone_index, current_rotation.slerp(target_rotation, minf(1.0, delta * 12.0)))
+		# Keep the swiped view; ease back to it after a cinematic moves the camera.
+		var blend := minf(1.0, delta * 12.0)
+		camera_pivot.rotation = Vector3(lerp_angle(camera_pivot.rotation.x, look_rotation.x, blend), lerp_angle(camera_pivot.rotation.y, look_rotation.y, blend), lerp_angle(camera_pivot.rotation.z, 0.0, blend))
+		# Vehicles animate their own field of view, so only restore it on foot.
+		if is_instance_valid(camera):
+			camera.fov = lerpf(camera.fov, 70.0, minf(1.0, delta * 2.2))
 
 
 func _find_model_animations(node: Node) -> void:
 	if node is AnimationPlayer:
-		animation_player = node
+		animation_player = node as AnimationPlayer
 		for animation_name in animation_player.get_animation_list():
 			var lower := str(animation_name).to_lower()
 			if idle_animation == "" and (lower.contains("idle") or lower.contains("stand")):
@@ -313,7 +381,8 @@ func _update_model_animation(speed_ratio: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if story_cinematic_active:
 		return
-	if event is InputEventMouseButton and event.pressed:
+	# Touches also arrive as emulated mouse events; ignore those so a swipe counts once.
+	if event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative)
@@ -326,11 +395,6 @@ func _physics_process(delta: float) -> void:
 	if story_cinematic_active:
 		velocity = Vector3.ZERO
 		_update_model_animation(0.0)
-		return
-	if GameState.is_in_prison:
-		velocity = Vector3.ZERO
-		_update_model_animation(0.0)
-		move_and_slide()
 		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -350,7 +414,7 @@ func _physics_process(delta: float) -> void:
 	direction.y = 0.0
 	direction = direction.normalized()
 	var sprinting := Input.is_action_pressed("sprint")
-	var walk_limit := 7.2 if not sprinting else 9.4
+	var walk_limit := maxf(move_speed, 0.1) if not sprinting else maxf(move_speed * 1.3, 0.1)
 	var analog_speed := lerpf(1.35, walk_limit, move_amount)
 	var target_velocity := direction * analog_speed
 	var move_acceleration := acceleration * (1.0 if not sprinting else 1.18)
@@ -365,13 +429,21 @@ func _physics_process(delta: float) -> void:
 	elif direction.length() > 0.05:
 		var target_angle := atan2(-direction.x, -direction.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, 10.0 * delta)
+	if _dodge_time > 0.0:
+		_dodge_time -= delta
+		velocity.x = _dodge_velocity.x
+		velocity.z = _dodge_velocity.z
 	move_and_slide()
 	var actual_speed := Vector2(velocity.x, velocity.z).length()
-	_update_model_animation(actual_speed / (9.4 if Input.is_action_pressed("sprint") else 7.2))
+	var animation_speed_limit := maxf(move_speed * (1.3 if Input.is_action_pressed("sprint") else 1.0), 0.1)
+	_update_model_animation(actual_speed / animation_speed_limit)
 
 func _rotate_camera(delta_motion: Vector2) -> void:
-	camera_pivot.rotation.y -= delta_motion.x * mouse_sensitivity
-	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_motion.y * mouse_sensitivity, deg_to_rad(-45.0), deg_to_rad(35.0))
+	look_rotation.y = wrapf(look_rotation.y - delta_motion.x * mouse_sensitivity * float(GameState.settings.look_sensitivity), -PI, PI)
+	look_rotation.x = clampf(look_rotation.x - delta_motion.y * mouse_sensitivity * float(GameState.settings.look_sensitivity), deg_to_rad(-50.0), 0.2 if vehicle_camera_mode else deg_to_rad(35.0))
+	_look_idle = 0.0
+	if not vehicle_camera_mode and cinematic_time_remaining <= 0.0:
+		camera_pivot.rotation = look_rotation
 
 func _apply_character_material_quality(node: Node) -> void:
 	if node is MeshInstance3D:

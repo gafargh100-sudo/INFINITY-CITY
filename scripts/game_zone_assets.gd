@@ -72,9 +72,13 @@ var _finished := false
 var _started := false
 var _downloaded := 0
 var _total := 0
+var _failed_ids: Array[String] = []
+var _style_templates: Dictionary = {}
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
+	if directory_error != OK:
+		push_error("Could not create city asset cache directory (error %d)." % directory_error)
 	_http = HTTPRequest.new()
 	_http.timeout = 30.0
 	_http.download_file = ""
@@ -83,18 +87,21 @@ func _ready() -> void:
 	_total = MODEL_URLS.size()
 	call_deferred("_start_download_queue")
 
-func _on_character_assets_updated() -> void:
-	if CharacterAssets.get_status() == "Character models ready":
-		if CharacterAssets.assets_updated.is_connected(_on_character_assets_updated):
-			CharacterAssets.assets_updated.disconnect(_on_character_assets_updated)
-		_start_download_queue()
-
 func _start_download_queue() -> void:
 	if _started:
 		return
 	_started = true
-	for model_id in MODEL_URLS:
-		if not FileAccess.file_exists(_cache_path(model_id)) and not ResourceLoader.exists(_bundled_path(model_id)):
+	# Car bodies are fetched first so vehicles restyle as early as possible.
+	var order: Array = MODEL_URLS.keys()
+	for style_id in VehicleStyle.TRAFFIC_STYLES + VehicleStyle.TAXI_STYLES:
+		order.erase(style_id)
+		order.push_front(style_id)
+	for model_id in order:
+		var cache_path := _cache_path(model_id)
+		var bundled_path := _bundled_path(model_id)
+		if FileAccess.file_exists(cache_path) and not _is_valid_glb_file(cache_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(cache_path))
+		if not FileAccess.file_exists(cache_path) and not ResourceLoader.exists(bundled_path):
 			_queue.append(model_id)
 		else:
 			_downloaded += 1
@@ -114,40 +121,73 @@ func _bundled_path(model_id: String) -> String:
 func _download_next() -> void:
 	if _queue.is_empty():
 		_finished = true
-		download_status_changed.emit("City assets ready (%d/%d)." % [_downloaded, _total])
+		if _failed_ids.is_empty() and _downloaded >= _total:
+			download_status_changed.emit("City assets ready (%d/%d)." % [_downloaded, _total])
+		else:
+			download_status_changed.emit("City assets incomplete (%d/%d). Failed: %s" % [_downloaded, _total, ", ".join(PackedStringArray(_failed_ids))])
 		assets_updated.emit()
 		return
 	_active_id = _queue.pop_front()
 	download_status_changed.emit("Downloading city assets (%d/%d)…" % [_downloaded, _total])
 	var error := _http.request(str(MODEL_URLS[_active_id]))
 	if error != OK:
-		push_warning("Could not start model download: " + _active_id)
+		var failed_id := _active_id
+		_failed_ids.append(failed_id)
+		_active_id = ""
+		push_warning("Could not start model download %s (error %d)." % [failed_id, error])
 		call_deferred("_download_next")
 
 func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and body.size() > 10000:
-		var file := FileAccess.open(_cache_path(_active_id), FileAccess.WRITE)
+	var finished_id := _active_id
+	_active_id = ""
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and _is_valid_glb_data(body):
+		var cache_path := ProjectSettings.globalize_path(_cache_path(finished_id))
+		var file := FileAccess.open(cache_path, FileAccess.WRITE)
 		if file != null:
 			file.store_buffer(body)
+			var write_error := file.get_error()
 			file.close()
-			_downloaded += 1
-			assets_updated.emit()
+			if write_error == OK and _is_valid_glb_file(_cache_path(finished_id)):
+				_downloaded += 1
+				assets_updated.emit()
+			else:
+				DirAccess.remove_absolute(cache_path)
+				_failed_ids.append(finished_id)
+				push_warning("Downloaded city model could not be cached as a valid GLB: " + finished_id)
 		else:
-			push_warning("Could not cache model: " + _active_id)
+			_failed_ids.append(finished_id)
+			push_warning("Could not cache model: " + finished_id)
 	else:
-		push_warning("Model download failed (%s): result=%d, HTTP=%d" % [_active_id, result, response_code])
+		_failed_ids.append(finished_id)
+		push_warning("Model download failed (%s): result=%d, HTTP=%d" % [finished_id, result, response_code])
 	_download_next()
+
+func _is_valid_glb_data(data: PackedByteArray) -> bool:
+	return data.size() >= 12 and data.slice(0, 4).get_string_from_ascii() == "glTF" and data.decode_u32(4) == 2 and int(data.decode_u32(8)) == data.size()
+
+func _is_valid_glb_file(path: String) -> bool:
+	var file := FileAccess.open(ProjectSettings.globalize_path(path), FileAccess.READ)
+	if file == null or file.get_length() < 12:
+		return false
+	var header := file.get_buffer(12)
+	var file_length := file.get_length()
+	file.close()
+	return header.size() == 12 and header.slice(0, 4).get_string_from_ascii() == "glTF" and header.decode_u32(4) == 2 and int(header.decode_u32(8)) == file_length
 
 func _load_model(model_id: String) -> Node3D:
 	var path := _cache_path(model_id)
 	if FileAccess.file_exists(path):
-		var document := GLTFDocument.new()
-		var state := GLTFState.new()
-		var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
-		if error != OK:
-			push_warning("Could not import cached model %s (error %d)." % [model_id, error])
-			return null
-		return document.generate_scene(state)
+		if _is_valid_glb_file(path):
+			var document := GLTFDocument.new()
+			var state := GLTFState.new()
+			var error := document.append_from_file(ProjectSettings.globalize_path(path), state)
+			if error == OK:
+				var cached_scene := document.generate_scene(state) as Node3D
+				if cached_scene != null:
+					return cached_scene
+			else:
+				push_warning("Could not import cached model %s (error %d)." % [model_id, error])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var bundled := _bundled_path(model_id)
 	if ResourceLoader.exists(bundled):
 		var packed := load(bundled) as PackedScene
@@ -175,9 +215,25 @@ func get_traffic_model(model_index: int = 0) -> Node3D:
 		return null
 	return _load_model(TRAFFIC_IDS[posmod(model_index, TRAFFIC_IDS.size())])
 
+# Parses each vehicle body once and hands out copies.
+func get_style_model(model_id: String) -> Node3D:
+	if not _style_templates.has(model_id):
+		var template := _load_model(model_id)
+		if template == null:
+			return null
+		_style_templates[model_id] = template
+	return (_style_templates[model_id] as Node3D).duplicate() as Node3D
+
+func _exit_tree() -> void:
+	for template in _style_templates.values():
+		(template as Node).free()
+	_style_templates.clear()
+
 func get_status() -> String:
 	if not _started:
 		return "Waiting for character models"
 	if _finished:
-		return "City assets ready (%d/%d)" % [_downloaded, _total]
+		if _failed_ids.is_empty() and _downloaded >= _total:
+			return "City assets ready (%d/%d)" % [_downloaded, _total]
+		return "City assets incomplete (%d/%d)" % [_downloaded, _total]
 	return "Downloading city assets (%d/%d)" % [_downloaded, _total]

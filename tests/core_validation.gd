@@ -14,13 +14,14 @@ func _ready() -> void:
 	var save_backup := FileAccess.get_file_as_bytes(GameState.SAVE_PATH) if save_existed else PackedByteArray()
 	var failures: Array[String] = []
 	_test_game_clock(failures)
+	_test_temperaments(failures)
 	_test_prison_sentence_clock(failures)
 	_test_protagonist_switching(failures)
 	_test_dialogue_response(failures)
 	_test_friend_network_mission(failures)
 	_test_broken_promise_behaviour(failures)
 	_test_patient_transport_referral(failures)
-	_test_patient_transport_requires_passenger(failures)
+	await _test_patient_transport_requires_passenger(failures)
 	_test_patient_transport_resume(failures)
 	_test_brad_network_job(failures)
 	_test_vehicle_presentation(failures)
@@ -28,7 +29,7 @@ func _ready() -> void:
 	_test_resident_life_and_taxi(failures)
 	_test_deeper_city_life(failures)
 	_test_conversation_performance(failures)
-	_test_vehicle_panel_deformation(failures)
+	await _test_vehicle_panel_deformation(failures)
 	_test_story_cinematic_director(failures)
 	_restore_save_file(save_existed, save_backup)
 	if failures.is_empty():
@@ -60,17 +61,23 @@ func _test_game_clock(failures: Array[String]) -> void:
 	GameState.game_minute_accumulator = previous_accumulator
 	GameState.world_day = previous_day
 
+func _test_temperaments(failures: Array[String]) -> void:
+	var personality = load("res://scripts/personality.gd")
+	var seen := {}
+	for index in 120:
+		seen[personality.type_of("citizen_%03d" % index)] = true
+	_expect(seen.size() == 10, "the crowd has all ten temperaments (%d)" % seen.size(), failures)
+	_expect(personality.greeting("citizen_001", "hurt", 9) != personality.greeting("citizen_001", "", 0), "people remember being hit", failures)
+
 func _test_prison_sentence_clock(failures: Array[String]) -> void:
 	var previous_prison_state: bool = GameState.is_in_prison
-	var previous_sentence: int = GameState.prison_days_remaining
-	var previous_day: int = GameState.world_day
+	var previous_sentence: float = GameState.prison_seconds_left
 	GameState.is_in_prison = true
-	GameState.prison_days_remaining = 7
-	GameState.advance_world_day()
-	_expect(GameState.prison_days_remaining == 6, "a prison sentence loses exactly one day at an in-game day boundary", failures)
+	GameState.prison_seconds_left = GameState.PRISON_SENTENCE
+	GameState._update_sentence(60.0)
+	_expect(is_equal_approx(GameState.prison_seconds_left, 1140.0), "a 20 minute prison sentence counts down in real seconds", failures)
 	GameState.is_in_prison = previous_prison_state
-	GameState.prison_days_remaining = previous_sentence
-	GameState.world_day = previous_day
+	GameState.prison_seconds_left = previous_sentence
 
 func _test_protagonist_switching(failures: Array[String]) -> void:
 	var previous_id: String = GameState.active_protagonist_id
@@ -81,9 +88,9 @@ func _test_protagonist_switching(failures: Array[String]) -> void:
 	if GameState.active_protagonist_id != "franklin":
 		GameState.switch_protagonist("franklin")
 	GameState.switch_protagonist("brad")
-	_expect(GameState.active_protagonist_id == "brad", "switching from Franklin to Brad updates the active protagonist", failures)
+	_expect(GameState.active_protagonist_id == "brad", "switching from Musty to Brad updates the active protagonist", failures)
 	GameState.switch_protagonist("franklin")
-	_expect(GameState.active_protagonist_id == "franklin", "switching from Brad back to Franklin updates the active protagonist", failures)
+	_expect(GameState.active_protagonist_id == "franklin", "switching from Brad back to Musty updates the active protagonist", failures)
 	if previous_id == "brad":
 		GameState.switch_protagonist("brad")
 	GameState.is_in_prison = previous_prison_state
@@ -115,10 +122,16 @@ func _test_dialogue_response(failures: Array[String]) -> void:
 	_expect(GameState.mission_stage == 1 and is_equal_approx(GameState.mission_time_remaining, 180.0), "accepting a stranger's request starts the mission timer", failures)
 	var maya_promise: Dictionary = GameState.npc_promises.get("maya", {})
 	_expect(str(maya_promise.get("status", "")) == "active", "accepting help records an active promise to the NPC", failures)
-	_expect(GameState.dialogue_choices.size() == 4, "NPC conversations provide four follow-up choices", failures)
-	_expect(str(GameState.dialogue_choices[0].get("id", "")) == "ask_memory", "NPC conversations offer a memory-based follow-up", failures)
-	GameState.respond_to_dialogue(0)
-	_expect(GameState.dialogue_text.contains("unfinished promise"), "NPC memory recalls the player's unfinished promise", failures)
+	_expect(GameState.dialogue_choices.size() >= 4, "NPC conversations provide multiple follow-up choices", failures)
+	var memory_choice_index := -1
+	for index in range(GameState.dialogue_choices.size()):
+		if str(GameState.dialogue_choices[index].get("id", "")) == "ask_memory":
+			memory_choice_index = index
+			break
+	_expect(memory_choice_index >= 0, "NPC conversations offer a memory-based follow-up", failures)
+	if memory_choice_index >= 0:
+		GameState.respond_to_dialogue(memory_choice_index)
+		_expect(GameState.dialogue_text.contains("unfinished promise"), "NPC memory recalls the player's unfinished promise", failures)
 	GameState.mission_stage = 0
 	GameState.mission_time_remaining = 0.0
 	GameState.dialogue_choices = [{"id":"goodbye","label":"NOT RIGHT NOW","player_line":"I can't help right now."}]
@@ -283,9 +296,11 @@ func _test_patient_transport_requires_passenger(failures: Array[String]) -> void
 	var test_vehicle := Node3D.new()
 	var test_player := Node3D.new()
 	var test_passenger := Node3D.new()
-	get_tree().root.add_child(test_vehicle)
-	get_tree().root.add_child(test_player)
-	get_tree().root.add_child(test_passenger)
+	get_tree().root.add_child.call_deferred(test_vehicle)
+	get_tree().root.add_child.call_deferred(test_player)
+	get_tree().root.add_child.call_deferred(test_passenger)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	GameState.player = test_player
 	GameState.patient_transport_stage = 3
 	test_player.global_position = GameState.patient_transport_destination
@@ -351,7 +366,7 @@ func _test_brad_network_job(failures: Array[String]) -> void:
 func _test_vehicle_presentation(failures: Array[String]) -> void:
 	var vehicle = OWNED_VEHICLE_SCRIPT.new()
 	vehicle.vehicle_id = "used_sedan"
-	_expect(vehicle._select_vehicle_asset() == "city-car", "owned sedans use the same city-car model as taxis", failures)
+	_expect(vehicle._select_vehicle_asset() == "saloon", "owned sedans use the dedicated saloon model", failures)
 	vehicle.vehicle_id = "premium_suv"
 	_expect(vehicle._select_vehicle_asset() == "suv", "SUV ownership retains the dedicated SUV model", failures)
 	vehicle.free()
@@ -459,7 +474,11 @@ func _test_conversation_performance(failures: Array[String]) -> void:
 	_expect(absf(CONVERSATION_PERFORMANCE._gesture_offset("head", "listening").dot(Quaternion.IDENTITY)) < 0.9999 or absf(CONVERSATION_PERFORMANCE._gesture_offset("neck", "listening").dot(Quaternion.IDENTITY)) < 0.9999, "listening characters receive a subtle animated head nod", failures)
 
 func _test_vehicle_panel_deformation(failures: Array[String]) -> void:
-	var vehicle = OWNED_VEHICLE_SCRIPT.new()
+	var vehicle: Variant = CharacterBody3D.new()
+	get_tree().root.add_child.call_deferred(vehicle)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	vehicle.set_script(OWNED_VEHICLE_SCRIPT)
 	vehicle.vehicle_id = "test_vehicle"
 	vehicle.vehicle_condition = 64.0
 	vehicle.visual_root = Node3D.new()
