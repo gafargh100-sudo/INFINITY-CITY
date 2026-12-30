@@ -17,6 +17,13 @@ unfinished work complete.
       out at night, varied height and clothing colour, memory of blows and of
       kindness. Still waiting on C: farming routines, different communities and
       the two new cities' populations. Residents travel on foot only.
+      **Required AI behaviour:** peaceful and ordinary residents should avoid
+      unnecessary trouble, retreat from threats, and seek help when appropriate;
+      cowards flee readily; brave residents may defend themselves without
+      escalating needlessly; thug-type NPCs are the exception and may provoke,
+      threaten, fight, obstruct vehicles and commit crimes. NPC responses must
+      reflect temperament and context, not random aggression. Police logic must
+      distinguish an aggressor from a person acting in self-defence.
       (Plan 1 step 5 done in part; step 4 pavement walking.)
 - [x] B6-B11. Combat: armed residents, weapon switching, punch/kick/block/dodge,
       bats and batons, firearms with ammunition, reload and line of sight,
@@ -62,8 +69,12 @@ If interrupted, resume at the first unticked step.
       prisoner has a story; talk to guards and prisoners; some are aggressive and are never
       released. Fighting adds 5 real minutes. Sentence after arrest is 20 real minutes.
 - [ ] 4. Nothing placed on roads; NPCs sit beside roads, not on them; vehicles keep their
-      lane. Smarter NPCs (fight back, run, talk). A troublemaker may block a car; if he
-      ignores 5 horn blasts, police arrest him if they catch him.
+      lane. Smarter NPCs (fight back, run, talk) with temperament-aware decisions: most
+      residents avoid trouble, while thug-type NPCs are more likely to provoke or persist
+      in obstruction. A troublemaker who deliberately blocks a car and refuses to move
+      after **more than five (at least six) horn warnings** becomes wanted; police must
+      respond, pursue, arrest and transfer the offender into custody. Self-defence must
+      not be treated as equivalent to aggression.
 - [ ] 5. Sleep at home and in the cell: skips 5 game hours.
 - [ ] 6. Jobs are actually performed, not just "go there and get paid".
 - [ ] 7. Dynamic missions emerging from city life (owner asked for considered advice).
@@ -93,8 +104,8 @@ The owner can add items at any time with "add to roadmap ...". Record them here.
 
 ### Plan 1, Step 4 — road safety and offender response
 
-- Progress reported in the development build: nearby residents receive vehicle-horn warnings; after repeated warnings, a persistent obstruction offender can be flagged as wanted and a police-alert notice is generated.
+- Progress reported in the development build: nearby residents receive vehicle-horn warnings; after repeated warnings, a persistent obstruction offender can be flagged as wanted and a police-alert notice is generated. This is not yet proof of the required six-or-more-warning threshold or temperament-aware refusal behaviour.
 - **Not complete:** police dispatch, patrol navigation, vehicle interception, arrest, custody transfer, and correct wanted-status resolution have not yet been verified as implemented end to end.
-- **Acceptance test:** a troublemaker blocks a vehicle, ignores five horn blasts, becomes wanted, police receive the alert, a patrol reaches and stops the offender, and the arrest/custody outcome is recorded. The player must be able to observe the full sequence in-game.
+- **Acceptance test:** a thug-type NPC deliberately blocks a vehicle and refuses to move after at least six horn warnings; the NPC becomes wanted, police receive the alert, a patrol reaches and stops the offender, and the arrest/custody outcome is recorded. A peaceful NPC should normally avoid or leave the obstruction situation, and an NPC acting in self-defence must not be wrongly flagged. The player must be able to observe the full sequence in-game.
 - Do not tick Step 4 until the complete sequence passes Godot runtime testing. Source-level checks alone are insufficient.
 
