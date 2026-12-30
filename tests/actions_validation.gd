@@ -44,6 +44,16 @@ func _run() -> void:
 	add_child(city)
 	await _frames(90)
 	var player: CharacterBody3D = GameState.player
+	# Story scenes pause the player; skip them, as the other suites do.
+	StoryCinematicDirector.set_process(false)
+	if is_instance_valid(city.controls_help):
+		city.controls_help._close()
+	await _frames(30)
+	if city.story_movie.playing:
+		city.story_movie.close()
+	if StoryCinematicDirector.is_playing():
+		StoryCinematicDirector._finish(player)
+	await _frames(30)
 
 	# Buying food puts it in your hands. It does not feed you.
 	GameState.drop_held()
