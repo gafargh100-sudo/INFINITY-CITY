@@ -692,6 +692,9 @@ func _build_settings() -> void:
 	_section("CAMERA SENSITIVITY")
 	for choice in [["LOW", 0.6], ["NORMAL", 1.0], ["HIGH", 1.6]]:
 		_setting_choice("look_sensitivity", choice[0], choice[1])
+	_section("JOYSTICK AND BUTTON SIZE")
+	for choice in [["SMALL", 0.8], ["NORMAL", 1.0], ["LARGE", 1.2]]:
+		_setting_choice("control_size", choice[0], choice[1])
 	_section("SOUND")
 	for choice in [["OFF", 0.0], ["QUIET", 0.4], ["FULL", 1.0]]:
 		_setting_choice("volume", choice[0], choice[1])
@@ -772,6 +775,9 @@ func _carry_out(what: String, slot: int) -> void:
 				where = GameState.player.global_position
 				if is_instance_valid(city_node) and not str(city_node.current_building_id).is_empty():
 					where = city_node.current_building_exit
+				elif is_instance_valid(city_node) and is_instance_valid(city_node.owned_vehicle) and is_instance_valid(city_node.owned_vehicle.get("driver")):
+					# Beside the car, not inside it.
+					where = city_node.owned_vehicle.global_position + city_node.owned_vehicle.global_basis.x * 2.4
 			var saved: bool = GameState.save_slot(slot, where)
 			GameState.set_notice("Game saved in slot %d." % slot if saved else "The game could not be saved.")
 		"delete":

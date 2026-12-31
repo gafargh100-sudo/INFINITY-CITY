@@ -7,6 +7,11 @@ const DEAD_ZONE := 0.16
 const MIN_BUTTON_WIDTH := 88.0
 const MAX_BUTTON_WIDTH := 124.0
 
+## The size chosen in the phone's settings, and what it makes of the stick.
+var _size := 1.0
+var radius := JOYSTICK_RADIUS
+var _sized_buttons: Array = [] ## [button, plain size, column]
+var _overlay: Control
 var _stick_center := Vector2.ZERO
 var _stick_vector := Vector2.ZERO
 var _touch_index := -1
@@ -30,6 +35,7 @@ func _ready() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.draw.connect(_draw_joystick.bind(overlay))
 	add_child(overlay)
+	_overlay = overlay
 	_stick_center = _get_default_center()
 	var screen_width := get_viewport().get_visible_rect().size.x
 	var control_width := clampf(screen_width * 0.16, MIN_BUTTON_WIDTH, MAX_BUTTON_WIDTH)
@@ -41,6 +47,7 @@ func _ready() -> void:
 		# A second column, inside the movement buttons.
 		extra.offset_left -= control_width + 12.0
 		extra.offset_right -= control_width + 12.0
+		_sized_buttons[-1][2] = 1
 		extra.visible = false
 		combat_extras[entry[1]] = extra
 	horn_button = _make_right_button(overlay, "HORN", "horn", 0.53, Vector2(control_width, 60))
@@ -50,7 +57,7 @@ func _ready() -> void:
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
 	joystick_label = Label.new()
-	joystick_label.position = Vector2(_get_default_center().x - 58.0, _get_default_center().y - JOYSTICK_RADIUS - 32.0)
+	joystick_label.position = Vector2(_get_default_center().x - 58.0, _get_default_center().y - radius - 32.0)
 	joystick_label.size = Vector2(116, 28)
 	joystick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	joystick_label.text = "MOVE"
@@ -64,6 +71,9 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 
 func _process(_delta: float) -> void:
+	var chosen := float(GameState.settings.get("control_size", 1.0))
+	if not is_equal_approx(chosen, _size):
+		apply_size(chosen)
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
 	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
 	if driving != _driving_mode:
@@ -118,7 +128,7 @@ func _notification(what: int) -> void:
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
-	return Vector2(150.0, size.y - 150.0)
+	return Vector2(radius + 46.0, size.y - radius - 46.0)
 
 ## A thumb may land anywhere in the lower left corner, not only on the circle.
 func _in_stick_zone(at: Vector2) -> bool:
@@ -132,14 +142,14 @@ func _draw_joystick(draw_layer: Control) -> void:
 	var base_color := Color(0.06, 0.10, 0.15, 0.48)
 	var rim_color := Color(0.78, 0.84, 0.9, 0.72)
 	var knob_color := Color(0.93, 0.72, 0.32, 0.94)
-	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
-	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
+	draw_layer.draw_circle(_stick_center, radius, base_color)
+	draw_layer.draw_arc(_stick_center, radius, 0.0, TAU, 64, rim_color, 3.0, true)
 	if _driving_mode:
 		draw_layer.draw_line(_stick_center + Vector2(-72, 0), _stick_center + Vector2(72, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
-		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, KNOB_RADIUS, knob_color)
-	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, KNOB_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -radius - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -radius - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
+	draw_layer.draw_circle(_stick_center + _stick_vector * radius, KNOB_RADIUS * _size, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * radius, KNOB_RADIUS * _size, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
@@ -210,9 +220,9 @@ func _input(event: InputEvent) -> void:
 func _update_stick(position: Vector2) -> void:
 	var stick_offset := position - _stick_center
 	var distance := stick_offset.length()
-	if distance > JOYSTICK_RADIUS:
-		stick_offset = stick_offset.normalized() * JOYSTICK_RADIUS
-	var raw_vector := stick_offset / JOYSTICK_RADIUS
+	if distance > radius:
+		stick_offset = stick_offset.normalized() * radius
+	var raw_vector := stick_offset / radius
 	if _driving_mode:
 		raw_vector.y = 0.0
 	# Counted from the edge of the dead zone, so movement starts gently.
@@ -251,4 +261,23 @@ func _make_right_button(parent: Control, caption: String, action: String, y_anch
 	button.button_down.connect(func(): Input.action_press(action))
 	button.button_up.connect(func(): Input.action_release(action))
 	parent.add_child(button)
+	_sized_buttons.append([button, button.custom_minimum_size, 0])
 	return button
+
+func apply_size(chosen: float) -> void:
+	_size = clampf(chosen, 0.8, 1.2)
+	radius = JOYSTICK_RADIUS * _size
+	for entry in _sized_buttons:
+		var button: Button = entry[0]
+		var plain: Vector2 = entry[1] * _size
+		var right := -14.0 - int(entry[2]) * (plain.x + 12.0)
+		button.custom_minimum_size = plain
+		button.offset_left = right - plain.x
+		button.offset_right = right
+		button.offset_top = 0.0
+		button.offset_bottom = plain.y
+		button.add_theme_font_size_override("font_size", roundi(16.0 * _size))
+	release_all()
+	var centre := _get_default_center()
+	joystick_label.position = Vector2(centre.x - 58.0, centre.y - radius - 32.0)
+	_overlay.queue_redraw()

@@ -170,6 +170,10 @@ var police_nearby: bool = false
 var active_vehicle_id: String = ""
 var car_is_locked: bool = true
 var car_is_parked: bool = true
+## Where the car was left: [vehicle id, position, heading]. Empty until saved.
+var car_spot: Array = []
+## The city answers this by noting down what only it knows.
+signal saving
 var car_theft_timer: float = 0.0
 var energy: int = 100
 var mood: int = 70
@@ -246,7 +250,7 @@ func set_light_mode(on: bool) -> void:
 	if not on:
 		GameZoneAssets.resume()
 
-var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high"}
+var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high", "control_size": 1.0}
 var _discovery_timer: float = 0.0
 
 # What is in the player's hands: nothing, food, a drink or a load for a job.
@@ -2626,6 +2630,8 @@ func save_game() -> void:
 	config.set_value("vehicles", "active", active_vehicle_id)
 	config.set_value("vehicles", "locked", car_is_locked)
 	config.set_value("vehicles", "parked", car_is_parked)
+	saving.emit()
+	config.set_value("vehicles", "spot", car_spot)
 	config.set_value("vehicles", "theft_timer", car_theft_timer)
 	config.set_value("player", "energy", energy)
 	config.set_value("player", "mood", mood)
@@ -2749,6 +2755,9 @@ func new_game() -> void:
 # read over it. Phone settings belong to the player, not to a save.
 func _start_over() -> void:
 	var kept_settings := settings.duplicate()
+	# The city on screen belongs to the old game; it must not write into this one.
+	for connection in saving.get_connections():
+		saving.disconnect(connection.callable)
 	var fresh: Node = get_script().new()
 	for property in get_property_list():
 		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not property.name in ["light_mode", "settings"]:
@@ -2883,6 +2892,7 @@ func load_game() -> void:
 	contract_is_team_job = bool(config.get_value("contracts", "is_team_job", contract_is_team_job))
 	active_vehicle_id = str(config.get_value("vehicles", "active", active_vehicle_id))
 	car_is_locked = bool(config.get_value("vehicles", "locked", car_is_locked))
+	car_spot = config.get_value("vehicles", "spot", [])
 	car_is_parked = bool(config.get_value("vehicles", "parked", car_is_parked))
 	car_theft_timer = float(config.get_value("vehicles", "theft_timer", car_theft_timer))
 	energy = int(config.get_value("player", "energy", energy))

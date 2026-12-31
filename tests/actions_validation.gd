@@ -93,6 +93,12 @@ func _run() -> void:
 	_check(stick.JOYSTICK_RADIUS >= 100.0 and stick._in_stick_zone(Vector2(60, view.y - 60)) and stick._in_stick_zone(Vector2(290, view.y * 0.6)) and not stick._in_stick_zone(Vector2(view.x - 60, view.y - 60)) and not stick._in_stick_zone(Vector2(60, 60)), "the joystick is big and takes a thumb anywhere lower left")
 	var sit_rect: Rect2 = city.sit_button.get_global_rect()
 	_check(not stick._in_stick_zone(sit_rect.position) and not stick._in_stick_zone(Vector2(sit_rect.position.x, sit_rect.end.y)), "the stick leaves the SIT button alone")
+	for chosen in [1.2, 0.8, 1.0]:
+		GameState.set_setting("control_size", chosen)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var tops: Array = [city.mobile_controls.jump_button.get_global_rect(), city.mobile_controls.combat_extras["kick"].get_global_rect()]
+		_check(is_equal_approx(stick.radius, stick.JOYSTICK_RADIUS * chosen) and not tops[0].intersects(tops[1]) and stick._in_stick_zone(stick._get_default_center()) and not stick._in_stick_zone(city.sit_button.global_position), "controls resize to %.1f without overlapping" % chosen)
 	GameState.notice = "QUIET CHANGE"
 	city.mission_label.text = "stale"
 	await _frames(30)

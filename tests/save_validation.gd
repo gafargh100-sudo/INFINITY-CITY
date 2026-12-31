@@ -81,6 +81,10 @@ func _run() -> void:
 	GameState.story_flags["intro_seen"] = true
 	GameState.settings.volume = 0.4
 	GameState.player.global_position = Vector3(12, 0.2, 30)
+	GameState.active_vehicle_id = "test_car"
+	await _frames(5)
+	city.owned_vehicle.global_position = Vector3(30, 0, 6)
+	city.owned_vehicle.rotation.y = 1.0
 	var phone := _saves(city)
 	_press(phone, "save_1")
 	var info: Dictionary = GameState.slot_info(1)
@@ -110,6 +114,8 @@ func _run() -> void:
 	var here: Vector3 = GameState.player.global_position
 	_check(GameState.wallet == 4321 and GameState.owned_vehicles.has("test_car"), "loading brings the progress back")
 	_check(Vector2(here.x, here.z).distance_to(Vector2(12, 30)) < 1.0, "loading puts you where you saved")
+	await _frames(5)
+	_check(is_instance_valid(city.owned_vehicle) and city.owned_vehicle.global_position.distance_to(Vector3(30, 0, 6)) < 1.0 and absf(city.owned_vehicle.rotation.y - 1.0) < 0.05, "the car is where it was left")
 	_check(get_tree().get_nodes_in_group("talkable_npcs").size() > 20 and city.mission_label.text == GameState.get_mission_text(), "the rebuilt city has its people and panel")
 
 	# A save made in prison comes back in prison.

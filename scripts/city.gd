@@ -131,6 +131,7 @@ func _ready() -> void:
 		StoryCinematicDirector.set_process(false)
 	BuildingBlocks.rects.clear()
 	_setup_input_actions()
+	GameState.saving.connect(_note_car_spot)
 	_create_lighting()
 	await Breather.rest(self)
 	_create_materials()
@@ -3453,6 +3454,10 @@ func repair_active_vehicle() -> void:
 	GameState.set_notice("Mobile mechanic repaired %s for $%d. Vehicle condition: 100%%." % [str(owned_vehicle.get("display_name")), repair_cost])
 
 
+func _note_car_spot() -> void:
+	if is_instance_valid(owned_vehicle) and spawned_vehicle_id == GameState.active_vehicle_id:
+		GameState.car_spot = [spawned_vehicle_id, owned_vehicle.global_position, owned_vehicle.rotation.y]
+
 func _sync_owned_vehicle() -> void:
 	if GameState.active_vehicle_id.is_empty():
 		if is_instance_valid(owned_vehicle):
@@ -3483,6 +3488,10 @@ func _sync_owned_vehicle() -> void:
 		# Dedicated forecourt bay east of the dealership footprint, clear of the avenue.
 		owned_vehicle.position = Vector3(88.5, 0.0, -15.0)
 		owned_vehicle.set("locked", GameState.car_is_locked)
+		var spot: Array = GameState.car_spot
+		if spot.size() == 3 and str(spot[0]) == GameState.active_vehicle_id:
+			owned_vehicle.position = spot[1]
+			owned_vehicle.rotation.y = float(spot[2])
 		add_child(owned_vehicle)
 	if is_instance_valid(drive_button):
 		var driving := is_instance_valid(owned_vehicle.get("driver"))

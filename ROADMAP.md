@@ -208,7 +208,7 @@ Reached from the in-game phone, app **SAVE & LOAD**.
 - [~] **Save game:** progress is saved into any of 5 slots; replacing a save asks first.
 - [~] **Load game:** choose one of the 5 saves and continue from it, standing where it was saved (the street door if saved indoors).
 - [~] **Delete game:** removes one save permanently, after a confirmation.
-- [ ] Not yet kept in a save: where parked cars were left.
+- [~] Where the active car was left is kept in the save.
 - [ ] Choose a save from the start screen, before the city is built.
 
 **Acceptance:** `tests/save_validation.tscn` passes and the owner confirms all four actions on the phone.
@@ -408,3 +408,8 @@ Every recommendation must include:
 - M opens the map, F is melee; the captured mouse is freed when the phone, map, a conversation or an action menu opens; the first-run help shows keys where there is no touchscreen.
 - Fixed: the map logged thousands of errors when its view was very small.
 - Sandbox: all eleven suites pass. Not tried on a real laptop or phone.
+
+### 2026-12-31 — R10: control size and parked car
+- Section 2, part only: joystick and action buttons can be SMALL, NORMAL or LARGE in phone Settings. Dragging them elsewhere and safe-area handling are still open.
+- The active car is saved where it was left, instead of returning to the dealership bay.
+- Sandbox: all eleven test suites pass. Not confirmed on a phone.
