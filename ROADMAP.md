@@ -244,7 +244,7 @@ The game still looks like a cartoon. The target is an appearance that matches re
 ## Section 11 — Android, iOS, Windows/Linux laptops and Mac (owner request, 2026-12-31)
 
 - [ ] Android: export an installable APK (today it is played through the Godot editor).
-- [ ] Windows and Linux: keyboard and mouse play without traps (the captured mouse must be freed when a menu opens), with on-screen key help.
+- [~] Windows and Linux: keyboard and mouse play without traps (the captured mouse must be freed when a menu opens), with on-screen key help.
 - [ ] Mac: the same, plus an exported app; signing needs an Apple developer account.
 - [ ] iOS: export needs a Mac with Xcode and an Apple developer account.
 - [ ] Graphics quality settings per device.
@@ -403,3 +403,8 @@ Every recommendation must include:
 - Fixed: a person whose 3D model failed to download was invisible; a plain figure now stands in.
 - Not confirmed on a phone.
 - Sandbox: all eleven test suites pass.
+
+### 2026-12-31 — R9: laptop play
+- M opens the map, F is melee; the captured mouse is freed when the phone, map, a conversation or an action menu opens; the first-run help shows keys where there is no touchscreen.
+- Fixed: the map logged thousands of errors when its view was very small.
+- Sandbox: all eleven suites pass. Not tried on a real laptop or phone.

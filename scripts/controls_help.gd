@@ -19,6 +19,8 @@ func _ready() -> void:
 	var text := Label.new()
 	text.text = "HOW TO PLAY\n\nLeft stick: move\nSwipe the screen: look around\nRUN, JUMP and MELEE: buttons on the right\nIn a car: stick steers, GAS and BRAKE drive"
 	text.add_theme_font_size_override("font_size", 22)
+	if not DisplayServer.is_touchscreen_available():
+		text.text = "HOW TO PLAY\n\nW A S D or arrows: move and steer\nClick, then move the mouse: look around (Esc frees the mouse)\nShift: run    Space: jump    E: interact\nTab: phone    M: map    H: horn\nF: melee    K: kick    B: block    X: dodge    Q: swap    R: reload"
 	column.add_child(text)
 	var close := Button.new()
 	close.text = "GOT IT"

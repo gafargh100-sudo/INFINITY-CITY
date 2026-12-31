@@ -257,6 +257,8 @@ func _process(delta: float) -> void:
 			_on_interaction_pressed()
 		if Input.is_action_just_pressed("phone"):
 			_toggle_phone()
+		if Input.is_action_just_pressed("map"):
+			_toggle_map()
 		if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
 			AudioManager.play_horn_at(owned_vehicle)
 	_sync_owned_vehicle()
@@ -292,8 +294,8 @@ func _setup_input_actions() -> void:
 	_add_key_action("interact", KEY_E)
 	_add_key_action("phone", KEY_TAB)
 	_add_key_action("horn", KEY_H)
-	if not InputMap.has_action("shoot"):
-		InputMap.add_action("shoot")
+	_add_key_action("map", KEY_M)
+	_add_key_action("shoot", KEY_F)
 
 func _add_key_action(action_name: String, key: Key) -> void:
 	if not InputMap.has_action(action_name):
@@ -3328,6 +3330,10 @@ func _update_touch_controls() -> void:
 	if is_instance_valid(hud_layer):
 		hud_layer.visible = not cutscene
 	var covered := cutscene or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+	# On a laptop the mouse steers the camera; a menu needs the pointer back.
+	var menu_open: bool = covered or GameState.dialogue_active or (is_instance_valid(interaction_menu) and interaction_menu.visible)
+	if menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if mobile_controls.visible == covered:
 		mobile_controls.visible = not covered
 		if covered:

@@ -237,7 +237,9 @@ func _draw_world(world_center: Vector2, map_center: Vector2) -> void:
 		var width := maxf(1.5, float(segment[2]) * zoom)
 		draw_line(from, to, color, width)
 		# Round off the joints so curves read as one road.
-		if width > 3.0 and Rect2(Vector2.ZERO, size).grow(-width * 0.5).has_point(to):
+		# Compared by hand: a shrunken Rect2 goes negative on a tiny view and errors.
+		var edge := width * 0.5
+		if width > 3.0 and to.x >= edge and to.y >= edge and to.x < size.x - edge and to.y < size.y - edge:
 			draw_circle(to, width * 0.5, color)
 	if mini_mode:
 		return
