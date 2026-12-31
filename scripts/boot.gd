@@ -11,6 +11,8 @@ var _buttons: Array[Button] = []
 var _left := WAIT
 var _starting := false
 var _began := 0
+## Set when the city is being rebuilt for a new or loaded game: no questions.
+var restart := false
 
 
 func _ready() -> void:
@@ -66,6 +68,10 @@ func _ready() -> void:
 	set_meta("light", light)
 	if not mobile:
 		_left = 0.0
+	if restart:
+		set_meta("light", GameState.light_mode)
+		_left = 0.0
+		_status.text = "Getting the city ready..."
 
 
 func _button(row: Control, caption: String, light: bool) -> void:

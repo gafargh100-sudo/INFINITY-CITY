@@ -200,6 +200,34 @@ Treat hearing as one complete world system. What the player hears must match wha
 - [ ] Keep the existing main branch stable; develop in feature branches and merge only after review and green CI.
 - [ ] Track outstanding bugs and performance regressions in this roadmap.
 
+## Section 8 — New game, save, load and delete (owner request, 2026-12-31)
+
+Reached from the in-game phone, app **SAVE & LOAD**.
+
+- [~] **New game:** starts again from the first scene; saved slots are kept.
+- [~] **Save game:** progress is saved into any of 5 slots; replacing a save asks first.
+- [~] **Load game:** choose one of the 5 saves and continue from it, standing where it was saved (the street door if saved indoors).
+- [~] **Delete game:** removes one save permanently, after a confirmation.
+- [ ] Not yet kept in a save: where parked cars were left.
+- [ ] Choose a save from the start screen, before the city is built.
+
+**Acceptance:** `tests/save_validation.tscn` passes and the owner confirms all four actions on the phone.
+
+## Section 9 — Real-world, film-like appearance (owner request, 2026-12-31)
+
+The game still looks like a cartoon. The target is an appearance that matches real life. GTA V is a reference for quality only: no copying of its art, characters, places or branding.
+
+- [ ] Realistic human characters with real proportions, faces, skin, hair and clothing, and natural animation.
+- [ ] Realistic vehicles: body shapes, glass, paint reflections, lights and interiors.
+- [ ] Buildings, roads and nature with photographic (PBR) materials, weathering and fine detail instead of flat colours and boxes.
+- [ ] Natural lighting: sky, sun, shadows, ambient light, reflections and night lights.
+- [ ] Licensed assets only, with the source and licence of each recorded.
+- [ ] Levels of detail and streaming so that it still runs on the owner's Android phone.
+
+**Plan:** finish one street, one building, one person and one car to the target standard first; measure frame rate, memory and load time on the phone; then roll out if the owner approves the look.
+
+**Depends on:** real 3D models and textures. Code alone cannot produce photographic people or cars.
+
 ## Suggested build order
 
 1. Baseline and action/UI/control audits.
@@ -342,3 +370,8 @@ Every recommendation must include:
 - Owner reported that the objective and update panel stopped changing. Not reproduced in the sandbox. The panel now also re-reads both lines four times a second.
 - Section 2, part only: joystick radius 68 to 104 with a larger knob, takes a thumb in the lower left, and stops short of the SIT button. Resizing, safe area and saved layouts are still open.
 - Sandbox: all ten test suites pass. Not confirmed on a phone.
+
+### 2026-12-31 — R7: save slots and new game
+- Added Section 8 (save system, built) and Section 9 (realistic appearance, not started) at the owner's request.
+- Phone app SAVE & LOAD: 5 slots, load, delete, new game. The automatic save still works as before.
+- Sandbox: all eleven test suites pass. Not confirmed on a phone.

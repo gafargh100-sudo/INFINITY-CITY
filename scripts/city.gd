@@ -300,7 +300,8 @@ func _add_key_action(action_name: String, key: Key) -> void:
 		InputMap.add_action(action_name)
 	var event := InputEventKey.new()
 	event.physical_keycode = key
-	InputMap.action_add_event(action_name, event)
+	if not InputMap.action_has_event(action_name, event):
+		InputMap.action_add_event(action_name, event)
 
 ## HIGH keeps shadows, bloom and smooth edges; SMOOTH trades them for frame rate.
 func _apply_graphics_quality() -> void:
@@ -2006,6 +2007,9 @@ func _exit_destination_building() -> void:
 func _create_player() -> void:
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0, 0.2, 9)
+	if GameState.resume_position is Vector3:
+		player.position = GameState.resume_position + Vector3(0, 0.2, 0)
+		GameState.resume_position = null
 	add_child(player)
 	GameState.set_player(player)
 

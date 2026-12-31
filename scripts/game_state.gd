@@ -255,6 +255,12 @@ var held_item: Dictionary = {}
 var eating_time := 0.0
 var meal_collected := ""
 var _save_is_good := false
+## Where to stand after a saved game is loaded.
+var resume_position: Variant = null
+
+# The saves the player makes from the phone. The automatic save stays separate.
+const SLOT_COUNT := 5
+const SLOT_PATH := "user://infinity_city_slot_%d.cfg"
 
 const VENUE_SERVICES := {
 	"infinity_mall": {"prompt": "SHOP ($40)", "cost": 40, "mood": 12, "energy": -3, "health": 0, "hunger": 0, "text": "You picked up something new at Infinity Mall."},
@@ -2673,6 +2679,97 @@ func save_game() -> void:
 		_save_is_good = true
 	if error != OK:
 		push_warning("Could not save game. Error code: %d" % error)
+
+func slot_info(slot: int) -> Dictionary:
+	var path := SLOT_PATH % slot
+	if not FileAccess.file_exists(path):
+		return {}
+	var config := ConfigFile.new()
+	if config.load(path) != OK or not config.has_section("slot"):
+		return {"damaged": true}
+	return {
+		"saved_at": str(config.get_value("slot", "saved_at", "")),
+		"chapter": int(config.get_value("story", "chapter", 1)),
+		"day": int(config.get_value("justice", "world_day", 1)),
+		"money": int(config.get_value("player", "wallet", 0)) + int(config.get_value("player", "bank_balance", 0)),
+		"prison": bool(config.get_value("justice", "is_in_prison", false)),
+	}
+
+
+## Copies the game as it stands into one of the slots.
+func save_slot(slot: int, position: Variant = null) -> bool:
+	if slot < 1 or slot > SLOT_COUNT:
+		return false
+	save_game()
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return false
+	config.set_value("slot", "saved_at", Time.get_datetime_string_from_system(false, true).left(16))
+	if position is Vector3:
+		config.set_value("slot", "position", position)
+	# Written beside the old one first, so a closed app cannot leave half a save.
+	var temporary := SLOT_PATH % slot + ".tmp"
+	if config.save(temporary) != OK:
+		return false
+	return DirAccess.rename_absolute(temporary, SLOT_PATH % slot) == OK
+
+
+func delete_slot(slot: int) -> bool:
+	var path := SLOT_PATH % slot
+	return FileAccess.file_exists(path) and DirAccess.remove_absolute(path) == OK
+
+
+## Makes a slot the running game. The city has to be rebuilt afterwards.
+func load_slot(slot: int) -> bool:
+	var config := ConfigFile.new()
+	if not FileAccess.file_exists(SLOT_PATH % slot) or config.load(SLOT_PATH % slot) != OK or not config.has_section("slot"):
+		return false
+	if DirAccess.copy_absolute(SLOT_PATH % slot, SAVE_PATH) != OK:
+		return false
+	_start_over()
+	if not is_in_prison:
+		resume_position = config.get_value("slot", "position", null)
+	return true
+
+
+## Back to the first scene. The slots are left alone.
+func new_game() -> void:
+	for path in [SAVE_PATH, SAVE_BACKUP]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	_start_over()
+	save_game()
+
+
+# Every value goes back to what a fresh install has, then the save on disk is
+# read over it. Phone settings belong to the player, not to a save.
+func _start_over() -> void:
+	var kept_settings := settings.duplicate()
+	var fresh: Node = get_script().new()
+	for property in get_property_list():
+		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not property.name in ["light_mode", "settings"]:
+			set(property.name, fresh.get(property.name))
+	fresh.free()
+	load_game()
+	_ensure_protagonist_profiles()
+	_apply_active_protagonist_profile()
+	settings = kept_settings
+	apply_volume()
+
+
+## Takes the running city down and builds it again from the current state.
+func restart_city() -> void:
+	var tree := get_tree()
+	tree.paused = false
+	AudioManager.set_interior_audio(false)
+	var old := tree.current_scene
+	tree.current_scene = null
+	if is_instance_valid(old):
+		old.queue_free()
+	var boot: Node = load("res://scenes/boot.tscn").instantiate()
+	boot.set("restart", true)
+	tree.root.add_child(boot)
+
 
 func load_game() -> void:
 	var config := ConfigFile.new()

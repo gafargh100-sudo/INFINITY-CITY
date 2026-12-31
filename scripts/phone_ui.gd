@@ -21,6 +21,8 @@ var page_scroll: ScrollContainer
 var _state_hash := 0
 ## Fingers currently on the screen; the page is never rebuilt under them.
 var _fingers: Dictionary = {}
+## A save action waiting for a yes: [what, slot].
+var _asking: Array = []
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -117,6 +119,8 @@ func _build_shell() -> void:
 
 func _open_page(page: String) -> void:
 	var offset := page_scroll.scroll_vertical if page == current_page else 0
+	if page != current_page:
+		_asking = []
 	current_page = page
 	for child in page_root.get_children():
 		page_root.remove_child(child)
@@ -135,6 +139,7 @@ func _open_page(page: String) -> void:
 		"progress": _build_progress()
 		"settings": _build_settings()
 		"places": _build_places()
+		"saves": _build_saves()
 	TOUCH.pass_drags_through(page_root)
 	_wrap_long_text(page_root)
 	_state_hash = _current_state_hash()
@@ -175,6 +180,7 @@ func _build_home() -> void:
 	apps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_root.add_child(apps)
 	for item in [
+		{"id":"saves","icon":"▤","name":"SAVE & LOAD","detail":"Save, load or delete a game, or start a new one","color":Color(0.16,0.36,0.30)},
 		{"id":"places","icon":"◉","name":"PLACES & GPS","detail":"Every location in the city. Tap one to be guided there","color":Color(0.12,0.38,0.55)},
 		{"id":"jobs","icon":"✦","name":"CAREERS & WORK","detail":"Jobs, shifts and paid contracts","color":Color(0.15,0.42,0.47)},
 		{"id":"social","icon":"◎","name":"CONTACTS & MESSAGES","detail":"Talk to contacts, chat and request money","color":Color(0.35,0.25,0.49)},
@@ -677,6 +683,89 @@ func _build_settings() -> void:
 	_section("FRAME RATE COUNTER")
 	for choice in [["SHOW", true], ["HIDE", false]]:
 		_setting_choice("show_fps", choice[0], choice[1])
+
+# --- Save & load ------------------------------------------------------------
+func _build_saves() -> void:
+	page_title.text = "Save & Load"
+	if not _asking.is_empty():
+		var what: String = _asking[0]
+		var slot: int = _asking[1]
+		var question: String = {
+			"save": "Replace the game saved in slot %d?" % slot,
+			"load": "Load slot %d? Anything you have not saved to a slot will be lost." % slot,
+			"delete": "Delete slot %d for good? This cannot be undone." % slot,
+			"new": "Start a new game? Your saved slots are kept. Anything you have not saved to a slot will be lost.",
+		}[what]
+		_note(question)
+		_action("YES, " + {"save": "REPLACE IT", "load": "LOAD IT", "delete": "DELETE IT", "new": "START NEW GAME"}[what], _carry_out.bind(what, slot))
+		_action("NO, GO BACK", func():
+			_asking = []
+			_open_page("saves"))
+		return
+	for slot in range(1, GameState.SLOT_COUNT + 1):
+		var info: Dictionary = GameState.slot_info(slot)
+		var card := _card()
+		var body := VBoxContainer.new()
+		card.add_child(body)
+		_kicker(body, "SLOT %d" % slot)
+		var summary := Label.new()
+		if info.is_empty():
+			summary.text = "Empty"
+		elif info.has("damaged"):
+			summary.text = "This save is damaged"
+		else:
+			summary.text = "Chapter %d  •  Day %d  •  $%s%s\n%s" % [info.chapter, info.day, _money(info.money), "  •  In prison" if info.prison else "", info.saved_at]
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_child(summary)
+		var row := HBoxContainer.new()
+		body.add_child(row)
+		for choice in [["SAVE", "save", false], ["LOAD", "load", info.is_empty() or info.has("damaged")], ["DELETE", "delete", info.is_empty()]]:
+			var button := Button.new()
+			button.name = "%s_%d" % [choice[1], slot]
+			button.text = choice[0]
+			button.disabled = choice[2]
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.custom_minimum_size.y = 52
+			_style_button(button, CARD_ALT, ACCENT)
+			# Saving into an empty slot loses nothing, so it needs no question.
+			if choice[1] == "save" and info.is_empty():
+				button.pressed.connect(_carry_out.bind("save", slot))
+			else:
+				button.pressed.connect(_ask.bind(choice[1], slot))
+			row.add_child(button)
+	_section("START AGAIN")
+	_action("NEW GAME", _ask.bind("new", 0))
+
+func _ask(what: String, slot: int) -> void:
+	_asking = [what, slot]
+	_open_page("saves")
+	page_scroll.set_deferred("scroll_vertical", 0)
+
+func _carry_out(what: String, slot: int) -> void:
+	_asking = []
+	match what:
+		"save":
+			var where: Variant = null
+			if is_instance_valid(GameState.player):
+				# Indoors, keep the street door: the room is not there after loading.
+				where = GameState.player.global_position
+				if is_instance_valid(city_node) and not str(city_node.current_building_id).is_empty():
+					where = city_node.current_building_exit
+			var saved: bool = GameState.save_slot(slot, where)
+			GameState.set_notice("Game saved in slot %d." % slot if saved else "The game could not be saved.")
+		"delete":
+			if GameState.delete_slot(slot):
+				GameState.set_notice("Slot %d deleted." % slot)
+		"load":
+			if GameState.load_slot(slot):
+				GameState.restart_city.call_deferred()
+				return
+			GameState.set_notice("Slot %d could not be loaded." % slot)
+		"new":
+			GameState.new_game()
+			GameState.restart_city.call_deferred()
+			return
+	_open_page("saves")
 
 # --- Places & GPS ----------------------------------------------------------
 const PLACE_GROUPS := [["ALL", "all"], ["WORK & SHOPS", "work"], ["FOOD & FUN", "fun"], ["SERVICES", "service"], ["HOMES & TAXIS", "home"]]
