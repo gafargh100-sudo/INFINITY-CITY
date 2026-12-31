@@ -64,6 +64,8 @@ var compass_arrow: Control
 var next_objective_button: Button
 var sit_button: Button
 var lie_button: Button
+var sleep_button: Button
+var _night_fade: ColorRect
 var leave_button: Button
 var taxi_card: PanelContainer
 var taxi_card_label: Label
@@ -1597,7 +1599,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
-			Seating.add(building, Vector3(-4.3,floor_y+0.67,-2.8), Vector3(0,0,-1), 3.8, 4.6, true)
+			Seating.add(building, Vector3(-4.3,floor_y+0.67,-2.8), Vector3(0,0,-1), 3.8, 4.6, true).set_meta("sleep", true)
 			INTERIOR_PROPS.add_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
 			INTERIOR_PROPS.add_piece(building, Vector3(3.9,0.18,4.6), Vector3(-4.3,floor_y+0.58,-2.8), fabric, false)
 			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.1,0.25), Vector3(-4.3,floor_y+0.9,-5.2), wood, true)
@@ -2605,6 +2607,10 @@ func _create_hud() -> void:
 	# Stacked above SIT, clear of the joystick.
 	lie_button.offset_top -= 74.0
 	lie_button.offset_bottom -= 74.0
+	sleep_button = _hud_button(hud_layer, "SLEEP", _sleep)
+	_anchor_bottom_centre(sleep_button, -300.0, -190.0)
+	sleep_button.offset_top -= 148.0
+	sleep_button.offset_bottom -= 148.0
 	leave_button = _hud_button(hud_layer, "EXIT", _exit_destination_building)
 	_anchor_bottom_centre(leave_button, 190.0, 300.0)
 	taxi_pick_button = _hud_button(hud_layer, "PICK DESTINATION", _toggle_map)
@@ -3323,6 +3329,18 @@ func _toggle_sit() -> void:
 	if is_instance_valid(GameState.player):
 		GameState.player.call("toggle_sit")
 
+func _sleep() -> void:
+	if not GameState.sleep_until_morning():
+		return
+	# The night passes behind a moment of darkness.
+	if not is_instance_valid(_night_fade):
+		_night_fade = ColorRect.new()
+		_night_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_night_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hud_layer.add_child(_night_fade)
+	_night_fade.color = Color(0.0, 0.0, 0.02, 1.0)
+	_night_fade.create_tween().tween_property(_night_fade, "color:a", 0.0, 1.6).set_delay(0.5)
+
 func _toggle_lie() -> void:
 	if is_instance_valid(GameState.player):
 		GameState.player.call("toggle_lie")
@@ -3343,6 +3361,8 @@ func _update_context_buttons() -> void:
 	sit_button.text = "STAND" if sitting else "SIT"
 	lie_button.visible = free and (lying or Seating.nearest(get_tree(), where, true) != null)
 	lie_button.text = "GET UP" if lying else "LIE DOWN"
+	var bed: Node = player.get("rest_spot") if lying else null
+	sleep_button.visible = free and is_instance_valid(bed) and bool(bed.get_meta("sleep", false))
 	leave_button.visible = not current_building_id.is_empty() and not busy
 	var moving_taxi := riding and bool(boarded_taxi.get("trip_active"))
 	taxi_skip_button.visible = moving_taxi and not busy
@@ -3660,7 +3680,7 @@ func _create_home_interior(home_name: String) -> Vector3:
 	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.5,1.15), Vector3(-2.6,0.25,-2.0), Color(0.18,0.28,0.34), false)
 	_add_interior_box(current_home_interior, "SofaBack", Vector3(3.0,0.6,0.28), Vector3(-2.6,0.75,-2.5), Color(0.18,0.28,0.34), false)
 	Seating.add(current_home_interior, Vector3(-2.6,0.5,-1.9), Vector3(0,0,1), 3.0, 0.9)
-	Seating.add(current_home_interior, Vector3(3.2,0.78,-2.5), Vector3(0,0,-1), 2.55, 2.8, true, Vector3(-1,0,0))
+	Seating.add(current_home_interior, Vector3(3.2,0.78,-2.5), Vector3(0,0,-1), 2.55, 2.8, true, Vector3(-1,0,0)).set_meta("sleep", true)
 	_add_interior_box(current_home_interior, "CoffeeTable", Vector3(1.8,0.35,0.9), Vector3(-2.4,0.55,0.0), Color(0.28,0.16,0.09), false)
 	_add_interior_box(current_home_interior, "BedBase", Vector3(2.7,0.55,3.0), Vector3(3.2,0.28,-2.5), Color(0.34,0.28,0.22), false)
 	_add_interior_box(current_home_interior, "BedMattress", Vector3(2.55,0.22,2.8), Vector3(3.2,0.67,-2.5), Color(0.78,0.78,0.72), false)

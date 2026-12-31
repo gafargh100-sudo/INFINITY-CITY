@@ -474,6 +474,19 @@ func advance_game_hours(hours: int) -> void:
 	hud_updated.emit()
 	save_game()
 
+## A night in bed: the clock moves on to 07:00. Sentences and job deadlines run
+## in real time, so sleeping skips none of them.
+func sleep_until_morning() -> bool:
+	if game_hour >= 6 and game_hour < 19:
+		set_notice("It is too early to sleep. Beds are for the night, from 19:00.")
+		return false
+	advance_game_hours(posmod(7 - game_hour, 24))
+	game_minute = 0
+	energy = 100
+	set_notice("You slept well. It is 07:00 on day %d." % world_day)
+	save_game()
+	return true
+
 func _update_prison_hour_routine() -> void:
 	if not is_in_prison:
 		return

@@ -63,6 +63,18 @@ func _run() -> void:
 	player.call("toggle_lie")
 	await _frames(20)
 	_check(player.lying and absf(_body().global_position.y - (base.y + 0.93)) < 0.1 and _body().global_basis.y.z < -0.9 and city.lie_button.text == "GET UP", "you lie on the mattress, head at the pillow end")
+	GameState.game_hour = 14
+	await _frames(3)
+	_check(city.sleep_button.visible, "lying in your bed offers SLEEP")
+	var box: Rect2 = city.sleep_button.get_global_rect()
+	_check(not box.intersects(city.lie_button.get_global_rect()) and not box.intersects(city.sit_button.get_global_rect()), "SLEEP does not cover GET UP or SIT")
+	city._sleep()
+	_check(GameState.game_hour == 14, "you cannot sleep away the afternoon")
+	GameState.game_hour = 23
+	var day: int = GameState.world_day
+	GameState.energy = 10
+	city._sleep()
+	_check(GameState.game_hour == 7 and GameState.game_minute <= 1 and GameState.world_day == day + 1 and GameState.energy == 100 and player.lying, "sleeping at night wakes you at 07:00 the next day, rested")
 	var energy: int = GameState.energy
 	GameState.energy = 40
 	await _frames(400)
@@ -87,6 +99,12 @@ func _run() -> void:
 	await _frames(20)
 	var cell_floor: float = PrisonComplex.ORIGIN.y + PrisonComplex.cell_height(cell)
 	_check(player.lying and _body().global_position.y > cell_floor + 0.4 and _body().global_position.y < cell_floor + 1.2, "you lie on the lower bunk")
+
+	var left: float = GameState.prison_seconds_left
+	GameState.game_hour = 22
+	await _frames(3)
+	city._sleep()
+	_check(GameState.game_hour == 7 and GameState.prison_seconds_left > left - 2.0, "sleeping in your cell passes the night but not your sentence")
 
 	print("INFINITY_CITY_REST_TESTS: " + ("PASS" if _failures == 0 else "FAIL"))
 	get_tree().quit(0 if _failures == 0 else 1)

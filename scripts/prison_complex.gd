@@ -288,7 +288,7 @@ func _build_cell_block() -> void:
 		for part in [-1.38, 1.38]:
 			_collider(Vector3(0.18, 3.0, 1.25), Vector3(front, y + 1.5, z + part))
 		# Bunks against the back wall, toilet and basin.
-		Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0))
+		Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0)).set_meta("sleep", true)
 		if cell < DATA.CROWDED_CELLS:
 			Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z - 1.2), Vector3(-side, 0, 0), 1.4, 1.0)
 		for level in [0.45, 1.6]:
