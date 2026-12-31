@@ -1,6 +1,7 @@
 extends CanvasLayer
 
-const JOYSTICK_RADIUS := 68.0
+const JOYSTICK_RADIUS := 104.0
+const KNOB_RADIUS := 46.0
 ## A resting thumb wobbles about this much, so it moves nothing.
 const DEAD_ZONE := 0.16
 const MIN_BUTTON_WIDTH := 88.0
@@ -49,7 +50,7 @@ func _ready() -> void:
 	vehicle_accelerate_button.visible = false
 	vehicle_brake_button.visible = false
 	joystick_label = Label.new()
-	joystick_label.position = Vector2(54, get_viewport().get_visible_rect().size.y - 226.0)
+	joystick_label.position = Vector2(_get_default_center().x - 58.0, _get_default_center().y - JOYSTICK_RADIUS - 32.0)
 	joystick_label.size = Vector2(116, 28)
 	joystick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	joystick_label.text = "MOVE"
@@ -117,7 +118,13 @@ func _notification(what: int) -> void:
 
 func _get_default_center() -> Vector2:
 	var size := get_viewport().get_visible_rect().size
-	return Vector2(92.0, size.y - 104.0)
+	return Vector2(150.0, size.y - 150.0)
+
+## A thumb may land anywhere in the lower left corner, not only on the circle.
+func _in_stick_zone(at: Vector2) -> bool:
+	var size := get_viewport().get_visible_rect().size
+	# Stops short of the SIT button, whose taps the stick would otherwise swallow.
+	return at.x <= minf(size.x * 0.25, 320.0) and at.y >= size.y * 0.45
 
 func _draw_joystick(draw_layer: Control) -> void:
 	if not _active:
@@ -128,11 +135,11 @@ func _draw_joystick(draw_layer: Control) -> void:
 	draw_layer.draw_circle(_stick_center, JOYSTICK_RADIUS, base_color)
 	draw_layer.draw_arc(_stick_center, JOYSTICK_RADIUS, 0.0, TAU, 64, rim_color, 3.0, true)
 	if _driving_mode:
-		draw_layer.draw_line(_stick_center + Vector2(-48, 0), _stick_center + Vector2(48, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
+		draw_layer.draw_line(_stick_center + Vector2(-72, 0), _stick_center + Vector2(72, 0), Color(0.95, 0.82, 0.42, 0.7), 3.0)
 		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(-63, -JOYSTICK_RADIUS - 10), "◀", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
 		draw_layer.draw_string(ThemeDB.fallback_font, _stick_center + Vector2(48, -JOYSTICK_RADIUS - 10), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, rim_color)
-	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, knob_color)
-	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, 31.0, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
+	draw_layer.draw_circle(_stick_center + _stick_vector * JOYSTICK_RADIUS, KNOB_RADIUS, knob_color)
+	draw_layer.draw_arc(_stick_center + _stick_vector * JOYSTICK_RADIUS, KNOB_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.9), 2.0, true)
 
 func get_move_vector() -> Vector2:
 	return _stick_vector if _active else Vector2.ZERO
@@ -172,7 +179,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
+			if _touch_index == -1 and _in_stick_zone(event.position):
 				_touch_index = event.index
 				_active = true
 				# The stick starts under your thumb, so touching it moves nothing.
@@ -186,7 +193,7 @@ func _input(event: InputEvent) -> void:
 		_update_stick(event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and _touch_index == -1 and event.position.distance_to(_get_default_center()) <= JOYSTICK_RADIUS * 1.75:
+		if event.pressed and _touch_index == -1 and _in_stick_zone(event.position):
 			_mouse_active = true
 			_active = true
 			_stick_center = event.position

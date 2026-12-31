@@ -250,6 +250,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_keep_panel_current(delta)
 	_update_eating(delta)
 	if not StoryCinematicDirector.is_playing():
 		if Input.is_action_just_pressed("interact"):
@@ -2742,6 +2743,22 @@ func _create_hud() -> void:
 	phone_panel.offset_bottom = -12
 	phone_panel.connect("map_requested", _toggle_map)
 	hud_layer.add_child(interaction_menu)
+
+var _panel_timer := 0.0
+
+
+# The objective and update lines are also re-read on a clock, so a change that
+# nobody announced, or a countdown, still reaches the screen.
+func _keep_panel_current(delta: float) -> void:
+	_panel_timer -= delta
+	if _panel_timer > 0.0 or not is_instance_valid(mission_label):
+		return
+	_panel_timer = 0.25
+	var mission := GameState.get_mission_text()
+	if mission_label.text != mission:
+		mission_label.text = mission
+	if notice_label.text != GameState.notice:
+		notice_label.text = GameState.notice
 
 func _on_character_download_status(message: String) -> void:
 	GameState.set_notice(message)

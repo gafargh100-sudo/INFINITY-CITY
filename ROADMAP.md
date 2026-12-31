@@ -337,3 +337,8 @@ Every recommendation must include:
 - Log (Adreno 640, light start): scripts 18 s, vehicles 6 s, buildings 57 s, closed after "prison and residents" at 84 s; memory 194 MB, so not memory.
 - The city now builds across frames behind a progress screen, and identical box meshes are shared (about 13,000 shapes, 2,200 distinct).
 - Sandbox: all ten suites pass; light and full staged starts reach the game. Speed-up on the phone is not yet measured.
+
+### 2026-12-31 — R6: objective panel and joystick
+- Owner reported that the objective and update panel stopped changing. Not reproduced in the sandbox. The panel now also re-reads both lines four times a second.
+- Section 2, part only: joystick radius 68 to 104 with a larger knob, takes a thumb in the lower left, and stops short of the SIT button. Resizing, safe area and saved layouts are still open.
+- Sandbox: all ten test suites pass. Not confirmed on a phone.

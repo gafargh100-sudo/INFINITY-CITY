@@ -72,11 +72,11 @@ func _run() -> void:
 	_check(stick.get_move_vector() == Vector2.ZERO, "touching the stick off centre does not move you")
 	stick._update_stick(home + Vector2(30, -28))
 	_check(stick.get_move_vector() == Vector2.ZERO, "a small wobble does not move you")
-	stick._update_stick(home + Vector2(30, -20 - 68 * 0.5))
+	stick._update_stick(home + Vector2(30, -20 - stick.JOYSTICK_RADIUS * 0.5))
 	var walk: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
-	stick._update_stick(home + Vector2(30, -20 - 68 * 0.8))
+	stick._update_stick(home + Vector2(30, -20 - stick.JOYSTICK_RADIUS * 0.8))
 	var jog: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
-	stick._update_stick(home + Vector2(30, -20 - 80))
+	stick._update_stick(home + Vector2(30, -20 - stick.JOYSTICK_RADIUS - 12))
 	var run: float = player.stick_speed(stick.get_move_vector().length(), 5.5)
 	_check(walk > 1.0 and walk <= 2.0 and jog > 3.0 and jog < 4.0 and is_equal_approx(run, 5.5), "walk %.1f, jog %.1f, run %.1f m/s" % [walk, jog, run])
 	stick._release_stick()
@@ -87,6 +87,16 @@ func _run() -> void:
 	var emptied: Array = world.settlements.keys().filter(func(id): return world.settlements[id].find_children("*", "MeshInstance3D", true, false).is_empty())
 	var total := city.find_children("*", "MeshInstance3D", true, false).size()
 	_check(emptied.is_empty() and total < 8000, "scenery is joined up (%d shapes) and villages keep theirs %s" % [total, emptied])
+
+	# The stick is large, and the panel follows the game even when nothing says so.
+	var view: Vector2 = city.get_viewport().get_visible_rect().size
+	_check(stick.JOYSTICK_RADIUS >= 100.0 and stick._in_stick_zone(Vector2(60, view.y - 60)) and stick._in_stick_zone(Vector2(290, view.y * 0.6)) and not stick._in_stick_zone(Vector2(view.x - 60, view.y - 60)) and not stick._in_stick_zone(Vector2(60, 60)), "the joystick is big and takes a thumb anywhere lower left")
+	var sit_rect: Rect2 = city.sit_button.get_global_rect()
+	_check(not stick._in_stick_zone(sit_rect.position) and not stick._in_stick_zone(Vector2(sit_rect.position.x, sit_rect.end.y)), "the stick leaves the SIT button alone")
+	GameState.notice = "QUIET CHANGE"
+	city.mission_label.text = "stale"
+	await _frames(30)
+	_check(city.notice_label.text == "QUIET CHANGE" and city.mission_label.text == GameState.get_mission_text(), "the objective panel catches up by itself")
 
 	# Buying food puts it in your hands. It does not feed you.
 	GameState.drop_held()
