@@ -228,6 +228,27 @@ The game still looks like a cartoon. The target is an appearance that matches re
 
 **Depends on:** real 3D models and textures. Code alone cannot produce photographic people or cars.
 
+## Section 10 — A living, rotating prison (owner request, 2026-12-31)
+
+- [~] Both cell blocks are populated (west and east), so the cells opposite are not empty.
+- [~] Short, medium, long and life sentences; a release holds the cell door open, then a new intake arrives.
+- [~] Arrest puts you in a random cell with a free bed; a holding cell takes the overflow.
+- [~] Cellmates change: short-timer, lifer, alone for a while, or a new arrival.
+- [~] `PrisonManager` autoload keeps the simulation apart from the 3D scene, ticks once a second anywhere in the city, and signals releases, intakes and cell changes.
+- [~] Sentences, lifers and cell assignments are saved.
+- [ ] Sentences do not run while the game is closed (by design; change if wanted).
+- [ ] People you have had arrested in the city are still kept in a separate list, not in these cells.
+
+**Acceptance:** `tests/prison_validation.tscn` passes and the owner confirms on the phone.
+
+## Section 11 — Android, iOS, Windows/Linux laptops and Mac (owner request, 2026-12-31)
+
+- [ ] Android: export an installable APK (today it is played through the Godot editor).
+- [ ] Windows and Linux: keyboard and mouse play without traps (the captured mouse must be freed when a menu opens), with on-screen key help.
+- [ ] Mac: the same, plus an exported app; signing needs an Apple developer account.
+- [ ] iOS: export needs a Mac with Xcode and an Apple developer account.
+- [ ] Graphics quality settings per device.
+
 ## Suggested build order
 
 1. Baseline and action/UI/control audits.
@@ -375,3 +396,10 @@ Every recommendation must include:
 - Added Section 8 (save system, built) and Section 9 (realistic appearance, not started) at the owner's request.
 - Phone app SAVE & LOAD: 5 slots, load, delete, new game. The automatic save still works as before.
 - Sandbox: all eleven test suites pass. Not confirmed on a phone.
+
+### 2026-12-31 — R8: rotating prison
+- Added Section 10 (built) and Section 11 (platforms, not started).
+- Fixed: the old fixed cell layout left the cells opposite the player empty.
+- Fixed: a person whose 3D model failed to download was invisible; a plain figure now stands in.
+- Not confirmed on a phone.
+- Sandbox: all eleven test suites pass.

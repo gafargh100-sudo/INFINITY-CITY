@@ -145,6 +145,25 @@ func _open_page(page: String) -> void:
 	_state_hash = _current_state_hash()
 	page_scroll.set_deferred("scroll_vertical", offset)
 
+func _build_prison_record() -> void:
+	var card := _card()
+	var body := VBoxContainer.new()
+	card.add_child(body)
+	_kicker(body, "PRISON RECORD")
+	var lines: Array = ["You are in %s." % PrisonManager.cell_name(PrisonManager.player_cell)]
+	var mates := PrisonManager.cellmates()
+	if mates.is_empty():
+		lines.append("No cellmate at the moment.")
+	for mate in mates:
+		lines.append("%s: %s" % [PrisonManager.name_of(mate), PrisonManager.term_text(mate.index)])
+	lines.append("")
+	lines.append_array(PrisonManager.activity_log.slice(0, 4))
+	var text := Label.new()
+	text.text = "\n".join(lines)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(text)
+
+
 func _build_home() -> void:
 	page_title.text = "Good day, " + GameState.active_protagonist_name()
 	var hero := _card()
@@ -170,6 +189,8 @@ func _build_home() -> void:
 	_stat_tile(stats, "ENERGY", GameState.energy, Color(0.34,0.72,0.96))
 	_stat_tile(stats, "MOOD", GameState.mood, Color(0.91,0.69,0.36))
 	_stat_tile(stats, "HUNGER", GameState.hunger, Color(0.91,0.69,0.36))
+	if GameState.is_in_prison:
+		_build_prison_record()
 	var apps_title := Label.new()
 	apps_title.text = "ALL FEATURES  •  SCROLL, THEN TAP"
 	apps_title.add_theme_color_override("font_color", ACCENT)

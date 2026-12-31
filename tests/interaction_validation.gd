@@ -220,10 +220,15 @@ func _run() -> void:
 	GameState.prison_seconds_left = GameState.PRISON_SENTENCE
 	await _frames(60)
 	await _skip_cinematic()
-	var spot: Dictionary = PrisonComplex.ACTIVITIES[0]
-	var cellmate := _npc("inmate_05")
+	PrisonManager.ensure_player_cell()
+	var spot: Dictionary = PrisonComplex.activities()[0]
+	var held := 0
+	while PrisonManager.inmates[held].cell < 0:
+		held += 1
+	var mate_id := "inmate_%02d" % (held + 1)
+	var cellmate := _npc(mate_id)
 	_place(player, spot.position)
 	_place(cellmate, spot.position + Vector3(1.2, 0, 0))
 	await _frames(45) # The prison refreshes who is in view twice a second.
-	_check(_ids().has("prison_" + str(spot.id)) and _ids().has("talk_inmate_05"), "prison offers activity and cellmate: %s" % str(_ids()))
+	_check(_ids().has("prison_" + str(spot.id)) and _ids().has("talk_" + mate_id), "prison offers activity and cellmate: %s" % str(_ids()))
 	GameState.is_in_prison = false

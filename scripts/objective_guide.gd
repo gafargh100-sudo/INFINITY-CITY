@@ -69,11 +69,11 @@ static func location(id: String) -> Dictionary:
 static func _prison(state: Node) -> Dictionary:
 	var phase := PrisonComplex.phase_for_hour(state.game_hour)
 	var activity := {"breakfast": "canteen", "showers": "shower", "work": "workshop", "lunch": "canteen", "recreation": "weights", "dinner": "canteen", "lockup": "bunk"}
-	var spot: Vector3 = PrisonComplex.CELL_SPAWN
-	for item in PrisonComplex.ACTIVITIES:
+	var spot: Vector3 = PrisonComplex.cell_spawn(PrisonManager.player_cell)
+	for item in PrisonComplex.activities():
 		if item.id == activity[phase.id]:
 			spot = item.position
-	var hints := {"breakfast": "Collect your meal", "showers": "Go to the shower block", "work": "Workshop or yard", "lunch": "Collect your meal", "recreation": "Yard, hall or workshop", "dinner": "Evening meal", "lockup": "Get to cell 18"}
+	var hints := {"breakfast": "Collect your meal", "showers": "Go to the shower block", "work": "Workshop or yard", "lunch": "Collect your meal", "recreation": "Yard, hall or workshop", "dinner": "Evening meal", "lockup": "Get to " + PrisonManager.cell_name(PrisonManager.player_cell)}
 	hints[phase.id] += "  •  %s left" % state.prison_time_text()
 	return _entry("prison_" + str(phase.id), str(phase.name).capitalize(), hints[phase.id], _flat(spot))
 

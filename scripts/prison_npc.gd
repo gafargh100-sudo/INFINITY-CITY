@@ -32,6 +32,8 @@ var _swing_wait := 0.0
 
 
 func prison_context() -> Dictionary:
+	if npc_id.begins_with("inmate_"):
+		term = PrisonManager.term_text(int(npc_id.trim_prefix("inmate_")) - 1)
 	return {"story": story, "term": term, "shift": guard_shift, "post": guard_post.replace("_", " ")}
 
 ## Appear at the end of a route at once (used when the player arrives).

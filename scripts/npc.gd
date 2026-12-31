@@ -219,7 +219,9 @@ func _load_character_model() -> void:
 			if packed != null:
 				character = packed.instantiate()
 	if character == null:
-		return
+		# Still downloading, or no connection: a plain figure stands in, so
+		# nobody is an empty name tag. The real model replaces it on arrival.
+		character = LightFigure.make(character_asset_id)
 	if is_instance_valid(existing_character):
 		existing_character.queue_free()
 	loaded_character_asset_id = character_asset_id

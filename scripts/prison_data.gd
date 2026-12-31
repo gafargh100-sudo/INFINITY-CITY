@@ -2,9 +2,6 @@ extends RefCounted
 
 # Everyone who lives or works inside the correctional facility.
 
-const PLAYER_CELL := 17 # Cell 18, upper tier, west side.
-const CELLMATE := "inmate_05"
-
 # [name, story, aggressive]. Aggressive men are lifers and are never released.
 const PRISONERS := [
 	["Marcus", "I drove the getaway car for people who never came back for me.", false],
@@ -88,29 +85,9 @@ static func prisoner_id(index: int) -> String:
 static func is_aggressive(index: int) -> bool:
 	return bool(PRISONERS[index][2])
 
-## Your cell holds you and one cellmate. The first five ground-floor cells are
-## crowded with four men each; the others hold two.
+## The first five ground-floor cells hold four; the others hold two.
 const CROWDED_CELLS := 5
 
-static func _slot(index: int) -> int:
-	return index - (1 if index > 4 else 0)
-
-static func cell_of(index: int) -> int:
-	if prisoner_id(index) == CELLMATE:
-		return PLAYER_CELL
-	var slot := _slot(index)
-	if slot < CROWDED_CELLS * 4:
-		return slot / 4
-	var cell := CROWDED_CELLS + (slot - CROWDED_CELLS * 4) / 2
-	return cell + (1 if cell >= PLAYER_CELL else 0)
-
-static func bed_of(index: int) -> int:
-	if prisoner_id(index) == CELLMATE:
-		return 0
-	var slot := _slot(index)
-	return slot % 4 if slot < CROWDED_CELLS * 4 else (slot - CROWDED_CELLS * 4) % 2
-
-static func term_of(index: int) -> String:
-	if is_aggressive(index):
-		return "Life. There is no release date for me, so do not test me."
-	return "%d months, if I behave. I count every morning." % (3 + (index * 7) % 26)
+## Lifers are never released. The hard men are all serving life.
+static func is_lifer(index: int) -> bool:
+	return is_aggressive(index) or str(PRISONERS[index][0]) == "Elijah"

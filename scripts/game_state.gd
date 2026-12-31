@@ -204,7 +204,7 @@ var npc_memory: Dictionary = {}
 var treated_on: Dictionary = {}
 var jobs_done: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
-const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall", "lockup": "cell 18, upstairs, west side"}
+const PRISON_ORDERS := {"breakfast": "go to the dining hall", "showers": "go to the shower block", "work": "workshop or yard", "lunch": "go to the dining hall", "recreation": "yard, hall or workshop", "dinner": "go to the dining hall"}
 var _fight_penalty_ready_at: int = 0
 var _prison_save_timer: float = 0.0
 # Clock scale: one real second advances one in-game minute.
@@ -741,7 +741,8 @@ func set_player(value: Node3D) -> void:
 	player = value
 	if is_instance_valid(player):
 		if is_in_prison and active_protagonist_id == "franklin":
-			player.global_position = PrisonComplex.CELL_SPAWN
+			PrisonManager.ensure_player_cell()
+			player.global_position = PrisonComplex.cell_spawn(PrisonManager.player_cell)
 		elif protagonist_profiles.has(active_protagonist_id):
 			player.global_position = protagonist_profiles[active_protagonist_id].get("location", player.global_position)
 		if player.has_method("refresh_character_model"):
@@ -1835,7 +1836,7 @@ func _check_level_up() -> void:
 func get_mission_text() -> String:
 	if is_in_prison:
 		var phase := PrisonComplex.phase_for_hour(game_hour)
-		return "SERVING TIME  •  %s left\n%s: %s" % [prison_time_text(), str(phase.name).capitalize(), PRISON_ORDERS.get(str(phase.id), "")]
+		return "SERVING TIME  •  %s left\n%s: %s" % [prison_time_text(), str(phase.name).capitalize(), PrisonManager.cell_name(PrisonManager.player_cell) if str(phase.id) == "lockup" else PRISON_ORDERS.get(str(phase.id), "")]
 	if brad_network_job_stage == 1:
 		return "BRAD'S JOINT DEAL: Meet Brad at Riverside Apartment — %ds remaining" % maxi(0, roundi(brad_network_job_time_remaining))
 	if brad_network_job_stage == 2:
@@ -2154,6 +2155,7 @@ func arrest_player() -> void:
 	is_in_prison = true
 	drop_held()
 	prison_seconds_left = PRISON_SENTENCE
+	PrisonManager.assign_player()
 	wanted_level = 0
 	police_response_timer = 0.0
 	police_nearby = false
@@ -2168,11 +2170,11 @@ func arrest_player() -> void:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 	if is_instance_valid(player):
-		player.global_position = PrisonComplex.CELL_SPAWN
+		player.global_position = PrisonComplex.cell_spawn(PrisonManager.player_cell)
 		if player is CharacterBody3D:
 			var player_body := player as CharacterBody3D
 			player_body.velocity = Vector3.ZERO
-	notice = "BUSTED: You were caught for %s. Your sentence is 20 minutes. Follow the officers' orders until release." % (last_crime_reason if last_crime_reason != "" else "criminal activity")
+	notice = "BUSTED: You were caught for %s. Your sentence is 20 minutes. Follow the officers' orders until release. %s" % [last_crime_reason if last_crime_reason != "" else "criminal activity", PrisonManager.activity_log[0]]
 	save_game()
 	hud_updated.emit()
 
@@ -2520,6 +2522,7 @@ func release_from_prison() -> void:
 	drop_held()
 	is_in_prison = false
 	prison_seconds_left = 0.0
+	PrisonManager.release_player()
 	last_crime_reason = ""
 	if is_instance_valid(player):
 		player.global_position = PrisonComplex.RELEASE_POINT
@@ -2659,6 +2662,7 @@ func save_game() -> void:
 	config.set_value("justice", "npc_prisoners", npc_prisoners)
 	config.set_value("justice", "npc_release_queue", npc_release_queue)
 	config.set_value("justice", "npc_crew", npc_crew)
+	config.set_value("prison", "state", PrisonManager.to_dict())
 	config.set_value("world", "collected_tokens", collected_tokens)
 	config.set_value("gigs", "courier", [courier_stage, courier_pickup_id, courier_dropoff_id, courier_time_remaining, courier_pay, courier_streak])
 	config.set_value("gigs", "completed", gigs_completed)
@@ -2772,6 +2776,7 @@ func restart_city() -> void:
 
 
 func load_game() -> void:
+	PrisonManager.reset()
 	var config := ConfigFile.new()
 	# No save means a new game; the backup only stands in for a damaged one.
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -2916,6 +2921,11 @@ func load_game() -> void:
 	npc_prisoners = config.get_value("justice", "npc_prisoners", npc_prisoners)
 	npc_release_queue = config.get_value("justice", "npc_release_queue", npc_release_queue)
 	npc_crew = config.get_value("justice", "npc_crew", npc_crew)
+	PrisonManager.from_dict(config.get_value("prison", "state", {}))
+	if is_in_prison:
+		PrisonManager.ensure_player_cell()
+	else:
+		PrisonManager.player_cell = PrisonManager.NO_CELL
 	active_protagonist_id = str(config.get_value("protagonists", "active_id", active_protagonist_id))
 	protagonist_profiles = config.get_value("protagonists", "profiles", protagonist_profiles)
 	brad_pending_call = config.get_value("protagonists", "brad_pending_call", brad_pending_call)

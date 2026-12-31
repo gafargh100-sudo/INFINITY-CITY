@@ -1434,7 +1434,7 @@ func _confine_prisoner(phase: Dictionary, delta: float) -> void:
 		prison_outside_time = 0.0
 		return
 	if not PrisonComplex.inside_compound(player.global_position):
-		player.global_position = PrisonComplex.CELL_SPAWN
+		player.global_position = PrisonComplex.cell_spawn(PrisonManager.player_cell)
 		player.velocity = Vector3.ZERO
 		return
 	# Locked up but still out: you have until the doors close to walk back.
@@ -1442,7 +1442,7 @@ func _confine_prisoner(phase: Dictionary, delta: float) -> void:
 	if prison_outside_time < PrisonComplex.LOCKUP_GRACE:
 		return
 	prison_outside_time = 0.0
-	player.global_position = PrisonComplex.CELL_SPAWN
+	player.global_position = PrisonComplex.cell_spawn(PrisonManager.player_cell)
 	player.velocity = Vector3.ZERO
 	GameState.set_notice("An officer escorted you back to your cell.")
 
@@ -1466,12 +1466,13 @@ func _put_prisoner_in_cell(player: CharacterBody3D) -> void:
 		(player.get_node("HumanVisual") as Node3D).visible = true
 	player.set_physics_process(true)
 	current_building_id = ""
-	player.global_position = PrisonComplex.CELL_SPAWN
+	PrisonManager.ensure_player_cell()
+	player.global_position = PrisonComplex.cell_spawn(PrisonManager.player_cell)
 	player.rotation = Vector3.ZERO
 	player.velocity = Vector3.ZERO
 	player.set_vehicle_camera_mode(false)
 	# Looking from the back of the cell, out through the bars to the landing.
-	player.call("face_direction", Vector3(1.0, 0.0, 0.0))
+	player.call("face_direction", Vector3(-PrisonComplex.cell_side(PrisonManager.player_cell), 0.0, 0.0))
 
 
 func _add_destination_architecture(building: StaticBody3D, kind: String, width: float, depth: float, height: float) -> void:

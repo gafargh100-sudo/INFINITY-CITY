@@ -15,7 +15,6 @@ const ORIGIN := Vector3(0.0, 0.0, 270.0)
 const HUB := ORIGIN + Vector3(0.0, 0.0, 3.0)
 const TIER_HEIGHT := 3.2
 const CELL_COUNT := 25
-const CELL_SPAWN := ORIGIN + Vector3(-13.4, 3.25, 27.9)
 const RELEASE_POINT := Vector3(-80.0, 0.2, 102.6)
 const OFFICER_POSITION := Vector3(-76.0, 0.2, 104.0)
 const GATEHOUSE_RECT := Rect2(-95.4, 104.6, 30.8, 30.8)
@@ -57,6 +56,10 @@ var _sign: Label3D
 var _phase_serial := 0
 var _batches: Dictionary = {}
 var _solids: StaticBody3D
+var _cell_labels: Array[Label3D] = []
+var _phase_open := false
+## Cells held open while a released man is processed out.
+var _transfers: Dictionary = {}
 
 
 # 07 breakfast, 08 showers, 09-11 work, 12 lunch, 13-17 free time, 18 dinner,
@@ -93,6 +96,8 @@ static func cell_centre(cell: int) -> Vector3:
 	return ORIGIN + Vector3(cell_side(cell) * 13.9, cell_height(cell), cell_z(cell))
 
 static func in_cell(at: Vector3, cell: int) -> bool:
+	if cell < 0:
+		return false
 	var local := at - ORIGIN
 	var x := local.x * cell_side(cell)
 	return x > 11.9 and x < 16.2 and absf(local.z - cell_z(cell)) < 2.2 and absf(local.y - cell_height(cell)) < 1.6
@@ -106,6 +111,18 @@ static func _path(points: Array) -> Array[Vector3]:
 	for point in points:
 		result.append(ORIGIN + point)
 	return result
+
+## Where you stand when you are put in a cell.
+static func cell_spawn(cell: int) -> Vector3:
+	var at := cell if cell >= 0 else PrisonManager.HOLDING
+	return ORIGIN + Vector3(cell_side(at) * 13.4, cell_height(at) + 0.05, cell_z(at) - 0.8)
+
+## The fixed activities, with the bunk in whichever cell is yours.
+static func activities() -> Array:
+	var list: Array = ACTIVITIES.duplicate(true)
+	var cell := PrisonManager.player_cell if PrisonManager.player_cell >= 0 else PrisonManager.HOLDING
+	list[0].position = cell_centre(cell) + Vector3(cell_side(cell) * 0.7, 0.0, 1.3)
+	return list
 
 ## Route from the hub to a bed in a cell; "bed" is 0 to 3.
 static func path_to_cell(cell: int, bed: int) -> Array[Vector3]:
@@ -163,12 +180,12 @@ static func path_to_yard(index: int) -> Array[Vector3]:
 
 static func allowed(at: Vector3, phase: Dictionary) -> bool:
 	if not bool(phase.get("cells_open", false)):
-		return in_cell(at, DATA.PLAYER_CELL)
+		return in_cell(at, PrisonManager.player_cell)
 	return inside_compound(at)
 
 
 static func nearest_activity(at: Vector3) -> Dictionary:
-	for activity in ACTIVITIES:
+	for activity in activities():
 		var spot: Vector3 = activity.position
 		if absf(at.y - spot.y) < 1.6 and Vector2(at.x - spot.x, at.z - spot.z).length() <= float(activity.radius):
 			return activity
@@ -261,11 +278,11 @@ func _build_cell_block() -> void:
 		# Barred front with a 1.5 m doorway. The three spare slots are barred stores.
 		var bar := -1.95
 		while bar <= 1.96:
-			if absf(bar) > 0.75 or cell >= CELL_COUNT:
+			if absf(bar) > 0.75 or cell > CELL_COUNT:
 				_box(Vector3(0.07, 3.0, 0.07), Vector3(front, y + 1.5, z + bar), steel, false)
 			bar += 0.3
 		_box(Vector3(0.14, 0.14, 4.0), Vector3(front, y + 2.95, z), steel, false)
-		if cell >= CELL_COUNT:
+		if cell > CELL_COUNT:
 			_collider(Vector3(0.18, 3.0, 4.0), Vector3(front, y + 1.5, z))
 			continue
 		for part in [-1.38, 1.38]:
@@ -280,7 +297,7 @@ func _build_cell_block() -> void:
 				_box(Vector3(1.0, 0.16, 1.4), Vector3(side * 15.4, y + level + 0.13, z - 1.2), mattress, false)
 		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 12.6, y + 0.22, z - 1.6), porcelain, false)
 		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 12.3, y + 0.95, z - 1.6), porcelain, false)
-		_label("CELL %d%s" % [cell + 1, "  •  YOURS" if cell == DATA.PLAYER_CELL else ""], Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9))
+		_cell_labels.append(_label(_cell_title(cell), Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9)))
 	# Day tables in the middle of the hall, and the pay phone outside the block.
 	for z in [24.0, 32.0]:
 		for x in [-3.6, 3.6]:
@@ -296,6 +313,16 @@ func _build_cell_block() -> void:
 		lamp.omni_range = 18.0
 		lamp.light_energy = 0.6
 		add_child(lamp)
+
+
+func _cell_title(cell: int) -> String:
+	var title := "HOLDING" if cell == CELL_COUNT else "CELL %d" % (cell + 1)
+	return title + ("  •  YOURS" if cell == PrisonManager.player_cell else "")
+
+
+func mark_player_cell() -> void:
+	for cell in _cell_labels.size():
+		_cell_labels[cell].text = _cell_title(cell)
 
 
 func _build_dining() -> void:
@@ -414,7 +441,7 @@ static func build_gatehouse() -> Node3D:
 # Builds the sliding cell doors.
 func build_gates(parent: Node3D) -> void:
 	var steel := MATERIALS.metal(Color(0.34, 0.38, 0.42))
-	for cell in range(CELL_COUNT):
+	for cell in range(CELL_COUNT + 1): # The last is the holding cell.
 		var gate := StaticBody3D.new()
 		gate.name = "CellDoor_%d" % (cell + 1)
 		gate.position = ORIGIN + Vector3(cell_side(cell) * 12.05, cell_height(cell), cell_z(cell))
@@ -447,14 +474,34 @@ func apply_phase(phase: Dictionary, immediately := false) -> void:
 		await get_tree().create_timer(LOCKUP_GRACE, false, true).timeout
 		if serial != _phase_serial:
 			return
-	for gate in _gates:
-		gate.open = open
-		var node: Node3D = gate.node
-		node.position = gate.closed + (Vector3(0.14, 0.0, 1.45) if open else Vector3.ZERO)
-		(gate.shape as CollisionShape3D).set_deferred("disabled", open)
+	_phase_open = open
+	for cell in _gates.size():
+		_set_gate(cell, open or _transfers.has(cell))
+
+
+func set_transfer(cell: int, open: bool) -> void:
+	if open:
+		_transfers[cell] = true
+	else:
+		_transfers.erase(cell)
+	if cell < _gates.size():
+		_set_gate(cell, open or _phase_open)
+
+
+func _set_gate(cell: int, open: bool) -> void:
+	var gate: Dictionary = _gates[cell]
+	gate.open = open
+	var node: Node3D = gate.node
+	node.position = gate.closed + (Vector3(0.14, 0.0, 1.45) if open else Vector3.ZERO)
+	(gate.shape as CollisionShape3D).set_deferred("disabled", open)
+
 
 func doors_open() -> bool:
-	return not _gates.is_empty() and bool(_gates[0].open)
+	return _phase_open
+
+
+func door_open(cell: int) -> bool:
+	return cell >= 0 and cell < _gates.size() and bool(_gates[cell].open)
 
 
 # All fixed boxes are drawn in one batch per material, which keeps phones fast.
