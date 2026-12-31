@@ -288,6 +288,9 @@ func _build_cell_block() -> void:
 		for part in [-1.38, 1.38]:
 			_collider(Vector3(0.18, 3.0, 1.25), Vector3(front, y + 1.5, z + part))
 		# Bunks against the back wall, toilet and basin.
+		Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0))
+		if cell < DATA.CROWDED_CELLS:
+			Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z - 1.2), Vector3(-side, 0, 0), 1.4, 1.0)
 		for level in [0.45, 1.6]:
 			_box(Vector3(1.1, 0.1, 2.4), Vector3(side * 15.4, y + level, z + 0.7), frame, false)
 			_box(Vector3(1.0, 0.16, 2.3), Vector3(side * 15.4, y + level + 0.13, z + 0.7), mattress, false)
@@ -305,6 +308,7 @@ func _build_cell_block() -> void:
 			_box(Vector3(0.25, 0.8, 0.25), Vector3(x, 0.4, z), frame, false)
 			for bench in [-0.95, 0.95]:
 				_box(Vector3(2.2, 0.1, 0.35), Vector3(x, 0.5, z + bench), steel, false)
+				Seating.add(self, ORIGIN + Vector3(x, 0.55, z + bench), Vector3(0, 0, -signf(bench)), 2.2, 0.35)
 	_box(Vector3(0.3, 1.0, 0.6), Vector3(-16.75, 1.4, 34.0), MATERIALS.flat(Color(0.08, 0.2, 0.45), 0.4), false)
 	for z in [18.0, 32.0]:
 		var lamp := OmniLight3D.new()
@@ -340,6 +344,7 @@ func _build_dining() -> void:
 		_box(Vector3(5.6, 0.1, 1.0), Vector3(x, 0.85, z), table, true)
 		for bench in [-0.95, 0.95]:
 			_box(Vector3(5.6, 0.1, 0.35), Vector3(x, 0.5, z + bench), steel, false)
+			Seating.add(self, ORIGIN + Vector3(x, 0.55, z + bench), Vector3(0, 0, -signf(bench)), 5.6, 0.35)
 		for seat in range(4):
 			_box(Vector3(0.45, 0.05, 0.3), Vector3(x - 2.1 + 1.4 * float(seat), 0.93, z), MATERIALS.flat(Color(0.8, 0.5, 0.2), 0.6), false)
 	_box(Vector3(1.0, 1.1, 8.0), Vector3(-39.8, 0.55, 18.0), steel, true)

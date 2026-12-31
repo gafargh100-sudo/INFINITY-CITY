@@ -249,6 +249,14 @@ The game still looks like a cartoon. The target is an appearance that matches re
 - [ ] iOS: export needs a Mac with Xcode and an Apple developer account.
 - [ ] Graphics quality settings per device.
 
+## Section 12 — Sitting, lying and sleeping (owner request, 2026-12-31)
+
+- [~] SIT shows only beside something you can sit on: chairs, benches, sofas, beds, prison bunks and prison dining benches. No chair appears from nowhere.
+- [~] LIE DOWN beside a bed at home, a hospital bed or your prison bunk; lying slowly restores energy.
+- [ ] Sleeping that passes time (skip to morning), with a screen fade.
+- [ ] Other people use the same chairs and beds (they still make their own bench when they sit).
+- [ ] Check how the downloaded character model lines up on each piece of furniture, on the phone.
+
 ## Suggested build order
 
 1. Baseline and action/UI/control audits.
@@ -413,3 +421,8 @@ Every recommendation must include:
 - Section 2, part only: joystick and action buttons can be SMALL, NORMAL or LARGE in phone Settings. Dragging them elsewhere and safe-area handling are still open.
 - The active car is saved where it was left, instead of returning to the dealership bay.
 - Sandbox: all eleven test suites pass. Not confirmed on a phone.
+
+### 2026-12-31 — R11: real seats and beds
+- Added Section 12 (first two items built).
+- Fixed: on a first start without a connection the player was invisible; a plain figure now stands in.
+- Sandbox: all twelve test suites pass. Not confirmed on a phone.

@@ -696,6 +696,7 @@ func _park(parent: Node3D, centre: Vector2) -> void:
 		_box(parent, Vector3(0.6, 0.12, 2.4), at, wood)
 		_box(parent, Vector3(0.12, 0.6, 2.4), at + Vector3(side * 0.3, 0.3, 0), wood)
 		_solid(parent, Vector3(0.7, 0.9, 2.4), at)
+		Seating.add(parent, at + Vector3(0, 0.06, 0), Vector3(-side, 0, 0), 2.4, 0.6)
 	for corner in [Vector2(-11, -11), Vector2(11, -11), Vector2(-11, 11), Vector2(11, 11)]:
 		var at: Vector2 = centre + corner
 		_box(parent, Vector3(0.5, 2.4, 0.5), Vector3(at.x, 1.2, at.y), wood)

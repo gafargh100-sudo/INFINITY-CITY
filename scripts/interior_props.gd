@@ -9,6 +9,7 @@ static func add_desk(parent: Node3D, origin: Vector3, width: float, top_material
 
 
 static func add_chair(parent: Node3D, origin: Vector3, seat_material: Material, frame_material: Material) -> void:
+	Seating.add(parent, origin + Vector3(0, 0.63, 0), Vector3(0, 0, 1), 0.62, 0.62)
 	add_piece(parent, Vector3(0.62, 0.14, 0.62), origin + Vector3(0, 0.56, 0), seat_material, true)
 	add_piece(parent, Vector3(0.62, 0.72, 0.12), origin + Vector3(0, 0.94, -0.25), seat_material, true)
 	for x in [-0.24, 0.24]:

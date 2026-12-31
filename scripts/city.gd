@@ -63,6 +63,7 @@ var route_guide: Node3D
 var compass_arrow: Control
 var next_objective_button: Button
 var sit_button: Button
+var lie_button: Button
 var leave_button: Button
 var taxi_card: PanelContainer
 var taxi_card_label: Label
@@ -258,6 +259,10 @@ func _process(delta: float) -> void:
 			_on_interaction_pressed()
 		if Input.is_action_just_pressed("phone"):
 			_toggle_phone()
+		if Input.is_action_just_pressed("sit") and sit_button.visible:
+			_toggle_sit()
+		if Input.is_action_just_pressed("lie") and lie_button.visible:
+			_toggle_lie()
 		if Input.is_action_just_pressed("map"):
 			_toggle_map()
 		if Input.is_action_just_pressed("horn") and is_instance_valid(owned_vehicle):
@@ -296,6 +301,8 @@ func _setup_input_actions() -> void:
 	_add_key_action("phone", KEY_TAB)
 	_add_key_action("horn", KEY_H)
 	_add_key_action("map", KEY_M)
+	_add_key_action("sit", KEY_C)
+	_add_key_action("lie", KEY_Z)
 	_add_key_action("shoot", KEY_F)
 
 func _add_key_action(action_name: String, key: Key) -> void:
@@ -608,6 +615,7 @@ func _create_street_objects() -> void:
 		var bench := Node3D.new()
 		bench.position = position
 		add_child(bench)
+		Seating.add(bench, Vector3(0, 0.61, 0), Vector3(0, 0, 1), 1.8, 0.52)
 		_add_street_box_to(bench, "BenchSeat", Vector3(1.8,0.12,0.52), Vector3(0,0.55,0), concrete)
 		_add_street_box_to(bench, "BenchBack", Vector3(1.8,0.62,0.12), Vector3(0,0.9,-0.2), painted_metal)
 		for leg_x in [-0.72,0.72]:
@@ -1579,6 +1587,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 		"hospital":
 			for bed_x in [-3.0,3.0]:
 				INTERIOR_PROPS.add_piece(building, Vector3(2.2,0.35,4.0), Vector3(bed_x,floor_y+0.35,-2.0), pale, true)
+				Seating.add(building, Vector3(bed_x,floor_y+0.53,-2.0), Vector3(0,0,-1), 2.2, 4.0, true)
 				INTERIOR_PROPS.add_piece(building, Vector3(2.3,0.18,0.25), Vector3(bed_x,floor_y+0.62,-4.0), fabric, false)
 		"cafe":
 			for table_x in [-3.0,3.0]:
@@ -1588,6 +1597,7 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.0,1.4), Vector3(0,floor_y+0.5,-2.0), fabric, true)
 		"player_home":
 			# Bedroom: raised bed, headboard and bedside table.
+			Seating.add(building, Vector3(-4.3,floor_y+0.67,-2.8), Vector3(0,0,-1), 3.8, 4.6, true)
 			INTERIOR_PROPS.add_piece(building, Vector3(3.8,0.42,5.0), Vector3(-4.3,floor_y+0.28,-2.8), pale, true)
 			INTERIOR_PROPS.add_piece(building, Vector3(3.9,0.18,4.6), Vector3(-4.3,floor_y+0.58,-2.8), fabric, false)
 			INTERIOR_PROPS.add_piece(building, Vector3(4.0,1.1,0.25), Vector3(-4.3,floor_y+0.9,-5.2), wood, true)
@@ -1597,7 +1607,9 @@ func _create_destination_interior(building: StaticBody3D, kind: String, width: f
 			INTERIOR_PROPS.add_piece(building, Vector3(1.5,0.12,1.1), Vector3(4.2,floor_y+1.14,-4.5), pale, false)
 			INTERIOR_PROPS.add_piece(building, Vector3(2.0,0.9,0.9), Vector3(5.2,floor_y+0.45,-2.2), pale, true)
 			# Living room sofa and coffee table.
-			INTERIOR_PROPS.add_piece(building, Vector3(4.8,1.1,1.5), Vector3(3.2,floor_y+0.55,2.5), fabric, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.8,0.6,1.5), Vector3(3.2,floor_y+0.3,2.5), fabric, true)
+			INTERIOR_PROPS.add_piece(building, Vector3(4.8,0.7,0.3), Vector3(3.2,floor_y+0.95,3.1), fabric, true)
+			Seating.add(building, Vector3(3.2,floor_y+0.6,2.35), Vector3(0,0,-1), 4.8, 1.2)
 			INTERIOR_PROPS.add_piece(building, Vector3(2.2,0.35,1.4), Vector3(-0.4,floor_y+0.35,2.5), wood, true)
 		"weapons":
 			var rack_material := StandardMaterial3D.new()
@@ -2588,6 +2600,11 @@ func _create_hud() -> void:
 	next_objective_button.size = Vector2(150, 48)
 	sit_button = _hud_button(hud_layer, "SIT", _toggle_sit)
 	_anchor_bottom_centre(sit_button, -300.0, -190.0)
+	lie_button = _hud_button(hud_layer, "LIE DOWN", _toggle_lie)
+	_anchor_bottom_centre(lie_button, -300.0, -190.0)
+	# Stacked above SIT, clear of the joystick.
+	lie_button.offset_top -= 74.0
+	lie_button.offset_bottom -= 74.0
 	leave_button = _hud_button(hud_layer, "EXIT", _exit_destination_building)
 	_anchor_bottom_centre(leave_button, 190.0, 300.0)
 	taxi_pick_button = _hud_button(hud_layer, "PICK DESTINATION", _toggle_map)
@@ -3306,6 +3323,10 @@ func _toggle_sit() -> void:
 	if is_instance_valid(GameState.player):
 		GameState.player.call("toggle_sit")
 
+func _toggle_lie() -> void:
+	if is_instance_valid(GameState.player):
+		GameState.player.call("toggle_lie")
+
 func _update_context_buttons() -> void:
 	var player := GameState.player
 	if not is_instance_valid(player) or not is_instance_valid(sit_button):
@@ -3313,8 +3334,15 @@ func _update_context_buttons() -> void:
 	var riding := is_instance_valid(boarded_taxi)
 	var driving := is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver"))
 	var busy := GameState.dialogue_active or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
-	sit_button.visible = not riding and not driving and not busy
-	sit_button.text = "STAND" if bool(player.get("sitting")) else "SIT"
+	# Only offered where there is something to sit or lie on.
+	var free: bool = not riding and not driving and not busy
+	var sitting := bool(player.get("sitting"))
+	var lying := bool(player.get("lying"))
+	var where: Vector3 = (player as Node3D).global_position
+	sit_button.visible = free and not lying and (sitting or Seating.nearest(get_tree(), where) != null)
+	sit_button.text = "STAND" if sitting else "SIT"
+	lie_button.visible = free and (lying or Seating.nearest(get_tree(), where, true) != null)
+	lie_button.text = "GET UP" if lying else "LIE DOWN"
 	leave_button.visible = not current_building_id.is_empty() and not busy
 	var moving_taxi := riding and bool(boarded_taxi.get("trip_active"))
 	taxi_skip_button.visible = moving_taxi and not busy
@@ -3629,7 +3657,10 @@ func _create_home_interior(home_name: String) -> Vector3:
 	_add_interior_box(current_home_interior, "FrontWall", Vector3(12.0,3.4,0.25), Vector3(0.0,1.55,5.0), Color(0.72,0.66,0.56), true)
 	_add_interior_box(current_home_interior, "FrontDoor", Vector3(1.35,2.25,0.10), Vector3(0.0,1.12,4.82), Color(0.20,0.12,0.08), false)
 	_add_interior_box(current_home_interior, "Ceiling", Vector3(12.0,0.2,10.0), Vector3(0.0,3.35,0.0), Color(0.76,0.73,0.66), false)
-	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.85,1.15), Vector3(-2.6,0.42,-2.0), Color(0.18,0.28,0.34), false)
+	_add_interior_box(current_home_interior, "Sofa", Vector3(3.0,0.5,1.15), Vector3(-2.6,0.25,-2.0), Color(0.18,0.28,0.34), false)
+	_add_interior_box(current_home_interior, "SofaBack", Vector3(3.0,0.6,0.28), Vector3(-2.6,0.75,-2.5), Color(0.18,0.28,0.34), false)
+	Seating.add(current_home_interior, Vector3(-2.6,0.5,-1.9), Vector3(0,0,1), 3.0, 0.9)
+	Seating.add(current_home_interior, Vector3(3.2,0.78,-2.5), Vector3(0,0,-1), 2.55, 2.8, true, Vector3(-1,0,0))
 	_add_interior_box(current_home_interior, "CoffeeTable", Vector3(1.8,0.35,0.9), Vector3(-2.4,0.55,0.0), Color(0.28,0.16,0.09), false)
 	_add_interior_box(current_home_interior, "BedBase", Vector3(2.7,0.55,3.0), Vector3(3.2,0.28,-2.5), Color(0.34,0.28,0.22), false)
 	_add_interior_box(current_home_interior, "BedMattress", Vector3(2.55,0.22,2.8), Vector3(3.2,0.67,-2.5), Color(0.78,0.78,0.72), false)

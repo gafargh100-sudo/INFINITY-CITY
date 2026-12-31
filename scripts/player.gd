@@ -41,6 +41,11 @@ var story_cinematic_active: bool = false
 var _look_idle: float = 0.0
 var body_animator: Node
 var sitting: bool = false
+var lying := false
+var rest_spot: Node3D
+var _posed_on_spot := false
+var _visual_home := Vector3.ZERO
+var _rest_timer := 0.0
 var activity_pose: String = ""
 var activity_time: float = 0.0
 var seat: Node3D
@@ -125,6 +130,10 @@ func refresh_character_model() -> void:
 						break
 	if model == null:
 		push_warning("Character model unavailable for %s; keeping the current player model." % GameState.active_protagonist_id)
+		# Nothing to keep on a first start without a connection: a plain figure
+		# stands in until the real one arrives.
+		if visual_root.get_children().is_empty():
+			visual_root.add_child(LightFigure.make(asset_id))
 		return
 	for child in visual_root.get_children():
 		visual_root.remove_child(child)
@@ -215,13 +224,65 @@ func _show_held_item() -> void:
 
 
 func toggle_sit() -> void:
-	sitting = not sitting
-	activity_time = 0.0
+	if sitting:
+		stand_up()
+		return
+	var spot := Seating.nearest(get_tree(), global_position)
+	if spot == null:
+		return
+	stand_up()
+	rest_spot = spot
+	sitting = true
+
+
+func toggle_lie() -> void:
+	if lying:
+		stand_up()
+		return
+	var spot := Seating.nearest(get_tree(), global_position, true)
+	if spot == null:
+		return
+	stand_up()
+	rest_spot = spot
+	lying = true
+	GameState.set_notice("You lie down. Rest brings your energy back.")
 
 
 func stand_up() -> void:
 	sitting = false
+	lying = false
 	activity_time = 0.0
+	_leave_spot()
+
+
+# Puts the body on the furniture while the collision stays on the floor beside it.
+func _settle_on_spot() -> void:
+	if not is_instance_valid(visual_root):
+		return
+	if not _posed_on_spot:
+		_visual_home = visual_root.position
+		_posed_on_spot = true
+	var placed := Seating.lying(rest_spot, global_position) if lying else Seating.sitting(rest_spot, global_position)
+	var at: Vector3 = placed[0]
+	var forward: Vector3 = placed[1]
+	if lying:
+		# On the back, head along the bed.
+		visual_root.global_basis = Basis(Vector3.UP, atan2(forward.x, forward.z)) * Basis(Vector3.RIGHT, PI * 0.5)
+		visual_root.global_position = at + Vector3(0, 0.15, 0)
+	else:
+		visual_root.global_basis = Basis(Vector3.UP, atan2(-forward.x, -forward.z))
+		# A plain figure cannot bend its legs, so it is set lower instead.
+		var rigged := is_instance_valid(body_animator) and is_instance_valid(body_animator.get("skeleton"))
+		visual_root.global_position = at - Vector3(0, 0.46 if rigged else 0.79, 0)
+
+
+func _leave_spot() -> void:
+	rest_spot = null
+	if _posed_on_spot and is_instance_valid(visual_root):
+		var yaw := visual_root.global_basis.get_euler().y
+		visual_root.position = _visual_home
+		visual_root.rotation = Vector3(0.0, yaw, 0.0)
+	_posed_on_spot = false
 
 
 # Put the camera and body back under control after a teleport or cutscene.
@@ -255,20 +316,38 @@ func _update_pose(delta: float) -> void:
 	var pose := ""
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
 	if moving:
-		sitting = false
-		activity_time = 0.0
+		stand_up()
 	elif combat_stance != "":
 		pose = "shoot" if combat_stance == "shoot" else "fight"
 	elif GameState.dialogue_active:
 		pose = "sit_talk" if sitting else ("talk" if not GameState.dialogue_player_text.is_empty() and fposmod(Time.get_ticks_msec() * 0.001, 6.0) > 3.5 else "listen")
 	elif activity_time > 0.0:
 		pose = activity_pose
+	elif lying:
+		pose = "lie"
 	elif sitting:
 		pose = "sit"
 	if is_instance_valid(body_animator):
 		body_animator.set("blocking", Input.is_action_pressed("block") if InputMap.has_action("block") else false)
 		body_animator.call("set_pose", pose)
 	var seated: bool = pose in BODY_ANIMATOR.SEATED
+	# The furniture may be gone (left the room), or the player moved elsewhere.
+	if (sitting or lying) and (not is_instance_valid(rest_spot) or rest_spot.global_position.distance_to(global_position) > 4.5):
+		stand_up()
+	# Activities that sit you down use a real seat when one is in reach.
+	elif seated and activity_time > 0.0 and not is_instance_valid(rest_spot):
+		rest_spot = Seating.nearest(get_tree(), global_position)
+	elif not seated and not lying and _posed_on_spot:
+		_leave_spot()
+	if is_instance_valid(rest_spot) and (seated or lying):
+		_settle_on_spot()
+		if lying:
+			_rest_timer += delta
+			if _rest_timer >= 3.0:
+				_rest_timer = 0.0
+				GameState.energy = mini(100, GameState.energy + 1)
+				GameState.hud_updated.emit()
+		seated = false
 	if seated and not is_instance_valid(seat):
 		seat = BODY_ANIMATOR.make_seat()
 		visual_root.add_child(seat)
@@ -445,6 +524,9 @@ func _physics_process(delta: float) -> void:
 		if analog_vector.length() > 0.01:
 			input_vector = analog_vector
 	var move_amount := clampf(input_vector.length(), 0.0, 1.0)
+	# Pushing the stick gets you up, even with furniture in the way.
+	if move_amount > 0.2 and (sitting or lying):
+		stand_up()
 	var camera_basis := camera_pivot.global_transform.basis
 	var direction := camera_basis.x * input_vector.x + camera_basis.z * input_vector.y
 	direction.y = 0.0
