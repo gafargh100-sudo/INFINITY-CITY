@@ -96,7 +96,12 @@ var greet_cooldown: float = 0.0
 var fight_timer: float = 0.0
 var flee_timer: float = 0.0
 var punch_cooldown: float = 0.8
-var seat: Node3D
+## The furniture this person is on, and the seat they are walking over to.
+var rest_spot: Node3D
+var _seat_target: Node3D
+var _seek_time := 0.0
+var _model_home := Vector3.ZERO
+var _resting_model: Node3D
 
 func _process(delta: float) -> void:
 	var active_speaker := GameState.dialogue_active and GameState.dialogue_npc_id == npc_id
@@ -571,7 +576,8 @@ func _dress_when_near() -> void:
 func _physics_process(delta: float) -> void:
 	_untangle(delta)
 	_dress_when_near()
-	_behave(delta)
+	if not _walk_to_seat(delta):
+		_behave(delta)
 	_update_pose(delta)
 
 
@@ -1075,17 +1081,123 @@ func _update_pose(delta: float) -> void:
 		if player_near and greet_cooldown <= 0.0:
 			greet_cooldown = 40.0
 			greet_timer = 1.8
-		if greet_timer > 0.0:
+		if greet_timer > 0.0 and not is_instance_valid(rest_spot):
 			next = "wave"
 		else:
 			if activity_timer <= 0.0:
 				_pick_activity()
 			next = activity_pose
 			# Someone standing next to the player turns their attention to them.
-			if player_near and greet_cooldown > 34.0 and not next in BODY_ANIMATOR.SEATED:
+			if player_near and greet_cooldown > 34.0 and not next in BODY_ANIMATOR.SEATED and not is_instance_valid(rest_spot):
 				next = "listen"
+	if not moving and not defeated and fight_timer <= 0.0:
+		var bed := _bed_spot()
+		if bed != null and next != "talk" and next != "listen":
+			next = "lie"
+			if rest_spot != bed:
+				_stand_up()
+				rest_spot = bed
+		elif next == "lie":
+			next = ""
+	if is_instance_valid(rest_spot) and next == "talk" and rest_spot.get_meta("bed") == false:
+		next = "sit_talk"
+	next = _use_furniture(next)
 	body_animator.call("set_pose", next)
-	_show_seat(next in BODY_ANIMATOR.SEATED)
+
+
+## A bed this person should be asleep in now; prisoners have one at night.
+func _bed_spot() -> Node3D:
+	return null
+
+
+func _may_seek_seat() -> bool:
+	return not (is_attendant or is_companion or is_meeting or story_cinematic_hold or story_performance_active or (npc_id == "brad" and GameState.brad_meeting_arrived))
+
+
+# Sitting and lying happen on real furniture only. Without any in reach, a free
+# seat nearby is walked over to; failing that the person stays standing.
+func _use_furniture(next: String) -> String:
+	var lie := next == "lie"
+	if not lie and not next in BODY_ANIMATOR.SEATED:
+		_stand_up()
+		return next
+	if not is_instance_valid(rest_spot):
+		rest_spot = Seating.nearest(get_tree(), global_position, false, self)
+	if not is_instance_valid(rest_spot):
+		if _may_seek_seat() and not is_instance_valid(_seat_target):
+			var found := Seating.nearest(get_tree(), global_position, false, self, 6.0)
+			if found != null and _can_reach(found):
+				_seat_target = found
+				_seek_time = 0.0
+				return ""
+		activity_pose = "fold_arms"
+		return activity_pose
+	_seat_target = null
+	_settle(lie)
+	return next
+
+
+func _can_reach(spot: Node3D) -> bool:
+	var from := global_position + Vector3(0, 0.9, 0)
+	var to := Vector3(spot.global_position.x, from.y, spot.global_position.z)
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 0xffffffff & ~BuildingBlocks.LAYER, [get_rid()])
+	return absf(spot.global_position.y - global_position.y) < 1.3 and get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+# True while walking over to a seat, which takes the place of the usual routine.
+func _walk_to_seat(delta: float) -> bool:
+	if not is_instance_valid(_seat_target):
+		return false
+	_seek_time += delta
+	if _seek_time > 6.0 or defeated or fight_timer > 0.0 or flee_timer > 0.0 or hit_reaction_timer > 0.0 \
+			or (GameState.dialogue_active and GameState.dialogue_npc_id == npc_id) or not _may_seek_seat():
+		_seat_target = null
+		return false
+	if Seating.nearest(get_tree(), global_position, false, self, 0.5) != null:
+		rest_spot = Seating.nearest(get_tree(), global_position, false, self, 0.5)
+		_seat_target = null
+		velocity = Vector3.ZERO
+		wait_time = maxf(wait_time, 10.0)
+		activity_timer = 10.0
+		return false
+	var offset := _seat_target.global_position - global_position
+	offset.y = 0.0
+	_face_position(_seat_target.global_position, delta)
+	velocity = offset.normalized() * 1.3
+	move_and_slide()
+	_play_animation(true)
+	return true
+
+
+# Puts the body on the furniture; the person's collision stays on the floor.
+func _settle(lie: bool) -> void:
+	if not is_instance_valid(character_model):
+		return
+	if _resting_model != character_model:
+		_resting_model = character_model
+		_model_home = character_model.position
+	var placed := Seating.lying(rest_spot, global_position, self) if lie else Seating.sitting(rest_spot, global_position, self)
+	var at: Vector3 = placed[0]
+	var forward: Vector3 = placed[1]
+	var turned := Basis(Vector3.UP, atan2(forward.x, forward.z))
+	if lie:
+		turned = turned * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI)
+		at += Vector3(0, 0.15, 0)
+	else:
+		var rigged := is_instance_valid(body_animator) and is_instance_valid(body_animator.get("skeleton"))
+		at -= Vector3(0, 0.46 if rigged else 0.79, 0)
+	var size := character_model.scale
+	character_model.global_basis = turned.scaled_local(size)
+	character_model.global_position = at
+
+
+func _stand_up() -> void:
+	Seating.release(rest_spot, self)
+	rest_spot = null
+	if is_instance_valid(_resting_model):
+		_resting_model.position = _model_home
+		_resting_model.rotation = character_rest_rotation
+	_resting_model = null
 
 
 func _pick_activity() -> void:
@@ -1117,17 +1229,6 @@ func _has_company() -> bool:
 			rotation.y = atan2(-offset.x, -offset.z)
 			return true
 	return false
-
-
-func _show_seat(wanted: bool) -> void:
-	if not wanted:
-		if is_instance_valid(seat):
-			seat.visible = false
-		return
-	if not is_instance_valid(seat):
-		seat = BODY_ANIMATOR.make_seat()
-		add_child(seat)
-	seat.visible = true
 
 
 func describe_activity() -> String:

@@ -205,6 +205,39 @@ func _pick_activity() -> void:
 				options = ["sit", "sit_read", "sit", "squats", "fold_arms"]
 	activity_pose = str(options[rng.randi() % options.size()])
 
+func _cell() -> int:
+	if not npc_id.begins_with("inmate_"):
+		return -1
+	return PrisonManager.inmates[int(npc_id.trim_prefix("inmate_")) - 1].cell
+
+
+func _bed_spot() -> Node3D:
+	var cell := _cell()
+	var night := GameState.game_hour >= 22 or GameState.game_hour < 6
+	if cell < 0 or not night or not arrived() or phase_pose != "cell" or not PrisonComplex.in_cell(global_position, cell):
+		return null
+	var bed := PrisonManager.inmates[int(npc_id.trim_prefix("inmate_")) - 1].bed
+	# Your cellmate takes the top bunk and leaves the bottom one for you.
+	var upper := cell == PrisonManager.player_cell or bed == 0
+	if bed > 1 and cell != PrisonManager.player_cell:
+		return null
+	for spot: Node3D in get_tree().get_nodes_in_group("cell_bunks"):
+		if int(spot.get_meta("cell")) == cell and bool(spot.get_meta("upper")) == upper:
+			return spot
+	return null
+
+
+func _update_pose(delta: float) -> void:
+	var player := GameState.player
+	var cell := _cell()
+	if cell >= 0 and cell == PrisonManager.player_cell and arrived() and is_instance_valid(player) and bool(player.get("sitting")) \
+			and PrisonComplex.in_cell(player.global_position, cell) and PrisonComplex.in_cell(global_position, cell):
+		activity_pose = "sit_talk"
+		activity_timer = 4.0
+		greet_timer = 0.0
+	super._update_pose(delta)
+
+
 func describe_activity() -> String:
 	if guard_post != "":
 		return "on duty at the %s post" % guard_post.replace("_", " ")

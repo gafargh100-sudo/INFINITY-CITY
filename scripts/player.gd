@@ -227,7 +227,7 @@ func toggle_sit() -> void:
 	if sitting:
 		stand_up()
 		return
-	var spot := Seating.nearest(get_tree(), global_position)
+	var spot := Seating.nearest(get_tree(), global_position, false, self)
 	if spot == null:
 		return
 	stand_up()
@@ -239,7 +239,7 @@ func toggle_lie() -> void:
 	if lying:
 		stand_up()
 		return
-	var spot := Seating.nearest(get_tree(), global_position, true)
+	var spot := Seating.nearest(get_tree(), global_position, true, self)
 	if spot == null:
 		return
 	stand_up()
@@ -262,7 +262,7 @@ func _settle_on_spot() -> void:
 	if not _posed_on_spot:
 		_visual_home = visual_root.position
 		_posed_on_spot = true
-	var placed := Seating.lying(rest_spot, global_position) if lying else Seating.sitting(rest_spot, global_position)
+	var placed := Seating.lying(rest_spot, global_position, self) if lying else Seating.sitting(rest_spot, global_position, self)
 	var at: Vector3 = placed[0]
 	var forward: Vector3 = placed[1]
 	if lying:
@@ -277,6 +277,7 @@ func _settle_on_spot() -> void:
 
 
 func _leave_spot() -> void:
+	Seating.release(rest_spot, self)
 	rest_spot = null
 	if _posed_on_spot and is_instance_valid(visual_root):
 		var yaw := visual_root.global_basis.get_euler().y
@@ -336,7 +337,7 @@ func _update_pose(delta: float) -> void:
 		stand_up()
 	# Activities that sit you down use a real seat when one is in reach.
 	elif seated and activity_time > 0.0 and not is_instance_valid(rest_spot):
-		rest_spot = Seating.nearest(get_tree(), global_position)
+		rest_spot = Seating.nearest(get_tree(), global_position, false, self)
 	elif not seated and not lying and _posed_on_spot:
 		_leave_spot()
 	if is_instance_valid(rest_spot) and (seated or lying):

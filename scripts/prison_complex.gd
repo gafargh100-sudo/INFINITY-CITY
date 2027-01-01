@@ -25,7 +25,7 @@ const ACTIVITIES := [
 	{"id": "canteen", "prompt": "COLLECT MEAL", "position": ORIGIN + Vector3(-38.0, 0.0, 18.0), "radius": 3.0},
 	{"id": "shower", "prompt": "TAKE A SHOWER", "position": ORIGIN + Vector3(31.0, 0.0, 12.0), "radius": 7.0},
 	{"id": "workshop", "prompt": "WORK A SHIFT", "position": ORIGIN + Vector3(27.0, 0.0, 30.0), "radius": 3.0},
-	{"id": "payphone", "prompt": "CALL HOME", "position": ORIGIN + Vector3(-17.2, 0.0, 34.0), "radius": 2.0},
+	{"id": "payphone", "prompt": "CALL HOME", "position": ORIGIN + Vector3(-17.7, 0.0, 34.0), "radius": 2.0},
 	{"id": "weights", "prompt": "LIFT WEIGHTS", "position": ORIGIN + Vector3(-31.0, 0.0, -18.0), "radius": 4.0},
 	{"id": "hoops", "prompt": "SHOOT HOOPS", "position": ORIGIN + Vector3(28.0, 0.0, -18.0), "radius": 5.0},
 ]
@@ -93,14 +93,14 @@ static func cell_z(cell: int) -> float:
 	return 16.1 + 4.2 * float(cell % 7)
 
 static func cell_centre(cell: int) -> Vector3:
-	return ORIGIN + Vector3(cell_side(cell) * 13.9, cell_height(cell), cell_z(cell))
+	return ORIGIN + Vector3(cell_side(cell) * 14.15, cell_height(cell), cell_z(cell))
 
 static func in_cell(at: Vector3, cell: int) -> bool:
 	if cell < 0:
 		return false
 	var local := at - ORIGIN
 	var x := local.x * cell_side(cell)
-	return x > 11.9 and x < 16.2 and absf(local.z - cell_z(cell)) < 2.2 and absf(local.y - cell_height(cell)) < 1.6
+	return x > 11.9 and x < 16.7 and absf(local.z - cell_z(cell)) < 2.2 and absf(local.y - cell_height(cell)) < 1.6
 
 static func inside_compound(at: Vector3) -> bool:
 	return FULL_RECT.has_point(Vector2(at.x, at.z)) and at.y > -1.0 and at.y < 12.0
@@ -129,7 +129,7 @@ static func path_to_cell(cell: int, bed: int) -> Array[Vector3]:
 	var side := cell_side(cell)
 	var y := cell_height(cell)
 	var z := cell_z(cell)
-	var spot: Vector2 = [Vector2(13.3, 0.9), Vector2(14.5, -0.9), Vector2(14.5, 0.9), Vector2(13.3, -0.9)][bed]
+	var spot: Vector2 = [Vector2(14.3, 1.35), Vector2(14.3, -1.35), Vector2(13.3, 1.35), Vector2(13.3, -1.35)][bed]
 	var rest := Vector3(side * spot.x, y, z + spot.y)
 	if y < 1.0:
 		return _path([Vector3(0, 0, 4.5), Vector3(0, 0, 8.5), Vector3(side * 7.0, 0, 12.0), Vector3(side * 7.0, 0, z), Vector3(side * 11.3, 0, z), rest])
@@ -243,17 +243,17 @@ func _build_cell_block() -> void:
 	var mattress := MATERIALS.fabric(Color(0.28, 0.34, 0.46))
 	var porcelain := MATERIALS.flat(Color(0.88, 0.90, 0.90), 0.2)
 	# Shell, open to the sky like a skylit hall.
-	for x in [-16.3, 16.3]:
+	for x in [-16.8, 16.8]:
 		_box(Vector3(0.6, 7.2, 38.0), Vector3(x, 3.6, 25.0), wall, true)
-	_box(Vector3(33.2, 7.2, 0.6), Vector3(0, 3.6, 44.3), wall, true)
-	for x in [-9.35, 9.35]:
-		_box(Vector3(13.9, 7.2, 0.6), Vector3(x, 3.6, 6.0), wall, true)
+	_box(Vector3(34.2, 7.2, 0.6), Vector3(0, 3.6, 44.3), wall, true)
+	for x in [-9.6, 9.6]:
+		_box(Vector3(14.4, 7.2, 0.6), Vector3(x, 3.6, 6.0), wall, true)
 	_box(Vector3(4.8, 4.0, 0.6), Vector3(0, 5.2, 6.0), wall, true)
 	for z in range(12, 44, 8):
-		_box(Vector3(32.0, 0.18, 0.25), Vector3(0, 7.1, float(z)), steel, false)
+		_box(Vector3(33.0, 0.18, 0.25), Vector3(0, 7.1, float(z)), steel, false)
 	for side in [-1.0, 1.0]:
 		# Upper floor: ceiling of the ground cells and the walkway.
-		_box(Vector3(6.2, 0.2, 30.4), Vector3(side * 12.9, 3.1, 28.8), floor_material, true)
+		_box(Vector3(6.7, 0.2, 30.4), Vector3(side * 13.15, 3.1, 28.8), floor_material, true)
 		# Yellow walkway rail.
 		for rail_y in [3.75, 4.3]:
 			_box(Vector3(0.1, 0.1, 30.4), Vector3(side * 9.85, rail_y, 28.8), yellow, false)
@@ -269,7 +269,7 @@ func _build_cell_block() -> void:
 		for edge in [-1.02, 1.02]:
 			_collider(Vector3(0.08, 1.2, 3.4), Vector3(side * 10.9 + edge, 3.3, 11.9))
 		for i in range(8):
-			_box(Vector3(4.2, 6.4, 0.2), Vector3(side * 14.1, 3.2, 14.0 + 4.2 * float(i)), wall, true)
+			_box(Vector3(4.7, 6.4, 0.2), Vector3(side * 14.35, 3.2, 14.0 + 4.2 * float(i)), wall, true)
 	for cell in range(28):
 		var side := -1.0 if (cell < 7 or (cell >= 14 and cell < 21)) else 1.0
 		var y := cell_height(cell)
@@ -288,16 +288,31 @@ func _build_cell_block() -> void:
 		for part in [-1.38, 1.38]:
 			_collider(Vector3(0.18, 3.0, 1.25), Vector3(front, y + 1.5, z + part))
 		# Bunks against the back wall, toilet and basin.
-		Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0)).set_meta("sleep", true)
+		var lower := Seating.add(self, ORIGIN + Vector3(side * 15.9, y + 0.66, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0))
+		lower.set_meta("sleep", true)
 		if cell < DATA.CROWDED_CELLS:
-			Seating.add(self, ORIGIN + Vector3(side * 15.4, y + 0.66, z - 1.2), Vector3(-side, 0, 0), 1.4, 1.0)
+			Seating.add(self, ORIGIN + Vector3(side * 15.9, y + 0.66, z - 1.2), Vector3(-side, 0, 0), 1.4, 1.0)
+		var upper := Seating.add(self, ORIGIN + Vector3(side * 15.9, y + 1.81, z + 0.7), Vector3(0, 0, 1), 1.0, 2.3, true, Vector3(-side, 0, 0))
+		upper.remove_from_group(Seating.GROUP) # Only a cellmate climbs up there.
+		for bunk in [[upper, true], [lower, false]]:
+			bunk[0].add_to_group("cell_bunks")
+			bunk[0].set_meta("cell", cell)
+			bunk[0].set_meta("upper", bunk[1])
+		# A bench on each side wall, to sit facing each other or side by side.
+		for wall_side in [-1.0, 1.0]:
+			var bench := Vector3(side * 14.15, y + 0.46, z + wall_side * 1.8)
+			_box(Vector3(2.0, 0.08, 0.38), bench, frame, false)
+			for leg in [-0.8, 0.8]:
+				_box(Vector3(0.06, 0.05, 0.36), bench + Vector3(leg, -0.16, wall_side * 0.01), steel, false)
+				_box(Vector3(0.06, 0.22, 0.05), bench + Vector3(leg, -0.14, wall_side * 0.16), steel, false)
+			Seating.add(self, ORIGIN + bench + Vector3(0, 0.04, 0), Vector3(0, 0, -wall_side), 2.0, 0.38)
 		for level in [0.45, 1.6]:
-			_box(Vector3(1.1, 0.1, 2.4), Vector3(side * 15.4, y + level, z + 0.7), frame, false)
-			_box(Vector3(1.0, 0.16, 2.3), Vector3(side * 15.4, y + level + 0.13, z + 0.7), mattress, false)
+			_box(Vector3(1.1, 0.1, 2.4), Vector3(side * 15.9, y + level, z + 0.7), frame, false)
+			_box(Vector3(1.0, 0.16, 2.3), Vector3(side * 15.9, y + level + 0.13, z + 0.7), mattress, false)
 		if cell < DATA.CROWDED_CELLS:
 			for level in [0.45, 1.6]:
-				_box(Vector3(1.1, 0.1, 1.5), Vector3(side * 15.4, y + level, z - 1.2), frame, false)
-				_box(Vector3(1.0, 0.16, 1.4), Vector3(side * 15.4, y + level + 0.13, z - 1.2), mattress, false)
+				_box(Vector3(1.1, 0.1, 1.5), Vector3(side * 15.9, y + level, z - 1.2), frame, false)
+				_box(Vector3(1.0, 0.16, 1.4), Vector3(side * 15.9, y + level + 0.13, z - 1.2), mattress, false)
 		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 12.6, y + 0.22, z - 1.6), porcelain, false)
 		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 12.3, y + 0.95, z - 1.6), porcelain, false)
 		_cell_labels.append(_label(_cell_title(cell), Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9)))
@@ -309,7 +324,7 @@ func _build_cell_block() -> void:
 			for bench in [-0.95, 0.95]:
 				_box(Vector3(2.2, 0.1, 0.35), Vector3(x, 0.5, z + bench), steel, false)
 				Seating.add(self, ORIGIN + Vector3(x, 0.55, z + bench), Vector3(0, 0, -signf(bench)), 2.2, 0.35)
-	_box(Vector3(0.3, 1.0, 0.6), Vector3(-16.75, 1.4, 34.0), MATERIALS.flat(Color(0.08, 0.2, 0.45), 0.4), false)
+	_box(Vector3(0.3, 1.0, 0.6), Vector3(-17.25, 1.4, 34.0), MATERIALS.flat(Color(0.08, 0.2, 0.45), 0.4), false)
 	for z in [18.0, 32.0]:
 		var lamp := OmniLight3D.new()
 		lamp.position = ORIGIN + Vector3(0, 6.6, z)
@@ -407,6 +422,7 @@ func _build_yard() -> void:
 	for x in [-20.0, -8.0, 8.0, 20.0]:
 		_box(Vector3(3.0, 0.14, 0.6), Vector3(x, 0.55, -38.0), timber, true)
 		_box(Vector3(3.0, 0.6, 0.12), Vector3(x, 1.0, -38.4), timber, false)
+		Seating.add(self, ORIGIN + Vector3(x, 0.62, -38.0), Vector3(0, 0, 1), 3.0, 0.6)
 
 
 ## The city-side gatehouse on the old prison plot.

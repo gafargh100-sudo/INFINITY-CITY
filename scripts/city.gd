@@ -3357,9 +3357,9 @@ func _update_context_buttons() -> void:
 	var sitting := bool(player.get("sitting"))
 	var lying := bool(player.get("lying"))
 	var where: Vector3 = (player as Node3D).global_position
-	sit_button.visible = free and not lying and (sitting or Seating.nearest(get_tree(), where) != null)
+	sit_button.visible = free and not lying and (sitting or Seating.nearest(get_tree(), where, false, player) != null)
 	sit_button.text = "STAND" if sitting else "SIT"
-	lie_button.visible = free and (lying or Seating.nearest(get_tree(), where, true) != null)
+	lie_button.visible = free and (lying or Seating.nearest(get_tree(), where, true, player) != null)
 	lie_button.text = "GET UP" if lying else "LIE DOWN"
 	var bed: Node = player.get("rest_spot") if lying else null
 	sleep_button.visible = free and is_instance_valid(bed) and bool(bed.get_meta("sleep", false))

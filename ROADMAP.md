@@ -254,7 +254,7 @@ The game still looks like a cartoon. The target is an appearance that matches re
 - [~] SIT shows only beside something you can sit on: chairs, benches, sofas, beds, prison bunks and prison dining benches. No chair appears from nowhere.
 - [~] LIE DOWN beside a bed at home, a hospital bed or your prison bunk; lying slowly restores energy.
 - [~] SLEEP in your own bed or bunk from 19:00 skips to 07:00 behind a fade; sentences and job deadlines are not skipped.
-- [ ] Other people use the same chairs and beds (they still make their own bench when they sit).
+- [~] Other people use the same chairs and beds (they still make their own bench when they sit).
 - [ ] Check how the downloaded character model lines up on each piece of furniture, on the phone.
 
 ## Suggested build order
@@ -430,3 +430,8 @@ Every recommendation must include:
 ### 2026-12-31 — R12: sleeping
 - SLEEP appears while lying in a home bed or prison bunk.
 - Sandbox: all twelve test suites pass. Not confirmed on a phone.
+
+### 2027-01-01 — R13: shared seats and cell benches
+- Other characters sit only on real furniture, walking to a free seat nearby; no more bench props appearing under them. Two people never take the same place.
+- Cells are 0.5 m deeper with a bench on each side wall, to sit facing or beside a cellmate. The cellmate joins when you sit, and sleeps on the top bunk at night.
+- Yard benches can be sat on. Not confirmed on a phone.
