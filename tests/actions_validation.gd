@@ -151,6 +151,33 @@ func _run() -> void:
 	city._toggle_phone()
 	await _frames(3)
 
+	# Conversations leave the world in view.
+	var choices: Array[Dictionary] = []
+	for i in 8:
+		choices.append({"id": "c%d" % i, "label": "TELL ME MORE ABOUT THE WORK HERE %d" % i, "player_line": "Tell me."})
+	GameState.dialogue_active = true
+	GameState.dialogue_npc_id = ""
+	GameState.dialogue_speaker = "Brad"
+	GameState.dialogue_text = "This city never sleeps, and neither does the market. Come early if you want the good work, and keep your promises, because people here remember. Now listen, there is one more thing you should know."
+	GameState.dialogue_player_text = "Tell me about it."
+	for size in [1.0, 1.25]:
+		for count in [8, 3]:
+			GameState.set_setting("text_size", size)
+			GameState.dialogue_choices = choices.slice(0, count)
+			GameState.hud_updated.emit()
+			await _frames(8)
+			var box: Rect2 = city.dialogue_panel.get_global_rect()
+			var inside: bool = city.dialogue_choice_buttons.slice(0, count).all(func(b: Button) -> bool: return box.encloses(b.get_global_rect()))
+			_check(inside and box.end.y <= view.y and box.position.y >= view.y * (0.36 if count == 8 else 0.55), "%d answers at text size %.2f: the sheet starts %d%% down the screen" % [count, size, int(box.position.y / view.y * 100)])
+	_check(not city.mobile_controls.visible and not city.sit_button.visible and city._hud_top.modulate.a == 0.0, "the joystick and panels step back while you talk")
+	city._go_back()
+	await _frames(5)
+	_check(not GameState.dialogue_active and city.mobile_controls.visible and city._hud_top.modulate.a == 1.0, "back ends the conversation and the controls return")
+	city._toggle_phone()
+	city._go_back()
+	_check(not city.phone_panel.visible and not get_tree().quit_on_go_back, "back closes the phone, not the game")
+	GameState.set_setting("text_size", 1.0)
+
 	GameState.notice = "QUIET CHANGE"
 	city.mission_label.text = "stale"
 	await _frames(30)

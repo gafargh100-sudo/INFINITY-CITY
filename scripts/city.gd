@@ -51,6 +51,9 @@ var dialogue_text_label: Label
 var dialogue_player_label: Label
 var dialogue_choice_buttons: Array[Button] = []
 var dialogue_close_button: Button
+var _dialogue_scroll: ScrollContainer
+var _dialogue_grid: GridContainer
+var _hud_top: PanelContainer
 var phone_panel: PanelContainer
 var phone_details: Label
 var objective_marker: Node3D
@@ -127,6 +130,7 @@ var _building := false
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
 	# Behind the start screen the city is built a little at a time, and nothing
 	# in it runs until it is whole.
 	_building = Breather.staged
@@ -851,8 +855,28 @@ func _update_dialogue_cinematic() -> void:
 	var line_direction := (npc_head - player_head).normalized()
 	var side_direction := Vector3.UP.cross(line_direction).normalized()
 	var side := -1.0 if player_speaking else 1.0
-	var camera_position := midpoint + side_direction * (3.7 * side) + line_direction * 2.2 + Vector3.UP * 1.0
-	GameState.player.call("play_dialogue_cutscene", camera_position, midpoint, 2.4, side)
+	var camera_position := _clear_shot(midpoint, side_direction * side, line_direction, speaker)
+	GameState.player.call("play_dialogue_cutscene", camera_position, midpoint + Vector3.DOWN * 0.55, 2.4, side)
+
+# The side of the conversation with nothing in the way: a parked car or a wall
+# must not fill the picture.
+func _clear_shot(midpoint: Vector3, sideways: Vector3, onwards: Vector3, speaker: Node3D) -> Vector3:
+	var skip: Array[RID] = []
+	for body in [GameState.player, speaker]:
+		if body is CollisionObject3D:
+			skip.append((body as CollisionObject3D).get_rid())
+	var space := get_world_3d().direct_space_state
+	var shots: Array = [[3.7, 2.2, 1.0], [-3.7, 2.2, 1.0], [2.6, -2.4, 1.4], [-2.6, -2.4, 1.4], [1.6, -2.8, 2.4]]
+	var first := Vector3.INF
+	for shot: Array in shots:
+		var at: Vector3 = midpoint + sideways * float(shot[0]) + onwards * float(shot[1]) + Vector3.UP * float(shot[2])
+		if first == Vector3.INF:
+			first = at
+		var ray := PhysicsRayQueryParameters3D.create(midpoint + Vector3.UP * 0.2, at, 0xffffffff, skip)
+		if space.intersect_ray(ray).is_empty():
+			return at
+	return first
+
 
 func _add_street_box(label: String, dimensions: Vector3, at: Vector3, material: Material) -> void:
 	var mesh := MeshInstance3D.new()
@@ -2417,6 +2441,7 @@ func _create_hud() -> void:
 	top.position = Vector2(16, 16)
 	top.custom_minimum_size = Vector2(390, 104)
 	hud_layer.add_child(top)
+	_hud_top = top
 	var top_column := VBoxContainer.new()
 	top.add_child(top_column)
 	var heading := Label.new()
@@ -2434,21 +2459,20 @@ func _create_hud() -> void:
 	hud_layer.add_child(notice_label)
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "CharacterDialoguePanel"
-	dialogue_panel.anchor_left = 0.12
-	dialogue_panel.anchor_right = 0.88
-	# Give dialogue most of the screen on phones so longer conversations
-	# and all response choices remain usable in portrait orientation.
-	dialogue_panel.anchor_top = 0.08
-	dialogue_panel.anchor_bottom = 0.98
-	dialogue_panel.offset_left = 0
-	dialogue_panel.offset_right = 0
-	dialogue_panel.offset_top = 0
-	dialogue_panel.offset_bottom = 0
+	# A sheet along the bottom that is only as tall as what it holds, so the
+	# person you are talking to stays in view above it.
+	dialogue_panel.anchor_left = 0.17
+	dialogue_panel.anchor_right = 0.83
+	dialogue_panel.anchor_top = 1.0
+	dialogue_panel.anchor_bottom = 1.0
+	dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dialogue_panel.offset_top = -8.0
+	dialogue_panel.offset_bottom = -8.0
 	dialogue_panel.visible = false
 	dialogue_panel.z_index = 120
 	dialogue_panel.custom_minimum_size = Vector2(0, 0)
 	var dialogue_style := StyleBoxFlat.new()
-	dialogue_style.bg_color = Color(0.025, 0.045, 0.075, 0.97)
+	dialogue_style.bg_color = Color(0.025, 0.045, 0.075, 0.9)
 	dialogue_style.border_color = Color(0.72, 0.56, 0.29, 0.9)
 	dialogue_style.set_border_width_all(2)
 	dialogue_style.set_corner_radius_all(14)
@@ -2464,10 +2488,12 @@ func _create_hud() -> void:
 	dialogue_speaker_label = Label.new()
 	dialogue_speaker_label.add_theme_font_size_override("font_size", 20)
 	dialogue_speaker_label.add_theme_color_override("font_color", Color(0.96, 0.78, 0.38))
-	dialogue_column.add_child(dialogue_speaker_label)
+	var heading_row := HBoxContainer.new()
+	dialogue_column.add_child(heading_row)
+	dialogue_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading_row.add_child(dialogue_speaker_label)
 	var dialogue_scroll := ScrollContainer.new()
-	dialogue_scroll.custom_minimum_size = Vector2(0, 70)
-	dialogue_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll = dialogue_scroll
 	dialogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dialogue_column.add_child(dialogue_scroll)
 	dialogue_text_label = Label.new()
@@ -2484,6 +2510,7 @@ func _create_hud() -> void:
 	dialogue_player_label.add_theme_color_override("font_color", Color(0.55, 0.82, 1.0))
 	dialogue_column.add_child(dialogue_player_label)
 	var response_row := GridContainer.new()
+	_dialogue_grid = response_row
 	response_row.columns = 2
 	response_row.add_theme_constant_override("h_separation", 6)
 	response_row.add_theme_constant_override("v_separation", 5)
@@ -2492,15 +2519,15 @@ func _create_hud() -> void:
 		var response_button := Button.new()
 		response_button.custom_minimum_size = Vector2(0, 48)
 		response_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		response_button.add_theme_font_size_override("font_size", 14)
+		response_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		response_button.pressed.connect(GameState.respond_to_dialogue.bind(response_index))
 		response_row.add_child(response_button)
 		dialogue_choice_buttons.append(response_button)
 	dialogue_close_button = Button.new()
 	dialogue_close_button.text = "CLOSE"
-	dialogue_close_button.custom_minimum_size.y = 56
+	dialogue_close_button.custom_minimum_size = Vector2(150, 48)
 	dialogue_close_button.pressed.connect(_close_character_dialogue)
-	dialogue_column.add_child(dialogue_close_button)
+	heading_row.add_child(dialogue_close_button)
 	navigation_label = Label.new()
 	navigation_label.position = Vector2(16, 205)
 	navigation_label.custom_minimum_size = Vector2(340, 44)
@@ -2816,10 +2843,63 @@ func _refresh_hud() -> void:
 					response_button.visible = false
 			# Always offer a way out: some chats have no goodbye choice.
 			dialogue_close_button.visible = true
+			_fit_dialogue()
 			# Keep the response above other HUD controls on every screen size.
 			dialogue_panel.move_to_front()
 	if is_instance_valid(phone_panel):
 		phone_panel.call("refresh")
+
+# Text size follows the phone setting; the sheet takes only the room it needs.
+func _fit_dialogue() -> void:
+	var bigger := float(GameState.settings.get("text_size", 1.0))
+	dialogue_text_label.add_theme_font_size_override("font_size", roundi(18.0 * bigger))
+	dialogue_player_label.add_theme_font_size_override("font_size", roundi(15.0 * bigger))
+	for button in dialogue_choice_buttons:
+		button.add_theme_font_size_override("font_size", roundi(15.0 * bigger))
+	_dialogue_grid.columns = 3 if GameState.dialogue_choices.size() > 4 else 2
+	_size_dialogue()
+
+
+# At most three lines of speech show at once; longer speech scrolls.
+func _size_dialogue() -> void:
+	var lines := clampi(dialogue_text_label.get_line_count(), 1, 3)
+	var tall := float(lines * (dialogue_text_label.get_line_height() + 3))
+	var margin: float = 8.0 + (mobile_controls.insets().w if is_instance_valid(mobile_controls) else 0.0)
+	if is_equal_approx(_dialogue_scroll.custom_minimum_size.y, tall) and is_equal_approx(dialogue_panel.size.y, dialogue_panel.get_combined_minimum_size().y):
+		return
+	_dialogue_scroll.custom_minimum_size.y = tall
+	dialogue_panel.offset_bottom = -margin
+	dialogue_panel.offset_top = -margin
+
+
+# Android's back button, or Escape, closes whatever is on top before leaving.
+func _go_back() -> void:
+	if is_instance_valid(interaction_menu) and interaction_menu.visible:
+		interaction_menu.close()
+	elif is_instance_valid(map_panel) and map_panel.visible:
+		_toggle_map()
+	elif is_instance_valid(phone_panel) and phone_panel.visible:
+		_toggle_phone()
+	elif GameState.dialogue_active:
+		_close_character_dialogue()
+	else:
+		GameState.save_game()
+		get_tree().quit()
+
+
+func _something_open() -> bool:
+	return GameState.dialogue_active or [interaction_menu, map_panel, phone_panel].any(func(panel) -> bool: return is_instance_valid(panel) and panel.visible)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_ESCAPE and _something_open():
+		_go_back()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		_go_back()
+
 
 func _close_character_dialogue() -> void:
 	GameState.dialogue_active = false
@@ -3379,7 +3459,7 @@ func _update_touch_controls() -> void:
 	var cutscene: bool = StoryCinematicDirector.is_playing() or (is_instance_valid(story_movie) and story_movie.playing)
 	if is_instance_valid(hud_layer):
 		hud_layer.visible = not cutscene
-	var covered := cutscene or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
+	var covered := cutscene or GameState.dialogue_active or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
 	# On a laptop the mouse steers the camera; a menu needs the pointer back.
 	# Left-handed play mirrors the buttons beside the stick too.
 	if bool(GameState.settings.get("left_handed", false)) != _mirrored:
@@ -3388,7 +3468,14 @@ func _update_touch_controls() -> void:
 			var left: float = button.offset_left
 			button.offset_left = -button.offset_right
 			button.offset_right = -left
-	var menu_open: bool = covered or GameState.dialogue_active or (is_instance_valid(interaction_menu) and interaction_menu.visible)
+	# While talking, the panels around the edge step back from the scene.
+	var talking := GameState.dialogue_active
+	if talking:
+		_size_dialogue()
+	for piece: Control in [_hud_top, compass_arrow, navigation_label, combat_status_label, next_objective_button, interaction_button]:
+		if is_instance_valid(piece):
+			piece.modulate.a = 0.0 if talking else 1.0
+	var menu_open: bool = covered or (is_instance_valid(interaction_menu) and interaction_menu.visible)
 	if menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if mobile_controls.visible == covered:

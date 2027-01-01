@@ -709,6 +709,9 @@ func _build_settings() -> void:
 		for key in ["control_size", "left_handed", "dead_zone", "stick_spot"]:
 			GameState.set_setting(key, {"control_size": 1.0, "left_handed": false, "dead_zone": 0.16, "stick_spot": Vector2.ZERO}[key])
 		_open_page(current_page))
+	_section("CONVERSATION TEXT")
+	for choice in [["NORMAL", 1.0], ["LARGE", 1.25]]:
+		_setting_choice("text_size", choice[0], choice[1])
 	_section("SOUND")
 	for choice in [["OFF", 0.0], ["QUIET", 0.4], ["FULL", 1.0]]:
 		_setting_choice("volume", choice[0], choice[1])

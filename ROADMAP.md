@@ -102,14 +102,14 @@ Implement the six domains through named NPCs, daily routines, branching conversa
 
 ## Section 3 — World-first dialogue and HUD layout
 
-- [ ] Replace full-screen dialogue obstruction with a compact, anchored dialogue surface that leaves the character and environment visible.
-- [ ] Keep NPC identity/name, current line and response choices readable without covering the interaction target or essential movement space.
+- [~] Replace full-screen dialogue obstruction with a compact, anchored dialogue surface that leaves the character and environment visible.
+- [~] Keep NPC identity/name, current line and response choices readable without covering the interaction target or essential movement space.
 - [ ] Use progressive disclosure: show only the current exchange; expand history/details only on demand.
-- [ ] Respect safe areas, aspect ratios, font scaling and touch target size.
-- [ ] Position every feature by gameplay priority: movement and camera unobstructed; interaction prompts near targets but not on top of them; phone/map as deliberate panels; driving controls reachable and non-overlapping; status information compact.
-- [ ] Add clear focus/close/back behaviour and prevent modal deadlocks.
-- [ ] Maintain consistent visual hierarchy, spacing, contrast and input affordances across all screens.
-- [ ] Audit every HUD panel and popup, not only dialogue, for unnecessary screen coverage.
+- [~] Respect safe areas, aspect ratios, font scaling and touch target size.
+- [~] Position every feature by gameplay priority: movement and camera unobstructed; interaction prompts near targets but not on top of them; phone/map as deliberate panels; driving controls reachable and non-overlapping; status information compact.
+- [~] Add clear focus/close/back behaviour and prevent modal deadlocks.
+- [~] Maintain consistent visual hierarchy, spacing, contrast and input affordances across all screens.
+- [~] Audit every HUD panel and popup, not only dialogue, for unnecessary screen coverage.
 
 **Acceptance:** player can see the NPC and surrounding scene throughout normal conversation; choices are easy to tap; HUD does not block critical world cues; layout passes narrow/wide and landscape Android checks.
 
@@ -439,3 +439,8 @@ Every recommendation must include:
 ### 2027-01-01 — R14: controls
 - Move the joystick (drag, then DONE), left-handed layout, dead zone choice, reset, and margins for notches and rounded corners. Running no longer flickers at its threshold; steering is gentler near the centre.
 - Section 2 still needs the owner's phone check: walking, driving and notch margins on the device.
+
+### 2027-01-01 — R16: conversations
+- Dialogue is a sheet along the bottom, sized to its content; joystick and edge panels step back; the camera avoids blocked angles.
+- Back / Escape closes the menu, map, phone or conversation before leaving. Conversation text can be set large.
+- Open: a history view of earlier lines; a full audit of the map and phone pages on a device; owner's phone check.
