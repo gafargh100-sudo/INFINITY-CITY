@@ -695,8 +695,8 @@ func _build_settings() -> void:
 	_section("JOYSTICK AND BUTTON SIZE")
 	for choice in [["SMALL", 0.8], ["NORMAL", 1.0], ["LARGE", 1.2]]:
 		_setting_choice("control_size", choice[0], choice[1])
-	_section("WHICH HAND MOVES YOU")
-	for choice in [["LEFT THUMB (USUAL)", false], ["RIGHT THUMB (LEFT-HANDED LAYOUT)", true]]:
+	_section("LAYOUT: RIGHT-HANDED OR LEFT-HANDED")
+	for choice in [["RIGHT-HANDED (JOYSTICK ON THE LEFT)", false], ["LEFT-HANDED (JOYSTICK ON THE RIGHT)", true]]:
 		_setting_choice("left_handed", choice[0], choice[1])
 	_section("JOYSTICK DEAD ZONE")
 	for choice in [["SMALL", 0.10], ["NORMAL", 0.16], ["LARGE (SHAKY THUMBS)", 0.25]]:
