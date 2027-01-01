@@ -604,7 +604,7 @@ func _build_lifestyle() -> void:
 	_section("PERSONAL WELLBEING")
 	_note("Energy %d%%   •   Mood %d%%   •   Health %d%%" % [GameState.energy, GameState.mood, GameState.health])
 	_action("SLEEP  •  RESTORE ENERGY", GameState.home_action.bind("sleep"))
-	_action("COOK A MEAL  •  $15", GameState.home_action.bind("cook"))
+	_action("COOK A MEAL  •  $15  (STAND AT YOUR STOVE)", GameState.home_action.bind("cook"))
 	_action("RELAX AT HOME", GameState.home_action.bind("relax"))
 	_section("EDUCATION")
 	_note("College credits earned: %d. Visit the university to enrol, attend classes and take exams." % GameState.college_credits)

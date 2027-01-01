@@ -11,6 +11,8 @@ const SAVE_BACKUP := SAVE_PATH + ".bak"
 # A copy of the last save made by an earlier version, kept untouched.
 const SAVE_OLD := SAVE_PATH + ".v1"
 const EAT_SECONDS := 5.0
+const COOK_SECONDS := 6.0
+const GROCERY_COST := 15
 const EMPLOYERS := {
 	"metro": {"name":"Metro Logistics","role":"Courier Associate","salary":120,"bonus":35},
 	"bank": {"name":"Infinity City Bank","role":"Customer Assistant","salary":165,"bonus":45},
@@ -260,6 +262,8 @@ var _discovery_timer: float = 0.0
 var held_item: Dictionary = {}
 var eating_time := 0.0
 var meal_collected := ""
+var cooking_time := 0.0
+var at_stove := false  # Set every frame by the city scene.
 var _save_is_good := false
 ## Where to stand after a saved game is loaded.
 var resume_position: Variant = null
@@ -409,6 +413,57 @@ func start_eating() -> bool:
 	eating_time = EAT_SECONDS
 	set_notice("Drinking..." if held_item.kind == "drink" else "Eating...")
 	return true
+
+# A meal you own: in your hands, or packed into your bag.
+func food_item(item_id: String) -> Dictionary:
+	var home := item_id == "home_cooked_meal"
+	return {"name": "Home-Cooked Meal" if home else "Hot Meal", "kind": "food", "hunger": 55, "mood": 0, "energy": 15 if home else 0, "health": 5, "bag": item_id}
+
+func pack_held() -> bool:
+	if not held_item.has("bag") or eating_time > 0.0:
+		return false
+	var item_id := str(held_item.bag)
+	inventory[item_id] = int(inventory.get(item_id, 0)) + 1
+	set_notice("You put your %s in your bag." % str(held_item.name))
+	drop_held()
+	save_game()
+	return true
+
+# Cooking needs the stove, empty hands, groceries and a few seconds.
+func start_cooking() -> bool:
+	if cooking_time > 0.0:
+		return false
+	var problem := ""
+	if is_in_prison or not at_stove:
+		problem = "Stand at your kitchen counter at home to cook."
+	elif not held_item.is_empty():
+		problem = "Your hands are full: %s." % str(held_item.name)
+	elif wallet < GROCERY_COST:
+		problem = "You need $%d for groceries before cooking." % GROCERY_COST
+	if problem != "":
+		set_notice(problem)
+		return false
+	cooking_time = COOK_SECONDS
+	set_notice("Cooking... stay at the counter.")
+	return true
+
+# Call every frame while cooking. Nothing is charged until the food is ready.
+func tick_cooking(delta: float, interrupted: bool) -> void:
+	if cooking_time <= 0.0:
+		return
+	if interrupted or not held_item.is_empty() or wallet < GROCERY_COST:
+		cooking_time = 0.0
+		set_notice("You left the food unfinished. Nothing was used.")
+		return
+	cooking_time -= delta
+	if cooking_time > 0.0:
+		return
+	cooking_time = 0.0
+	wallet -= GROCERY_COST
+	held_item = food_item("home_cooked_meal")
+	set_notice("Your meal is ready. Eat it, or put it in your bag.")
+	save_game()
+	hud_updated.emit()
 
 # Call every frame while eating. Walking off puts the food back in your hands.
 func tick_eating(delta: float, interrupted: bool) -> void:
@@ -1546,10 +1601,13 @@ func _market_service() -> void:
 	var price := int(item.price)
 	if wallet < price:
 		notice = "Riverside Market: %s costs $%d. You have $%d cash. Withdraw from Infinity ATM or the bank if you have savings." % [item.name, price, wallet]
+	elif not held_item.is_empty():
+		notice = "Your hands are full: %s." % str(held_item.name)
 	else:
 		wallet -= price
-		inventory[item_id] = int(inventory.get(item_id, 0)) + 1
-		notice = "Purchased %s for $%d. You now have %d." % [item.name, price, inventory[item_id]]
+		held_item = food_item(item_id)
+		notice = "Purchased %s for $%d. Eat it, or put it in your bag." % [item.name, price]
+	hud_updated.emit()
 	save_game()
 
 func _hospital_service() -> void:
@@ -1720,13 +1778,7 @@ func home_action(action: String) -> void:
 			mood = mini(100, mood + 10)
 			notice = "You slept in your bed. Energy restored." if hunger < 50 else "You slept after eating. Energy restored and health slightly improved."
 		"cook":
-			if wallet < 15:
-				notice = "You need $15 for groceries before cooking."
-			else:
-				wallet -= 15
-				inventory["home_cooked_meal"] = int(inventory.get("home_cooked_meal", 0)) + 1
-				energy = mini(100, energy + 15)
-				notice = "You prepared a meal in your kitchen. One home-cooked meal added to inventory."
+			start_cooking()
 		"relax":
 			advance_game_hours(1)
 			energy = mini(100, energy + 10)
@@ -2353,8 +2405,7 @@ func eat_food(item_id: String = "meal") -> void:
 	if count <= 0:
 		set_notice("You have no food. Visit Riverside Market or Old Town Café to buy something to eat.")
 		return
-	var meal_name := "Home-Cooked Meal" if item_id == "home_cooked_meal" else "Hot Meal"
-	if not hold({"name": meal_name, "kind": "food", "hunger": 55, "mood": 0, "energy": 0, "health": 5}):
+	if not hold(food_item(item_id)):
 		return
 	inventory[item_id] = count - 1
 	if int(inventory[item_id]) <= 0:

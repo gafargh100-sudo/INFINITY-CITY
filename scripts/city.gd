@@ -261,6 +261,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_keep_panel_current(delta)
 	_update_eating(delta)
+	_update_cooking(delta)
 	if not StoryCinematicDirector.is_playing():
 		if Input.is_action_just_pressed("interact"):
 			_on_interaction_pressed()
@@ -3047,7 +3048,35 @@ func _eat_actions() -> Array:
 		if PrisonComplex.table_seat(GameState.player.global_position).is_empty():
 			return []
 		verb = "SIT AND EAT YOUR "
-	return [_action("eat_held", verb + str(GameState.held_item.name).to_upper(), _eat_held)]
+	var actions := [_action("eat_held", verb + str(GameState.held_item.name).to_upper(), _eat_held)]
+	if GameState.held_item.has("bag"):
+		actions.append(_action("pack_held", "PUT YOUR %s IN YOUR BAG" % str(GameState.held_item.name).to_upper(), func(): GameState.pack_held()))
+	return actions
+
+
+const STOVE_SPOT := Vector3(3.7, 0.0, 2.8)  # In front of the kitchen counter at home.
+
+func _stove_actions() -> Array:
+	if not GameState.at_stove or GameState.cooking_time > 0.0 or not GameState.held_item.is_empty():
+		return []
+	return [_action("cook_meal", "COOK A MEAL  •  $%d" % GameState.GROCERY_COST, func(): GameState.start_cooking())]
+
+
+func _update_cooking(delta: float) -> void:
+	var player := GameState.player
+	if not is_instance_valid(player):
+		return
+	GameState.at_stove = GameState.player_inside_home and is_instance_valid(current_home_interior) \
+		and player.global_position.distance_to(current_home_interior.to_global(STOVE_SPOT)) < 2.0
+	if GameState.cooking_time <= 0.0:
+		return
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
+	GameState.tick_cooking(delta, moving or not GameState.at_stove)
+	if GameState.cooking_time > 0.0:
+		player.call("face_direction", Vector3(0.0, 0.0, 1.0))
+		player.call("perform_activity", "serve", 0.3)
+	else:
+		player.call("stand_up")
 
 
 func _eat_held() -> void:
@@ -3103,6 +3132,7 @@ func _available_interactions() -> Array:
 		if _at_venue_counter():
 			actions.append(_action("venue", str(GameState.VENUE_SERVICES[current_building_id].prompt), _use_venue_counter))
 		actions.append_array(_eat_actions())
+		actions.append_array(_stove_actions())
 		actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions

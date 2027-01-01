@@ -120,9 +120,9 @@ Create a canonical action registry and audit every player-facing verb, button, d
 - [ ] Define action contracts for verbs including: approach, talk, greet, ask, offer, help, accept, decline, buy, pay, collect, pick up, carry, store, equip, use, eat, drink, cook, serve, deliver, give, take, open, enter, exit, sit, sleep, work, study, drive, board, ride, park, lock, unlock, repair, treat and complete.
 - [ ] Each action contract defines actor, target, preconditions, animation/physical interaction, state transition, inventory/money/time effects, feedback, failure cases and persistence.
 - [ ] Add contextual action resolution so the same verb behaves correctly for the selected target and situation.
-- [ ] **Collect meal:** player must physically approach the prepared/served meal, trigger a pickup/receive action, see the meal transfer into a hand/carry state or inventory, and then eat/consume it through a distinct action. Only then should inventory, hunger/energy and world state update. A phone notification or counter increment alone is not collection.
-- [ ] **Buy vs collect vs eat:** buying pays and creates a fulfilment state; collecting receives the physical item; eating consumes it. Do not collapse these into one action unless the actual interaction is explicitly a direct handover/eat.
-- [ ] **Cook vs receive:** cooking requires ingredients, a cooking station and an authored cooking interaction; it creates a prepared meal at a world location. Receiving a meal requires a handover or pickup.
+- [~] **Collect meal:** player must physically approach the prepared/served meal, trigger a pickup/receive action, see the meal transfer into a hand/carry state or inventory, and then eat/consume it through a distinct action. Only then should inventory, hunger/energy and world state update. A phone notification or counter increment alone is not collection.
+- [~] **Buy vs collect vs eat:** buying pays and creates a fulfilment state; collecting receives the physical item; eating consumes it. Do not collapse these into one action unless the actual interaction is explicitly a direct handover/eat.
+- [~] **Cook vs receive:** cooking requires ingredients, a cooking station and an authored cooking interaction; it creates a prepared meal at a world location. Receiving a meal requires a handover or pickup.
 - [ ] **Deliver:** require the correct carried item, travel to the recipient/drop-off, perform handover, and only then complete the objective and grant payment.
 - [ ] **Enter/exit/board/drive:** physically move between world states with correct position, collision, animation, camera and input ownership.
 - [ ] Remove or rename misleading verbs where a physical action cannot yet be implemented.
@@ -449,3 +449,9 @@ Every recommendation must include:
 - Each person keeps trust, warmth and fear with dated reasons; temperament changes how much they scare; feelings ease with time and are saved.
 - Observable in greetings, "What do you think of me?", refusing to walk with you, and keeping their distance when badly frightened.
 - Open: confidence, stress, frustration and ambition; motives driving schedules; the other five domains.
+
+### 2027-01-01 — R18: buy, cook, carry, eat (Section 4)
+- Riverside Market puts the meal in your hands; you eat it or pack it into your bag. Full hands are not charged.
+- Cooking happens at your kitchen counter, takes a few seconds, is paid only when finished, and leaves the meal in your hands. Home-cooked food now gives its energy when eaten.
+- Checked by the actions suite. Not confirmed on a phone.
+- Open: a visible seller handover and stocked shelves; ingredients as separate items; delivery jobs must require the carried item; the wider verb audit.

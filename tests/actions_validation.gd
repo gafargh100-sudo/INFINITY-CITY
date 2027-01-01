@@ -269,6 +269,54 @@ func _run() -> void:
 	_check(GameState.wallet == money, "a damaged save falls back to the backup")
 	GameState.drop_held()
 
+	# The market hands you the meal; it can be packed away.
+	GameState.wallet = 100
+	GameState.inventory.erase("meal")
+	GameState._market_service()
+	var price := int(GameState.SHOP_ITEMS["meal"].price)
+	_check(str(GameState.held_item.get("name")) == "Hot Meal" and not GameState.inventory.has("meal") and GameState.wallet == 100 - price, "a bought meal is in your hands")
+	GameState._market_service()
+	_check(GameState.wallet == 100 - price, "full hands are not charged at the market")
+	_check(_ids().has("pack_held"), "packing it is offered")
+	_check(GameState.pack_held() and GameState.held_item.is_empty() and int(GameState.inventory.get("meal", 0)) == 1, "it goes into the bag")
+
+	# Home cooking: at the stove, takes time, paid when ready.
+	GameState.wallet = 100
+	GameState.inventory.erase("home_cooked_meal")
+	player.global_position = Vector3(40, 0.2, 40)
+	await _frames(5)
+	GameState.home_action("cook")
+	_check(GameState.cooking_time == 0.0 and GameState.wallet == 100 and not GameState.inventory.has("home_cooked_meal"), "no cooking away from the kitchen")
+	for location in city.MAP_SCRIPT.LOCATIONS:
+		if str(location.id) == "player_home":
+			city._enter_destination_building(location)
+	await _frames(20)
+	_check(not _ids().has("cook_meal"), "no cook action at the door")
+	player.global_position = city.current_home_interior.to_global(city.STOVE_SPOT) + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	await _frames(10)
+	_check(_ids().has("cook_meal"), "the stove offers cooking")
+	GameState.start_cooking()
+	await _frames(30)
+	player.global_position += Vector3(-4, 0, 0)
+	await _frames(10)
+	_check(GameState.cooking_time == 0.0 and GameState.wallet == 100 and GameState.held_item.is_empty(), "walking away cancels without charge")
+	player.global_position = city.current_home_interior.to_global(city.STOVE_SPOT) + Vector3(0, 0.2, 0)
+	await _frames(10)
+	GameState.start_cooking()
+	await _frames(30)
+	_check(GameState.held_item.is_empty(), "the food is not ready at once")
+	await _frames(int(GameState.COOK_SECONDS * 60) + 20)
+	_check(str(GameState.held_item.get("name")) == "Home-Cooked Meal" and GameState.wallet == 85, "the finished meal is in your hands")
+	GameState.pack_held()
+	GameState.energy = 40
+	GameState.hunger = 20
+	GameState.eat_food("home_cooked_meal")
+	await _frames(int(GameState.EAT_SECONDS * 60) + 30)
+	_check(GameState.hunger == 75 and GameState.energy == 55 and GameState.held_item.is_empty(), "eating it from the bag feeds you (%d, %d)" % [GameState.hunger, GameState.energy])
+	city._exit_destination_building()
+	await _frames(10)
+
 	# Prison: collect the tray, carry it to a table, sit and eat.
 	GameState.arrest_player()
 	await _frames(30)
