@@ -36,7 +36,7 @@ const LINES := {
 	"recommend": ["SUGGEST A PLACE", "You should try the Harbor Grill when you get a chance."],
 	"agree_go": ["I'LL CHECK IT OUT", "Good call. I will go and have a look."],
 	"not_keen": ["NOT MY THING", "That is not really my kind of thing."],
-	"ask_memory": ["OUR LAST CHAT", "Do you remember our previous conversation?"],
+	"ask_memory": ["WHAT DO YOU THINK OF ME?", "Do you remember our talks? What do you make of me?"],
 	"ask_followup": ["ANYTHING ELSE?", "Is there anything else on your mind?"],
 	"ask_story": ["WHY ARE YOU HERE?", "How did you end up in here?"],
 	"ask_time_inside": ["HOW LONG LEFT?", "How long do you have left?"],

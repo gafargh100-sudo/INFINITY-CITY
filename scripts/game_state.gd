@@ -205,6 +205,8 @@ const PRISON_SENTENCE := 1200.0
 const PERSONALITY = preload("res://scripts/personality.gd")
 ## What people remember about you, by their id ("hurt").
 var npc_memory: Dictionary = {}
+## Trust, warmth and fear toward the player, by person (see Feelings).
+var npc_feelings: Dictionary = {}
 var treated_on: Dictionary = {}
 var jobs_done: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
@@ -969,6 +971,8 @@ func talk_to_npc(npc: Node3D) -> void:
 		to_player.y = 0.0
 		if to_player.length_squared() > 0.01:
 			npc.rotation.y = atan2(-to_player.x, -to_player.z)
+	_feel_promise(npc_id)
+	Feelings.feel(npc_id, "chat")
 	var previous_encounters: Array = social_memories.get(npc_id, []).duplicate(true)
 	relationships[npc_id] = int(relationships.get(npc_id, 0)) + 1
 	record_social_memory(npc_id, "conversation")
@@ -977,7 +981,8 @@ func talk_to_npc(npc: Node3D) -> void:
 	if not pending_promise.is_empty() and str(pending_promise.get("status", "")) == "open":
 		notice += "\nYou remember telling %s you would help. They are still waiting." % npc_name
 	if bool(npc.get("is_citizen")):
-		notice = "%s: %s" % [npc_name, PERSONALITY.greeting(npc_id, str(npc_memory.get(npc_id, "")), affinity)]
+		var felt_line := Feelings.greeting(npc_id)
+		notice = "%s: %s" % [npc_name, felt_line if not felt_line.is_empty() else PERSONALITY.greeting(npc_id, str(npc_memory.get(npc_id, "")), affinity)]
 	elif bool(npc.get("is_attendant")):
 		var role := str(npc.get("attendant_role"))
 		match role:
@@ -1232,6 +1237,17 @@ func _offer_treat() -> void:
 	var at := maxi(0, dialogue_choices.size() - 1)
 	dialogue_choices.insert(at, {"id":"treat","label":"BUY THEM A DRINK • $%d" % TREAT_PRICE,"player_line":"Here, have a drink on me."})
 
+func _feel_promise(npc_id: String) -> void:
+	var promise: Dictionary = npc_promises.get(npc_id, {})
+	var outcome: String = {"completed": "kept_promise", "broken": "broke_promise"}.get(str(promise.get("status", "")), "")
+	if outcome.is_empty():
+		return
+	var key := "%s %s %d" % [outcome, str(promise.get("type", "")), int(promise.get("day", 0))]
+	var felt := Feelings.of(npc_id)
+	if str(felt.done.get("promise", "")) != key:
+		Feelings.feel(npc_id, outcome)
+		npc_feelings[npc_id].done["promise"] = key
+
 func respond_to_dialogue(choice_index: int) -> void:
 	if not dialogue_active or choice_index < 0 or choice_index >= dialogue_choices.size():
 		return
@@ -1250,6 +1266,10 @@ func respond_to_dialogue(choice_index: int) -> void:
 	var engine_reply: String = CONVERSATION.reply(choice_id, context)
 	if not engine_reply.is_empty():
 		reply = "%s: %s" % [dialogue_npc_name, engine_reply]
+	if choice_id in ["compliment", "joke", "encourage", "cheer_up", "wish_luck"]:
+		Feelings.feel(dialogue_npc_id, "kind_words")
+	elif choice_id in ["offer_help", "accept_help"]:
+		Feelings.feel(dialogue_npc_id, "offered_help")
 	match choice_id:
 		"treat":
 			if wallet >= TREAT_PRICE:
@@ -1257,6 +1277,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 				treated_on[dialogue_npc_id] = world_day
 				var forgiven := str(npc_memory.get(dialogue_npc_id, "")) == "hurt"
 				npc_memory[dialogue_npc_id] = "kind"
+				Feelings.feel(dialogue_npc_id, "drink")
 				relationships[dialogue_npc_id] = int(relationships.get(dialogue_npc_id, 0)) + 1
 				reply = "%s: %s" % [dialogue_npc_name, "All right. That doesn't undo it, but I hear you." if forgiven else "For me? That's kind. I won't forget it."]
 		"story_start":
@@ -1341,7 +1362,7 @@ func respond_to_dialogue(choice_index: int) -> void:
 				"university":
 					reply = "%s: The Education app has course information, tuition and enrolment." % dialogue_npc_name
 		"ask_memory":
-			reply = "%s: I remember. %s" % [dialogue_npc_name, get_social_memory_summary(dialogue_npc_id)]
+			reply = "%s: I remember. %s %s" % [dialogue_npc_name, get_social_memory_summary(dialogue_npc_id), Feelings.opinion(dialogue_npc_id)]
 		"check_promise":
 			var current_promise: Dictionary = npc_promises.get(dialogue_npc_id, {})
 			var promise_detail := str(current_promise.get("detail", "the help you offered"))
@@ -1355,7 +1376,9 @@ func respond_to_dialogue(choice_index: int) -> void:
 				reply = "%s: I remember. You told me %s. I have not forgotten that. I will let you know when I need your help." % [dialogue_npc_name, promise_detail]
 		"invite_hangout":
 			var invited_npc := _find_talkable_npc(dialogue_npc_id)
-			if is_instance_valid(invited_npc) and not bool(invited_npc.get("is_companion")) and not bool(invited_npc.get("is_attendant")) and not bool(invited_npc.get("is_inmate")) and not bool(invited_npc.get("is_guard")):
+			if Feelings.mood(dialogue_npc_id) in ["afraid", "angry", "wary"]:
+				reply = "%s: No. Not with you. %s" % [dialogue_npc_name, Feelings.opinion(dialogue_npc_id)]
+			elif is_instance_valid(invited_npc) and not bool(invited_npc.get("is_companion")) and not bool(invited_npc.get("is_attendant")) and not bool(invited_npc.get("is_inmate")) and not bool(invited_npc.get("is_guard")):
 				invited_npc.set("is_companion", true)
 				reply = "%s: Sure. It will be nice to get out of my usual routine. Lead the way; I will walk with you." % dialogue_npc_name
 				record_social_memory(dialogue_npc_id, "accepted_hangout_invitation")
@@ -2667,6 +2690,7 @@ func save_game() -> void:
 	config.set_value("progress", "brad_network_job_target", brad_network_job_target)
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("people", "memory", npc_memory)
+	config.set_value("people", "feelings", npc_feelings)
 	config.set_value("people", "treated_on", treated_on)
 	config.set_value("work", "jobs_done", jobs_done)
 	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
@@ -2929,6 +2953,7 @@ func load_game() -> void:
 	brad_network_job_target = config.get_value("progress", "brad_network_job_target", brad_network_job_target)
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	npc_memory = config.get_value("people", "memory", {})
+	npc_feelings = config.get_value("people", "feelings", {})
 	treated_on = config.get_value("people", "treated_on", {})
 	jobs_done = config.get_value("work", "jobs_done", {})
 	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))

@@ -314,6 +314,7 @@ func _apply_damage(damage: int, melee: bool, attacker: Node3D = null, impact_for
 	var innocent := not is_aggressor()
 	if by_player and innocent and not is_inmate and not is_guard:
 		GameState.npc_memory[npc_id] = "hurt"
+		Feelings.feel(npc_id, "hit")
 		_alert_witnesses()
 	if by_player and not is_attendant and not is_companion and not is_meeting and health > 0:
 		# Their temperament decides; the badly hurt always run.
@@ -505,6 +506,7 @@ func _alert_witnesses() -> void:
 func witness_violence(victim: Node3D) -> void:
 	if defeated or is_inmate or is_guard or is_attendant or is_companion or is_meeting or fight_timer > 0.0 or flee_timer > 0.0:
 		return
+	Feelings.feel(npc_id, "saw_violence", str(victim.get("npc_name")))
 	match str(PERSONALITY.of(npc_id).witness):
 		"flee":
 			flee_timer = 6.0
@@ -534,7 +536,10 @@ func _restore_hit_pose(delta: float) -> void:
 	if is_instance_valid(character_model):
 		character_model.rotation = character_model.rotation.lerp(character_rest_rotation, minf(1.0, delta * 8.0))
 
+## Keeps their distance: badly frightened, or let down and no longer a friend.
 func should_avoid_player_after_broken_promise() -> bool:
+	if int(Feelings.of(npc_id).fear) >= 60:
+		return true
 	var promise: Dictionary = GameState.npc_promises.get(npc_id, {})
 	return str(promise.get("status", "")) == "broken" and int(GameState.relationships.get(npc_id, 0)) <= 0
 

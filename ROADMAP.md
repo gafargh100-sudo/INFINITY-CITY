@@ -41,10 +41,10 @@ Build a convincing, persistent 3D human-life simulation in an original contempor
 Implement the six domains through named NPCs, daily routines, branching conversations, world events and consequential choices. This is an experiential life-simulation layer, not six disconnected lesson menus.
 
 ### 1. Human nature
-- [ ] NPC-specific emotional state: trust, fear, confidence, stress, affection, frustration and ambition, with bounded and explainable changes.
+- [~] NPC-specific emotional state: trust, fear, confidence, stress, affection, frustration and ambition, with bounded and explainable changes.
 - [ ] Motives and needs influence schedules, dialogue, willingness to help, conflict and opportunities.
-- [ ] NPCs remember meaningful player actions, promises, help, betrayals and unresolved conflicts.
-- [ ] Emotional reactions are contextual, gradual and not reduced to one universal morality score.
+- [~] NPCs remember meaningful player actions, promises, help, betrayals and unresolved conflicts.
+- [~] Emotional reactions are contextual, gradual and not reduced to one universal morality score.
 
 ### 2. Ethics
 - [ ] Choices model integrity, responsibility, fairness, loyalty and consequences.
@@ -444,3 +444,8 @@ Every recommendation must include:
 - Dialogue is a sheet along the bottom, sized to its content; joystick and edge panels step back; the camera avoids blocked angles.
 - Back / Escape closes the menu, map, phone or conversation before leaving. Conversation text can be set large.
 - Open: a history view of earlier lines; a full audit of the map and phone pages on a device; owner's phone check.
+
+### 2027-01-01 — R17: feelings (first slice of Section 1)
+- Each person keeps trust, warmth and fear with dated reasons; temperament changes how much they scare; feelings ease with time and are saved.
+- Observable in greetings, "What do you think of me?", refusing to walk with you, and keeping their distance when badly frightened.
+- Open: confidence, stress, frustration and ambition; motives driving schedules; the other five domains.

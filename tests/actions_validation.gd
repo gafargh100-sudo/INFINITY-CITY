@@ -178,6 +178,43 @@ func _run() -> void:
 	_check(not city.phone_panel.visible and not get_tree().quit_on_go_back, "back closes the phone, not the game")
 	GameState.set_setting("text_size", 1.0)
 
+	# People feel things about you, for reasons they can tell you.
+	var who := "citizen_test_friendly"
+	var shy := who
+	for i in 200:
+		var temper: String = preload("res://scripts/personality.gd").type_of("citizen_%d" % i)
+		if temper == "friendly": who = "citizen_%d" % i
+		if temper == "cautious": shy = "citizen_%d" % i
+	GameState.npc_feelings.clear()
+	_check(Feelings.mood(who) == "" and Feelings.greeting(who) == "", "a stranger has no strong feelings")
+	for i in 20:
+		Feelings.feel(who, "kind_words")
+	_check(int(Feelings.of(who).warmth) == 55, "repeating a compliment does not farm affection")
+	Feelings.feel(who, "drink")
+	Feelings.feel(who, "kept_promise")
+	_check(Feelings.mood(who) == "fond" and "kept your word" in Feelings.opinion(who), "keeping your word makes them fond, and they say why: %s" % Feelings.opinion(who))
+	Feelings.feel(shy, "hit")
+	_check(Feelings.mood(shy) == "afraid" and "you hit me" in Feelings.opinion(shy) and Feelings.greeting(shy) != "", "hitting someone frightens them")
+	Feelings.feel(who, "hit")
+	_check(int(Feelings.of(shy).fear) > int(Feelings.of(who).fear), "a cautious person scares more easily than a friendly one")
+	var day: int = GameState.world_day
+	GameState.world_day += 10
+	_check(Feelings.mood(shy) != "afraid" and int(Feelings.of(shy).fear) < 10, "fear fades with the days")
+	GameState.world_day = day
+	GameState.npc_feelings.clear()
+	GameState.npc_promises[who] = {"status": "broken", "type": "help", "day": day, "detail": "x"}
+	GameState._feel_promise(who)
+	GameState._feel_promise(who)
+	_check(int(Feelings.of(who).trust) == 22 and Feelings.mood(who) != "", "a broken promise is felt once, not every visit")
+	GameState.npc_promises.erase(who)
+	Feelings.feel(who, "hit")
+	GameState.save_game()
+	var felt: Dictionary = GameState.npc_feelings[who].duplicate(true)
+	GameState.npc_feelings = {}
+	GameState.load_game()
+	_check(GameState.npc_feelings.get(who, {}).get("trust", -1) == felt.trust, "feelings survive saving and loading")
+	GameState.npc_feelings.clear()
+
 	GameState.notice = "QUIET CHANGE"
 	city.mission_label.text = "stale"
 	await _frames(30)
