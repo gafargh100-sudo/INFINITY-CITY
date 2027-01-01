@@ -66,7 +66,8 @@ func _physics_process(delta: float) -> void:
 	var joystick := get_tree().get_first_node_in_group("mobile_movement_joystick")
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
 		var analog: Vector2 = joystick.get_move_vector()
-		steer = clampf(steer + analog.x, -1.0, 1.0)
+		# Small thumb movements steer gently for parking; the edge is full lock.
+		steer = clampf(steer + signf(analog.x) * pow(absf(analog.x), 1.5), -1.0, 1.0)
 	var gas := Input.get_action_strength("move_forward")
 	var brake := Input.get_action_strength("move_back")
 	if exit_requested:

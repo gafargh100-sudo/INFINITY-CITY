@@ -88,15 +88,15 @@ Implement the six domains through named NPCs, daily routines, branching conversa
 
 ## Section 2 — Analog controller and touch movement
 
-- [ ] Inspect current joystick implementation and identify why the control feels undersized and why a small touch drift triggers walk/push/run before the finger settles.
-- [ ] Make the joystick larger and user-positionable within safe screen bounds; allow comfortable touch movement without accidental UI overlap.
-- [ ] Support pointer/finger capture: movement remains attached to the initiating touch until release, with no jump when the finger first lands or crosses the visual knob.
-- [ ] Add a configurable inner dead zone, stable direction sampling and speed hysteresis so tiny finger motion does not trigger locomotion.
-- [ ] Separate walk, jog and run thresholds with hysteresis and short input smoothing; transitions should be immediate when intentionally crossed but stable near thresholds.
-- [ ] Ensure release reliably returns to idle and a second finger cannot steal the active joystick touch.
-- [ ] Persist joystick position/scale and provide a reset-to-default option.
-- [ ] Check thumb reach, left/right-handed layouts, different aspect ratios and safe areas.
-- [ ] Tune driving separately: low-speed precision, steering response, acceleration and braking must not inherit on-foot thresholds blindly.
+- [~] Inspect current joystick implementation and identify why the control feels undersized and why a small touch drift triggers walk/push/run before the finger settles.
+- [~] Make the joystick larger and user-positionable within safe screen bounds; allow comfortable touch movement without accidental UI overlap.
+- [~] Support pointer/finger capture: movement remains attached to the initiating touch until release, with no jump when the finger first lands or crosses the visual knob.
+- [~] Add a configurable inner dead zone, stable direction sampling and speed hysteresis so tiny finger motion does not trigger locomotion.
+- [~] Separate walk, jog and run thresholds with hysteresis and short input smoothing; transitions should be immediate when intentionally crossed but stable near thresholds.
+- [~] Ensure release reliably returns to idle and a second finger cannot steal the active joystick touch.
+- [~] Persist joystick position/scale and provide a reset-to-default option.
+- [~] Check thumb reach, left/right-handed layouts, different aspect ratios and safe areas.
+- [~] Tune driving separately: low-speed precision, steering response, acceleration and braking must not inherit on-foot thresholds blindly.
 
 **Acceptance:** no unintended movement while the player places or repositions a thumb; stable walk at low input; deliberate run threshold; reliable release; no touch conflicts; tested walking and driving on Android at multiple screen sizes.
 
@@ -254,7 +254,7 @@ The game still looks like a cartoon. The target is an appearance that matches re
 - [~] SIT shows only beside something you can sit on: chairs, benches, sofas, beds, prison bunks and prison dining benches. No chair appears from nowhere.
 - [~] LIE DOWN beside a bed at home, a hospital bed or your prison bunk; lying slowly restores energy.
 - [~] SLEEP in your own bed or bunk from 19:00 skips to 07:00 behind a fade; sentences and job deadlines are not skipped.
-- [~] Other people use the same chairs and beds (they still make their own bench when they sit).
+- [~] Other people use the same chairs and beds (done in R13).
 - [ ] Check how the downloaded character model lines up on each piece of furniture, on the phone.
 
 ## Suggested build order
@@ -435,3 +435,7 @@ Every recommendation must include:
 - Other characters sit only on real furniture, walking to a free seat nearby; no more bench props appearing under them. Two people never take the same place.
 - Cells are 0.5 m deeper with a bench on each side wall, to sit facing or beside a cellmate. The cellmate joins when you sit, and sleeps on the top bunk at night.
 - Yard benches can be sat on. Not confirmed on a phone.
+
+### 2027-01-01 — R14: controls
+- Move the joystick (drag, then DONE), left-handed layout, dead zone choice, reset, and margins for notches and rounded corners. Running no longer flickers at its threshold; steering is gentler near the centre.
+- Section 2 still needs the owner's phone check: walking, driving and notch margins on the device.

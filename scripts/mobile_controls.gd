@@ -18,6 +18,14 @@ var _touch_index := -1
 var _mouse_active := false
 var _active := false
 var horn_button: Button
+## Left-handed: the stick goes to the right and the buttons to the left.
+var left_handed := false
+## Notches and rounded corners: left, top, right, bottom. Tests may set it.
+var safe_override := Vector4(-1, -1, -1, -1)
+var _laid_out := []
+var placing := false
+var _place_finger := -1
+var done_button: Button
 var combat_button: Button
 var jump_button: Button
 var sprint_button: Button
@@ -64,6 +72,19 @@ func _ready() -> void:
 	joystick_label.add_theme_font_size_override("font_size", 15)
 	joystick_label.modulate = Color(0.92, 0.95, 0.98, 0.86)
 	overlay.add_child(joystick_label)
+	done_button = Button.new()
+	done_button.text = "DRAG THE JOYSTICK  •  DONE"
+	done_button.add_theme_font_size_override("font_size", 22)
+	done_button.focus_mode = Control.FOCUS_NONE
+	done_button.anchor_left = 0.5
+	done_button.anchor_right = 0.5
+	done_button.offset_left = -200.0
+	done_button.offset_right = 200.0
+	done_button.offset_top = 150.0
+	done_button.offset_bottom = 222.0
+	done_button.visible = false
+	done_button.pressed.connect(finish_placing)
+	overlay.add_child(done_button)
 	vehicle_accelerate_button.modulate = Color(0.74, 1.0, 0.78, 0.96)
 	vehicle_brake_button.modulate = Color(1.0, 0.74, 0.72, 0.96)
 	sprint_button.modulate = Color(0.86, 0.91, 1.0, 0.96)
@@ -72,7 +93,9 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var chosen := float(GameState.settings.get("control_size", 1.0))
-	if not is_equal_approx(chosen, _size):
+	var layout := [get_viewport().get_visible_rect().size, bool(GameState.settings.get("left_handed", false)), insets(), GameState.settings.get("stick_spot", Vector2.ZERO)]
+	if not is_equal_approx(chosen, _size) or (layout != _laid_out and not placing):
+		_laid_out = layout
 		apply_size(chosen)
 	var vehicle := get_tree().get_first_node_in_group("owned_player_vehicle")
 	var driving := is_instance_valid(vehicle) and is_instance_valid(vehicle.get("driver"))
@@ -118,6 +141,7 @@ func _process(_delta: float) -> void:
 
 func _on_visibility_changed() -> void:
 	if not visible:
+		finish_placing()
 		release_all()
 
 func _notification(what: int) -> void:
@@ -126,15 +150,97 @@ func _notification(what: int) -> void:
 		for action in ["jump", "sprint", "shoot", "horn", "move_forward", "move_back", "kick", "block", "dodge", "switch_weapon", "reload"]:
 			Input.action_release(action)
 
-func _get_default_center() -> Vector2:
-	var size := get_viewport().get_visible_rect().size
-	return Vector2(radius + 46.0, size.y - radius - 46.0)
+## How far the phone's notch and corners reach into the game's picture.
+func insets() -> Vector4:
+	if safe_override.x >= 0.0:
+		return safe_override
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var to_view := get_viewport().get_screen_transform().affine_inverse()
+	var view := get_viewport().get_visible_rect().size
+	var from := to_view * safe.position
+	var to := to_view * safe.end
+	return Vector4(maxf(from.x, 0.0), maxf(from.y, 0.0), maxf(view.x - to.x, 0.0), maxf(view.y - to.y, 0.0))
 
-## A thumb may land anywhere in the lower left corner, not only on the circle.
+
+func _side_inset() -> float:
+	return insets().z if left_handed else insets().x
+
+
+# Screen x for a distance in from the stick's side, and back again.
+func _from_side(distance: float) -> float:
+	return get_viewport().get_visible_rect().size.x - distance if left_handed else distance
+
+
+# [in from the side, up from the bottom], kept clear of the buttons beside it.
+func _clamp_spot(spot: Vector2) -> Vector2:
+	var height := get_viewport().get_visible_rect().size.y
+	return Vector2(clampf(spot.x, radius + 14.0 + _side_inset(), maxf(336.0 - radius, radius + 14.0) + _side_inset()),
+			clampf(spot.y, radius + 10.0 + insets().w, maxf(height * 0.55 - radius * 0.5, radius + 10.0)))
+
+
+func _get_default_center() -> Vector2:
+	var spot: Vector2 = GameState.settings.get("stick_spot", Vector2.ZERO)
+	if spot == Vector2.ZERO:
+		spot = Vector2(radius + 46.0 + _side_inset(), radius + 46.0 + insets().w)
+	spot = _clamp_spot(spot)
+	return Vector2(_from_side(spot.x), get_viewport().get_visible_rect().size.y - spot.y)
+
+
+## A thumb may land anywhere in the lower corner, not only on the circle.
 func _in_stick_zone(at: Vector2) -> bool:
 	var size := get_viewport().get_visible_rect().size
+	var across := size.x - at.x if left_handed else at.x
 	# Stops short of the SIT button, whose taps the stick would otherwise swallow.
-	return at.x <= minf(size.x * 0.25, 320.0) and at.y >= size.y * 0.45
+	return across <= minf(size.x * 0.25, 320.0) + _side_inset() and at.y >= size.y * 0.45
+
+
+## Drag the stick to where your thumb rests, then press DONE.
+func begin_placing() -> void:
+	release_all()
+	placing = true
+	done_button.visible = true
+
+
+func finish_placing() -> void:
+	if not placing:
+		return
+	placing = false
+	_place_finger = -1
+	done_button.visible = false
+	GameState.set_setting("stick_spot", GameState.settings.get("stick_spot", Vector2.ZERO))
+
+
+func _place(at: Vector2) -> void:
+	var view := get_viewport().get_visible_rect().size
+	GameState.settings.stick_spot = _clamp_spot(Vector2(view.x - at.x if left_handed else at.x, view.y - at.y))
+	_move_label()
+	_overlay.queue_redraw()
+
+
+func _placing_input(event: InputEvent) -> void:
+	if not (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion):
+		return
+	if done_button.get_global_rect().has_point(event.position):
+		return
+	if event is InputEventScreenTouch:
+		_place_finger = event.index if event.pressed else -1
+		if event.pressed:
+			_place(event.position)
+	elif event is InputEventScreenDrag and event.index == _place_finger:
+		_place(event.position)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_place(event.position)
+	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		_place(event.position)
+	get_viewport().set_input_as_handled()
+
+
+func _move_label() -> void:
+	var centre := _get_default_center()
+	joystick_label.position = Vector2(centre.x - 58.0, centre.y - radius - 32.0)
+
 
 func _draw_joystick(draw_layer: Control) -> void:
 	if not _active:
@@ -179,6 +285,9 @@ func _second_finger(event: InputEventScreenTouch) -> void:
 			return
 
 func _input(event: InputEvent) -> void:
+	if placing:
+		_placing_input(event)
+		return
 	if event is InputEventScreenTouch:
 		_second_finger(event)
 	# A hidden joystick must not swallow taps meant for the map or phone.
@@ -226,7 +335,8 @@ func _update_stick(position: Vector2) -> void:
 	if _driving_mode:
 		raw_vector.y = 0.0
 	# Counted from the edge of the dead zone, so movement starts gently.
-	var push := clampf((raw_vector.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 0.0, 1.0)
+	var dead := float(GameState.settings.get("dead_zone", DEAD_ZONE))
+	var push := clampf((raw_vector.length() - dead) / (1.0 - dead), 0.0, 1.0)
 	_stick_vector = raw_vector.normalized() * push
 	var overlay_control := get_child(0) as Control
 	if is_instance_valid(overlay_control):
@@ -267,17 +377,20 @@ func _make_right_button(parent: Control, caption: String, action: String, y_anch
 func apply_size(chosen: float) -> void:
 	_size = clampf(chosen, 0.8, 1.2)
 	radius = JOYSTICK_RADIUS * _size
+	left_handed = bool(GameState.settings.get("left_handed", false))
+	var safe := insets()
 	for entry in _sized_buttons:
 		var button: Button = entry[0]
 		var plain: Vector2 = entry[1] * _size
-		var right := -14.0 - int(entry[2]) * (plain.x + 12.0)
+		var inward := 14.0 + (safe.x if left_handed else safe.z) + int(entry[2]) * (plain.x + 12.0)
 		button.custom_minimum_size = plain
-		button.offset_left = right - plain.x
-		button.offset_right = right
-		button.offset_top = 0.0
-		button.offset_bottom = plain.y
+		button.anchor_left = 0.0 if left_handed else 1.0
+		button.anchor_right = button.anchor_left
+		button.offset_left = inward if left_handed else -inward - plain.x
+		button.offset_right = button.offset_left + plain.x
+		button.offset_top = -safe.w
+		button.offset_bottom = plain.y - safe.w
 		button.add_theme_font_size_override("font_size", roundi(16.0 * _size))
 	release_all()
-	var centre := _get_default_center()
-	joystick_label.position = Vector2(centre.x - 58.0, centre.y - radius - 32.0)
+	_move_label()
 	_overlay.queue_redraw()

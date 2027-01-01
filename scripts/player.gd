@@ -494,6 +494,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+var _stick_running := false
+
+## Where the stick counts as being: running begins near the edge and is only
+## lost on easing well back.
+func steady_push(push: float) -> float:
+	_stick_running = push >= (0.82 if _stick_running else 0.94)
+	return 1.0 if _stick_running else minf(push, 0.92)
+
+
 ## A gentle push walks, a further one jogs, and all the way runs.
 static func stick_speed(push: float, top: float) -> float:
 	if push <= 0.0:
@@ -523,7 +532,9 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(joystick) and joystick.has_method("get_move_vector"):
 		var analog_vector: Vector2 = joystick.get_move_vector()
 		if analog_vector.length() > 0.01:
-			input_vector = analog_vector
+			input_vector = analog_vector.normalized() * steady_push(analog_vector.length())
+		else:
+			_stick_running = false
 	var move_amount := clampf(input_vector.length(), 0.0, 1.0)
 	# Pushing the stick gets you up, even with furniture in the way.
 	if move_amount > 0.2 and (sitting or lying):

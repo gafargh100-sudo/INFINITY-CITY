@@ -250,7 +250,7 @@ func set_light_mode(on: bool) -> void:
 	if not on:
 		GameZoneAssets.resume()
 
-var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high", "control_size": 1.0}
+var settings := {"look_sensitivity": 1.0, "volume": 1.0, "route_arrows": true, "show_fps": false, "graphics": "high", "control_size": 1.0, "left_handed": false, "dead_zone": 0.16, "stick_spot": Vector2.ZERO}
 var _discovery_timer: float = 0.0
 
 # What is in the player's hands: nothing, food, a drink or a load for a job.

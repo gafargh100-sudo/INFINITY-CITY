@@ -99,6 +99,58 @@ func _run() -> void:
 		await get_tree().process_frame
 		var tops: Array = [city.mobile_controls.jump_button.get_global_rect(), city.mobile_controls.combat_extras["kick"].get_global_rect()]
 		_check(is_equal_approx(stick.radius, stick.JOYSTICK_RADIUS * chosen) and not tops[0].intersects(tops[1]) and stick._in_stick_zone(stick._get_default_center()) and not stick._in_stick_zone(city.sit_button.global_position), "controls resize to %.1f without overlapping" % chosen)
+	# Left-handed layout, a moved stick, notches and reset.
+	GameState.set_setting("left_handed", true)
+	await _frames(5)
+	var jump_rect: Rect2 = stick.jump_button.get_global_rect()
+	_check(stick._get_default_center().x > view.x * 0.7 and jump_rect.position.x < 40.0 and stick._in_stick_zone(Vector2(view.x - 60, view.y - 60)) and not stick._in_stick_zone(Vector2(60, view.y - 60)), "left-handed: stick on the right, buttons on the left")
+	var mirrored: Array = [city.sit_button, city.lie_button, city.leave_button].map(func(b: Button) -> Rect2: return b.get_global_rect())
+	_check(mirrored.all(func(r: Rect2) -> bool: return not stick._in_stick_zone(r.position) and not stick._in_stick_zone(r.end) and r.end.x <= view.x and r.position.x >= 0.0), "left-handed: the stick covers none of the centre buttons")
+	GameState.set_setting("left_handed", false)
+	await _frames(5)
+	stick.safe_override = Vector4(60, 0, 44, 20)
+	await _frames(5)
+	jump_rect = stick.jump_button.get_global_rect()
+	_check(jump_rect.end.x <= view.x - 44.0 and stick._get_default_center().x - stick.radius >= 60.0 and stick._get_default_center().y + stick.radius <= view.y - 20.0, "controls keep clear of notches and corners")
+	stick.safe_override = Vector4(0, 0, 0, 0)
+	stick.begin_placing()
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = Vector2(200, view.y - 260)
+	touch.pressed = true
+	stick._input(touch)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(215, view.y - 250)
+	stick._input(drag)
+	_check(stick.get_move_vector() == Vector2.ZERO, "placing the stick does not walk you")
+	stick.finish_placing()
+	await _frames(5)
+	_check(stick._get_default_center().distance_to(Vector2(215, view.y - 250)) < 1.0 and GameState.settings.stick_spot == Vector2(215, 250), "the stick stays where you drag it")
+	touch.position = Vector2(20, 100)
+	stick.begin_placing()
+	stick._input(touch)
+	stick.finish_placing()
+	var held: Vector2 = stick._get_default_center()
+	_check(held.x - stick.radius >= 0.0 and held.y >= view.y * 0.45, "it cannot be dragged off screen or over the panel")
+	GameState.set_setting("stick_spot", Vector2.ZERO)
+	GameState.set_setting("dead_zone", 0.25)
+	stick._stick_center = Vector2(150, 500)
+	stick._active = true
+	stick._update_stick(Vector2(150, 500 - stick.radius * 0.22))
+	_check(stick.get_move_vector() == Vector2.ZERO, "a larger dead zone ignores a larger wobble")
+	stick._release_stick()
+	GameState.set_setting("dead_zone", 0.16)
+	var pushes: Array = [0.93, 0.95, 0.88, 0.83, 0.8, 0.93].map(func(v: float) -> bool: return player.steady_push(v) == 1.0)
+	_check(pushes == [false, true, true, true, false, false], "running does not flutter at its edge %s" % [pushes])
+	city._toggle_phone()
+	city.phone_panel._open_page("settings")
+	await _frames(3)
+	var names: Array = city.phone_panel.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	_check("MOVE THE JOYSTICK" in names and "RESET CONTROLS TO USUAL" in names, "the phone offers the joystick settings")
+	city._toggle_phone()
+	await _frames(3)
+
 	GameState.notice = "QUIET CHANGE"
 	city.mission_label.text = "stale"
 	await _frames(30)

@@ -695,6 +695,20 @@ func _build_settings() -> void:
 	_section("JOYSTICK AND BUTTON SIZE")
 	for choice in [["SMALL", 0.8], ["NORMAL", 1.0], ["LARGE", 1.2]]:
 		_setting_choice("control_size", choice[0], choice[1])
+	_section("WHICH HAND MOVES YOU")
+	for choice in [["LEFT THUMB (USUAL)", false], ["RIGHT THUMB (LEFT-HANDED LAYOUT)", true]]:
+		_setting_choice("left_handed", choice[0], choice[1])
+	_section("JOYSTICK DEAD ZONE")
+	for choice in [["SMALL", 0.10], ["NORMAL", 0.16], ["LARGE (SHAKY THUMBS)", 0.25]]:
+		_setting_choice("dead_zone", choice[0], choice[1])
+	_section("JOYSTICK PLACE")
+	_action("MOVE THE JOYSTICK", func():
+		city_node._toggle_phone()
+		city_node.mobile_controls.begin_placing())
+	_action("RESET CONTROLS TO USUAL", func():
+		for key in ["control_size", "left_handed", "dead_zone", "stick_spot"]:
+			GameState.set_setting(key, {"control_size": 1.0, "left_handed": false, "dead_zone": 0.16, "stick_spot": Vector2.ZERO}[key])
+		_open_page(current_page))
 	_section("SOUND")
 	for choice in [["OFF", 0.0], ["QUIET", 0.4], ["FULL", 1.0]]:
 		_setting_choice("volume", choice[0], choice[1])

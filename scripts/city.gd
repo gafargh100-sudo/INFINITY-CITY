@@ -100,6 +100,7 @@ var combat_status_label: Label
 var interaction_button: Button
 var interaction_menu: PanelContainer
 var mobile_controls: CanvasLayer
+var _mirrored := false
 var _menu_opened_at := Vector3.ZERO
 var navigation_region: NavigationRegion3D
 var navigation_ready: bool = false
@@ -3380,6 +3381,13 @@ func _update_touch_controls() -> void:
 		hud_layer.visible = not cutscene
 	var covered := cutscene or (is_instance_valid(map_panel) and map_panel.visible) or (is_instance_valid(phone_panel) and phone_panel.visible)
 	# On a laptop the mouse steers the camera; a menu needs the pointer back.
+	# Left-handed play mirrors the buttons beside the stick too.
+	if bool(GameState.settings.get("left_handed", false)) != _mirrored:
+		_mirrored = not _mirrored
+		for button in [sit_button, lie_button, sleep_button, leave_button, taxi_pick_button, taxi_skip_button]:
+			var left: float = button.offset_left
+			button.offset_left = -button.offset_right
+			button.offset_right = -left
 	var menu_open: bool = covered or GameState.dialogue_active or (is_instance_valid(interaction_menu) and interaction_menu.visible)
 	if menu_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
