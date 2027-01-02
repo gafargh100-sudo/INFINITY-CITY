@@ -73,7 +73,18 @@ func configure_commuter(profile: Dictionary) -> void:
 	CharacterAssets.request_character_model(asset_id)
 	_update_commute_schedule(true)
 
+# A parked commuter car is put away, so it never stands in the road.
+func _set_parked(value: bool) -> void:
+	visible = not value
+	if is_instance_valid(_collision):
+		_collision.set_deferred("disabled", value)
+	if value:
+		remove_from_group("road_vehicles")
+	else:
+		add_to_group("road_vehicles")
+
 func sync_resident_state() -> void:
+	_set_parked(commuter_enabled and not commute_active)
 	if is_instance_valid(driver_model):
 		driver_model.visible = commute_active
 	var resident_id := str(commuter_profile.get("resident_id", ""))
@@ -127,7 +138,16 @@ func _update_commute_schedule(force: bool = false) -> void:
 	for point in road_route:
 		commute_points.append(Vector3(point.x, 0.0, point.y))
 	commute_index = 0
-	commute_active = commute_points.size() > 0
+	commute_active = commute_points.size() > 1
+	if commute_active:
+		# Pull out from the road itself, never across lawns and pavements.
+		var ahead := commute_points[1] - commute_points[0]
+		var right := Vector3(-ahead.z, 0.0, ahead.x).normalized() * RoadTraffic.LANE_OFFSET
+		commute_points[0] += right
+		commute_points[commute_points.size() - 1] += right if commute_points.size() == 2 else Vector3.ZERO
+		global_position = commute_points[0]
+		commute_index = 1
+		rotation.y = atan2(ahead.x, ahead.z)
 	sync_resident_state()
 
 func _physics_process(delta: float) -> void:
@@ -138,7 +158,7 @@ func _physics_process(delta: float) -> void:
 			var target := commute_points[commute_index]
 			direction = target - global_position
 			direction.y = 0.0
-			if direction.length() < 2.0:
+			if direction.length() < 1.0:
 				commute_index += 1
 				if commute_index >= commute_points.size():
 					commute_active = false
@@ -152,7 +172,7 @@ func _physics_process(delta: float) -> void:
 		var loop_target := route[waypoint_index]
 		direction = loop_target - global_position
 		direction.y = 0.0
-		if direction.length() < 3.0:
+		if direction.length() < 1.2:
 			waypoint_index = (waypoint_index + 1) % route.size()
 			loop_target = route[waypoint_index]
 			direction = loop_target - global_position
@@ -252,8 +272,8 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 
 func _must_wait_at_signal(direction: Vector3) -> bool:
 	for signal_node in get_tree().get_nodes_in_group("city_traffic_signals"):
-		if not is_instance_valid(signal_node) or not signal_node.has_method("is_green_for"):
+		if not is_instance_valid(signal_node) or not signal_node.has_method("holds"):
 			continue
-		if global_position.distance_to(signal_node.global_position) <= 3.6 and not bool(signal_node.call("is_green_for", direction)):
+		if bool(signal_node.call("holds", global_position, direction)):
 			return true
 	return false

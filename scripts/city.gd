@@ -26,6 +26,7 @@ const COMPASS_SCRIPT = preload("res://scripts/compass_arrow.gd")
 const ROUTER = preload("res://scripts/road_router.gd")
 const TRAFFIC_SCRIPT = preload("res://scripts/traffic_vehicle.gd")
 const TAXI_SCRIPT = preload("res://scripts/taxi_vehicle.gd")
+const ROAD_FLOW_SCRIPT = preload("res://scripts/road_flow.gd")
 const POLICE_SCRIPT = preload("res://scripts/police_vehicle.gd")
 const OWNED_VEHICLE_SCRIPT = preload("res://scripts/owned_vehicle.gd")
 const TRAFFIC_SIGNAL_SCRIPT = preload("res://scripts/traffic_signal.gd")
@@ -157,6 +158,7 @@ func _ready() -> void:
 	_create_environment_detail_pass()
 	await Breather.rest(self)
 	_create_traffic()
+	_create_gas_stations()
 	await Breather.rest(self)
 	_create_traffic_signals()
 	await Breather.rest(self)
@@ -455,18 +457,9 @@ func _create_roads() -> void:
 func _add_sidewalks() -> void:
 	var concrete := VISUAL_STYLE.paving(Color(0.56, 0.54, 0.51))
 	for offset in [-7.8,7.8]:
-		var horizontal := MeshInstance3D.new()
-		var horizontal_mesh := Shapes.box(Vector3(356,0.06,2.2))
-		horizontal.mesh = horizontal_mesh
-		horizontal.material_override = concrete
-		horizontal.position = Vector3(0,0.04,offset)
-		add_child(horizontal)
-		var vertical := MeshInstance3D.new()
-		var vertical_mesh := Shapes.box(Vector3(2.2,0.06,356))
-		vertical.mesh = vertical_mesh
-		vertical.material_override = concrete
-		vertical.position = Vector3(offset,0.04,0)
-		add_child(vertical)
+		for piece in RoadRouter.between_crossings(-178.0, 178.0):
+			_add_street_box("Pavement", Vector3(piece[1] - piece[0], 0.06, 2.2), Vector3((piece[0] + piece[1]) * 0.5, 0.04, offset), concrete)
+			_add_street_box("Pavement", Vector3(2.2, 0.06, piece[1] - piece[0]), Vector3(offset, 0.04, (piece[0] + piece[1]) * 0.5), concrete)
 	var crossing_material := StandardMaterial3D.new()
 	crossing_material.albedo_color = Color(0.85,0.86,0.82)
 	for i in range(-3,4):
@@ -552,7 +545,7 @@ func _create_city_furniture() -> void:
 		bulb.material_override = glow_material
 		bulb.position = Vector3(0.82,4.95,0)
 		lamp.add_child(bulb)
-	for position in [Vector3(-35,0,-35),Vector3(35,0,-35),Vector3(-35,0,35),Vector3(35,0,35),Vector3(-75,0,0),Vector3(75,0,0)]:
+	for position in [Vector3(-35,0,-35),Vector3(35,0,-35),Vector3(-35,0,35),Vector3(35,0,35),Vector3(-75,0,10),Vector3(75,0,10)]:
 		var tree := Node3D.new()
 		tree.position = position
 		add_child(tree)
@@ -602,8 +595,9 @@ func _create_street_objects() -> void:
 	curb.roughness = 0.9
 	# Raised kerbs separate the carriageway from the pedestrian pavement.
 	for offset in [-6.2, 6.2]:
-		_add_street_box("Kerb_Horizontal", Vector3(180.0, 0.22, 0.24), Vector3(0, 0.11, offset), curb)
-		_add_street_box("Kerb_Vertical", Vector3(0.24, 0.22, 180.0), Vector3(offset, 0.11, 0), curb)
+		for piece in RoadRouter.between_crossings(-90.0, 90.0, 0.3):
+			_add_street_box("Kerb_Horizontal", Vector3(piece[1] - piece[0], 0.22, 0.24), Vector3((piece[0] + piece[1]) * 0.5, 0.11, offset), curb)
+			_add_street_box("Kerb_Vertical", Vector3(0.24, 0.22, piece[1] - piece[0]), Vector3(offset, 0.11, (piece[0] + piece[1]) * 0.5), curb)
 	# Drainage grates and manhole covers add scale and street-level detail.
 	for x in [-72.0, -42.0, -12.0, 18.0, 48.0, 78.0]:
 		_add_street_box("StormDrain", Vector3(0.85, 0.035, 0.28), Vector3(x, 0.09, 6.45), dark_metal)
@@ -711,7 +705,7 @@ func _create_environment_detail_pass() -> void:
 	var leaf_material := StandardMaterial3D.new()
 	leaf_material.albedo_color = Color(0.12, 0.31, 0.17)
 	leaf_material.roughness = 0.92
-	for planter_position in [Vector3(-30.0, 0.0, -9.1), Vector3(30.0, 0.0, 9.1), Vector3(-9.1, 0.0, 30.0), Vector3(9.1, 0.0, -30.0)]:
+	for planter_position in [Vector3(-37.0, 0.0, -9.1), Vector3(37.0, 0.0, 9.1), Vector3(-9.1, 0.0, 37.0), Vector3(9.1, 0.0, -37.0)]:
 		var planter := Node3D.new()
 		planter.position = planter_position
 		add_child(planter)
@@ -899,6 +893,10 @@ func _add_street_box_to(parent: Node3D, label: String, dimensions: Vector3, at: 
 	parent.add_child(mesh)
 
 func _create_traffic() -> void:
+	var flow := Node3D.new()
+	flow.name = "RoadFlow"
+	flow.set_script(ROAD_FLOW_SCRIPT)
+	add_child(flow)
 	# These cars belong to named residents and leave their home areas for real shifts.
 	var traffic_positions := [
 		Vector3(80.0, 0.0, -7.0),
@@ -921,7 +919,7 @@ func _create_traffic() -> void:
 		add_child(vehicle)
 		vehicle.call("configure_commuter", commuter_profiles[i])
 	# Ambient drivers on the new ring roads, keeping to their own side.
-	var loops: Array = [[-101.8, -101.8, 101.8, 101.8], [-141.8, -141.8, 141.8, 141.8], [31.8, -141.8, 141.8, -31.8], [-141.8, 31.8, -31.8, 141.8]]
+	var loops: Array = [[-101.8, -101.8, 101.8, 101.8], [-141.8, -141.8, 141.8, 141.8], [28.2, -141.8, 141.8, -28.2], [-141.8, 28.2, -28.2, 141.8]]
 	for i in range(12):
 		var edge: Array = loops[i % loops.size()]
 		var corners: Array[Vector3] = [Vector3(edge[0], 0, edge[1]), Vector3(edge[0], 0, edge[3]), Vector3(edge[2], 0, edge[3]), Vector3(edge[2], 0, edge[1])]
@@ -940,12 +938,14 @@ func _create_traffic_signals() -> void:
 		var signal_node := Node3D.new()
 		signal_node.name = "TrafficSignal_%02d" % index
 		signal_node.set_script(TRAFFIC_SIGNAL_SCRIPT)
-		signal_node.position = intersections[index] + Vector3(2.0, 0.0, 2.0)
+		var centre: Vector3 = intersections[index]
+		signal_node.position = centre + Vector3(RoadRouter.city_half_width(centre.x) + 0.7, 0.0, RoadRouter.city_half_width(centre.z) + 0.7)
+		signal_node.set_meta("crossing", centre)
 		signal_node.set("phase_offset", float(index) * 2.5)
 		add_child(signal_node)
 
 func _create_taxis() -> void:
-	var taxi_positions := [Vector3(3.0, 0.0, 14.0), Vector3(-58.0, 0.0, 9.0), Vector3(58.0, 0.0, -9.0), Vector3(102.0, 0.0, 40.0), Vector3(-102.0, 0.0, -40.0), Vector3(40.0, 0.0, -102.0)]
+	var taxi_positions := [Vector3(10.0, 0.0, 14.0), Vector3(-53.6, 0.0, 12.0), Vector3(53.6, 0.0, -12.0), Vector3(106.6, 0.0, 40.0), Vector3(-106.6, 0.0, -40.0), Vector3(40.0, 0.0, -106.6)]
 	for index in range(taxi_positions.size()):
 		var taxi := CharacterBody3D.new()
 		taxi.name = "CityTaxi_%02d" % (index + 1)
@@ -965,17 +965,17 @@ func _refresh_game_zone_asset_props() -> void:
 		{"id":"bus-stop","position":Vector3(-39.0,0.0,11.0),"scale":1.0},
 		{"id":"wheelie-bin","position":Vector3(18.0,0.0,16.0),"scale":0.8},
 		{"id":"dumpster","position":Vector3(-24.0,0.0,-18.0),"scale":0.9},
-		{"id":"parking-meter","position":Vector3(9.0,0.0,-30.0),"scale":0.85},
-		{"id":"food-cart","position":Vector3(-11.0,0.0,33.0),"scale":0.9},
-		{"id":"vending-machine","position":Vector3(28.0,0.0,-22.0),"scale":0.9},
-		{"id":"street-name-sign","position":Vector3(2.0,0.0,8.0),"scale":0.85},
+		{"id":"parking-meter","position":Vector3(9.4,0.0,-25.6),"scale":0.85},
+		{"id":"food-cart","position":Vector3(-11.0,0.0,35.5),"scale":0.9},
+		{"id":"vending-machine","position":Vector3(35.0,0.0,-22.0),"scale":0.9},
+		{"id":"street-name-sign","position":Vector3(7.2,0.0,8.0),"scale":0.85},
 		{"id":"bike-rack","position":Vector3(36.0,0.0,18.0),"scale":0.9},
 		{"id":"utility-pole","position":Vector3(-37.0,0.0,-14.0),"scale":0.9},
-		{"id":"road-works-sign","position":Vector3(44.0,0.0,31.0),"scale":0.85},
-		{"id":"street-bollard","position":Vector3(-4.0,0.0,-35.0),"scale":0.9},
-		{"id":"billboard","position":Vector3(33.0,0.0,42.0),"scale":0.8},
-		{"id":"taxi-rank-shelter","position":Vector3(3.0,0.0,17.0),"scale":0.85},
-		{"id":"taxi-rank-sign","position":Vector3(4.5,0.0,16.0),"scale":0.85}
+		{"id":"road-works-sign","position":Vector3(44.0,0.0,35.2),"scale":0.85},
+		{"id":"street-bollard","position":Vector3(-7.0,0.0,-35.0),"scale":0.9},
+		{"id":"billboard","position":Vector3(38.5,0.0,42.0),"scale":0.8},
+		{"id":"taxi-rank-shelter","position":Vector3(12.5,0.0,17.0),"scale":0.85},
+		{"id":"taxi-rank-sign","position":Vector3(11.5,0.0,19.5),"scale":0.85}
 	]
 	for item in placements:
 		var asset_id := str(item["id"])
@@ -996,12 +996,12 @@ func _create_police_patrols() -> void:
 		var patrol := CharacterBody3D.new()
 		patrol.name = "PolicePatrol_%02d" % i
 		patrol.set_script(POLICE_SCRIPT)
-		patrol.set("patrol_offset", i)
-		patrol.position = Vector3(-60.0 if i == 0 else 60.0, 0.0, -3.0 if i == 0 else 3.0)
+		patrol.set("patrol_offset", i * 3)
+		patrol.position = Vector3(-61.8 if i == 0 else 61.8, 0.0, -2.5 if i == 0 else 61.8)
 		add_child(patrol)
 
 func _create_buildings() -> void:
-	var lots := [Vector3(-22, 0, -22), Vector3(22, 0, -22), Vector3(-22, 0, 22), Vector3(22, 0, 22), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
+	var lots := [Vector3(-21, 0, -21), Vector3(21, 0, -21), Vector3(-21, 0, 21), Vector3(21, 0, 21), Vector3(-48, 0, -18), Vector3(48, 0, -18), Vector3(-48, 0, 18), Vector3(48, 0, 18), Vector3(-18, 0, -48), Vector3(18, 0, -48), Vector3(-18, 0, 48), Vector3(18, 0, 48)]
 	for i in range(lots.size()):
 		await Breather.rest(self)
 		var height := 9.0 + float((i * 7) % 5) * 4.0
@@ -1306,7 +1306,7 @@ func _create_destination_buildings() -> void:
 		var centre: Vector2 = location.get("building_position", Vector2.ZERO)
 		# Resident homes are built as individual residential structures above;
 		# taxi ranks are open kerbside stands occupied by the taxi vehicles.
-		if kind == "taxi" or kind == "prison" or kind == "job" or bool(location.get("venue", false)) or str(location.get("id", "")).begins_with("home_"):
+		if kind == "taxi" or kind == "gas" or kind == "prison" or kind == "job" or bool(location.get("venue", false)) or str(location.get("id", "")).begins_with("home_"):
 			continue
 		if kind == "plaza" or kind == "park":
 			_create_open_landmark(location, centre, kind)
@@ -1930,12 +1930,13 @@ func _create_open_landmark(location: Dictionary, centre: Vector2, kind: String) 
 		var disc := CylinderMesh.new()
 		disc.top_radius = 7.0
 		disc.bottom_radius = 7.0
-		disc.height = 0.18
+		# The plaza is the great crossing itself: paving set flush in the road.
+		disc.height = 0.012
 		platform.mesh = disc
 		var stone := StandardMaterial3D.new()
 		stone.albedo_color = Color(0.48, 0.51, 0.49)
 		platform.material_override = stone
-		platform.position.y = 0.12
+		platform.position.y = 0.045
 		landmark.add_child(platform)
 	else:
 		for i in range(5):
@@ -2130,7 +2131,9 @@ func _setup_navigation_world() -> void:
 	# geometry under it without changing local transforms (both parents are identity).
 	var world_children := get_children()
 	for child in world_children:
-		if child == navigation_region:
+		# The roaming cars stay outside: they are not walls, and the ones waiting
+		# below ground would shift the whole walking mesh.
+		if child == navigation_region or child.name == "RoadFlow":
 			continue
 		remove_child(child)
 		navigation_region.add_child(child)
@@ -3054,6 +3057,26 @@ func _eat_actions() -> Array:
 	return actions
 
 
+# Repair and respray, whether you sit in the car or stand beside it.
+func _station_actions() -> Array:
+	if not is_instance_valid(owned_vehicle) or absf(float(owned_vehicle.get("current_speed"))) > 1.0 \
+			or GasStation.bay_near(get_tree(), owned_vehicle.global_position) == null:
+		return []
+	var actions: Array = []
+	var car := owned_vehicle
+	var cost := GasStation.repair_cost(float(car.get("vehicle_condition")))
+	if cost > 0:
+		actions.append(_action("station_repair", "REPAIR CAR  •  $%d" % cost, func(): GameState.station_repair(car)))
+	var price := GameState.respray_price(car)
+	actions.append(_action("station_respray", "RESPRAY %s  •  %s" % [str(GameState.next_paint(car)[0]), "FREE" if price == 0 else "$%d" % price], func(): GameState.station_respray(car)))
+	return actions
+
+
+func _create_gas_stations() -> void:
+	for index in GasStation.CITY.size():
+		add_child(GasStation.build(GasStation.CITY[index][0], GasStation.CITY[index][1], index + 1))
+
+
 const STOVE_SPOT := Vector3(3.7, 0.0, 2.8)  # In front of the kitchen counter at home.
 
 func _stove_actions() -> Array:
@@ -3115,6 +3138,7 @@ func _available_interactions() -> Array:
 		return actions
 	if is_instance_valid(owned_vehicle) and is_instance_valid(owned_vehicle.get("driver")):
 		actions.append(_action("leave_car", "EXIT & LOCK CAR", _exit_owned_vehicle))
+		actions.append_array(_station_actions())
 		return actions
 	if is_instance_valid(boarded_taxi):
 		if not bool(boarded_taxi.get("trip_active")):
@@ -3138,6 +3162,7 @@ func _available_interactions() -> Array:
 		return actions
 	actions.append_array(_story_actions())
 	actions.append_array(_eat_actions())
+	actions.append_array(_station_actions())
 	if is_instance_valid(world_jobs):
 		actions.append_array(world_jobs.actions_for(player))
 	for hurt in get_tree().get_nodes_in_group("injured_npcs"):
@@ -3155,7 +3180,7 @@ func _available_interactions() -> Array:
 		var kind := str(location.get("building_type", ""))
 		if kind == "job":
 			continue
-		var verb := "VIEW: " if kind in ["plaza", "park", "atm", "taxi"] else "ENTER "
+		var verb := "VIEW: " if kind in ["plaza", "park", "atm", "taxi", "gas"] else "ENTER "
 		actions.append(_action("place_" + str(location.id), verb + str(location.name).to_upper(), _use_location.bind(location)))
 	var taxi := _find_nearest_taxi()
 	if is_instance_valid(taxi):
@@ -3397,7 +3422,7 @@ func _fill_places() -> void:
 	for child in places_column.get_children():
 		places_column.remove_child(child)
 		child.queue_free()
-	var groups := {"work": ["office", "bank", "university", "dealership", "weapons"], "fun": ["cafe", "market", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "mall"], "service": ["hospital", "atm", "police", "fire", "prison", "library", "hotel", "player_home", "home", "taxi"]}
+	var groups := {"work": ["office", "bank", "university", "dealership", "weapons"], "fun": ["cafe", "market", "park", "plaza", "cinema", "club", "arcade", "restaurant", "gym", "mall"], "service": ["hospital", "atm", "police", "fire", "prison", "library", "hotel", "player_home", "home", "taxi", "gas"]}
 	var here := Vector2.ZERO
 	if is_instance_valid(GameState.player):
 		here = Vector2(GameState.player.global_position.x, GameState.player.global_position.z)

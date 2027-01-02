@@ -1126,6 +1126,9 @@ func _use_furniture(next: String) -> String:
 	if not lie and not next in BODY_ANIMATOR.SEATED:
 		_stand_up()
 		return next
+	# Nobody sits up on a top bunk: climb down and find a seat.
+	if not lie and is_instance_valid(rest_spot) and bool(rest_spot.get_meta("upper", false)):
+		_stand_up()
 	if not is_instance_valid(rest_spot):
 		rest_spot = Seating.nearest(get_tree(), global_position, false, self)
 	if not is_instance_valid(rest_spot):

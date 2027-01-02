@@ -78,13 +78,13 @@ const BENDS := [
 	[Vector2(-470, -215), Vector2(40, 0), 85.0],
 ]
 const SETTLEMENTS := [
-	{"id": "aurora", "name": "PORT AURORA", "kind": "city", "centre": [325, 335], "half": [95, 75], "people": 14},
-	{"id": "highridge", "name": "HIGHRIDGE", "kind": "city", "centre": [-320, -315], "half": [90, 75], "people": 14},
-	{"id": "maple", "name": "MAPLE HEIGHTS", "kind": "suburb", "centre": [-327, -90], "half": [85, 62], "people": 8},
-	{"id": "ironside", "name": "IRONSIDE WORKS", "kind": "industry", "centre": [360, -95], "half": [80, 68], "people": 6},
-	{"id": "millbrook", "name": "MILLBROOK", "kind": "town", "centre": [340, -345], "half": [70, 50], "people": 8},
-	{"id": "greenfield", "name": "GREENFIELD FARMS", "kind": "farm", "centre": [-355, 130], "half": [105, 110], "people": 5},
-	{"id": "oko", "name": "OKO VILLAGE", "kind": "village", "centre": [-210, 370], "half": [95, 40], "people": 7},
+	{"id": "aurora", "name": "PORT AURORA", "kind": "city", "centre": [325, 335], "half": [95, 75], "people": 20},
+	{"id": "highridge", "name": "HIGHRIDGE", "kind": "city", "centre": [-320, -315], "half": [90, 75], "people": 20},
+	{"id": "maple", "name": "MAPLE HEIGHTS", "kind": "suburb", "centre": [-327, -90], "half": [85, 62], "people": 13},
+	{"id": "ironside", "name": "IRONSIDE WORKS", "kind": "industry", "centre": [360, -95], "half": [80, 68], "people": 11},
+	{"id": "millbrook", "name": "MILLBROOK", "kind": "town", "centre": [340, -345], "half": [70, 50], "people": 13},
+	{"id": "greenfield", "name": "GREENFIELD FARMS", "kind": "farm", "centre": [-355, 130], "half": [105, 110], "people": 9},
+	{"id": "oko", "name": "OKO VILLAGE", "kind": "village", "centre": [-210, 370], "half": [95, 40], "people": 11},
 ]
 # The river runs from the northern mountains to the sea in the east.
 const RIVER := [[60, -620], [130, -520], [200, -420], [228, -260], [230, -90], [235, 90], [250, 170], [345, 225], [500, 235], [620, 235]]

@@ -8,6 +8,29 @@ const ROADS := [-140.0, -100.0, -60.0, -30.0, 0.0, 30.0, 60.0, 100.0, 140.0]
 const LIMIT := 176.0
 
 
+## Half the width of a first-city street.
+static func city_half_width(road: float) -> float:
+	return 6.0 if is_zero_approx(road) else 3.5
+
+
+## The stretches of a strip running the length of the city, broken at every
+## crossing street, so kerbs and pavements never lie across a road.
+## Each is [from, to] along the strip.
+static func between_crossings(from: float, to: float, margin: float = 0.0) -> Array:
+	var pieces: Array = []
+	var start := from
+	for road in ROADS:
+		var gap := city_half_width(road) + margin
+		if road + gap <= start or road - gap >= to:
+			continue
+		if road - gap - start > 0.4:
+			pieces.append([start, road - gap])
+		start = road + gap
+	if to - start > 0.4:
+		pieces.append([start, to])
+	return pieces
+
+
 static func nearest_road(value: float) -> float:
 	var best: float = ROADS[0]
 	for road in ROADS:

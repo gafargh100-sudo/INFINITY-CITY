@@ -139,6 +139,10 @@ static func calculate_fare_for_distance(distance: float) -> int:
 func _route_to_location(location: Dictionary) -> PackedVector2Array:
 	var start := Vector2(global_position.x, global_position.z)
 	var points := RoadTraffic.keep_right(RoadRouter.drive(start, location.get("position", Vector2.ZERO)))
+	# Set down at the kerb side of the road, not in the middle of it.
+	if points.size() > 1:
+		var ahead := (points[points.size() - 1] - points[points.size() - 2]).normalized()
+		points[points.size() - 1] += Vector2(-ahead.y, ahead.x) * RoadTraffic.LANE_OFFSET
 	if start.distance_to(points[0]) > 0.5:
 		points.insert(0, start)
 	return points

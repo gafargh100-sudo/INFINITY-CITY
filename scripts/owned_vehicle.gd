@@ -262,6 +262,31 @@ func _save_vehicle_damage_profile() -> void:
 	})
 
 
+# Tints whatever body the car is wearing; dark tyres stay dark.
+func apply_saved_paint() -> void:
+	var wanted := str(GameState.vehicle_paint.get(vehicle_id, ""))
+	if wanted.is_empty() or not is_instance_valid(visual_root):
+		return
+	var tint := Color.WHITE
+	for entry in GasStation.COLOURS:
+		if str(entry[0]) == wanted:
+			tint = entry[1]
+	if not _using_imported_vehicle:
+		if is_instance_valid(_body_paint):
+			_body_paint.albedo_color = tint
+		return
+	for item in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var part := item as MeshInstance3D
+		if part.mesh == null or part.material_override != null or str(part.name).begins_with("Collision"):
+			continue
+		for surface in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(surface)
+			if source is BaseMaterial3D:
+				var painted := source.duplicate() as BaseMaterial3D
+				painted.albedo_color = tint
+				part.set_surface_override_material(surface, painted)
+
+
 func repair_vehicle() -> void:
 	vehicle_condition = 100.0
 	damage_mark_count = 0
@@ -485,6 +510,7 @@ func set_locked(value: bool) -> void:
 func _build_vehicle() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = paint_color
+	_body_paint = paint
 	paint.metallic = 0.42
 	paint.roughness = 0.26
 	var glass := StandardMaterial3D.new()
@@ -563,6 +589,7 @@ func _build_vehicle() -> void:
 	vehicle_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	vehicle_marker.modulate = Color(1.0, 0.78, 0.28)
 	add_child(vehicle_marker)
+	apply_saved_paint()
 
 
 func _select_vehicle_asset() -> String:
@@ -577,6 +604,7 @@ func _select_vehicle_asset() -> String:
 
 
 var _using_shared_style := false
+var _body_paint: StandardMaterial3D
 
 func _apply_shared_style() -> void:
 	if _using_shared_style or not VehicleStyle.apply(visual_root, VehicleStyle.owned_style(vehicle_id)):
@@ -586,6 +614,7 @@ func _apply_shared_style() -> void:
 	damage_mark_count = 0
 	_fit_imported_vehicle_collision(visual_root.get_child(0) as Node3D)
 	_restore_vehicle_damage_profile()
+	apply_saved_paint()
 	if is_instance_valid(driver):
 		driver.position = Vector3(0.42, 0.42, -0.45)
 
@@ -608,6 +637,7 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 		VehicleVisuals.add_vehicle_identity_details(visual_root, vehicle_id, fitted_box.size.x, fitted_box.size.z)
 	_using_imported_vehicle = true
 	_restore_vehicle_damage_profile()
+	apply_saved_paint()
 	if is_instance_valid(driver):
 		driver.position = Vector3(0.42, 0.42, -0.45)
 

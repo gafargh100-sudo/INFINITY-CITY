@@ -316,6 +316,7 @@ func _build_cell_block() -> void:
 		_box(Vector3(0.55, 0.45, 0.6), Vector3(side * 12.6, y + 0.22, z - 1.6), porcelain, false)
 		_box(Vector3(0.3, 0.16, 0.5), Vector3(side * 12.3, y + 0.95, z - 1.6), porcelain, false)
 		_cell_labels.append(_label(_cell_title(cell), Vector3(side * 11.85, y + 3.35 if y < 1.0 else y + 2.6, z), 34, Color(0.95, 0.95, 0.9)))
+	_build_cell_roof(wall)
 	# Day tables in the middle of the hall, and the pay phone outside the block.
 	for z in [24.0, 32.0]:
 		for x in [-3.6, 3.6]:
@@ -332,6 +333,32 @@ func _build_cell_block() -> void:
 		lamp.omni_range = 18.0
 		lamp.light_energy = 0.6
 		add_child(lamp)
+
+
+# A cast concrete ceiling over the upper cells and walkway, roofed with
+# stone-coated metro tiles. The hall between stays open to the sky.
+func _build_cell_roof(wall: Material) -> void:
+	var slab := MATERIALS.concrete(Color(0.6, 0.6, 0.58))
+	var tile := MATERIALS.metal(Color(0.45, 0.13, 0.09))
+	var lip := MATERIALS.metal(Color(0.3, 0.08, 0.06))
+	var light := MATERIALS.glow(Color(1.0, 0.93, 0.75), 1.2)
+	for side in [-1.0, 1.0]:
+		# Solid, so the camera stays under it with you.
+		_box(Vector3(7.5, 0.22, 38.6), Vector3(side * 13.35, 6.55, 25.15), slab, true)
+		_box(Vector3(0.3, 0.45, 38.6), Vector3(side * 9.75, 6.45, 25.15), slab, false)
+		# Tiles step down from the outer wall towards the hall.
+		for course in 8:
+			var x: float = side * (16.9 - 0.98 * float(course))
+			var y := 7.72 - 0.12 * float(course)
+			_box(Vector3(1.04, 0.07, 38.8), Vector3(x, y, 25.15), tile, false)
+			_box(Vector3(0.1, 0.07, 38.8), Vector3(x - side * 0.49, y + 0.03, 25.15), lip, false)
+			for ridge in 32:
+				_box(Vector3(1.04, 0.05, 0.22), Vector3(x, y + 0.05, 6.5 + 1.2 * float(ridge)), tile, false)
+		# Gable ends close the space under the tiles.
+		for z in [6.0, 44.3]:
+			_box(Vector3(7.4, 0.8, 0.3), Vector3(side * 13.35, 7.0, z), wall, false)
+		for i in 7:
+			_box(Vector3(0.9, 0.05, 0.3), Vector3(side * 11.0, 6.42, cell_z(i)), light, false)
 
 
 func _cell_title(cell: int) -> String:

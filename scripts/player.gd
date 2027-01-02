@@ -103,6 +103,9 @@ func _ready() -> void:
 	_load_player_model()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+var _dressed_for_prison := false
+
+
 func _load_player_model() -> void:
 	refresh_character_model()
 
@@ -111,7 +114,8 @@ func refresh_character_model() -> void:
 	# Build the replacement first. If an optional character asset is unavailable,
 	# keep the currently visible model instead of deleting it and leaving the player invisible.
 	var model_asset_id := "brad" if GameState.active_protagonist_id == "brad" else asset_id
-	var model_signature := "%s|%s|%s" % [model_asset_id, GameState.active_protagonist_id, asset_id]
+	var model_signature := "%s|%s|%s|%s" % [model_asset_id, GameState.active_protagonist_id, asset_id, GameState.is_in_prison]
+	_dressed_for_prison = GameState.is_in_prison
 	if loaded_model_signature == model_signature and is_instance_valid(visual_root) and not visual_root.get_children().is_empty() and (loaded_model_from_asset_cache or not CharacterAssets.has_character(model_asset_id)):
 		return
 	# Ensure the selected protagonist's model is actually requested; without this,
@@ -132,8 +136,17 @@ func refresh_character_model() -> void:
 		push_warning("Character model unavailable for %s; keeping the current player model." % GameState.active_protagonist_id)
 		# Nothing to keep on a first start without a connection: a plain figure
 		# stands in until the real one arrives.
-		if visual_root.get_children().is_empty():
-			visual_root.add_child(LightFigure.make(asset_id))
+		if visual_root.get_children().is_empty() or loaded_model_signature != model_signature:
+			for old_child in visual_root.get_children():
+				visual_root.remove_child(old_child)
+				old_child.queue_free()
+			var figure := LightFigure.make(asset_id)
+			if GameState.is_in_prison:
+				WARDROBE_SCRIPT.dress(figure, "prisoner")
+			visual_root.add_child(figure)
+			loaded_model_signature = model_signature
+			combat_model = figure
+			body_animator = null
 		return
 	for child in visual_root.get_children():
 		visual_root.remove_child(child)
@@ -150,7 +163,8 @@ func refresh_character_model() -> void:
 	# Turn the rig around so its chest and feet point in the travel direction.
 	model.rotation.y = PI
 	_apply_character_material_quality(model)
-	WARDROBE_SCRIPT.apply(model, "brad" if GameState.active_protagonist_id == "brad" else "franklin", asset_id)
+	var wearer := "brad" if GameState.active_protagonist_id == "brad" else "franklin"
+	WARDROBE_SCRIPT.apply(model, "prisoner_player" if GameState.is_in_prison else wearer, asset_id)
 	visual_root.add_child(model)
 	loaded_model_signature = model_signature
 	loaded_model_from_asset_cache = loaded_from_asset_cache
@@ -357,6 +371,9 @@ func _update_pose(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Arrest and release change your clothes.
+	if GameState.is_in_prison != _dressed_for_prison:
+		refresh_character_model()
 	if is_instance_valid(visual_root) and (GameState.dialogue_active or dialogue_performance_active or story_performance_active):
 		var use_performance := GameState.dialogue_active or story_performance_active
 		CONVERSATION_PERFORMANCE.apply(visual_root, dialogue_emotion if use_performance else "neutral", dialogue_gesture if use_performance else "neutral", delta)

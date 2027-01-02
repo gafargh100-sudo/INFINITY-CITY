@@ -225,25 +225,50 @@ func _build_river() -> void:
 					_box(self, Vector3(0.5, 0.6, 4.1), Vector3(at.x, 0.3, at.y), concrete, turn).visibility_range_end = 220.0
 					_solid(self, Vector3(0.5, 2.0, 4.1), Vector3(at.x, 1.0, at.y), turn)
 			step += 4.0
-	# Bridge rails where each road crosses.
-	for segment in WorldData.segments():
+	# Bridge rails where each road crosses. They follow the road round its bend.
+	var segments := WorldData.segments()
+	for number in segments.size():
+		var segment: Array = segments[number]
 		if segment[3] == "ramp":
 			continue
 		for index in WorldData.RIVER.size() - 1:
 			var hit: Variant = Geometry2D.segment_intersects_segment(segment[0], segment[1], WorldData.v(WorldData.RIVER[index]), WorldData.v(WorldData.RIVER[index + 1]))
 			if hit == null:
 				continue
-			var along: Vector2 = (segment[1] - segment[0]).normalized()
+			var reach := WorldData.RIVER_WIDTH * 0.5 + 4.0
+			for direction in [-1, 1]:
+				_bridge_rails(segments, number, hit, direction, reach, concrete)
+
+
+# Walks the road from the crossing and rails both edges, piece by piece.
+func _bridge_rails(segments: Array, number: int, from: Vector2, direction: int, reach: float, concrete: Material) -> void:
+	var left := reach
+	var at := from
+	var width: float = segments[number][2]
+	while left > 0.1 and number >= 0 and number < segments.size():
+		var segment: Array = segments[number]
+		var end: Vector2 = segment[1] if direction > 0 else segment[0]
+		var step := minf(left, at.distance_to(end))
+		if step > 0.05:
+			var along := (end - at).normalized()
 			var right := Vector2(-along.y, along.x)
 			var turn := atan2(along.x, along.y)
+			var middle := at + along * step * 0.5
 			for side in [-1.0, 1.0]:
-				var at: Vector2 = hit + right * side * (float(segment[2]) * 0.5 + 0.3)
-				var length := WorldData.RIVER_WIDTH + 8.0
-				_box(self, Vector3(0.35, 1.1, length), Vector3(at.x, 0.55, at.y), concrete, turn)
-				_solid(self, Vector3(0.35, 1.6, length), Vector3(at.x, 0.8, at.y), turn)
-				for end in [-0.5, 0.5]:
-					var pillar: Vector2 = at + along * length * end
+				var spot: Vector2 = middle + right * side * (width * 0.5 + 0.5)
+				_box(self, Vector3(0.35, 1.1, step), Vector3(spot.x, 0.55, spot.y), concrete, turn)
+				_solid(self, Vector3(0.35, 1.6, step), Vector3(spot.x, 0.8, spot.y), turn)
+				if left - step <= 0.1:
+					var pillar: Vector2 = at + along * step + right * side * (width * 0.5 + 0.8)
 					_box(self, Vector3(0.9, 2.4, 0.9), Vector3(pillar.x, 1.2, pillar.y), concrete, turn)
+		left -= step
+		at = end
+		number += direction
+		if number < 0 or number >= segments.size():
+			break
+		var next: Vector2 = segments[number][0] if direction > 0 else segments[number][1]
+		if next.distance_to(at) > 0.2:
+			break
 
 
 func _build_sea() -> void:
@@ -422,7 +447,10 @@ func _build_rest_stop(stop: Dictionary) -> void:
 	_solid(root, Vector3(16, 4.4, 9), Vector3(14, 2.2, 9))
 	_box(root, Vector3(0.5, 9.0, 0.5), Vector3(26, 4.5, -10), white)
 	_box(root, Vector3(7.0, 3.0, 0.4), Vector3(26, 9.5, -10), _flat(Color(0.05, 0.2, 0.45)))
-	_text(root, "%s\nFUEL  •  FOOD  •  REST" % stop.name, Vector3(26, 9.5, -10.3), PI, 64)
+	_text(root, "%s\nFUEL  •  REPAIR  •  RESPRAY" % stop.name, Vector3(26, 9.5, -10.3), PI, 64)
+	# The forecourt under the canopy is the repair and respray bay.
+	GasStation.add_bay(root, Vector3(-16, 0, 3))
+	GasStation.add_bay(root, Vector3(-6, 0, 3))
 
 
 # --- Settlements ---

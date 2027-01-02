@@ -327,3 +327,53 @@ func _run() -> void:
 		await get_tree().physics_frame
 		closest = minf(closest, first.body.global_position.distance_to(player.global_position))
 	_check(closest > first.half + 0.8 and first.now < 2.0, "it stops rather than run you over (%.1f m, %.1f m/s)" % [closest, first.now])
+
+	await _stations_uniforms_and_roofs(player)
+
+func _stations_uniforms_and_roofs(player: CharacterBody3D) -> void:
+	# Filling stations: five in the city, and they repair and respray for money.
+	var bays := get_tree().get_nodes_in_group("gas_station_bays")
+	var in_city := bays.filter(func(b): return absf(b.global_position.x) < 180.0 and absf(b.global_position.z) < 180.0)
+	_check(in_city.size() == 5, "five filling stations in the city (%d)" % in_city.size())
+	_check(bays.size() > in_city.size(), "and working bays on the highway (%d in all)" % bays.size())
+	var walled: Array = []
+	for bay in in_city:
+		var at := Vector2(bay.global_position.x, bay.global_position.z)
+		if _blocked(at) != "":
+			walled.append("%s %s" % [at.round(), _blocked(at)])
+	_check(walled.is_empty(), "every city bay can be driven into %s" % [walled])
+	var car = load("res://scripts/owned_vehicle.gd").new()
+	car.vehicle_id = "test_saloon"
+	car.position = Vector3(-200, 0.5, 250)
+	city.add_child(car)
+	await _frames(5)
+	var wallet_was := GameState.wallet
+	GameState.wallet = 5000
+	GameState.free_respray = ""
+	car.vehicle_condition = 40.0
+	var cost := GasStation.repair_cost(40.0)
+	_check(GameState.station_repair(car) and car.vehicle_condition > 99.0 and GameState.wallet == 5000 - cost, "a repair costs $%d and restores the car" % cost)
+	var money := GameState.wallet
+	_check(GameState.station_respray(car) and GameState.wallet == money, "the respray after a repair is free")
+	var colour := str(GameState.vehicle_paint.get(car.vehicle_id, ""))
+	_check(GameState.station_respray(car) and GameState.wallet == money - GasStation.RESPRAY_COST, "a respray on its own is charged")
+	_check(str(GameState.vehicle_paint.get(car.vehicle_id, "")) != colour, "and changes the colour")
+	GameState.wallet = 10
+	car.vehicle_condition = 40.0
+	_check(not GameState.station_repair(car) and car.vehicle_condition == 40.0 and GameState.wallet == 10, "no money, no repair")
+	car.vehicle_condition = 100.0
+	GameState.wallet = wallet_was
+	GameState.vehicle_paint.erase("test_saloon")
+	car.queue_free()
+
+	# Prisoners and officers are dressed differently.
+	var wardrobe = load("res://scripts/character_wardrobe.gd")
+	_check(wardrobe.uniform_of("inmate_3") == "prisoner" and wardrobe.uniform_of("prisoner_player") == "prisoner", "inmates and a jailed player wear the prisoner uniform")
+	_check(wardrobe.uniform_of("guard_1") == "officer" and wardrobe.uniform_of("attendant_prison") == "officer", "prison staff wear the officer uniform")
+	_check(wardrobe.uniform_of("resident_1") == "", "nobody else is in uniform")
+
+	# Traffic drives the city roads and keeps out of the walls.
+	player.global_position = Vector3(-8, 0.2, 60)
+	await _frames(600)
+	var flow := get_tree().get_nodes_in_group("road_vehicles").filter(func(c): return c.visible and c.global_position.distance_to(player.global_position) < 150.0)
+	_check(flow.size() >= 6, "there is traffic around you (%d)" % flow.size())

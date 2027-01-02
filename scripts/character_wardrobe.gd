@@ -7,7 +7,21 @@ const CITIZEN_TINTS := [
 	Color(0.55, 0.55, 0.62), Color(0.85, 0.65, 0.75), Color(0.65, 0.55, 0.45), Color(0.45, 0.6, 0.55),
 ]
 
+const ORANGE := Color(0.93, 0.42, 0.06)
+const NAVY := Color(0.07, 0.11, 0.27)
+
+static func uniform_of(identity_id: String) -> String:
+	if identity_id.begins_with("inmate_") or identity_id == "prisoner_player":
+		return "prisoner"
+	if identity_id.begins_with("guard_") or identity_id == "attendant_prison":
+		return "officer"
+	return ""
+
 static func apply(model: Node3D, identity_id: String, asset_id: String) -> void:
+	var uniform := uniform_of(identity_id)
+	if uniform != "":
+		dress(model, uniform)
+		return
 	var palette := _palette(identity_id, asset_id)
 	_tint_clothing(model, palette)
 	_add_role_accessory(model, asset_id, identity_id)
@@ -141,3 +155,121 @@ static func _find_bone(skeleton: Skeleton3D, candidates: Array[String]) -> Strin
 			if name.contains(candidate):
 				return skeleton.get_bone_name(index)
 	return ""
+
+
+# Prisoners wear orange with a number patch; officers wear navy with a peaked
+# cap, black belt and gold badge. The garments hang on the skeleton, so any of
+# the character models can wear them.
+static func dress(model: Node3D, role: String) -> void:
+	var cloth := _cloth(ORANGE if role == "prisoner" else NAVY)
+	var skeleton := _find_skeleton(model)
+	if not is_instance_valid(skeleton):
+		_dress_figure(model, role, cloth)
+		return
+	var lookup: Dictionary = {}
+	for index in skeleton.get_bone_count():
+		lookup[str(skeleton.get_bone_name(index)).to_lower().replace("mixamorig:", "").replace("mixamorig_", "").replace("_", "").replace(".", "")] = index
+	var names: Dictionary = preload("res://scripts/body_animator.gd").BONE_NAMES.duplicate()
+	names["neck"] = ["neck", "head"]
+	names["hand_l"] = ["handl", "lefthand", "wristl"]
+	names["hand_r"] = ["handr", "righthand", "wristr"]
+	names["foot_l"] = ["footl", "leftfoot"]
+	names["foot_r"] = ["footr", "rightfoot"]
+	var bones: Dictionary = {}
+	for part in names:
+		for candidate in names[part]:
+			if lookup.has(candidate):
+				bones[part] = lookup[candidate]
+				break
+	if not bones.has("hips") or not bones.has("neck"):
+		return
+	var trunk := skeleton.get_bone_global_rest(bones.hips).origin.distance_to(skeleton.get_bone_global_rest(bones.neck).origin)
+	# [from, to, thickness as a share of the trunk, depth squash]
+	for piece in [["hips", "neck", 0.31, 0.68], ["arm_l", "fore_l", 0.13, 1.0], ["fore_l", "hand_l", 0.105, 1.0], ["arm_r", "fore_r", 0.13, 1.0], ["fore_r", "hand_r", 0.105, 1.0], ["leg_l", "shin_l", 0.17, 1.0], ["shin_l", "foot_l", 0.13, 1.0], ["leg_r", "shin_r", 0.17, 1.0], ["shin_r", "foot_r", 0.13, 1.0]]:
+		if bones.has(piece[0]) and bones.has(piece[1]):
+			_garment(skeleton, bones[piece[0]], bones[piece[1]], trunk * float(piece[2]), float(piece[3]), cloth)
+	var chest: int = bones.get("chest", bones.get("spine", bones.hips))
+	if role == "prisoner":
+		_pin(skeleton, chest, Vector3(0.1, 0.0, 0.25) * trunk, Vector3(0.22, 0.12, 0.02) * trunk, _cloth(Color(0.95, 0.95, 0.9)))
+	else:
+		_pin(skeleton, chest, Vector3(0.12, 0.06, 0.25) * trunk, Vector3(0.11, 0.13, 0.03) * trunk, _cloth(Color(0.95, 0.76, 0.2)))
+		_pin(skeleton, bones.hips, Vector3.ZERO, Vector3(0.66, 0.09, 0.48) * trunk, _cloth(Color(0.03, 0.03, 0.04)))
+		if bones.has("head"):
+			_pin(skeleton, bones.head, Vector3(0, 0.34, 0.02) * trunk, Vector3(0.36, 0.12, 0.36) * trunk, cloth)
+			_pin(skeleton, bones.head, Vector3(0, 0.29, 0.21) * trunk, Vector3(0.28, 0.03, 0.16) * trunk, _cloth(Color(0.03, 0.03, 0.04)))
+
+static func _cloth(tint: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.85
+	return material
+
+static func _attach(skeleton: Skeleton3D, bone: int) -> BoneAttachment3D:
+	var holder := BoneAttachment3D.new()
+	holder.name = "Uniform_%d_%d" % [bone, skeleton.get_child_count()]
+	skeleton.add_child(holder)
+	holder.bone_name = skeleton.get_bone_name(bone)
+	return holder
+
+static func _garment(skeleton: Skeleton3D, from: int, to: int, radius: float, squash: float, cloth: Material) -> void:
+	var rest := skeleton.get_bone_global_rest(from)
+	var end := rest.affine_inverse() * skeleton.get_bone_global_rest(to).origin
+	var length := skeleton.get_bone_global_rest(to).origin.distance_to(rest.origin)
+	if length < 0.0001 or end.length() < 0.0001:
+		return
+	var scale := end.length() / length
+	var along := end.normalized()
+	var side := (rest.basis.inverse() * Vector3.RIGHT).normalized()
+	if absf(side.dot(along)) > 0.9:
+		side = (rest.basis.inverse() * Vector3.UP).normalized()
+	side = (side - along * side.dot(along)).normalized()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * scale * 0.9
+	mesh.bottom_radius = radius * scale
+	mesh.height = end.length() * 1.08
+	mesh.radial_segments = 8
+	mesh.rings = 1
+	var part := MeshInstance3D.new()
+	part.name = "UniformCloth"
+	part.mesh = mesh
+	part.material_override = cloth
+	part.transform = Transform3D(Basis(side, along, side.cross(along) * squash), end * 0.5)
+	part.visibility_range_end = 75.0
+	_attach(skeleton, from).add_child(part)
+
+# A small block placed in model directions (up is up), measured from a bone.
+static func _pin(skeleton: Skeleton3D, bone: int, offset: Vector3, size: Vector3, material: Material) -> void:
+	var rest := skeleton.get_bone_global_rest(bone)
+	var wanted := Transform3D(Basis.IDENTITY, rest.origin + offset)
+	var part := MeshInstance3D.new()
+	part.name = "UniformDetail"
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	part.mesh = mesh
+	part.material_override = material
+	part.transform = rest.affine_inverse() * wanted
+	part.visibility_range_end = 40.0
+	_attach(skeleton, bone).add_child(part)
+
+# The plain stand-in figure: legs, body, head.
+static func _dress_figure(model: Node3D, role: String, cloth: Material) -> void:
+	var parts := model.find_children("*", "MeshInstance3D", true, false)
+	if parts.size() < 3:
+		return
+	(parts[0] as MeshInstance3D).material_override = cloth
+	(parts[1] as MeshInstance3D).material_override = cloth
+	var extras: Array = []
+	if role == "prisoner":
+		extras = [[Vector3(0.18, 0.1, 0.02), Vector3(0.08, 1.3, 0.26), Color(0.95, 0.95, 0.9)]]
+	else:
+		extras = [[Vector3(0.38, 0.12, 0.38), Vector3(0, 1.9, 0), NAVY], [Vector3(0.26, 0.03, 0.16), Vector3(0, 1.84, 0.22), Color(0.03, 0.03, 0.04)],
+			[Vector3(0.1, 0.12, 0.02), Vector3(0.1, 1.32, 0.26), Color(0.95, 0.76, 0.2)], [Vector3(0.54, 0.08, 0.54), Vector3(0, 0.88, 0), Color(0.03, 0.03, 0.04)]]
+	for extra in extras:
+		var part := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = extra[0]
+		part.mesh = mesh
+		part.material_override = _cloth(extra[2])
+		part.position = extra[1]
+		part.visibility_range_end = 40.0
+		model.add_child(part)

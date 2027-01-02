@@ -57,8 +57,9 @@ func _build_sidewalks() -> void:
 		if is_zero_approx(road):
 			continue
 		for side in [-4.5, 4.5]:
-			_box(Vector3(356.0, 0.04, 1.8), Vector3(0, 0.02, road + side), paving, false)
-			_box(Vector3(1.8, 0.04, 356.0), Vector3(road + side, 0.02, 0), paving, false)
+			for piece in RoadRouter.between_crossings(-178.0, 178.0):
+				_box(Vector3(piece[1] - piece[0], 0.04, 1.8), Vector3((piece[0] + piece[1]) * 0.5, 0.02, road + side), paving, false)
+				_box(Vector3(1.8, 0.04, piece[1] - piece[0]), Vector3(road + side, 0.02, (piece[0] + piece[1]) * 0.5), paving, false)
 
 
 func _build_street_signs() -> void:
@@ -66,7 +67,7 @@ func _build_street_signs() -> void:
 	var plate := MATERIALS.flat(Color(0.05, 0.28, 0.18), 0.5)
 	for x in STREET_NAMES_X:
 		for z in [-140, -100, 100, 140]:
-			var at := Vector3(float(x) + 4.6, 0.0, float(z) + 4.6)
+			var at := Vector3(float(x) + RoadRouter.city_half_width(x) + 1.1, 0.0, float(z) + RoadRouter.city_half_width(z) + 1.1)
 			_box(Vector3(0.12, 3.2, 0.12), at + Vector3(0, 1.6, 0), pole, false)
 			_box(Vector3(2.8, 0.75, 0.08), at + Vector3(0, 3.4, 0), plate, false)
 			var label := Label3D.new()

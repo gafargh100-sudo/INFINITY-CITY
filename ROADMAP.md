@@ -455,3 +455,13 @@ Every recommendation must include:
 - Cooking happens at your kitchen counter, takes a few seconds, is paid only when finished, and leaves the meal in your hands. Home-cooked food now gives its energy when eaten.
 - Checked by the actions suite. Not confirmed on a phone.
 - Open: a visible seller handover and stocked shelves; ingredients as separate items; delivery jobs must require the carried item; the wider verb audit.
+
+### 2027-01-02 — R19: roofs, roads, traffic, filling stations, uniforms
+- Cell block: concrete ceiling and metro-tile roof over both sides' upper cells.
+- Roads: fixed objects found standing in carriageways (buildings, dealership walls, bridge rails, props); traffic, police and taxis keep to their lane and stop at stop lines; parked commuter cars are hidden.
+- More traffic near the player anywhere on the road network; more residents in the outer towns.
+- Filling stations: five in the city plus the highway service areas. Repair is charged and includes one free respray; a respray alone costs $150.
+- Uniforms: orange for prisoners (including the jailed player), navy for prison officers.
+- Fixed: a cellmate could stay sitting on the top bunk in the daytime.
+- Checked in the sandbox by the 12 test suites. Not confirmed on a phone. Uniforms were only seen on the stand-in figures, not on the downloaded character models.
+- Open: fuel consumption and refuelling.

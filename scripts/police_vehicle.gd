@@ -4,7 +4,7 @@ extends CharacterBody3D
 @export var pursuit_speed: float = 9.5
 @export var catch_distance: float = 3.2
 
-var patrol_points: Array[Vector3] = [Vector3(-60,0,-3), Vector3(60,0,-3), Vector3(60,0,60), Vector3(-60,0,60)]
+var patrol_points: Array[Vector3] = [Vector3(-61.8,0,-2.5), Vector3(-61.8,0,61.8), Vector3(61.8,0,61.8), Vector3(61.8,0,-2.5)]
 var waypoint_index: int = 0
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
@@ -37,7 +37,8 @@ func _physics_process(delta: float) -> void:
 	var npc_target: Node3D = null
 	var npc_distance: float = 999999.0
 	for suspect in get_tree().get_nodes_in_group("npc_wanted"):
-		if suspect is Node3D:
+		# Only someone nearby: a patrol does not cut across the whole map.
+		if suspect is Node3D and global_position.distance_to((suspect as Node3D).global_position) < 45.0:
 			var suspect_node := suspect as Node3D
 			var suspect_distance: float = global_position.distance_to(suspect_node.global_position)
 			if suspect_distance < npc_distance:
@@ -54,11 +55,10 @@ func _physics_process(delta: float) -> void:
 		target_position = npc_target.global_position
 		move_speed = pursuit_speed
 	else:
-		target_position = patrol_points[waypoint_index]
+		target_position = _patrol_target(delta)
 		move_speed = 4.2
-		if global_position.distance_to(target_position) < 4.0:
-			waypoint_index = (waypoint_index + 1) % patrol_points.size()
-			target_position = patrol_points[waypoint_index]
+	if target_is_player or is_instance_valid(npc_target):
+		_road = PackedVector2Array()  # Plan the way back afresh afterwards.
 	var offset: Vector3 = target_position - global_position
 	offset.y = 0.0
 	if target_is_player and offset.length() <= catch_distance:
@@ -156,3 +156,34 @@ func _on_vehicle_asset_ready(asset_id: String) -> void:
 	visual_root.add_child(model)
 	beacon_pivot = model.find_child("beacon", true, false) as Node3D
 	_using_imported_vehicle = true
+
+
+var _road := PackedVector2Array()
+var _road_index := 0
+var _stuck := 0.0
+var _stuck_at := Vector3.ZERO
+
+
+# Patrols go by road, in the right-hand lane, from one corner of the beat to the next.
+func _patrol_target(delta: float) -> Vector3:
+	var here := Vector2(global_position.x, global_position.z)
+	if _road_index >= _road.size():
+		var goal := patrol_points[waypoint_index]
+		if here.distance_to(Vector2(goal.x, goal.z)) < 6.0:
+			waypoint_index = (waypoint_index + 1) % patrol_points.size()
+			goal = patrol_points[waypoint_index]
+		_road = RoadTraffic.keep_right(RoadRouter.drive(here, Vector2(goal.x, goal.z)))
+		_road.append(Vector2(goal.x, goal.z))
+		_road_index = 1
+	var point := _road[_road_index]
+	if here.distance_to(point) < 1.0:
+		_road_index += 1
+	# Wedged somewhere and nobody close enough to see: back onto the road.
+	_stuck += delta
+	if _stuck >= 5.0:
+		if global_position.distance_to(_stuck_at) < 2.0 and is_instance_valid(GameState.player) and global_position.distance_to(GameState.player.global_position) > 40.0:
+			global_position = Vector3(point.x, global_position.y, point.y)
+		_stuck = 0.0
+		_stuck_at = global_position
+	return Vector3(point.x, 0.0, point.y)
+

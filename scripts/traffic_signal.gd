@@ -16,6 +16,16 @@ func _process(delta: float) -> void:
 	elapsed = fposmod(elapsed + delta, maxf(2.0, cycle_seconds))
 	_update_lamps()
 
+## True for a vehicle about to enter this crossing on red.
+func holds(vehicle_position: Vector3, direction: Vector3) -> bool:
+	var centre: Vector3 = get_meta("crossing", global_position)
+	var offset := centre - vehicle_position
+	var horizontal := absf(direction.x) >= absf(direction.z)
+	var ahead := offset.x * signf(direction.x) if horizontal else offset.z * signf(direction.z)
+	var aside := absf(offset.z) if horizontal else absf(offset.x)
+	var line := RoadRouter.city_half_width(centre.x if horizontal else centre.z)
+	return ahead > line + 0.5 and ahead < line + 3.5 and aside < 6.0 and not is_green_for(direction)
+
 func is_green_for(direction: Vector3) -> bool:
 	var horizontal := absf(direction.x) >= absf(direction.z)
 	var first_half := fposmod(elapsed + phase_offset, cycle_seconds) < cycle_seconds * 0.5

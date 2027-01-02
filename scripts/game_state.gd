@@ -209,6 +209,9 @@ const PERSONALITY = preload("res://scripts/personality.gd")
 var npc_memory: Dictionary = {}
 ## Trust, warmth and fear toward the player, by person (see Feelings).
 var npc_feelings: Dictionary = {}
+## Car id to paint colour, and the car whose next respray is included in a repair.
+var vehicle_paint: Dictionary = {}
+var free_respray := ""
 var treated_on: Dictionary = {}
 var jobs_done: Dictionary = {}
 const PRISON_FIGHT_PENALTY := 300.0
@@ -412,6 +415,50 @@ func start_eating() -> bool:
 		return false
 	eating_time = EAT_SECONDS
 	set_notice("Drinking..." if held_item.kind == "drink" else "Eating...")
+	return true
+
+# Repairs are paid for and include one free respray; a respray alone is charged.
+func station_repair(car: Node) -> bool:
+	var cost := GasStation.repair_cost(float(car.get("vehicle_condition")))
+	if cost == 0:
+		set_notice("%s has no damage to repair." % str(car.get("display_name")))
+		return false
+	if wallet < cost:
+		set_notice("The repair costs $%d. You have $%d cash." % [cost, wallet])
+		return false
+	wallet -= cost
+	car.call("repair_vehicle")
+	free_respray = str(car.get("vehicle_id"))
+	set_notice("Repaired for $%d. Your respray here is free." % cost)
+	save_game()
+	hud_updated.emit()
+	return true
+
+func respray_price(car: Node) -> int:
+	return 0 if free_respray == str(car.get("vehicle_id")) else GasStation.RESPRAY_COST
+
+## The next colour offered: one step on from what the car wears now.
+func next_paint(car: Node) -> Array:
+	var now := str(vehicle_paint.get(str(car.get("vehicle_id")), ""))
+	for index in GasStation.COLOURS.size():
+		if str(GasStation.COLOURS[index][0]) == now:
+			return GasStation.COLOURS[(index + 1) % GasStation.COLOURS.size()]
+	return GasStation.COLOURS[0]
+
+func station_respray(car: Node) -> bool:
+	var price := respray_price(car)
+	if wallet < price:
+		set_notice("A respray costs $%d. You have $%d cash." % [price, wallet])
+		return false
+	var paint := next_paint(car)
+	wallet -= price
+	if price == 0:
+		free_respray = ""
+	vehicle_paint[str(car.get("vehicle_id"))] = paint[0]
+	car.call("apply_saved_paint")
+	set_notice("Resprayed %s, %s." % [str(paint[0]).to_lower(), "free with your repair" if price == 0 else "$%d" % price])
+	save_game()
+	hud_updated.emit()
 	return true
 
 # A meal you own: in your hands, or packed into your bag.
@@ -2742,6 +2789,8 @@ func save_game() -> void:
 	config.set_value("justice", "is_in_prison", is_in_prison)
 	config.set_value("people", "memory", npc_memory)
 	config.set_value("people", "feelings", npc_feelings)
+	config.set_value("garage", "paint", vehicle_paint)
+	config.set_value("garage", "free_respray", free_respray)
 	config.set_value("people", "treated_on", treated_on)
 	config.set_value("work", "jobs_done", jobs_done)
 	config.set_value("justice", "prison_seconds_left", prison_seconds_left)
@@ -3005,6 +3054,8 @@ func load_game() -> void:
 	is_in_prison = bool(config.get_value("justice", "is_in_prison", is_in_prison))
 	npc_memory = config.get_value("people", "memory", {})
 	npc_feelings = config.get_value("people", "feelings", {})
+	vehicle_paint = config.get_value("garage", "paint", {})
+	free_respray = str(config.get_value("garage", "free_respray", ""))
 	treated_on = config.get_value("people", "treated_on", {})
 	jobs_done = config.get_value("work", "jobs_done", {})
 	prison_seconds_left = float(config.get_value("justice", "prison_seconds_left", PRISON_SENTENCE if is_in_prison else 0.0))
