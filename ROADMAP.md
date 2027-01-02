@@ -471,3 +471,8 @@ Every recommendation must include:
 - Full hands cannot take a package; a cancelled, expired or confiscated job removes it.
 - Checked by the actions suite and the other 11 suites in the sandbox. Not confirmed on a phone.
 - Open: the elite express contract still completes on arrival; Daniel's documents are handed over in conversation without being shown in your hands; no receiving person stands at courier drop-offs.
+
+### 2027-01-02 — R21: uniforms refitted (owner phone report on R19/R20)
+- Reported: no number on the prisoner uniform, and the clothes underneath showed through.
+- The model's own clothing is now coloured (orange or navy) instead of tubes hung over it; head, hands and shoes keep their look. Number on chest and back (player IC-7001).
+- Rendered on two test rigs (three.js Soldier and Xbot, not shipped). The game's downloaded people could not be loaded in the sandbox, so awaiting a phone check.

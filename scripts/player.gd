@@ -142,7 +142,7 @@ func refresh_character_model() -> void:
 				old_child.queue_free()
 			var figure := LightFigure.make(asset_id)
 			if GameState.is_in_prison:
-				WARDROBE_SCRIPT.dress(figure, "prisoner")
+				WARDROBE_SCRIPT.dress(figure, "prisoner", WARDROBE_SCRIPT.prison_number("prisoner_player"))
 			visual_root.add_child(figure)
 			loaded_model_signature = model_signature
 			combat_model = figure

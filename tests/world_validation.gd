@@ -372,6 +372,16 @@ func _stations_uniforms_and_roofs(player: CharacterBody3D) -> void:
 	_check(wardrobe.uniform_of("guard_1") == "officer" and wardrobe.uniform_of("attendant_prison") == "officer", "prison staff wear the officer uniform")
 	_check(wardrobe.uniform_of("resident_1") == "", "nobody else is in uniform")
 
+	var stand_in := Node3D.new()
+	for part in 3:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = BoxMesh.new()
+		stand_in.add_child(mesh)
+	wardrobe.apply(stand_in, "inmate_14", "casual-man")
+	var numbers := stand_in.find_children("*", "Label3D", true, false)
+	_check(numbers.size() == 1 and str(numbers[0].text) == "IC-2014", "a prisoner's number is on the uniform")
+	stand_in.free()
+
 	# Traffic drives the city roads and keeps out of the walls.
 	player.global_position = Vector3(-8, 0.2, 60)
 	await _frames(600)
