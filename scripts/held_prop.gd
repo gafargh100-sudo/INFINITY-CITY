@@ -15,6 +15,12 @@ static func make(item: Dictionary) -> Node3D:
 	elif name == "Coffee":
 		_box(prop, Vector3(0.1, 0.15, 0.1), Vector3.ZERO, Color(0.95, 0.93, 0.88))
 		_box(prop, Vector3(0.11, 0.05, 0.11), Vector3(0, 0.02, 0), Color(0.5, 0.3, 0.16))
+	elif item.get("kind") == "parcel":
+		var medical: bool = item.get("for") == "hospital"
+		_box(prop, Vector3(0.38, 0.24, 0.3), Vector3.ZERO, Color(0.95, 0.95, 0.94) if medical else Color(0.66, 0.5, 0.28))
+		var mark := Color(0.82, 0.08, 0.08) if medical else Color(0.86, 0.76, 0.5)
+		_box(prop, Vector3(0.2 if medical else 0.39, 0.02, 0.06), Vector3(0, 0.125, 0), mark)
+		_box(prop, Vector3(0.06, 0.022, 0.2 if medical else 0.31), Vector3(0, 0.125, 0), mark)
 	elif item.get("kind") == "cargo":
 		match str(item.get("shape", "crate")):
 			"bread":

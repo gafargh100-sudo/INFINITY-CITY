@@ -378,6 +378,96 @@ func prison_activity(activity_id: String) -> bool:
 	save_game()
 	return true
 
+# --- Deliveries ---------------------------------------------------------------
+# A delivery is a thing you collect, carry and hand over. Standing on the
+# marker does nothing.
+
+const PARCELS := {"courier": "Courier Parcel", "shift": "Work Package", "hospital": "Medical Supplies"}
+const WORKPLACES := {"metro": "metro_office", "bank": "city_bank", "market": "riverside_market", "hospital": "old_town_hospital"}
+const PARCEL_REACH := 6.0
+
+func parcel_owed(source: String) -> bool:
+	match source:
+		"courier": return courier_stage > 0
+		"shift": return shift_active and job_delivery_stage == 1
+		"hospital": return hospital_service_stage == 2 or hospital_service_stage == 3
+	return false
+
+func holding_parcel(source: String) -> bool:
+	return str(held_item.get("for", "")) == source
+
+## [where it is collected, where it goes], as map points.
+func parcel_places(source: String) -> Array:
+	match source:
+		"courier": return [_place_point(courier_pickup_id), _place_point(courier_dropoff_id)]
+		"shift": return [_place_point(str(WORKPLACES.get(employer_id, ""))), Vector2(active_job_target.x, active_job_target.z)]
+		"hospital": return [_place_point("riverside_market"), _place_point("old_town_hospital")]
+	return [Vector2.INF, Vector2.INF]
+
+func _place_point(id: String) -> Vector2:
+	for location in load("res://scripts/map_view.gd").LOCATIONS:
+		if str(location.id) == id:
+			return location.position
+	return Vector2.INF
+
+## The collect and hand-over buttons for somebody standing at `here`.
+func parcel_actions(here: Vector2) -> Array:
+	var actions: Array = []
+	if is_in_prison:
+		return actions
+	for source: String in PARCELS:
+		if not parcel_owed(source):
+			continue
+		var places := parcel_places(source)
+		var label := str(PARCELS[source]).to_upper()
+		if not holding_parcel(source):
+			if here.distance_to(places[0]) <= PARCEL_REACH:
+				actions.append({"id": "collect_" + source, "label": "COLLECT THE " + label, "run": collect_parcel.bind(source)})
+		elif here.distance_to(places[1]) <= PARCEL_REACH:
+			actions.append({"id": "hand_over_" + source, "label": "HAND OVER THE " + label, "run": hand_over_parcel.bind(source)})
+	return actions
+
+func collect_parcel(source: String) -> bool:
+	if not parcel_owed(source) or not hold({"name": PARCELS[source], "kind": "parcel", "for": source}):
+		return false
+	if source == "courier":
+		courier_stage = 2
+		set_notice("Parcel collected. Carry it to the drop-off and hand it over.")
+	elif source == "hospital":
+		hospital_service_stage = 3
+		set_notice("Medical supplies collected. Carry them to Old Town Hospital and hand them in.")
+	else:
+		set_notice("You have the package. Take it to the marker and hand it over.")
+	save_game()
+	return true
+
+func hand_over_parcel(source: String) -> bool:
+	if not parcel_owed(source) or not holding_parcel(source):
+		return false
+	drop_held()
+	match source:
+		"courier":
+			courier_stage = 0
+			courier_streak += 1
+			gigs_completed += 1
+			wallet += courier_pay
+			experience += 15
+			_check_level_up()
+			set_notice("Delivered! $%d paid. Streak: %d" % [courier_pay, courier_streak])
+		"shift":
+			job_delivery_stage = 2
+			set_notice("Package handed over. Return to your employer to collect your salary.")
+		"hospital":
+			_settle_hospital_supplies()
+	save_game()
+	hud_updated.emit()
+	return true
+
+# A package whose job has ended, or that was taken from you on arrest, is gone.
+func _check_parcel() -> void:
+	if str(held_item.get("kind", "")) == "parcel" and (is_in_prison or not parcel_owed(str(held_item.get("for", "")))):
+		drop_held()
+
 # --- Things in your hands -----------------------------------------------------
 
 func hold(item: Dictionary) -> bool:
@@ -626,6 +716,7 @@ func _process(delta: float) -> void:
 	_update_sentence(delta)
 	_sync_story()
 	_update_courier(delta)
+	_check_parcel()
 	_update_discovery(delta)
 	if wanted_level > 0 and not is_in_prison:
 		police_response_timer = maxf(0.0, police_response_timer - delta)
@@ -763,11 +854,7 @@ func _process(delta: float) -> void:
 			hud_updated.emit()
 	if shift_active and job_delivery_stage == 1 and is_instance_valid(player):
 		job_deadline_remaining -= delta
-		if player.global_position.distance_to(active_job_target) < 3.0:
-			job_delivery_stage = 2
-			notice = "Work delivery completed. Return to your employer to collect your salary."
-			hud_updated.emit()
-		elif job_deadline_remaining <= 0.0:
+		if job_deadline_remaining <= 0.0:
 			shift_active = false
 			job_delivery_stage = 0
 			missed_shifts += 1
@@ -1600,11 +1687,14 @@ func _bank_service() -> void:
 
 func _career_service(id: String) -> void:
 	if employer_id == id:
-		if not shift_active:
+		if not shift_active and not held_item.is_empty():
+			notice = "%s: Free your hands before you start. You are holding: %s." % [EMPLOYERS[id].name, str(held_item.name)]
+		elif not shift_active:
 			shift_active = true
 			job_delivery_stage = 1
 			job_deadline_remaining = 150.0
-			notice = "%s: Shift started. Complete the delivery at the marked work location, then return here." % EMPLOYERS[id].name
+			held_item = {"name": PARCELS.shift, "kind": "parcel", "for": "shift"}
+			notice = "%s: Shift started. Here is the package: hand it over at the marked location, then return here." % EMPLOYERS[id].name
 		elif job_delivery_stage == 2:
 			shift_active = false
 			job_delivery_stage = 0
@@ -1614,7 +1704,7 @@ func _career_service(id: String) -> void:
 			_check_level_up()
 			notice = "Shift completed at %s. Salary paid: $%d." % [EMPLOYERS[id].name, daily_salary]
 		else:
-			notice = "Your shift is active. Complete the delivery objective before returning here."
+			notice = "Your shift is active. Hand the package over at the marker before returning here."
 	elif employer_id != "":
 		notice = "You already work for %s. Resign there before applying elsewhere." % EMPLOYERS[employer_id].name
 	else:
@@ -1662,15 +1752,8 @@ func _hospital_service() -> void:
 		hospital_service_stage = 2
 		notice = "HOSPITAL COMMUNITY SERVICE: Ward cleaned. Go to Riverside Market and collect the medical supplies."
 	elif hospital_service_stage == 3:
-		var reduction := mini(1500, cash_debt)
-		cash_debt -= reduction
-		hospital_service_stage = 0
-		if cash_debt > 0:
-			hospital_debt_days_remaining = 3
-			notice = "Supplies delivered. The hospital credited $%d. Remaining debt: $%d. Another service assignment may follow in 3 days." % [reduction, cash_debt]
-		else:
-			hospital_debt_days_remaining = 0
-			notice = "COMMUNITY SERVICE COMPLETE: The hospital cleared your remaining medical debt. You are free to go."
+		if not hand_over_parcel("hospital"):
+			notice = "Nurse: Where are the supplies? Collect them at Riverside Market and bring them here."
 	elif health >= 100:
 		if wallet >= 10:
 			wallet -= 10
@@ -1687,13 +1770,20 @@ func _hospital_service() -> void:
 	save_game()
 	hud_updated.emit()
 
+func _settle_hospital_supplies() -> void:
+	var reduction := mini(1500, cash_debt)
+	cash_debt -= reduction
+	hospital_service_stage = 0
+	if cash_debt > 0:
+		hospital_debt_days_remaining = 3
+		set_notice("Supplies delivered. The hospital credited $%d. Remaining debt: $%d. Another service assignment may follow in 3 days." % [reduction, cash_debt])
+	else:
+		hospital_debt_days_remaining = 0
+		set_notice("COMMUNITY SERVICE COMPLETE: The hospital cleared your remaining medical debt. You are free to go.")
+
 func collect_hospital_supplies() -> void:
-	if hospital_service_stage != 2:
-		return
-	hospital_service_stage = 3
-	notice = "Medical supplies collected. Return to Old Town Hospital and hand them to the nurse."
-	save_game()
-	hud_updated.emit()
+	if hospital_service_stage == 2:
+		collect_parcel("hospital")
 func _cafe_service() -> void:
 	if wallet < 15:
 		notice = "Café: A coffee costs $15. Come back when you can afford it."
@@ -3266,27 +3356,6 @@ func _update_courier(delta: float) -> void:
 	courier_time_remaining -= delta
 	if courier_time_remaining <= 0.0:
 		cancel_courier_gig("Courier gig expired. The sender found someone else.")
-		return
-	if not is_instance_valid(player):
-		return
-	var wanted_id := courier_pickup_id if courier_stage == 1 else courier_dropoff_id
-	for location in _place_list():
-		if str(location.id) != wanted_id:
-			continue
-		if Vector2(player.global_position.x, player.global_position.z).distance_to(location.position) > 6.0:
-			return
-		if courier_stage == 1:
-			courier_stage = 2
-			set_notice("Parcel collected. Follow the GPS to the drop-off.")
-		else:
-			courier_stage = 0
-			courier_streak += 1
-			gigs_completed += 1
-			wallet += courier_pay
-			experience += 15
-			_check_level_up()
-			set_notice("Delivered! $%d paid. Streak: %d" % [courier_pay, courier_streak])
-		save_game()
 		return
 
 func _update_discovery(delta: float) -> void:

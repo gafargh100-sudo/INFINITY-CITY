@@ -3057,6 +3057,14 @@ func _eat_actions() -> Array:
 	return actions
 
 
+func _parcel_actions() -> Array:
+	var player := GameState.player as Node3D
+	var actions: Array = []
+	for item in GameState.parcel_actions(Vector2(player.global_position.x, player.global_position.z)):
+		actions.append(_action(item.id, item.label, item.run))
+	return actions
+
+
 # Repair and respray, whether you sit in the car or stand beside it.
 func _station_actions() -> Array:
 	if not is_instance_valid(owned_vehicle) or absf(float(owned_vehicle.get("current_speed"))) > 1.0 \
@@ -3155,12 +3163,14 @@ func _available_interactions() -> Array:
 	if not current_building_id.is_empty():
 		if _at_venue_counter():
 			actions.append(_action("venue", str(GameState.VENUE_SERVICES[current_building_id].prompt), _use_venue_counter))
+		actions.append_array(_parcel_actions())
 		actions.append_array(_eat_actions())
 		actions.append_array(_stove_actions())
 		actions.append_array(_npc_actions(INTERACT_NPC_RANGE))
 		actions.append(_action("exit_building", "EXIT BUILDING", _exit_destination_building))
 		return actions
 	actions.append_array(_story_actions())
+	actions.append_array(_parcel_actions())
 	actions.append_array(_eat_actions())
 	actions.append_array(_station_actions())
 	if is_instance_valid(world_jobs):

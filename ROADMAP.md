@@ -123,7 +123,7 @@ Create a canonical action registry and audit every player-facing verb, button, d
 - [~] **Collect meal:** player must physically approach the prepared/served meal, trigger a pickup/receive action, see the meal transfer into a hand/carry state or inventory, and then eat/consume it through a distinct action. Only then should inventory, hunger/energy and world state update. A phone notification or counter increment alone is not collection.
 - [~] **Buy vs collect vs eat:** buying pays and creates a fulfilment state; collecting receives the physical item; eating consumes it. Do not collapse these into one action unless the actual interaction is explicitly a direct handover/eat.
 - [~] **Cook vs receive:** cooking requires ingredients, a cooking station and an authored cooking interaction; it creates a prepared meal at a world location. Receiving a meal requires a handover or pickup.
-- [ ] **Deliver:** require the correct carried item, travel to the recipient/drop-off, perform handover, and only then complete the objective and grant payment.
+- [~] **Deliver:** require the correct carried item, travel to the recipient/drop-off, perform handover, and only then complete the objective and grant payment.
 - [ ] **Enter/exit/board/drive:** physically move between world states with correct position, collision, animation, camera and input ownership.
 - [ ] Remove or rename misleading verbs where a physical action cannot yet be implemented.
 - [ ] Add action-level tests and end-to-end tests for high-frequency verbs and mission completion.
@@ -465,3 +465,9 @@ Every recommendation must include:
 - Fixed: a cellmate could stay sitting on the top bunk in the daytime.
 - Checked in the sandbox by the 12 test suites. Not confirmed on a phone. Uniforms were only seen on the stand-in figures, not on the downloaded character models.
 - Open: fuel consumption and refuelling.
+
+### 2027-01-02 — R20: deliveries are carried and handed over
+- Courier gigs, work-shift deliveries and hospital supply runs: collect the package, carry it in your hands, press HAND OVER at the destination. Reaching the marker alone no longer completes them.
+- Full hands cannot take a package; a cancelled, expired or confiscated job removes it.
+- Checked by the actions suite and the other 11 suites in the sandbox. Not confirmed on a phone.
+- Open: the elite express contract still completes on arrival; Daniel's documents are handed over in conversation without being shown in your hands; no receiving person stands at courier drop-offs.

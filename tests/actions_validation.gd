@@ -342,3 +342,61 @@ func _run() -> void:
 	await _frames(5)
 	_check(GameState.held_item.is_empty(), "an uneaten tray is taken when the meal ends")
 	GameState.is_in_prison = false
+
+	await _deliveries()
+
+func _put_at(point: Vector2) -> void:
+	GameState.player.global_position = Vector3(point.x, 0.2, point.y)
+	await _frames(20)
+
+func _deliveries() -> void:
+	# A delivery is collected, carried and handed over; walking there is not enough.
+	GameState.is_in_prison = false
+	GameState.held_item = {}
+	GameState.courier_stage = 0
+	GameState.shift_active = false
+	GameState.hospital_service_stage = 0
+	_check(GameState.start_courier_gig(), "a courier gig starts")
+	var places := GameState.parcel_places("courier")
+	var wallet := GameState.wallet
+	await _put_at(places[0])
+	_check(GameState.courier_stage == 1 and GameState.held_item.is_empty(), "standing at the pick-up collects nothing")
+	_check("collect_courier" in _ids(), "there is a button to collect the parcel %s" % [_ids()])
+	GameState.held_item = {"name": "Coffee", "kind": "drink"}
+	_check(not GameState.collect_parcel("courier") and GameState.courier_stage == 1, "full hands cannot take it")
+	GameState.held_item = {}
+	_check(GameState.collect_parcel("courier") and str(GameState.held_item.get("name")) == "Courier Parcel", "it goes into your hands")
+	await _put_at(places[1])
+	_check(GameState.courier_stage == 2 and GameState.holding_parcel("courier"), "arriving does not deliver it")
+	_check("hand_over_courier" in _ids(), "there is a button to hand it over %s" % [_ids()])
+	var pay := GameState.courier_pay
+	wallet = GameState.wallet
+	_check(GameState.hand_over_parcel("courier") and GameState.held_item.is_empty() and GameState.wallet == wallet + pay, "handing it over pays $%d" % pay)
+	_check(not GameState.hand_over_parcel("courier") and GameState.wallet == wallet + pay, "and only once")
+
+	GameState.employer_id = "metro"
+	GameState.daily_salary = 120
+	GameState.active_job_target = Vector3(-200, 0.2, 250)
+	GameState._career_service("metro")
+	_check(GameState.shift_active and GameState.holding_parcel("shift"), "starting a shift hands you the work package")
+	await _put_at(Vector2(-200, 250))
+	_check(GameState.job_delivery_stage == 1, "reaching the marker alone does not finish the shift")
+	_check("hand_over_shift" in _ids() and GameState.hand_over_parcel("shift") and GameState.job_delivery_stage == 2, "handing it over does")
+	GameState._career_service("metro")
+	_check(not GameState.shift_active, "and the salary is collected at work")
+
+	GameState.cash_debt = 3000
+	GameState.hospital_service_stage = 3
+	GameState._hospital_service()
+	_check(GameState.cash_debt == 3000 and GameState.hospital_service_stage == 3, "the nurse credits nothing without the supplies")
+	_check(GameState.collect_parcel("hospital"), "the supplies can be collected again")
+	GameState._hospital_service()
+	_check(GameState.cash_debt == 1500 and GameState.held_item.is_empty(), "handing them in pays down the debt")
+
+	GameState.start_courier_gig()
+	GameState.collect_parcel("courier")
+	GameState.cancel_courier_gig()
+	await _frames(5)
+	_check(GameState.held_item.is_empty(), "a cancelled gig takes its parcel back")
+	GameState.cash_debt = 0
+	GameState.employer_id = ""

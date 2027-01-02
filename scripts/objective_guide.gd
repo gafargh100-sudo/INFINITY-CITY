@@ -15,7 +15,7 @@ static func list(state: Node) -> Array:
 	if int(state.courier_stage) > 0:
 		var picking := int(state.courier_stage) == 1
 		var place := location(str(state.courier_pickup_id if picking else state.courier_dropoff_id))
-		found.append(_entry("courier_%d" % state.courier_stage, "Courier: %s" % ("collect the parcel" if picking else "deliver the parcel"), "%s %s" % ["Pick up at" if picking else "Drop off at", place.get("name", "")], place.get("position")))
+		found.append(_entry("courier_%d" % state.courier_stage, "Courier: %s" % ("collect the parcel" if picking else "deliver the parcel"), "%s %s" % ["Collect it at" if picking else "Hand it over at", place.get("name", "")], place.get("position")))
 	if state.money_favour_active:
 		found.append(_entry("money_favour", "Contact's favour", "Reach the marked spot", _flat(state.money_favour_target)))
 	match int(state.hospital_service_stage):
@@ -32,10 +32,9 @@ static func list(state: Node) -> Array:
 	elif int(state.contract_stage) == 2:
 		found.append(_entry("contract_pay", "Contract done", "Open PHONE > WORK to collect payment"))
 	if state.shift_active and int(state.job_delivery_stage) == 1:
-		found.append(_entry("work_delivery", "Work delivery", "Take the delivery to the marker", _flat(state.active_job_target)))
+		found.append(_entry("work_delivery", "Work delivery", "Hand the package over at the marker", _flat(state.active_job_target)))
 	elif state.shift_active and int(state.job_delivery_stage) == 2:
-		var workplaces := {"metro": "metro_office", "bank": "city_bank", "market": "riverside_market", "hospital": "old_town_hospital"}
-		var workplace := location(str(workplaces.get(state.employer_id, "")))
+		var workplace := location(str(state.WORKPLACES.get(state.employer_id, "")))
 		if not workplace.is_empty():
 			found.append(_entry("work_return", "Collect your salary", "Return to %s" % workplace.name, workplace.position))
 	match int(state.patient_transport_stage):
